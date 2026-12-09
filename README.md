@@ -30,11 +30,34 @@ tenant. The server, not the browser or model, controls program access.
 | Readable answers | Plain-language conclusions, material cards, calculation limits, expandable source evidence and request IDs |
 | Authorization | Validated Government delegated tokens, approved clients and immutable server-controlled user/program policies |
 
-Questions are independent, not conversational memory. Calculations use the
+Completed questions are independent, not conversational memory. Calculations use the
 fixed **2026-12-01** synthetic snapshot, not current operational data.
 Material readiness is **not a program delivery-slip forecast**: there is no
 critical path, working calendar, approved-alternate selection or downstream
 schedule model. Underallocated demand means unknown completion, not zero delay.
+
+### Assisted questions (validation deployment)
+
+An opt-in assisted mode adds broad supply-dependency overviews, a visible
+snapshot selector defaulting to **2026-12-01**, and bounded clarification replies.
+It preserves Government Entra authentication and server-controlled program
+policies; it does not add arbitrary SQL or delegated user-to-Fabric access.
+The overview counts distinct suppliers, parts, dependencies, and contextual
+open POs, not inventory balances or material coverage.
+
+This mode is enabled on the separate validation website using planner version
+**4**. The original pilot remains on its unchanged version-3 deployment.
+Live planner/SQL and signed-out browser checks passed. The operator also
+confirmed signed-in broad questions, clarification follow-ups, and the original
+supplier-delay, EOL, and supplier-indicator examples on this validation release.
+
+The new source also returns helpful guidance when the legacy agent selects no
+tool, rather than reporting an outage. Evidence-verification failures remain
+fail-closed and distinct from genuine backend outages. Existing deployed images
+do not receive these changes automatically.
+
+See [assisted-mode activation and acceptance](foundry/service/README.md#assisted-questions-validation-deployment-opt-in)
+before creating/selecting a new planner version or deploying an updated image.
 
 **Not implemented:** predictive supplier scoring, multi-tier supplier graphs,
 multi-level BOM scheduling, Power BI dashboards/semantic models, maintenance

@@ -22,6 +22,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 label { display: block; font-weight: 650; margin: 1rem 0 .5rem; }
 textarea { display: block; resize: vertical; width: 100%; padding: 1rem; font: inherit; color: #e6edf5; background: #0c1523; border: 1px solid #61778d; border-radius: 6px; }
 textarea::placeholder { color: #98adc2; }
+input[type="date"] { max-width: 100%; padding: .6rem; font: inherit; color: #e6edf5; background: #0c1523; border: 1px solid #61778d; border-radius: 6px; }
+#assisted-controls { border-block: 1px solid #2d4056; padding-bottom: 1rem; margin-block: 1rem; }
+#snapshot-help { margin-top: .5rem; }
+#clarification p + p { margin-top: .75rem; }
 :focus-visible { outline: 3px solid #6de0d1; outline-offset: 3px; }
 .form-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0; }
 #status { color: #b6c6d8; margin-bottom: 0; }

@@ -1,6 +1,7 @@
 """Authenticated synthetic pilot API. No local CLI/key fallback in hosted execution."""
 
 from dataclasses import dataclass
+from datetime import date
 import json
 import logging
 import os
@@ -10,20 +11,22 @@ import sys
 from threading import BoundedSemaphore
 from types import MappingProxyType
 from uuid import UUID, uuid4
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import jwt
 import pyodbc
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agents"))
 from program_exposure import (
     AccessPolicy, AGENT_NAME, GOVERNMENT_SCOPE, PROJECT_ENDPOINT, run_question,
 )
-from exposure import connect_with_token
+from exposure import ExposureError, connect_with_token, require
 from material_readiness import get_material_readiness
+from assisted_questions import DEFAULT_SNAPSHOT, QuestionAccessError, run_assisted_question
 
 
 LOGGER = logging.getLogger("quartermaster")
@@ -77,6 +80,8 @@ class Settings:
     agent_version: str = "1"
     web_client_id: str | None = None
     material_readiness_enabled: bool = False
+    assisted_agent_version: str | None = None
+    default_snapshot: str = DEFAULT_SNAPSHOT
 
     def __post_init__(self):
         if type(self.material_readiness_enabled) is not bool:
@@ -104,6 +109,13 @@ class Settings:
             raise ValueError("Government Foundry project endpoint required.")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", self.agent_name) or not re.fullmatch(r"[0-9]{1,10}", self.agent_version):
             raise ValueError("An explicit agent name and numeric version are required.")
+        if self.assisted_agent_version is not None and (
+            not re.fullmatch(r"[0-9]{1,10}", self.assisted_agent_version)
+            or self.assisted_agent_version == self.agent_version
+        ):
+            raise ValueError("Pin a separate numeric assisted agent version.")
+        if date.fromisoformat(self.default_snapshot).isoformat() != self.default_snapshot:
+            raise ValueError("Default snapshot must be YYYY-MM-DD.")
 
     @classmethod
     def from_environment(cls):
@@ -124,12 +136,29 @@ class Settings:
             agent_version=os.environ["QUARTERMASTER_AGENT_VERSION"],
             web_client_id=os.environ.get("QUARTERMASTER_WEB_CLIENT_ID"),
             material_readiness_enabled=material_enabled == "true",
+            assisted_agent_version=os.environ.get("QUARTERMASTER_ASSISTED_AGENT_VERSION"),
+            default_snapshot=os.environ.get("QUARTERMASTER_DEFAULT_SNAPSHOT", DEFAULT_SNAPSHOT),
         )
+
+
+class ClarificationTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "assistant"]
+    content: Annotated[StrictStr, Field(min_length=1, max_length=4000)]
 
 
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: StrictStr = Field(min_length=1, max_length=4000)
+    snapshot_date: StrictStr | None = None
+    clarification_context: list[ClarificationTurn] = Field(default_factory=list, max_length=6)
+
+    @field_validator("snapshot_date")
+    @classmethod
+    def valid_snapshot(cls, value):
+        if value is not None and date.fromisoformat(value).isoformat() != value:
+            raise ValueError("Snapshot must be YYYY-MM-DD.")
+        return value
 
 
 def authorize(authorization, settings, signing_keys):
@@ -163,7 +192,7 @@ def authorize(authorization, settings, signing_keys):
     return policy
 
 
-def managed_answer(settings, policy, question):
+def managed_answer(settings, policy, question, *, snapshot_date=None, clarification_context=()):
     from azure.ai.projects import AIProjectClient
     from azure.identity import ManagedIdentityCredential, get_bearer_token_provider
 
@@ -172,25 +201,47 @@ def managed_answer(settings, policy, question):
         credential_scopes=[GOVERNMENT_SCOPE], retry_total=0,
         connection_timeout=15, read_timeout=60,
     ) as project:
-        connection = connect_with_token(credential.get_token(SQL_SCOPE).token)
+        connection = None
+
+        def sql_connection():
+            nonlocal connection
+            if connection is None:
+                connection = connect_with_token(credential.get_token(SQL_SCOPE).token)
+            return connection
+
         try:
             with project.get_openai_client(
                 api_key=get_bearer_token_provider(credential, GOVERNMENT_SCOPE),
                 timeout=60, max_retries=0,
             ) as client:
-                result = run_question(
-                    client, connection, policy, agent_name=settings.agent_name,
-                    agent_version=settings.agent_version, question=question,
-                )
-                if settings.material_readiness_enabled and "programs" in result["tool_result"]:
+                if settings.assisted_agent_version is not None:
+                    result = run_assisted_question(
+                        client, sql_connection, policy, agent_name=settings.agent_name,
+                        agent_version=settings.assisted_agent_version, question=question,
+                        snapshot_date=snapshot_date or settings.default_snapshot,
+                        clarification_context=clarification_context,
+                    )
+                else:
+                    result = run_question(
+                        client, sql_connection(), policy, agent_name=settings.agent_name,
+                        agent_version=settings.agent_version, question=question,
+                    )
+                evidence = result.get("tool_result")
+                if settings.material_readiness_enabled and isinstance(evidence, dict) and "programs" in evidence:
+                    evidence_policy = policy
+                    if settings.assisted_agent_version is not None:
+                        scope = evidence["authorized_program_scope"]
+                        require(set(scope) <= set(policy.allowed_program_ids), "Enrichment scope exceeds caller policy.")
+                        evidence_policy = AccessPolicy(tuple(scope), policy.sql_schema)
                     result = {**result, "material_readiness": get_material_readiness(
-                        connection, policy, exposure=result["tool_result"],
+                        sql_connection(), evidence_policy, exposure=evidence,
                     )}
-                    if len(json.dumps(result).encode("utf-8")) > 120000:
-                        raise ValueError("Enriched response exceeds the pilot response limit.")
+                if len(json.dumps(result).encode("utf-8")) > 120000:
+                    raise ValueError("Response exceeds the pilot response limit.")
                 return result
         finally:
-            connection.close()
+            if connection is not None:
+                connection.close()
 
 
 def create_web_app():
@@ -239,12 +290,15 @@ def create_app(settings, *, signing_keys=None, answer_question=None):
     def web_config():
         if settings.web_client_id is None:
             return {"enabled": False}
-        return {
+        config = {
             "enabled": True,
             "tenant_id": settings.tenant_id,
             "client_id": settings.web_client_id,
             "api_scope": f"api://{settings.audience}/access_as_user",
         }
+        if settings.assisted_agent_version is not None:
+            config.update(assisted_questions=True, default_snapshot=settings.default_snapshot)
+        return config
 
     if signing_keys is None:
         signing_keys = jwt.PyJWKClient(
@@ -263,18 +317,33 @@ def create_app(settings, *, signing_keys=None, answer_question=None):
         policy = authorize(authorization, settings, signing_keys)
         if not body.question.strip():
             raise HTTPException(422, "Question must not be blank.")
+        if settings.assisted_agent_version is None and (body.snapshot_date is not None or body.clarification_context):
+            raise HTTPException(422, "Assisted questions are not enabled on this deployment.")
         if not capacity.acquire(blocking=False):
             raise HTTPException(429, "Pilot concurrency limit reached.")
         request_id = str(uuid4())
         try:
-            result = answer_question(settings, policy, body.question)
+            if settings.assisted_agent_version is not None:
+                result = answer_question(
+                    settings, policy, body.question,
+                    snapshot_date=body.snapshot_date or settings.default_snapshot,
+                    clarification_context=[turn.model_dump() for turn in body.clarification_context],
+                )
+            else:
+                result = answer_question(settings, policy, body.question)
             return {"request_id": request_id, **result}
+        except QuestionAccessError:
+            raise HTTPException(403, f"The requested program is not authorized for your account. Request ID: {request_id}") from None
         except Exception as error:
             LOGGER.warning(
                 "Request %s failed (%s): %s.",
                 request_id, type(error).__name__, backend_diagnostics(error),
             )
-            raise HTTPException(503, f"Exposure service unavailable. Request ID: {request_id}") from None
+            if isinstance(error, ExposureError):
+                raise HTTPException(
+                    502, f"The service could not verify an answer. No unverified data was returned. Request ID: {request_id}",
+                ) from None
+            raise HTTPException(503, f"Evidence service unavailable. Request ID: {request_id}") from None
         finally:
             capacity.release()
 

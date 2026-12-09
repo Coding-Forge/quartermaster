@@ -448,6 +448,17 @@ def run_question(client, connection, policy, *, agent_name, agent_version, quest
         )
         require(response.status == "completed", "Initial agent response did not complete.")
         calls = [item for item in response.output if item.type == "function_call"]
+        if not calls:
+            return {
+                "agent_name": agent_name, "agent_version": agent_version,
+                "status": "clarification", "tool_result": None,
+                "answer": (
+                    "I need a little more detail. For a supplier-delay scenario, include the supplier ID, "
+                    "delay in days, and snapshot date. For sole-source end-of-life dates, include the "
+                    "program ID, horizon in months, and snapshot date. For supplier indicators, include "
+                    "the supplier ID and snapshot date. General supply overviews require assisted mode."
+                ),
+            }
         require(
             len(calls) == 1,
             "Expected exactly one supported tool call. Supply a snapshot and the required supplier/delay, program/EOL horizon, or risk supplier.",
@@ -495,11 +506,19 @@ def main():
     )
     risk.add_argument("--base-version", required=True)
     risk.add_argument("--model", default="quartermaster-exposure")
+    assisted = commands.add_parser(
+        "create-assisted-version",
+        help="Create a separately pinned question-planning version; existing versions are unchanged.",
+    )
+    assisted.add_argument("--base-version", required=True)
+    assisted.add_argument("--model", default="quartermaster-exposure")
     ask = commands.add_parser("ask", help="Ask one bounded question using an existing pinned version.")
     ask.add_argument("--agent-version", required=True)
     ask.add_argument("--allow-program", action="append", required=True)
     ask.add_argument("--sql-schema", default="dbo")
     ask.add_argument("--question", required=True)
+    ask.add_argument("--assisted", action="store_true", help="Use a compatible question-planning version.")
+    ask.add_argument("--snapshot-date", default="2026-12-01", help="Visible selected snapshot for assisted mode.")
     args = parser.parse_args()
     try:
         with project_client(args.project_endpoint) as (project, credential):
@@ -516,24 +535,48 @@ def main():
                     project, args.agent_name, args.model, args.base_version,
                 )
                 print(json.dumps({"agent_name": agent.name, "agent_version": agent.version}))
+            elif args.command == "create-assisted-version":
+                from assisted_questions import create_assisted_version
+
+                agent = create_assisted_version(
+                    project, args.agent_name, args.model, args.base_version,
+                )
+                print(json.dumps({"agent_name": agent.name, "agent_version": agent.version}))
             else:
                 from azure.identity import get_bearer_token_provider
 
                 policy = AccessPolicy(tuple(args.allow_program), args.sql_schema)
                 project.agents.get_version(args.agent_name, args.agent_version)
-                connection = connect_from_environment()
+                connection = None
+
+                def sql_connection():
+                    nonlocal connection
+                    if connection is None:
+                        connection = connect_from_environment()
+                    return connection
+
                 try:
                     with project.get_openai_client(
                         api_key=get_bearer_token_provider(credential, GOVERNMENT_SCOPE),
                         timeout=60, max_retries=0,
                     ) as client:
-                        result = run_question(
-                            client, connection, policy, agent_name=args.agent_name,
-                            agent_version=args.agent_version, question=args.question,
-                        )
+                        if args.assisted:
+                            from assisted_questions import run_assisted_question
+
+                            result = run_assisted_question(
+                                client, sql_connection, policy, agent_name=args.agent_name,
+                                agent_version=args.agent_version, question=args.question,
+                                snapshot_date=args.snapshot_date,
+                            )
+                        else:
+                            result = run_question(
+                                client, sql_connection(), policy, agent_name=args.agent_name,
+                                agent_version=args.agent_version, question=args.question,
+                            )
                         print(json.dumps(result, indent=2))
                 finally:
-                    connection.close()
+                    if connection is not None:
+                        connection.close()
     except ExposureError as error:
         parser.exit(1, str(error) + "\n")
     except Exception as error:

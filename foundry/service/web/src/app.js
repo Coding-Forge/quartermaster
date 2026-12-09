@@ -3,6 +3,7 @@ import { presentAnswer } from "./answer.js";
 import { presentMaterial } from "./material.js";
 
 const examples = {
+  overview: "What can you tell me about our supplies?",
   exposure: "Which programs are exposed if DEMO-SUP-001 slips 60 days? Use the snapshot 2026-12-01.",
   obsolescence: "Which sole-source parts on DEMO-PROG-001 reach end of life within 18 months of 2026-12-01?",
   "supplier-risk": "What drives DEMO-SUP-001's risk as of 2026-12-01?",
@@ -11,6 +12,8 @@ const element = (id) => document.getElementById(id);
 let auth;
 let signedIn = false;
 let busy = false;
+let assisted = false;
+let clarificationContext = [];
 
 class DisplayError extends Error {}
 
@@ -21,6 +24,8 @@ function controls() {
   element("signout").disabled = busy;
   element("submit").disabled = busy || !signedIn;
   element("question").disabled = busy;
+  element("snapshot").disabled = busy || !assisted;
+  element("new-question").disabled = busy;
   element("identity").textContent = signedIn ? "Signed in with Government Entra" : "Signed out";
   element("question-form").setAttribute("aria-busy", String(busy));
 }
@@ -36,6 +41,16 @@ function clearResult() {
   for (const details of element("result").querySelectorAll("details")) details.open = false;
   element("error").hidden = true;
   element("error").textContent = "";
+  element("clarification").hidden = true;
+  for (const id of ["clarification-answer", "clarification-help", "clarification-request"]) element(id).textContent = "";
+}
+
+function resetClarification() {
+  clarificationContext = [];
+}
+
+function readyStatus() {
+  return assisted ? "Ready. Ask about your supplies or choose an example." : "Ready. Submit a complete synthetic question.";
 }
 
 function error(message) {
@@ -45,6 +60,7 @@ function error(message) {
 
 async function clearSession() {
   signedIn = false;
+  resetClarification();
   await auth.clear().catch(() => {});
 }
 
@@ -55,8 +71,9 @@ element("signin").addEventListener("click", async () => {
   element("status").textContent = "Complete sign-in in the Government Entra window.";
   try {
     await auth.signIn();
+    resetClarification();
     signedIn = true;
-    element("status").textContent = "Ready. Submit a complete synthetic question.";
+    element("status").textContent = readyStatus();
   } catch {
     await clearSession();
     element("status").textContent = "Signed out.";
@@ -88,10 +105,29 @@ for (const button of document.querySelectorAll("[data-example]")) {
   button.addEventListener("click", () => {
     if (busy) return;
     clearResult();
-    element("question").value = examples[button.dataset.example];
+    resetClarification();
+    element("question").value = assisted
+      ? examples[button.dataset.example].replaceAll("2026-12-01", element("snapshot").value)
+      : examples[button.dataset.example];
     element("question").focus();
   });
 }
+
+element("new-question").addEventListener("click", () => {
+  if (busy) return;
+  resetClarification();
+  clearResult();
+  element("question").value = "";
+  element("status").textContent = signedIn ? readyStatus() : "Sign in with your approved Government Entra account.";
+  element("question").focus();
+});
+
+element("snapshot").addEventListener("change", () => {
+  if (clarificationContext.length) element("question").value = "";
+  resetClarification();
+  clearResult();
+  element("status").textContent = signedIn ? readyStatus() : "Sign in with your approved Government Entra account.";
+});
 
 element("question-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -102,6 +138,11 @@ element("question-form").addEventListener("submit", async (event) => {
     error("Enter a question of 1 to 4,000 characters.");
     return;
   }
+  if (assisted && !element("snapshot").checkValidity()) {
+    error("Select a valid snapshot date.");
+    return;
+  }
+  const context = [...clarificationContext];
   busy = true;
   clearResult();
   controls();
@@ -121,7 +162,10 @@ element("question-form").addEventListener("submit", async (event) => {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...auth.requestOptions?.headers,
       },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({
+        question,
+        ...(assisted ? { snapshot_date: element("snapshot").value, clarification_context: context } : {}),
+      }),
       credentials: auth.requestOptions?.credentials || "omit",
       cache: "no-store",
       redirect: "error",
@@ -130,14 +174,15 @@ element("question-form").addEventListener("submit", async (event) => {
     if (!response.ok) {
       const messages = {
         401: "Your session was rejected. Sign in again.",
-        403: "No program access is configured for this caller.",
+        403: "No program access is configured for this caller, or the requested program is not authorized.",
         422: "The question was rejected. Use a complete question of at most 4,000 characters.",
         429: "The pilot is busy. Wait before submitting again.",
+        502: "The service could not verify an answer. No unverified data was returned.",
         503: "The evidence service is unavailable. Try again later.",
       };
       if (response.status === 401) await clearSession();
       let correlation = "";
-      if (response.status === 503) {
+      if ([502, 503].includes(response.status)) {
         const body = await response.json().catch(() => ({}));
         const match = typeof body.detail === "string"
           && body.detail.match(/Request ID: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
@@ -146,9 +191,34 @@ element("question-form").addEventListener("submit", async (event) => {
       throw new DisplayError((messages[response.status] || "The request failed. Try again later.") + correlation);
     }
     const result = await response.json();
-    if (typeof result.answer !== "string" || !result.tool_result
-        || typeof result.tool_result !== "object"
+    if (typeof result.answer !== "string" || !result.answer.trim()
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.request_id)) {
+      throw new DisplayError("The service returned an unexpected response.");
+    }
+    if (["clarification", "unsupported"].includes(result.status)) {
+      if (result.tool_result !== null) throw new DisplayError("The service returned an unexpected response.");
+      const continuing = assisted && result.status === "clarification";
+      if (continuing && context.length >= 6) {
+        resetClarification();
+        throw new DisplayError("Please start a new question with the details collected so far; the clarification limit was reached.");
+      }
+      clarificationContext = continuing
+        ? [...context, { role: "user", content: question }, { role: "assistant", content: result.answer }] : [];
+      element("clarification-title").textContent = result.status === "clarification" ? "A little more detail" : "Supported questions";
+      element("clarification-answer").textContent = result.answer;
+      element("clarification-help").textContent = continuing
+        ? "Your next reply continues this question. Use Start a new question to change topics."
+        : "Submit a new question using the supported capabilities.";
+      element("clarification-request").textContent = `Request ID: ${result.request_id}`;
+      element("clarification").hidden = false;
+      element("question").value = "";
+      element("status").textContent = continuing ? "Waiting for your clarification." : "Question guidance ready.";
+      if (assisted && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(result.snapshot_date)) element("snapshot").value = result.snapshot_date;
+      element("question").focus();
+      return;
+    }
+    if (!result.tool_result || typeof result.tool_result !== "object"
+        || (result.status !== undefined && result.status !== "answered")) {
       throw new DisplayError("The service returned an unexpected response.");
     }
     const presentation = presentAnswer(result);
@@ -198,6 +268,8 @@ element("question-form").addEventListener("submit", async (event) => {
     element("evidence").textContent = JSON.stringify(evidence, null, 2);
     element("request-id").textContent = `Request ID: ${result.request_id}`;
     element("result").hidden = false;
+    resetClarification();
+    if (assisted && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(result.snapshot_date)) element("snapshot").value = result.snapshot_date;
     element("status").textContent = "Answer ready. A new question will not use this question as context.";
   } catch (failure) {
     element("status").textContent = "No answer returned.";
@@ -219,10 +291,20 @@ async function initialize() {
       element("status").textContent = "Browser sign-in is not configured. An operator must approve a browser client and SPA redirect before live use.";
       return;
     }
+    assisted = config.assisted_questions === true;
+    if (assisted) {
+      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(config.default_snapshot)) throw new Error("Invalid snapshot configuration.");
+      element("assisted-controls").hidden = false;
+      element("overview-example").hidden = false;
+      element("snapshot").value = config.default_snapshot;
+      element("question-intro").textContent = "Ask a broad supply question or choose an example. If details are missing, Quartermaster will ask a follow-up.";
+      element("question-help").textContent = "4,000 characters maximum. Only clarification replies carry context; completed questions stand alone.";
+      element("scope-notice").textContent = "Synthetic demonstration only. No CUI or real supplier data. Program access remains server-controlled. The selected snapshot is not live data. No delivery forecasts or composite risk scores. Clarification context stays in this tab and is sent only to interpret follow-up replies.";
+    }
     auth = await createAuth(config);
     signedIn = auth.signedIn === true;
     element("status").textContent = signedIn
-      ? "Ready. Submit a complete synthetic question."
+      ? readyStatus()
       : "Sign in with your approved Government Entra account.";
     if (config.mode === "local-pilot") {
       element("connection-mode").textContent = "Local application connected to the existing hosted API. Government sign-in opens in a separate browser window; Entra tokens stay in the local Python process.";

@@ -31,10 +31,13 @@ COPY foundry/tools/exposure.py foundry/tools/exposure.py
 COPY foundry/tools/obsolescence.py foundry/tools/obsolescence.py
 COPY foundry/tools/supplier_risk.py foundry/tools/supplier_risk.py
 COPY foundry/tools/material_readiness.py foundry/tools/material_readiness.py
+COPY foundry/tools/supply_overview.py foundry/tools/supply_overview.py
 COPY foundry/agents/program_exposure.py foundry/agents/program_exposure.py
+COPY foundry/agents/assisted_questions.py foundry/agents/assisted_questions.py
 COPY foundry/prompts/program-exposure-agent.system.md foundry/prompts/program-exposure-agent.system.md
 COPY foundry/prompts/program-exposure-obsolescence-agent.system.md foundry/prompts/program-exposure-obsolescence-agent.system.md
 COPY foundry/prompts/program-exposure-risk-agent.system.md foundry/prompts/program-exposure-risk-agent.system.md
+COPY foundry/prompts/assisted-questions.system.md foundry/prompts/assisted-questions.system.md
 COPY foundry/service/hosted.py foundry/service/hosted.py
 COPY --from=web-build /web/dist foundry/service/web/dist
 

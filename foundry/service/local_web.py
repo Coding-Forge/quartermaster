@@ -10,6 +10,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from hosted import Question, create_web_app
+from assisted_questions import DEFAULT_SNAPSHOT
 from pilot_client import (
     ApiError, PilotError, acquire_access_token, ask_api, canonical_guid, validate_answer,
 )
@@ -21,6 +22,7 @@ COOKIE = "quartermaster_local"
 def create_local_app(
     tenant_id, client_id, api_client_id, *, expected_agent_version="3", port=8766,
     acquire_token=None, send_question=None,
+    assisted_questions=False, default_snapshot=DEFAULT_SNAPSHOT,
 ):
     tenant_id, client_id, api_client_id = map(
         canonical_guid, (tenant_id, client_id, api_client_id),
@@ -29,6 +31,14 @@ def create_local_app(
         raise PilotError("An explicit numeric expected agent version is required.")
     if type(port) is not int or not 1024 <= port <= 65535:
         raise PilotError("Use a loopback port between 1024 and 65535.")
+    if type(assisted_questions) is not bool:
+        raise PilotError("Assisted questions must be explicitly enabled.")
+    if not isinstance(default_snapshot, str):
+        raise PilotError("Default snapshot must be YYYY-MM-DD.")
+    try:
+        Question(question="Validate local snapshot", snapshot_date=default_snapshot)
+    except ValueError:
+        raise PilotError("Default snapshot must be YYYY-MM-DD.") from None
     app = create_web_app()
     origin = f"http://127.0.0.1:{port}"
     session_key = secrets.token_urlsafe(32)
@@ -59,7 +69,10 @@ def create_local_app(
 
     @app.get("/web-config")
     def web_config():
-        return {"enabled": True, "mode": "local-pilot"}
+        config = {"enabled": True, "mode": "local-pilot"}
+        if assisted_questions:
+            config.update(assisted_questions=True, default_snapshot=default_snapshot)
+        return config
 
     @app.get("/healthz")
     def health():
@@ -106,21 +119,30 @@ def create_local_app(
         require_session(request)
         if not body.question.strip():
             raise HTTPException(422, "Question must not be blank.")
+        if not assisted_questions and (body.snapshot_date is not None or body.clarification_context):
+            raise HTTPException(422, "Assisted questions are not enabled in this local runner.")
         if not capacity.acquire(blocking=False):
             raise HTTPException(429, "A local sign-in or question is already running.")
         try:
             if access_token is None:
                 raise HTTPException(401, "Sign in with Government Entra first.")
             try:
-                result = send_question(access_token, body.question)
+                if assisted_questions:
+                    result = send_question(
+                        access_token, body.question, snapshot_date=body.snapshot_date or default_snapshot,
+                        clarification_context=[turn.model_dump() for turn in body.clarification_context],
+                    )
+                else:
+                    result = send_question(access_token, body.question)
                 validate_answer(result, expected_agent_version)
-                if not isinstance(result.get("tool_result"), dict):
+                guidance = result.get("status") in ("clarification", "unsupported") and result.get("tool_result", "missing") is None
+                if not guidance and not isinstance(result.get("tool_result"), dict):
                     raise PilotError("Evidence is missing.")
                 return result
             except ApiError as error:
                 if error.status == 401:
                     access_token = None
-                status = error.status if error.status in (401, 403, 422, 429, 503) else 502
+                status = error.status if error.status in (401, 403, 422, 429, 502, 503) else 502
                 correlation = re.search(
                     r"Request ID: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b",
                     str(error), re.IGNORECASE,
@@ -146,11 +168,14 @@ def main(argv=None):
     ))
     parser.add_argument("--expected-agent-version", default=os.environ.get("QUARTERMASTER_AGENT_VERSION", "3"))
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--assisted-questions", action="store_true", help="Enable only when the hosted API has a compatible assisted version.")
+    parser.add_argument("--default-snapshot", default=DEFAULT_SNAPSHOT)
     args = parser.parse_args(argv)
     try:
         app = create_local_app(
             args.tenant_id, args.client_id, args.api_client_id,
             expected_agent_version=args.expected_agent_version, port=args.port,
+            assisted_questions=args.assisted_questions, default_snapshot=args.default_snapshot,
         )
     except PilotError as error:
         parser.error(str(error))

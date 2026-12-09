@@ -10,6 +10,20 @@ export function presentAnswer(result) {
       || tool.schedule_impact_calculated !== false) return fallback;
   const context = `Synthetic snapshot: ${tool.as_of_date}. Authorized programs: ${tool.authorized_program_scope.join(", ")}.`;
 
+  if (tool.overview_type === "supply_dependency_overview"
+      && ["ok", "no_matching_evidence"].includes(tool.status)
+      && [tool.supplier_count, tool.part_count, tool.dependency_count, tool.open_po_count,
+        tool.sole_source_part_count, tool.eol_part_count].every(nonnegative)
+      && Array.isArray(tool.suppliers)
+      && tool.suppliers.every((supplier) => text(supplier.supplier_id) && strings(supplier.part_ids))) {
+    return {
+      conclusion: result.answer,
+      facts: tool.suppliers.map((supplier) => `${supplier.supplier_id}: ${supplier.part_ids.join(", ")}.`),
+      context,
+      limitation: "Dependency snapshot only, not an inventory balance or material-coverage assessment. Distinct parts and contextual open POs are counted once; quantities are not summed. Missing evidence is not proof of no risk. Ask a supplier-delay question to examine allocated material readiness.",
+    };
+  }
+
   if (Array.isArray(tool.programs) && text(tool.supplier_id)
       && nonnegative(tool.hypothetical_delay_days)
       && ["ok", "no_matching_exposure"].includes(tool.status)) {

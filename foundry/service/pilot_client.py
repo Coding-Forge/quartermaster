@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+from datetime import date
 import json
 import os
 import shutil
@@ -88,14 +89,34 @@ def acquire_access_token(tenant_id, client_id, api_client_id):
     return token
 
 
-def ask_api(token, question=QUESTION):
+def ask_api(token, question=QUESTION, *, snapshot_date=None, clarification_context=()):
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise PilotError("Enter a nonblank question of at most 4,000 characters.")
+    body = {"question": question}
+    if snapshot_date is not None:
+        try:
+            if date.fromisoformat(snapshot_date).isoformat() != snapshot_date:
+                raise ValueError()
+        except (ValueError, TypeError):
+            raise PilotError("Snapshot must be YYYY-MM-DD.") from None
+        body["snapshot_date"] = snapshot_date
+    if clarification_context:
+        if (
+            not isinstance(clarification_context, (list, tuple)) or len(clarification_context) > 6
+            or any(
+                not isinstance(turn, dict) or set(turn) != {"role", "content"}
+                or turn["role"] not in ("user", "assistant")
+                or not isinstance(turn["content"], str) or not 1 <= len(turn["content"]) <= 4000
+                for turn in clarification_context
+            )
+        ):
+            raise PilotError("Invalid clarification context.")
+        body["clarification_context"] = list(clarification_context)
     opener = build_opener(
         HTTPSHandler(context=ssl.create_default_context()), NoRedirect(),
     )
     request = Request(
-        API_URL, data=json.dumps({"question": question}).encode("utf-8"),
+        API_URL, data=json.dumps(body).encode("utf-8"),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
         method="POST",
     )

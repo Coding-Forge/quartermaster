@@ -189,7 +189,6 @@ class AgentTests(unittest.TestCase):
     @patch("program_exposure.get_program_exposure")
     def test_incomplete_or_unbounded_tool_requests_fail_with_cleanup(self, lookup):
         for status, output in (
-            ("completed", []),
             ("completed", [function_call(), function_call(call_id="call-two")]),
             ("incomplete", [function_call()]),
         ):
@@ -202,6 +201,18 @@ class AgentTests(unittest.TestCase):
                     self.run_agent()
                 self.client.conversations.delete.assert_called_once()
         lookup.assert_not_called()
+
+    def test_completed_response_without_a_tool_returns_guidance_not_an_outage(self):
+        self.client.responses.create.side_effect = [
+            SimpleNamespace(status="completed", output=[], output_text="Untrusted model prose"),
+        ]
+        result = self.run_agent(question="What can you tell me about our supplies?")
+        self.assertEqual(result["status"], "clarification")
+        self.assertIsNone(result["tool_result"])
+        self.assertIn("supplier ID", result["answer"])
+        self.assertNotIn("Untrusted", result["answer"])
+        self.connection.cursor.assert_not_called()
+        self.client.conversations.delete.assert_called_once()
 
     @patch("program_exposure.get_program_exposure", side_effect=ExposureError("SQL scope check failed"))
     def test_sql_failure_never_gets_a_fabricated_answer(self, lookup):

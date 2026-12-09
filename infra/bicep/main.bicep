@@ -38,6 +38,12 @@ param agentName string = 'quartermaster-program-exposure'
 @description('Explicit compatible prompt-agent version created in the customer project.')
 param agentVersion string
 
+@description('Optional separately created question-planner version. Empty keeps legacy question mode.')
+param assistedAgentVersion string = ''
+
+@description('Visible demo snapshot default for assisted questions; not a current operational date.')
+param defaultSnapshot string = '2026-12-01'
+
 @description('Approved IPv4/IPv6 CIDR for SCM and, when restrictWebsiteToClientCidr=true, website access.')
 param allowedClientCidr string
 
@@ -99,7 +105,7 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
         action: 'Allow'
         priority: 100
       }]
-      appSettings: [
+      appSettings: concat([
         { name: 'WEBSITES_PORT', value: '8000' }
         { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
         { name: 'AZURE_GOV_TENANT_ID', value: tenantId }
@@ -114,7 +120,10 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'QUARTERMASTER_AGENT_NAME', value: agentName }
         { name: 'QUARTERMASTER_AGENT_VERSION', value: agentVersion }
         { name: 'QUARTERMASTER_MATERIAL_READINESS_ENABLED', value: toLower(string(materialReadinessEnabled)) }
-      ]
+      ], empty(assistedAgentVersion) ? [] : [
+        { name: 'QUARTERMASTER_ASSISTED_AGENT_VERSION', value: assistedAgentVersion }
+        { name: 'QUARTERMASTER_DEFAULT_SNAPSHOT', value: defaultSnapshot }
+      ])
     }
   }
 }

@@ -155,6 +155,32 @@ class LocalWebTests(unittest.TestCase):
                 self.send.return_value = result
                 self.assertEqual(self.ask().status_code, 502)
 
+    def test_guidance_without_evidence_is_valid_and_assisted_context_can_be_forwarded(self):
+        self.login()
+        self.send.return_value = {
+            "request_id": REQUEST, "agent_version": "3", "status": "clarification",
+            "answer": "Which supplier should I examine?", "tool_result": None,
+        }
+        self.assertEqual(self.ask().status_code, 200)
+        self.assertEqual(self.ask({"question": "test", "snapshot_date": "2026-12-01"}).status_code, 422)
+        app = create_local_app(
+            TENANT, CLIENT, API, acquire_token=self.acquire, send_question=self.send,
+            expected_agent_version="4", assisted_questions=True,
+        )
+        client = TestClient(app, base_url=ORIGIN)
+        client.get("/")
+        client.post("/local-session/login", headers=HEADERS)
+        self.send.return_value["agent_version"] = "4"
+        context = [{"role": "user", "content": "Supplier indicators"}]
+        result = client.post("/ask", headers=HEADERS, json={
+            "question": "DEMO-SUP-001", "clarification_context": context,
+        })
+        self.assertEqual(result.status_code, 200)
+        self.send.assert_called_with(
+            TOKEN, "DEMO-SUP-001", snapshot_date="2026-12-01", clarification_context=context,
+        )
+        self.assertTrue(client.get("/web-config").json()["assisted_questions"])
+
     def test_concurrent_login_question_and_logout_cannot_switch_identity(self):
         self.login()
         started, release = Event(), Event()
@@ -182,7 +208,10 @@ class LocalWebTests(unittest.TestCase):
         self.send.assert_called_once()
 
     def test_invalid_startup_configuration_fails_before_network_calls(self):
-        for overrides in ({"port": 80}, {"expected_agent_version": "latest"}):
+        for overrides in (
+            {"port": 80}, {"expected_agent_version": "latest"},
+            {"default_snapshot": "20261201"}, {"default_snapshot": None},
+        ):
             with self.subTest(overrides=overrides), self.assertRaises(PilotError):
                 create_local_app(TENANT, CLIENT, API, **overrides)
         with self.assertRaises(PilotError):

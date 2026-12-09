@@ -5,7 +5,9 @@
   "scripts": {
     "build": "node build.mjs",
     "preview": "../../../.venv/bin/python -m uvicorn server:app --app-dir tests --host 127.0.0.1 --port 8765 --no-access-log",
-    "test": "npm run build && playwright test"
+    "test": "npm run build && playwright test",
+    "test:pages": "playwright test --config playwright.pages.config.js site.spec.js",
+    "record:demo": "npm run build && playwright test --config playwright.pages.config.js demo.spec.js"
   },
   "dependencies": {
     "@azure/msal-browser": "5.31.1"

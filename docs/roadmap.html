@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Quartermaster's proposed roadmap: delegated Fabric user permissions, general read-only data questions, broader discovery, and production readiness.">
+  <meta name="theme-color" content="#0c151c">
+  <title>Roadmap | Project Quartermaster</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">QM</span> Project Quartermaster</a>
+      <nav aria-label="Main navigation">
+        <a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="roadmap.html" aria-current="page">Roadmap</a><a href="https://github.com/Coding-Forge/quartermaster">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container">
+    <section class="hero" aria-labelledby="roadmap-title">
+      <p class="eyebrow">Direction / Not a delivery commitment</p>
+      <h1 id="roadmap-title">Broader questions.<br><span class="highlight">The user's permissions.</span></h1>
+      <p class="lead">The next goal is an open-ended, read-only exploration experience where Fabric authorizes each query as the person asking, while the application keeps execution bounded and answers grounded.</p>
+      <p class="metadata">Proposed development sequence / No delivery dates committed / Updated December 9, 2026</p>
+    </section>
+
+    <section class="section" aria-labelledby="sequence-title">
+      <p class="eyebrow">Build trust before breadth</p>
+      <h2 id="sequence-title">Prove identity. Then open up the questions.</h2>
+      <ol class="roadmap">
+        <li>
+          <div><span class="tag">Working MVP</span><p class="phase">Foundation</p></div>
+          <div><h3>Keep the evidence-based domain assistant</h3><p>Preserve the deployed supply-chain tools, program policies, deterministic calculations, and readable evidence. Add exploration as a separate feature-gated mode, not a silent change to the existing demo.</p></div>
+        </li>
+        <li>
+          <div><span class="tag planned">Proposed</span><p class="phase">01 / Identity</p></div>
+          <div><h3>Connect to Fabric as the signed-in user</h3><p>Validate Government Entra on-behalf-of token exchange and a delegated SQL connection against the actual GCC High endpoint. Keep managed identity for Foundry. Never fall back to service-identity SQL if user delegation fails.</p><p><strong>Acceptance gate:</strong> Two differently permissioned users receive only their respective authorized results.</p></div>
+        </li>
+        <li>
+          <div><span class="tag planned">Proposed</span><p class="phase">02 / Authorization</p></div>
+          <div><h3>Make Fabric the data-access authority</h3><p>Establish the needed item, SQL object, row, and column permissions. Migrate program restrictions before removing application-level program mappings from exploration. Preserve tenant/client admission controls.</p><p><strong>Acceptance gate:</strong> Denied data stays inaccessible and access changes are verified through the real delegated query path.</p></div>
+        </li>
+        <li>
+          <div><span class="tag planned">Proposed</span><p class="phase">03 / Exploration</p></div>
+          <div><h3>Discover schema and ask general read-only questions</h3><p>Start with one database. Add authorized metadata discovery, business definitions, validated SQL reads, a bounded multi-tool loop, and generic narrative/table responses with source references.</p><p><strong>Acceptance gate:</strong> Questions beyond the three fixed intents work; writes, unsupported SQL, unbounded results, and cross-user leakage do not.</p></div>
+        </li>
+        <li>
+          <div><span class="tag planned">Later / Evaluate</span><p class="phase">04 / Reach</p></div>
+          <div><h3>Expand only after the boundaries hold</h3><p>Evaluate cross-workspace discovery through supported Government APIs, a separate semantic-model query path for governed measures, and optional per-user conversation history with defined retention and revocation behavior.</p><p><strong>Acceptance gate:</strong> Each new source and interaction model has its own identity, permission, and quality checks.</p></div>
+        </li>
+      </ol>
+      <a class="button" href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/fabric-permission-aware-chat.md">Read the implementation plan</a>
+    </section>
+
+    <section class="section" aria-labelledby="permissions-title">
+      <p class="eyebrow">What "open" should mean</p>
+      <h2 id="permissions-title">Flexible questions, not unrestricted execution.</h2>
+      <div class="grid two">
+        <article class="card">
+          <h3>Fabric decides data access</h3>
+          <p>Queries should use the user's delegated identity. SQL-endpoint permissions must protect SQL access; semantic-model RLS does not automatically transfer to the underlying database.</p>
+        </article>
+        <article class="card">
+          <h3>The application still sets guardrails</h3>
+          <p>Read-only execution, supported endpoints, timeouts, result limits, safe rendering, isolated caches, and logging/retention policies remain application responsibilities. Prompts are not permission enforcement.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="production" class="section" aria-labelledby="production-title">
+      <p class="eyebrow">Separate workstream</p>
+      <h2 id="production-title">A successful demo is the starting line.</h2>
+      <p class="section-intro">Production readiness needs explicit customer ownership and approval. These items are not supplied automatically by the current MVP or the proposed exploration mode.</p>
+      <div class="grid">
+        <article class="card"><h3>Identity and data governance</h3><p>Entitlement lifecycle, revocation testing, approved ingestion, data classification, delegated consent, credential rotation, and customer-specific processing/residency review.</p></article>
+        <article class="card"><h3>Operations and resilience</h3><p>Private connectivity design, distributed rate protection, capacity/load testing, observability, retention, recovery, rollback, and a repeatable fresh-customer deployment.</p></article>
+        <article class="card"><h3>Quality and assurance</h3><p>Broader answer-quality evaluation, latency/cost baselines, dependency and image scanning, independent security review, and customer compliance authorization.</p></article>
+      </div>
+      <aside class="callout warning">
+        <p><strong>Not currently implemented:</strong> Predictive supplier scoring, multi-tier supplier graphs, multi-level BOM scheduling, Power BI dashboards/semantic models, maintenance analytics, contract RAG, automatic production ingestion, or unrestricted chat across all Fabric data. These are not promised by the roadmap above.</p>
+      </aside>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Project Quartermaster / A transparent roadmap, not a certification claim.<br>Only synthetic data is approved for the current demonstration.</p>
+      <div class="footer-links"><a href="index.html">Current capabilities</a><a href="architecture.html">Architecture decisions</a></div>
+    </div>
+  </footer>
+</body>
+</html>

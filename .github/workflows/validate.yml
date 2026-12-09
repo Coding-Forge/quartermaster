@@ -42,6 +42,8 @@ jobs:
           .venv/bin/python -m unittest discover -s foundry/service -p 'test_*.py'
       - name: Build and test browser application
         run: npm --prefix foundry/service/web test -- --reporter=dot
+      - name: Test solution showcase and embedded walkthrough
+        run: npm --prefix foundry/service/web run test:pages -- --reporter=dot
       - name: Compile infrastructure and check whitespace
         run: |
           az bicep build --file infra/bicep/main.bicep --stdout > /dev/null

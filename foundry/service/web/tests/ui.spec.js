@@ -1,0 +1,430 @@
+import { expect, test } from "@playwright/test";
+
+const requestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const config = {
+  enabled: true,
+  tenant_id: "11111111-1111-4111-8111-111111111111",
+  client_id: "33333333-3333-4333-8333-333333333333",
+  api_scope: "api://22222222-2222-4222-8222-222222222222/access_as_user",
+};
+
+async function prepare(page, { enabled = true, signInFails = false, tokenFails = false } = {}) {
+  await page.route("**/web-config", (route) => route.fulfill({ json: { ...config, enabled } }));
+  await page.route("**/assets/auth.js", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `export async function createAuth() {
+      return {
+        async signIn() { ${signInFails ? 'throw new Error("private sign-in details");' : ""} },
+        async token() { ${tokenFails ? 'throw new Error("private token details");' : 'return "synthetic-browser-test-token";'} },
+        async clear() {}
+      };
+    }`,
+  }));
+  await page.goto("/");
+  if (enabled) await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+}
+
+async function signIn(page) {
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ask question" })).toBeEnabled();
+}
+
+for (const [label, expected, tool] of [
+  ["Supplier delay", "slips 60 days", "get_program_exposure"],
+  ["Sole-source EOL", "within 18 months", "get_obsolescence_exposure"],
+  ["Supplier indicators", "risk as of", "get_supplier_risk_drivers"],
+]) {
+  test(`${label} displays readable answer, expandable evidence and correlation`, async ({ page }) => {
+    const calls = [];
+    await page.route("**/ask", async (route) => {
+      calls.push(route.request());
+      await route.fulfill({ json: {
+        request_id: requestId,
+        answer: "Synthetic evidence for DEMO-PROG-001.\nNo schedule impact calculated.",
+        tool_result: { tool_name: tool, authorized_program_scope: ["DEMO-PROG-001"], source: "<img src=x onerror=alert(1)>" },
+      } });
+    });
+    await prepare(page);
+    await expect(page.getByRole("button", { name: "Ask question" })).toBeDisabled();
+    await signIn(page);
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(page.getByLabel("Your question")).toHaveValue(new RegExp(expected));
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#answer")).toContainText("DEMO-PROG-001");
+    await expect(page.locator("#request-id")).toContainText(requestId);
+    await expect(page.locator("#evidence")).not.toBeVisible();
+    await page.getByText("Source evidence", { exact: true }).click();
+    await expect(page.locator("#evidence")).toContainText(tool);
+    await expect(page.locator("#evidence img")).toHaveCount(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].postDataJSON()).toEqual({ question: expect.stringContaining(expected) });
+    expect(calls[0].headers().authorization).toBe("Bearer synthetic-browser-test-token");
+    expect(await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])))
+      .not.toContain("synthetic-browser-test-token");
+    await page.getByRole("button", { name: "Clear session" }).click();
+    await expect(page.getByRole("button", { name: "Ask question" })).toBeDisabled();
+    await expect(page.locator("#result")).not.toBeVisible();
+  });
+}
+
+test("loading blocks duplicate submissions and a failed next request clears prior evidence", async ({ page }) => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  let count = 0;
+  await page.route("**/ask", async (route) => {
+    count++;
+    if (count === 1) {
+      await pending;
+      return route.fulfill({ json: { request_id: requestId, answer: "First answer", tool_result: { source: "first" } } });
+    }
+    return route.fulfill({ status: 503, json: { detail: `Exposure service unavailable. Request ID: ${requestId}` } });
+  });
+  await prepare(page);
+  await signIn(page);
+  await page.getByLabel("Your question").fill("First independent synthetic question");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.getByRole("button", { name: "Ask question" })).toBeDisabled();
+  await expect(page.getByRole("status")).toContainText("Checking authorized evidence");
+  release();
+  await expect(page.locator("#answer")).toHaveText("First answer");
+  await page.getByLabel("Your question").fill("Second independent synthetic question");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.getByRole("alert")).toContainText(requestId);
+  await expect(page.locator("#result")).not.toBeVisible();
+  await expect(page.locator("#answer")).toHaveText("");
+  expect(count).toBe(2);
+});
+
+for (const [status, message] of [
+  [401, "session was rejected"], [403, "No program access"],
+  [422, "question was rejected"], [429, "pilot is busy"],
+]) {
+  test(`HTTP ${status} is handled without raw details or retry`, async ({ page }) => {
+    let count = 0;
+    await page.route("**/ask", (route) => {
+      count++;
+      return route.fulfill({ status, json: { detail: "private backend details" } });
+    });
+    await prepare(page);
+    await signIn(page);
+    await page.getByLabel("Your question").fill("Synthetic question");
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.getByRole("alert")).toContainText(message);
+    await expect(page.getByRole("alert")).not.toContainText("private");
+    expect(count).toBe(1);
+    if (status === 401) await expect(page.getByRole("button", { name: "Ask question" })).toBeDisabled();
+  });
+}
+
+test("disabled browser configuration does not enable sign-in", async ({ page }) => {
+  await prepare(page, { enabled: false });
+  await expect(page.getByRole("status")).toContainText("not configured");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+});
+
+test("cancelled sign-in stays signed out without displaying identity-provider details", async ({ page }) => {
+  await prepare(page, { signInFails: true });
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Sign-in was not completed");
+  await expect(page.getByRole("alert")).not.toContainText("private");
+  await expect(page.getByRole("button", { name: "Ask question" })).toBeDisabled();
+});
+
+test("token renewal failure requires sign-in without sending an API request", async ({ page }) => {
+  let count = 0;
+  await page.route("**/ask", (route) => { count++; return route.abort(); });
+  await prepare(page, { tokenFails: true });
+  await signIn(page);
+  await page.getByLabel("Your question").fill("Synthetic question");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.getByRole("alert")).toContainText("session needs sign-in");
+  await expect(page.getByRole("button", { name: "Ask question" })).toBeDisabled();
+  expect(count).toBe(0);
+});
+
+test("narrow viewport keeps the question form within the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.getByLabel("Your question")).toBeVisible();
+});
+
+test("real MSAL bundle initializes under the service CSP without persisting tokens", async ({ page }) => {
+  const failures = [];
+  page.on("pageerror", (failure) => failures.push(failure.message));
+  await page.route("**/web-config", (route) => route.fulfill({ json: config }));
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await expect(page.getByRole("status")).toContainText("approved Government Entra account");
+  expect(failures).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])))
+    .not.toMatch(/accessToken|idToken|refreshToken/);
+});
+
+test("malformed responses and failed connections show no raw data or stale answer", async ({ page }) => {
+  await prepare(page);
+  await signIn(page);
+  for (const kind of ["malformed", "connection"]) {
+    await page.route("**/ask", (route) => kind === "malformed"
+      ? route.fulfill({ contentType: "application/json", body: "private-backend-material" })
+      : route.abort());
+    await page.getByLabel("Your question").fill("Synthetic question");
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("alert")).not.toContainText("private-backend-material");
+    await expect(page.locator("#result")).not.toBeVisible();
+    await expect(page.getByRole("button", { name: "Ask question" })).toBeEnabled();
+  }
+});
+
+const scopedSnapshot = {
+  status: "ok", as_of_date: "2026-12-01",
+  authorized_program_scope: ["DEMO-PROG-001"], schedule_impact_calculated: false,
+};
+const exposureEvidence = {
+  ...scopedSnapshot, supplier_id: "DEMO-SUP-001", hypothetical_delay_days: 60,
+  programs: [{
+    program_id: "DEMO-PROG-001",
+    exposed_part_count: 1, sole_source_part_count: 1, eol_part_count: 0,
+    evidence: [{ part_number: "DEMO-PART-001", bom_id: "DEMO-BOM-001", sole_source: true, lifecycle_status: "Active" }],
+  }],
+};
+const lifecycleEvidence = {
+  ...scopedSnapshot, program_id: "DEMO-PROG-001", horizon_months: 18,
+  horizon_end_date: "2028-06-01", unknown_eol_part_ids: [], already_eol_part_ids: [],
+  parts: [{ part_number: "DEMO-PART-002", supplier_id: "DEMO-SUP-002", end_of_life_date: "2027-06-01" }],
+};
+const riskEvidence = {
+  ...scopedSnapshot, supplier_id: "DEMO-SUP-001", risk_score_calculated: false,
+  part_count: 1, sole_source_part_count: 1, eol_part_count: 0,
+  open_po_count: 1, overdue_open_po_count: 0,
+};
+
+for (const scenario of [
+  {
+    name: "supplier dependency",
+    evidence: exposureEvidence,
+    answer: "DEMO-PROG-001 is exposed to DEMO-SUP-001 through sole-source part DEMO-PART-001.",
+    supporting: "DEMO-PART-001 (sole-source)",
+    limit: "60-day supplier delay is hypothetical, not a calculated program delay",
+  },
+  {
+    name: "a recorded EOL date",
+    evidence: lifecycleEvidence,
+    answer: "DEMO-PART-002, a sole-source part on DEMO-PROG-001, has a recorded end-of-life date of 2027-06-01, within the requested 18-month window.",
+    supporting: "DEMO-PART-002 from DEMO-SUP-002",
+    limit: "Recorded end-of-life dates are not predictions",
+  },
+  {
+    name: "supplier indicators without claiming to explain a score",
+    evidence: riskEvidence,
+    answer: "For DEMO-SUP-001, the recorded indicators are 1 sole-source part, 0 parts with EOL status, and 0 overdue open purchase orders.",
+    supporting: "0 of 1 open purchase order is overdue",
+    limit: "not a calculated risk score",
+  },
+  {
+    name: "an unknown supplier or missing snapshot",
+    evidence: { ...exposureEvidence, status: "no_matching_exposure", programs: [] },
+    answer: "No matching dependency exposure to DEMO-SUP-001 was found in your authorized programs for this snapshot.",
+    limit: "No match is not proof of no impact",
+  },
+  {
+    name: "missing lifecycle data",
+    evidence: { ...lifecycleEvidence, status: "no_snapshot_data", parts: [] },
+    answer: "No lifecycle snapshot data was found for DEMO-PROG-001 on 2026-12-01, so an end-of-life assessment is unavailable.",
+    limit: "finding no matches does not prove an absence of obsolescence risk",
+  },
+  {
+    name: "unknown and already-past EOL dates separately from window matches",
+    evidence: {
+      ...lifecycleEvidence, status: "no_matching_obsolescence", parts: [],
+      unknown_eol_part_ids: ["DEMO-PART-003"], already_eol_part_ids: ["DEMO-PART-004"],
+    },
+    answer: "No sole-source parts on DEMO-PROG-001 have recorded end-of-life dates within the requested 18-month window.",
+    supporting: "End-of-life date unknown: DEMO-PART-003.",
+    limit: "Missing dates are unknown",
+  },
+  {
+    name: "no open POs without asserting on-time performance",
+    evidence: { ...riskEvidence, open_po_count: 0 },
+    answer: "For DEMO-SUP-001, the recorded indicators are 1 sole-source part, 0 parts with EOL status, and 0 overdue open purchase orders.",
+    supporting: "No open purchase orders were found, so overdue performance cannot be assessed.",
+    limit: "Purchase orders are supplier/part context, not program allocations",
+  },
+  {
+    name: "no supplier-risk evidence without claiming no risk",
+    evidence: {
+      ...riskEvidence, status: "no_matching_evidence", part_count: 0,
+      sole_source_part_count: 0, open_po_count: 0,
+    },
+    answer: "No matching evidence was found to assess DEMO-SUP-001's indicators within your authorized programs for this snapshot.",
+    limit: "This is not proof of no risk",
+  },
+]) {
+  test(`Answer explains ${scenario.name} before the technical evidence`, async ({ page }) => {
+    const technical = "Synthetic snapshot 2026-12-01; authorized scope: DEMO-PROG-001\nTechnical counts and evidence.";
+    await page.route("**/ask", (route) => route.fulfill({ json: {
+      request_id: requestId, answer: technical, tool_result: scenario.evidence,
+    } }));
+    await prepare(page);
+    await signIn(page);
+    await page.getByLabel("Your question").fill("A complete synthetic question.");
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#answer")).toHaveText(scenario.answer);
+    await expect(page.locator("#answer-context")).toContainText("Synthetic snapshot: 2026-12-01");
+    await expect(page.locator("#answer-limitations")).toContainText(scenario.limit);
+    if (scenario.supporting) await expect(page.locator("#answer-facts")).toContainText(scenario.supporting);
+    if (scenario.evidence.already_eol_part_ids?.length) {
+      await expect(page.locator("#answer-facts")).toContainText("Already past recorded end of life at the snapshot (outside this window): DEMO-PART-004.");
+    }
+    await expect(page.locator("#technical-answer")).not.toBeVisible();
+    await page.getByText("Technical summary", { exact: true }).click();
+    await expect(page.locator("#technical-answer")).toHaveText(technical);
+    await expect(page.locator("#evidence")).not.toBeVisible();
+    await page.getByText("Source evidence", { exact: true }).click();
+    await expect(page.locator("#evidence")).toHaveText(JSON.stringify(scenario.evidence, null, 2));
+    await page.getByRole("button", { name: "Supplier delay", exact: true }).click();
+    await expect(page.locator("#result")).not.toBeVisible();
+    await expect(page.locator("#answer")).toHaveText("");
+    await expect(page.locator("#answer-facts")).toHaveText("");
+  });
+}
+
+const readyDemand = {
+  program_id: "DEMO-PROG-001", part_number: "DEMO-PART-001", bom_id: "DEMO-BOM-001",
+  demand_id: "DEMO-DEMAND-001", milestone_id: "DEMO-MILESTONE-001",
+  required_quantity: 80, quantity_unit: "EA", reserved_on_hand_quantity: 20,
+  allocated_po_quantity: 60, unallocated_quantity: 0,
+  need_by_date: "2027-01-15", latest_material_ready_date: "2027-01-30", buffer_calendar_days: 15,
+  baseline: {
+    material_ready_date: "2026-12-31", days_after_need_by: 0, days_beyond_buffer: 0,
+    buffer_remaining_days: 15, status: "on_time_for_material_need",
+  },
+  delayed: {
+    material_ready_date: "2027-03-01", days_after_need_by: 45, days_beyond_buffer: 30,
+    buffer_remaining_days: 0, status: "beyond_material_buffer",
+  },
+  additional_days_beyond_buffer: 30,
+};
+
+function materialAssessment(demand = readyDemand) {
+  return {
+    status: "ok", supplier_id: "DEMO-SUP-001", hypothetical_delay_days: 60,
+    as_of_date: "2026-12-01", authorized_program_scope: ["DEMO-PROG-001"],
+    calculation_version: "allocated-material-readiness-v1", schedule_impact_calculated: false,
+    demands: [demand], missing_planning_dependencies: [],
+  };
+}
+
+for (const scenario of [
+  {
+    name: "stock and PO allocations with days beyond buffer",
+    assessment: materialAssessment(),
+    summary: "30 calendar days beyond the latest material-readiness date",
+    fact: "Reserved on-hand stock: 20 EA. Allocated incoming PO supply: 60 EA.",
+  },
+  {
+    name: "buffer-absorbed material lateness",
+    assessment: materialAssessment({
+      ...readyDemand,
+      delayed: {
+        material_ready_date: "2027-01-30", days_after_need_by: 15, days_beyond_buffer: 0,
+        buffer_remaining_days: 0, status: "within_material_buffer",
+      },
+      additional_days_beyond_buffer: 0,
+    }),
+    summary: "after its baseline need-by date, but within the 15-day material buffer",
+    fact: "0 days beyond the latest material-readiness date",
+  },
+  {
+    name: "allocated on-hand stock covering the demand",
+    assessment: materialAssessment({
+      ...readyDemand, reserved_on_hand_quantity: 80, allocated_po_quantity: 0,
+      baseline: {
+        material_ready_date: "2026-12-01", days_after_need_by: 0, days_beyond_buffer: 0,
+        buffer_remaining_days: 15, status: "on_time_for_material_need",
+      },
+      delayed: {
+        material_ready_date: "2026-12-01", days_after_need_by: 0, days_beyond_buffer: 0,
+        buffer_remaining_days: 15, status: "on_time_for_material_need",
+      },
+      additional_days_beyond_buffer: 0,
+    }),
+    summary: "would meet its need-by date even with the 60-day supplier-delay scenario",
+    fact: "Reserved on-hand stock: 80 EA",
+  },
+  {
+    name: "insufficient allocated supply without a false zero delay",
+    assessment: materialAssessment({
+      ...readyDemand, allocated_po_quantity: 50, unallocated_quantity: 10,
+      baseline: {
+        material_ready_date: null, days_after_need_by: null, days_beyond_buffer: null,
+        buffer_remaining_days: null, status: "insufficient_allocated_supply",
+      },
+      delayed: {
+        material_ready_date: null, days_after_need_by: null, days_beyond_buffer: null,
+        buffer_remaining_days: null, status: "insufficient_allocated_supply",
+      },
+      additional_days_beyond_buffer: null,
+    }),
+    summary: "10 EA without allocated supply",
+    fact: "Material completion, lateness, and buffer sufficiency are unknown",
+  },
+  {
+    name: "missing planning inputs",
+    assessment: {
+      ...materialAssessment(), status: "no_planning_data", demands: [],
+      missing_planning_dependencies: [{ program_id: "DEMO-PROG-001", part_number: "DEMO-PART-001", bom_id: "DEMO-BOM-001" }],
+    },
+    summary: "Inventory coverage and buffer sufficiency cannot be determined",
+    missing: "No planning data for DEMO-PROG-001 / DEMO-PART-001",
+  },
+]) {
+  test(`Material readiness explains ${scenario.name} without claiming a program slip`, async ({ page }) => {
+    let enriched = true;
+    await page.route("**/ask", (route) => route.fulfill({ json: {
+      request_id: requestId, answer: "Original exposure summary", tool_result: exposureEvidence,
+      ...(enriched ? { material_readiness: scenario.assessment } : {}),
+    } }));
+    await prepare(page);
+    await signIn(page);
+    await page.getByRole("button", { name: "Supplier delay", exact: true }).click();
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#material-readiness")).toBeVisible();
+    await expect(page.locator("#material-summary")).toContainText(scenario.summary);
+    if (scenario.fact) await expect(page.locator("#material-cards")).toContainText(scenario.fact);
+    if (scenario.missing) await expect(page.locator("#material-missing")).toContainText(scenario.missing);
+    await expect(page.locator("#material-limitations")).toContainText("not a program delivery-slip forecast");
+    await expect(page.locator("#answer-limitations")).not.toContainText("without inventory");
+    await page.getByText("Source evidence", { exact: true }).click();
+    await expect(page.locator("#evidence")).toContainText('"material_readiness"');
+    await expect(page.locator("#evidence")).not.toContainText("DEMO-PROG-002");
+    enriched = false;
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#material-notice")).toBeVisible();
+    await expect(page.locator("#material-readiness")).not.toBeVisible();
+    await expect(page.locator("#material-cards")).toHaveText("");
+  });
+}
+
+test("inconsistent or unauthorized material enrichment is not displayed", async ({ page }) => {
+  await prepare(page);
+  await signIn(page);
+  for (const assessment of [
+    { ...materialAssessment(), supplier_id: "DEMO-SUP-999" },
+    materialAssessment({ ...readyDemand, program_id: "DEMO-PROG-002" }),
+    { ...materialAssessment(), calculation_version: "unrecognized" },
+    materialAssessment({ ...readyDemand, delayed: { ...readyDemand.delayed, status: "on_time_for_material_need" } }),
+    materialAssessment({ ...readyDemand, additional_days_beyond_buffer: 0 }),
+  ]) {
+    await page.route("**/ask", (route) => route.fulfill({ json: {
+      request_id: requestId, answer: "Exposure", tool_result: exposureEvidence,
+      material_readiness: assessment,
+    } }));
+    await page.getByRole("button", { name: "Supplier delay", exact: true }).click();
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.getByRole("alert")).toContainText("unexpected response");
+    await expect(page.locator("#result")).not.toBeVisible();
+    await expect(page.locator("#material-cards")).toHaveText("");
+  }
+});

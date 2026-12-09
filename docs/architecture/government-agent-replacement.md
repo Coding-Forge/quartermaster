@@ -1,99 +1,118 @@
-# Government-Cloud Agent Replacement Proposal
+# Government-cloud agent replacement architecture
 
-**Status:** Target design with a bounded proof implemented, updated December 8, 2026. Persisted Bronze/Silver/Gold tables, a managed prompt agent, and a local function dispatcher have been validated against synthetic data. The hosted pilot has explicitly approved Foundry/SQL grants and single-IP-restricted ingress; live liveness and missing-token rejection passed. Browser caller authentication and hosted backend execution remain unvalidated. See [availability evidence and deployment gates](../service-availability.md).
+**Status - December 9, 2026:** implemented synthetic MVP, not a proposal awaiting
+its first tool or host. The deployed browser/API, Foundry prompt agent, three
+data tools and deterministic material-readiness enrichment work. The separate
+validation app's browser supplier-delay answer is verified. See the
+[availability evidence](../service-availability.md) and
+[remaining acceptance work](../customer-deployment.md#remaining-mvp-validation-and-documentation-work).
 
 ## Design intent
 
-Replace the specific commercial capabilities Quartermaster needs, not the entire Fabric IQ or Data Agent product. Keep Fabric's supported data engineering and Power BI capabilities, use an available Foundry prompt agent for orchestration, and implement a small governed data-tool service.
+Replace the specific unavailable commercial capabilities Quartermaster needs,
+not the entire Fabric IQ or Data Agent product. Fabric supplies persisted,
+curated data; a Foundry prompt agent selects bounded tools; the API enforces
+user access and executes read-only queries.
 
 ```text
-User / demo application
+Government Entra browser sign-in
           |
           v
-Foundry prompt agent + approved government model
+Quartermaster browser -> authenticated App Service POST /ask
           |
-          | Custom tools: function calling, OpenAPI, or MCP
-          v
-Quartermaster data API (separately hosted in Azure Government)
-          |
-          +-- Caller authorization and program access checks
-          +-- Versioned business definitions and tool schemas
-          +-- Read-only, parameterized queries and bounded results
+          +-- Validated delegated token and server-controlled user/program policy
           |
           v
-Fabric Gold data through a validated SQL/data interface
+Foundry prompt agent + approved Government model
           |
-          +-- Supplier, part, BOM, and program relationships
-          +-- Risk, exposure, and readiness calculations
-
-Power BI semantic model / reports also consume Gold data.
-Optional contract retrieval uses an independently validated search service.
+          | Exactly one recognized function call per question
+          v
+Application-side dispatcher inside the API
+          |
+          +-- Managed-identity, parameterized Fabric Gold SQL reads
+          +-- Checked structured model facts and source evidence
+          +-- Deterministic material enrichment for supplier-delay questions
+          |
+          v
+Readable answer, evidence, limitations and request ID
 ```
 
-The custom API is the replacement for the data-access/tool layer, not a native Fabric Data Agent. Its domain definitions and relationship queries replace the subset of Fabric IQ semantics needed for this demo. Native Foundry-to-Fabric integration is not assumed.
+The custom API replaces the data-access/tool layer; it is not a native Fabric
+Data Agent. No MCP/OpenAPI tool server, Fabric IQ, Foundry Hosted Agent or native
+Foundry Fabric connector is deployed. Those protocols are not required for the
+current application-side function-calling design.
 
-The [current proof](../../foundry/agents/README.md) uses application-side function calling instead of a deployed API: the managed agent requests `get_program_exposure`, and the local dispatcher queries Gold through the user's Azure CLI identity. Only trusted local operator configuration controls program scope. This validates the data/tool/agent round trip, not unattended identity or authenticated multiuser service authorization. Structured agent facts must match tool evidence; human-readable output is rendered from that verified evidence.
+## Implemented replacement capabilities
 
-## What we must build
-
-| Missing capability | Proposed substitute | Responsibilities we own |
+| Unavailable capability | Implemented substitute | Boundary |
 |---|---|---|
-| Fabric Data Agent | Prompt agent + explicit data tools | Tool routing instructions, query contracts, authorization, evidence formatting, errors, and evaluations |
-| Fabric IQ ontology and graph reasoning | Versioned domain definitions + relational relationship tables/views | Entity identifiers, supplier tiers, BOM traversal, approved measures, lifecycle rules, and exposure logic |
-| Foundry Hosted Agents | Separately hosted custom API; custom agent orchestration only if needed | Image/runtime deployment, identity, networking, scaling, health checks, logging, and release management |
-| Native Foundry Microsoft Fabric tool | Custom connector to an approved Fabric data interface | Government endpoints, credentials, connectivity, query limits, and access enforcement |
+| Fabric Data Agent | Foundry prompt agent with three explicit data tools | Supported question types only, not arbitrary SQL or general questions over all Fabric data |
+| Fabric IQ ontology/graph reasoning | Versioned relational dependency data and deterministic calculation contracts | Direct supplier/part/BOM/program relationships, not supplier-tier graphs or multi-level scheduling |
+| Foundry Hosted Agents | App Service Linux container with Government ACR image pull | Operated as a separate API, not managed Foundry container execution |
+| Native Foundry Microsoft Fabric tool | Managed-identity connection to the Fabric SQL analytics endpoint | Item Read plus four table-specific Gold SELECT grants; caller scope enforced by the API |
 
-Maintain common business definitions for the API and Power BI. Gold-layer calculations should be reused where practical; semantic-model-only measures need an explicitly validated query path or an equivalent governed implementation with parity tests. Do not assume SQL queries automatically inherit Power BI row-level security or DAX semantics.
+Power BI models/reports and contract retrieval are **not implemented**.
+If added, reuse governed business definitions and verify semantic-measure parity.
+Direct SQL does not automatically inherit Power BI row-level security or DAX
+semantics.
 
-## Start with bounded tools
+## Deployed tools and calculations
 
-These are proposed tool contracts, not existing endpoints:
-
-| Tool | Inputs | Expected evidence |
+| Component | Inputs | Returned evidence |
 |---|---|---|
-| `get_program_exposure` | Supplier ID, delay days, as-of date | Affected programs, dependency paths, impacted parts/POs, and documented schedule assumptions |
-| `get_obsolescence_exposure` | Program ID, horizon months, as-of date | Sole-source/EOL parts, lifecycle dates, and BOM relationships |
-| `get_supplier_risk_drivers` | Supplier ID or authorized program scope, reporting period | Risk score, component metrics, source records, and scoring version |
+| `get_program_exposure` | Supplier ID, hypothetical delay days, exact snapshot | Authorized direct dependencies, parts/BOMs and contextual POs |
+| `get_obsolescence_exposure` | Authorized program ID, horizon months, exact snapshot | Known sole-source EOL dates, already-EOL/unknown-date records and lineage |
+| `get_supplier_risk_drivers` | Supplier ID, exact snapshot | Scoped sole-source, current-EOL and overdue-open-PO counts/shares; no composite score |
+| Material-readiness enrichment | Validated exposure result and trusted user policy | Reserved stock, allocated receipts, baseline/delayed readiness and days beyond the milestone material buffer |
 
-Use deterministic, parameterized read-only queries and explicit calculation rules. For example, a supplier delay does not imply an equal program schedule slip: exposure calculations need assumptions about inventory, open orders, lead times, and buffers. When synthetic data lacks those inputs, return dependency exposure and the limitation rather than inventing a schedule impact.
+Material readiness is API logic, not a fourth agent tool. A 60-day supplier delay
+does not imply a 60-day program slip. The system reports material timing while
+keeping program schedule impact uncalculated.
 
-Do not begin with unrestricted model-generated SQL. The model selects a tool and explains its returned results; the API validates arguments and computes the answer. Return entity IDs, source table/view and record identifiers, data timestamps, calculation versions, and applied filters so answers can be traced. Provide resolvable source links only where the user is authorized to open them.
+The model cannot supply SQL, user identity or program entitlements. Tools
+validate their exact argument schemas, apply the trusted policy to SQL and
+check returned rows. The dispatcher verifies structured model facts against
+tool evidence before rendering conclusions. Source IDs, snapshot and calculation
+versions remain visible.
 
-## Packaging and hosting
+## Packaging, hosting and identity
 
-An endpoint is exposed by a running service; it is not something saved in a container. Package the API code and dependencies as an image, store that image in a validated registry, and deploy it to supported compute with an HTTPS endpoint.
+The original pilot uses App Service Linux B1 and ACR Basic in US Gov Virginia.
+The separately provisioned Bicep validation app uses B1 compute in US Gov Arizona
+and a Basic registry in Virginia after regional capacity failures.
+Images are pinned by digest. See the
+[runbook](../customer-deployment.md) for actual releases and costs.
 
-Compare Azure Government hosting options before selecting one: Azure Functions or App Service for a small HTTP API, a supported container service for image-based deployment, or AKS/VM hosting when required. **Do not assume Azure Container Apps, a particular SKU, or its commercial networking features are available in the selected region.** A non-container API is also acceptable if it meets the requirements.
+The API's system-assigned identity accesses Foundry and Fabric. The original
+pilot uses a separate user-assigned identity for registry pull; validation uses
+its system-assigned identity. Browser users authenticate through Government
+Entra, and their immutable server-side policies determine allowed programs.
+The model and browser cannot expand those permissions.
 
-Choose one integration initially: function calling with an application-side tool dispatcher, or an agent-connected OpenAPI/MCP service after validating authentication and network reachability. Do not implement all three protocols for the first demo. Tool availability alone does not prove that a private endpoint can be reached by the managed agent.
+Both websites have operator-approved public HTTPS access; SCM retains separate
+approved-IP/default-deny restrictions. Public sign-in-page access does not
+authorize API answers. No private-network deployment is claimed.
 
-Foundry prompt agents already provide an available managed orchestration option. Only build a fully custom agent runtime if concrete requirements cannot be met by prompt agents; the absence of Hosted Agents alone does not require rebuilding all agent functionality.
+## Security and operational boundaries
 
-### Selected pilot preparation
+The implemented service validates Government JWT signatures, tenant, audience,
+issuer, lifetime, approved client and delegated scope. App-only callers and
+users without a configured program policy are rejected. SQL/Foundry use managed
+identity, with no operator CLI/key fallback in hosted execution.
 
-The user initially selected **App Service Linux B1 + ACR Basic in US Gov Virginia, public authenticated HTTPS, preparation only**, then manually provisioned the pilot resources and ran a successful AMD64 ACR build. An estimated retail baseline is approximately $29.40/month before model usage and other charges. See the [pilot runbook](../../foundry/service/README.md) for current deployment state, rate assumptions and remaining approval gates.
+Queries are read-only and bounded; each question permits two model requests and
+one function call. Correlation IDs and redacted errors support investigation.
+The connection-only startup diagnostic is opt-in and disabled after use.
+Production monitoring, entitlement lifecycle, private connectivity and distributed
+rate protection are still open, not supplied by those MVP controls.
 
-The initial hosted interface is `POST /ask`: a delegated Government Entra token maps to server-controlled user/program permissions, then the service runs the existing pinned managed prompt agent and function dispatcher. SQL and Foundry use the host's system-assigned identity, with no CLI/key fallback. This retains application-side function calling; it does not register a new OpenAPI/MCP endpoint with Foundry.
+Synthetic data remains mandatory. Custom implementation does not establish
+CMMC, FedRAMP or production authorization.
 
-Program 001 remains the initial permitted scope for the selected user. Local signed-token tests and saved-setting validation cover policy logic/configuration, not actual Entra issuance or Fabric service-identity access. The user-assigned identity handles registry pull; the system-assigned identity handles the runtime. The user explicitly approved project-scoped Foundry User despite its broader agent-development permissions, plus single-table Gold SELECT. For testing, ingress permits only the approved caller's `/32` and denies unmatched traffic; the advanced tools site inherits main-site rules. Live `/healthz` returned 200 and unauthenticated `/ask` returned 401. The local browser client is prepared for the remaining authenticated test. Private networking, production authorization, distributed rate protection, and deployment automation are outside this pilot setup.
+## Remaining work
 
-## Security and operational responsibilities
-
-- Authenticate callers with the appropriate government Entra configuration and authorize every tool request. Never trust a model-supplied program scope or user ID as proof of access.
-- Validate the supported downstream identity flow. A service identity must not silently broaden user access; enforce caller-specific restrictions in the API and data layer where needed.
-- Keep data access read-only and scoped; bound timeouts, row counts, traversal depth, and allowed parameters. Treat retrieved text as data, not tool instructions.
-- Keep models, compute, storage, registry, telemetry, and any retrieval index within the approved government boundary. Do not use commercial endpoints as a fallback.
-- Use managed identity where the selected services support it; otherwise use an approved secret-management approach. Fabric workspace identity is currently unsupported in GCC High.
-- Own query auditing, correlation IDs, data freshness checks, retries, rate limits, health checks, and rollback. Avoid unnecessary prompt/response data in logs.
-
-Synthetic data remains mandatory for this demo. Custom implementation does not establish CMMC, FedRAMP, or production authorization.
-
-## Implementation gates
-
-1. Validate the host, model, region, identity, data interface, and private connectivity using the service-availability checklist.
-2. Define domain relationships and approved calculations; implement one exposure tool against synthetic Gold data.
-3. Connect a prompt agent and verify correct tool selection, traceable answers, denied unauthorized requests, bounded queries, and missing/stale-data behavior.
-4. Add obsolescence and supplier-risk tools, parity checks with dashboard metrics, and groundedness evaluations.
-5. Automate deployment, monitoring, and teardown for the selected services.
-
-This provides a focused substitute for Quartermaster's demo scenarios, not feature parity with Fabric IQ, Fabric Data Agent, or Foundry Hosted Agents.
+Keep the open
+[MVP validation and wording items](../customer-deployment.md#remaining-mvp-validation-and-documentation-work)
+separate from the [production backlog](../customer-deployment.md#production-backlog-not-mvp-claims).
+The notebooks, exposure/EOL/indicator tools, hosted API, SPA sign-in and material
+calculation are implemented; they are not outstanding build gates.

@@ -5,6 +5,7 @@
 !foundry/tools/exposure.py
 !foundry/tools/obsolescence.py
 !foundry/tools/supplier_risk.py
+!foundry/tools/material_readiness.py
 !foundry/agents/
 !foundry/agents/requirements.txt
 !foundry/agents/program_exposure.py
@@ -16,3 +17,9 @@
 !foundry/service/requirements.txt
 !foundry/service/Dockerfile
 !foundry/service/hosted.py
+!foundry/service/web/
+!foundry/service/web/package.json
+!foundry/service/web/package-lock.json
+!foundry/service/web/build.mjs
+!foundry/service/web/src/
+!foundry/service/web/src/**

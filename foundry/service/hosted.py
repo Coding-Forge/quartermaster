@@ -12,7 +12,10 @@ from types import MappingProxyType
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 import jwt
+import pyodbc
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agents"))
@@ -20,10 +23,37 @@ from program_exposure import (
     AccessPolicy, AGENT_NAME, GOVERNMENT_SCOPE, PROJECT_ENDPOINT, run_question,
 )
 from exposure import connect_with_token
+from material_readiness import get_material_readiness
 
 
 LOGGER = logging.getLogger("quartermaster")
 SQL_SCOPE = "https://database.usgovcloudapi.net/.default"
+
+
+def backend_diagnostics(error):
+    if not isinstance(error, pyodbc.Error):
+        return "sqlstate=unknown native_codes=none indicators=none"
+    state = error.args[0] if error.args else None
+    state = state if isinstance(state, str) and re.fullmatch(r"[A-Z0-9]{5}", state) else "unknown"
+    message = " ".join(value[:16000] for value in error.args[1:] if isinstance(value, str))
+    codes = sorted(set(re.findall(r"\((-?[0-9]{1,10})\)", message)))[:10]
+    indicators = [
+        label for text, label in (
+            ("login failed", "login_failed"),
+            ("token is expired", "token_expired"),
+            ("cannot open database", "database_unavailable"),
+            ("permission was denied", "permission_denied"),
+            ("not authorized", "not_authorized"),
+            ("timeout", "timeout"),
+            ("certificate verify failed", "certificate_validation_failed"),
+            ("server is not found", "server_not_found"),
+            ("can't open lib", "driver_unavailable"),
+        ) if text in message.lower()
+    ]
+    return (
+        f"sqlstate={state} native_codes={','.join(codes) or 'none'} "
+        f"indicators={','.join(indicators) or 'none'}"
+    )
 
 
 def guid(value):
@@ -45,14 +75,22 @@ class Settings:
     project_endpoint: str = PROJECT_ENDPOINT
     agent_name: str = AGENT_NAME
     agent_version: str = "1"
+    web_client_id: str | None = None
+    material_readiness_enabled: bool = False
 
     def __post_init__(self):
+        if type(self.material_readiness_enabled) is not bool:
+            raise ValueError("Material readiness must be explicitly enabled or disabled.")
         object.__setattr__(self, "tenant_id", guid(self.tenant_id))
         object.__setattr__(self, "audience", guid(self.audience))
         if not isinstance(self.allowed_client_ids, tuple) or not self.allowed_client_ids:
             raise ValueError("At least one trusted caller client ID is required.")
         clients = tuple(guid(value) for value in self.allowed_client_ids)
         object.__setattr__(self, "allowed_client_ids", clients)
+        if self.web_client_id is not None:
+            object.__setattr__(self, "web_client_id", guid(self.web_client_id))
+            if self.web_client_id not in clients:
+                raise ValueError("The browser client must be an approved API caller.")
         if not isinstance(self.program_policies, dict) or not self.program_policies:
             raise ValueError("Server-controlled per-user program policies are required.")
         policies = {}
@@ -72,6 +110,9 @@ class Settings:
         clients = json.loads(os.environ["QUARTERMASTER_ALLOWED_CLIENT_IDS"])
         if not isinstance(clients, list):
             raise ValueError("Allowed client IDs must be a JSON list.")
+        material_enabled = os.environ.get("QUARTERMASTER_MATERIAL_READINESS_ENABLED", "false")
+        if material_enabled not in ("true", "false"):
+            raise ValueError("QUARTERMASTER_MATERIAL_READINESS_ENABLED must be true or false.")
         return cls(
             tenant_id=os.environ["AZURE_GOV_TENANT_ID"],
             audience=os.environ["QUARTERMASTER_API_CLIENT_ID"],
@@ -81,6 +122,8 @@ class Settings:
             project_endpoint=os.environ.get("QUARTERMASTER_PROJECT_ENDPOINT", PROJECT_ENDPOINT),
             agent_name=os.environ.get("QUARTERMASTER_AGENT_NAME", AGENT_NAME),
             agent_version=os.environ["QUARTERMASTER_AGENT_VERSION"],
+            web_client_id=os.environ.get("QUARTERMASTER_WEB_CLIENT_ID"),
+            material_readiness_enabled=material_enabled == "true",
         )
 
 
@@ -135,16 +178,74 @@ def managed_answer(settings, policy, question):
                 api_key=get_bearer_token_provider(credential, GOVERNMENT_SCOPE),
                 timeout=60, max_retries=0,
             ) as client:
-                return run_question(
+                result = run_question(
                     client, connection, policy, agent_name=settings.agent_name,
                     agent_version=settings.agent_version, question=question,
                 )
+                if settings.material_readiness_enabled and "programs" in result["tool_result"]:
+                    result = {**result, "material_readiness": get_material_readiness(
+                        connection, policy, exposure=result["tool_result"],
+                    )}
+                    if len(json.dumps(result).encode("utf-8")) > 120000:
+                        raise ValueError("Enriched response exceeds the pilot response limit.")
+                return result
         finally:
             connection.close()
 
 
-def create_app(settings, *, signing_keys=None, answer_question=None):
+def create_web_app():
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    web_root = Path(__file__).parent / "web" / "dist"
+    app.mount("/assets", StaticFiles(directory=web_root / "assets", check_dir=False), name="assets")
+
+    @app.middleware("http")
+    async def response_headers(request, call_next):
+        response = await call_next(request)
+        is_bridge = request.url.path == "/auth/redirect"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN" if is_bridge else "DENY"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; style-src 'self'; "
+            "connect-src 'self' https://login.microsoftonline.us; "
+            "frame-src 'self' https://login.microsoftonline.us; "
+            "img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+            + ("frame-ancestors 'self'" if is_bridge else "frame-ancestors 'none'")
+        )
+        return response
+
+    def web_file(relative_path):
+        path = web_root / relative_path
+        if not path.is_file():
+            raise HTTPException(404, "Web UI assets have not been built.")
+        return FileResponse(path)
+
+    @app.get("/")
+    def web():
+        return web_file("index.html")
+
+    @app.get("/auth/redirect")
+    def auth_redirect():
+        return web_file("auth/redirect/index.html")
+
+    return app
+
+
+def create_app(settings, *, signing_keys=None, answer_question=None):
+    app = create_web_app()
+
+    @app.get("/web-config")
+    def web_config():
+        if settings.web_client_id is None:
+            return {"enabled": False}
+        return {
+            "enabled": True,
+            "tenant_id": settings.tenant_id,
+            "client_id": settings.web_client_id,
+            "api_scope": f"api://{settings.audience}/access_as_user",
+        }
+
     if signing_keys is None:
         signing_keys = jwt.PyJWKClient(
             f"https://login.microsoftonline.us/{settings.tenant_id}/discovery/v2.0/keys",
@@ -169,7 +270,10 @@ def create_app(settings, *, signing_keys=None, answer_question=None):
             result = answer_question(settings, policy, body.question)
             return {"request_id": request_id, **result}
         except Exception as error:
-            LOGGER.warning("Request %s failed (%s).", request_id, type(error).__name__)
+            LOGGER.warning(
+                "Request %s failed (%s): %s.",
+                request_id, type(error).__name__, backend_diagnostics(error),
+            )
             raise HTTPException(503, f"Exposure service unavailable. Request ID: {request_id}") from None
         finally:
             capacity.release()
@@ -178,4 +282,18 @@ def create_app(settings, *, signing_keys=None, answer_question=None):
 
 
 def create_app_from_environment():
-    return create_app(Settings.from_environment())
+    settings = Settings.from_environment()
+    if os.environ.get("QUARTERMASTER_SQL_DIAGNOSTICS") == "true":
+        from azure.identity import ManagedIdentityCredential
+
+        try:
+            with ManagedIdentityCredential() as credential:
+                connection = connect_with_token(credential.get_token(SQL_SCOPE).token)
+                connection.close()
+            LOGGER.warning("Startup SQL connection diagnostic succeeded.")
+        except Exception as error:
+            LOGGER.warning(
+                "Startup SQL connection diagnostic failed (%s): %s.",
+                type(error).__name__, backend_diagnostics(error),
+            )
+    return create_app(settings)

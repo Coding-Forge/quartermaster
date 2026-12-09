@@ -1,3 +1,11 @@
+FROM node:24-bookworm-slim AS web-build
+WORKDIR /web
+COPY foundry/service/web/package.json foundry/service/web/package-lock.json ./
+RUN npm ci
+COPY foundry/service/web/build.mjs ./
+COPY foundry/service/web/src ./src
+RUN npm run build
+
 FROM python:3.13-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -22,11 +30,13 @@ RUN python -m pip install --no-cache-dir -r foundry/service/requirements.txt
 COPY foundry/tools/exposure.py foundry/tools/exposure.py
 COPY foundry/tools/obsolescence.py foundry/tools/obsolescence.py
 COPY foundry/tools/supplier_risk.py foundry/tools/supplier_risk.py
+COPY foundry/tools/material_readiness.py foundry/tools/material_readiness.py
 COPY foundry/agents/program_exposure.py foundry/agents/program_exposure.py
 COPY foundry/prompts/program-exposure-agent.system.md foundry/prompts/program-exposure-agent.system.md
 COPY foundry/prompts/program-exposure-obsolescence-agent.system.md foundry/prompts/program-exposure-obsolescence-agent.system.md
 COPY foundry/prompts/program-exposure-risk-agent.system.md foundry/prompts/program-exposure-risk-agent.system.md
 COPY foundry/service/hosted.py foundry/service/hosted.py
+COPY --from=web-build /web/dist foundry/service/web/dist
 
 USER appuser
 EXPOSE 8000

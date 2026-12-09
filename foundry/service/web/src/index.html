@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quartermaster | Program Intelligence</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">PROJECT QUARTERMASTER</p><p class="boundary">Azure Government pilot</p></div>
+    <div class="identity"><span id="identity">Signed out</span><button id="signin" disabled>Sign in</button><button id="signout" hidden>Clear session</button></div>
+  </header>
+  <main>
+    <p class="eyebrow">SUSTAINMENT &amp; SUPPLY CHAIN</p>
+    <h1>From dependencies<br>to defensible answers.</h1>
+    <p class="intro">Explore program exposure, part obsolescence, and supplier indicators with traceable source evidence.</p>
+    <aside class="notice"><strong>Synthetic demonstration only.</strong> No CUI or real supplier data. Results are limited to your server-authorized programs. No schedule-impact calculations, composite risk scoring, or conversation memory.</aside>
+    <section aria-labelledby="question-title" class="panel">
+      <h2 id="question-title">Ask Quartermaster</h2>
+      <p>Start with an example or enter a complete, independent question.</p>
+      <p id="connection-mode" class="metadata"></p>
+      <div class="examples" aria-label="Example questions">
+        <button type="button" data-example="exposure">Supplier delay</button>
+        <button type="button" data-example="obsolescence">Sole-source EOL</button>
+        <button type="button" data-example="supplier-risk">Supplier indicators</button>
+      </div>
+      <form id="question-form">
+        <label for="question">Your question</label>
+        <textarea id="question" name="question" rows="4" maxlength="4000" required aria-describedby="question-help" placeholder="Include the snapshot date and identifiers needed for your question."></textarea>
+        <div class="form-footer"><small id="question-help">4,000 characters maximum. Each question stands alone.</small><button id="submit" class="primary" disabled>Ask question</button></div>
+      </form>
+      <p id="status" role="status" aria-live="polite">Loading sign-in configuration...</p>
+      <p id="error" role="alert" hidden></p>
+    </section>
+    <section id="result" class="panel" aria-labelledby="answer-title" hidden>
+      <p class="eyebrow">EVIDENCE-BASED RESPONSE</p>
+      <h2 id="answer-title">Answer</h2>
+      <p id="answer"></p>
+      <div id="answer-support" hidden><h3>Supporting facts</h3><ul id="answer-facts"></ul></div>
+      <aside id="answer-caveat" class="answer-caveat" hidden><h3>What this does not establish</h3><p id="answer-limitations"></p></aside>
+      <p id="answer-context" class="metadata"></p>
+      <p id="material-notice" class="metadata" hidden>Inventory and buffer assessment is not enabled on the API serving this answer.</p>
+      <section id="material-readiness" aria-labelledby="material-title" hidden>
+        <h3 id="material-title">Inventory and material readiness</h3>
+        <p id="material-summary"></p>
+        <div id="material-cards"></div>
+        <ul id="material-missing"></ul>
+        <p id="material-limitations" class="metadata"></p>
+      </section>
+      <p id="request-id" class="metadata"></p>
+      <details id="technical-summary" hidden><summary>Technical summary</summary><pre id="technical-answer"></pre></details>
+      <details><summary>Source evidence</summary><pre id="evidence"></pre></details>
+    </section>
+  </main>
+  <footer>Program access is enforced by the API, not chosen in this browser. Model usage charges may apply.</footer>
+</body>
+</html>

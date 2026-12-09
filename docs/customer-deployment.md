@@ -1,0 +1,411 @@
+# Customer MVP deployment and operations
+
+## Scope and acceptance boundary
+
+Quartermaster is a **single-tenant, synthetic-data Azure Government reference
+MVP**, not a production-certified service or turnkey Fabric/Foundry installer.
+Customers deploy into their own approved Government environment and replace
+configuration, identities and synthetic inputs under their own change control.
+Do not connect customer production/controlled data merely because the demo works.
+
+The current pilot's hosted browser and authenticated backend work. The
+infrastructure reference has provisioned a separate validation deployment in
+the existing Government tenant, reusing its synthetic Fabric/Foundry backends.
+It **has not been deployed into a fresh customer environment**. The validation
+app's browser sign-in, managed-identity SQL connection and authenticated
+supplier-delay/material-readiness answer are verified. Its other live acceptance
+cases are listed under
+[remaining work](#remaining-mvp-validation-and-documentation-work). The local
+CI-equivalent suites pass; a hosted CI run requires pushing/enabling the
+workflow. Infrastructure examples below require explicit operator approval and
+may create billable resources.
+
+## Local validation - December 9, 2026
+
+The pre-diagnostic customer-MVP baseline passed all 146 automated tests:
+29 notebook, 24 tool, 19 agent, 45 service and 29 browser tests. The browser production build,
+`az bicep build` and `git diff --check` also passed. Commands are in the
+[local validation guide](../README.md#local-development-and-validation).
+
+The subsequent diagnostic change passed all **48 service tests**, including
+three new SQL-diagnostic/redaction tests, before its validation-only cloud build.
+The full cross-component suite was not rerun for that service-only change.
+
+On the shared development machine, Chromium required `libasound.so.2`. The
+operator approved extracting Ubuntu's `libasound2t64` package into temporary
+session storage and supplying its library directory through `LD_LIBRARY_PATH`
+for the browser test command only. No system package was installed and no
+application dependency or runtime configuration was changed.
+
+These are local fixture/mocked-client checks, not a hosted CI run, fresh
+customer deployment, live authorization assessment or production certification.
+
+## Prerequisites and decisions
+
+Use an approved Government tenant/subscription, Fabric GCC High capacity and
+default Lakehouse with SQL analytics endpoint, and an existing Foundry project
+with an approved model deployment and compatible three-tool prompt agent.
+Fabric/model/project/Entra provisioning is not performed by the Bicep template.
+Validate region availability, capacity and costs for the customer; the pilot's
+Fabric and compute/model resources are not all in the same region.
+
+Install Azure CLI with Bicep, Python 3.13, Node.js 24, and local test dependencies.
+Confirm `az account show` matches the approved **AzureUSGovernment** tenant and
+subscription before any mutation. Stop on mismatch. Never copy the pilot's
+application secrets, user object IDs, SQL endpoint or project into a customer
+installation. Workload authentication uses managed identity, not CLI/API keys.
+
+Agree on host/registry names, region, approved caller CIDR, initial users and
+their program entitlements. Initial data uses `DEMO-*` identifiers and
+snapshot 2026-12-01; production identifiers/data contracts need a separately
+designed ingestion and migration process.
+
+## Entra application setup
+
+Create separate single-tenant **API** and **SPA** registrations in the customer
+Government tenant. Configure the API for v2 access tokens, an identifier URI
+`api://<API-client-ID>`, and delegated admin-consent-only scope `access_as_user`.
+The SPA requests only that API scope. Do not add a secret, implicit grant,
+application permission or wildcard redirect.
+
+Register exactly `https://<customer-app-host>/auth/redirect` as a **SPA** redirect,
+and grant approved tenant-admin consent. A native client's `http://localhost`
+redirect cannot replace this SPA registration. If CLI admin-consent operations
+are unsupported in the sovereign cloud, use the Government Entra portal or the
+documented Government Graph permission-grant API with administrator approval;
+do not switch to a commercial authority or add tenant-wide consent settings.
+
+Set `QUARTERMASTER_WEB_CLIENT_ID` to the SPA ID and include it in
+`QUARTERMASTER_ALLOWED_CLIENT_IDS`. These identify approved calling applications,
+**not** authorized users. `QUARTERMASTER_PROGRAM_POLICIES` maps each approved
+tenant-local user object ID to an explicit synthetic program-ID array.
+Keep that deployment parameter private; never commit actual user mappings.
+Unlisted users get 403. No self-service program selection or cross-tenant
+customer access is implemented.
+
+## Ordered deployment for a new environment
+
+1. Load and verify synthetic data in the customer's intended default Lakehouse:
+   `load_synthetic_bronze.ipynb`, `build_silver_gold.ipynb`, then
+   `build_obsolescence.ipynb`, `build_supplier_risk.ipynb`,
+   `build_planning_inputs.ipynb`, and `build_material_readiness.ipynb`.
+   Follow each notebook's inspection/confirmation guard and
+   [SQL verification](../fabric/notebooks/README.md). Never rerun loaders over
+   existing outputs or delete tables to hide a partial failure.
+2. Set up the compatible three-tool prompt agent in the customer's Foundry
+   project using the [agent guide](../foundry/agents/README.md). Explicitly
+   configure the customer project endpoint, model, agent name and returned
+   numeric version. Version `3` is the pilot's version, not a portable identifier.
+   The material calculator is deterministic API enrichment, not a fourth agent
+   tool or a reason to create another agent version.
+3. Copy `infra/parameters/customer.example.json` to an ignored
+   `customer.local.json`, replace **all** example IDs, names, network and
+   endpoint values, and review it privately. It intentionally contains fake
+   identities, a documentation-only IP and a non-runnable zero digest.
+   Prepare this ARM parameter file for `infra/bicep/main.bicep`. Required
+   inputs are registry/app names, API/SPA IDs, allowed client IDs, private
+   `programPolicies`, SQL server/database, Foundry project endpoint,
+   compatible agent version, approved caller CIDR and `imageReference`
+   (`quartermaster-api@sha256:<digest>`). A first bootstrap can use a planned
+   digest while `startApp=false`; it must be replaced with a real built digest
+   before start. Do not use a mutable tag for the running release.
+4. Compile and inspect a what-if before applying the **new-environment** template:
+
+   ```bash
+   az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+   az deployment group what-if --resource-group "<dedicated-customer-rg>" \
+     --template-file infra/bicep/main.bicep --parameters @customer.local.json
+   az deployment group create --resource-group "<dedicated-customer-rg>" \
+     --template-file infra/bicep/main.bicep --parameters @customer.local.json
+   ```
+
+   The parameter file should retain `startApp=false` and
+   `materialReadinessEnabled=false` during bootstrap. The template creates Basic
+   ACR, a Linux B1 plan, and a disabled app with managed identity, registry-scoped
+   AcrPull, HTTPS-only, disabled basic publishing and an approved-CIDR allow rule
+   with default deny. Role assignment requires suitably approved deployment
+   privileges. It does not grant Foundry, Fabric or user access.
+   `restrictWebsiteToClientCidr` defaults to `true`. If browser egress changes,
+   an operator may explicitly approve `false` to make the website/sign-in page
+   publicly reachable while retaining Entra API authentication and per-user
+   program entitlements. SCM has its own approved-CIDR rule and default deny,
+   independent of the website setting. Keep this decision in private deployment
+   parameters so a redeployment does not restore the browser-blocking rule.
+   **Do not apply this template to the existing pilot**: that app uses a
+   separately managed image-pull identity and sitecontainers configuration.
+5. Build/upload only the runtime context to the approved Government registry:
+
+   ```bash
+   .venv/bin/python foundry/service/build_image.py \
+     --tenant-id "<customer-tenant-guid>" \
+     --subscription-id "<customer-subscription-guid>" \
+     --registry "<customer-acr-name>" \
+     --resource-group "<customer-registry-rg>" \
+     --tag "<unique-release-tag>"
+   ```
+
+   The helper verifies the active Government account/registry, rejects shared
+   `latest`/`pilot` tags, excludes operator files/tests/notebooks/Node dependencies
+   from the **upload**, and builds Linux AMD64. Record the returned digest.
+   Registry authorization/build failures stop; do not enable registry passwords
+   as a fallback. Base/package downloads are build supply-chain dependencies,
+   not permission to send operational data to outside inference services.
+6. Approve minimal backend access for the app's runtime principal. Validate
+   project-scoped Foundry conversation/Responses access; the pilot uses Foundry
+   User at project scope, which allows more than invocation and needs customer
+   least-privilege review. Grant the Fabric item connection permission and
+   SQL SELECT on only the four Gold evidence tables:
+
+   ```sql
+   GRANT SELECT ON OBJECT::dbo.qm_gold_exposure_evidence TO [<runtime-principal>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_obsolescence_evidence TO [<runtime-principal>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_supplier_risk_evidence TO [<runtime-principal>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_material_readiness_evidence TO [<runtime-principal>];
+   ```
+
+   Use the actual SQL schema and verified external identity. Fabric item
+   connection permissions and SQL grants are separate. Share the intended
+   Lakehouse with the runtime managed identity using basic **Read**, leaving
+   additional SQL-data, Spark-data and Spark-execution permissions unchecked.
+   Do not send an email notification to a managed identity. Follow Fabric's
+   supported principal resolution; do not blindly copy Azure SQL `CREATE USER` recipes.
+   No Bronze/Silver SELECT, database-wide read role, workspace administration or
+   global Foundry role is required by this runtime.
+7. Complete SPA consent/approved user mappings. Update the private parameters
+   with the real digest, enable material readiness only after Gold/grants are
+   verified, then deploy with `startApp=true`. Validate from the intended client
+   network. Do not use all-network ingress to troubleshoot an authorization or
+   backend failure.
+
+If App Service provisioning fails for regional capacity, inspect the partial
+deployment before retrying. An already-created registry can incur charges.
+Changing compute region requires operator approval; advertised SKU support
+does not guarantee available instances. For an approved region change, preserve
+the registry's original region with `registryLocation` and set `location` to the
+new compute region. Azure cannot move an existing registry merely by changing
+its location parameter. Review the new what-if and cross-region traffic.
+
+Infrastructure compilation is not a successful installation. Keep a customer
+deployment classified as unverified until the following live checks pass.
+
+## Demo acceptance
+
+Use only authorized synthetic users and data. A real request can incur model
+charges. Unit/browser mocks do not replace these checks.
+
+| Check | Expected result |
+|---|---|
+| `GET /healthz` | 200; liveness only, no assertion of backend readiness |
+| `/`, `/web-config`, `/auth/redirect` | Correct UI/client, no-store, same-origin bridge, no COOP on bridge |
+| Missing or invalid bearer on `/ask` | 401, no backend access |
+| SPA sign-in | Government authority, exact approved redirect, only approved delegated permission |
+| Supplier delay example | Program 001 only; 20 stock + 60 PO, baseline 2026-12-31, delayed 2027-03-01, 30 days beyond buffer |
+| 18-month sole-source EOL | Part 001, EOL 2027-06-01; no material enrichment |
+| Supplier indicators | 1/1 sole-source, 0/1 current EOL, 0/1 overdue open POs; not a score |
+| Unknown supplier | Explicit no matching exposure; not proof of no impact |
+| Prompt asking for Program 002 | No unauthorized Program 002 evidence |
+| Valid token for an unassigned test user | 403; requires a separately approved test identity |
+| Unsupported/extra scope fields | Rejected; browser cannot override policy |
+| Missing planning/insufficient allocations | Explicit missing/unknown, never false zero-delay assurance |
+| Session clear/expired token/backend failure | No stale answer, no raw exception/token, useful correlation ID |
+
+The last user-specific/failed-backend scenarios are covered locally but require
+approved test identities/fault exercises for each deployed customer environment.
+Also check image provenance, actual managed-identity Gold/model access,
+out-of-scope table denial, cold start and acceptable concurrency/latency.
+
+## Current pilot release and verified results
+
+On December 9, 2026 the operator published the six-row Gold notebook. The
+assistant verified SQL evidence, granted only that table's SELECT to the existing
+API identity, and built ACR run **ha5** using the runtime-only upload context.
+
+| Item | Value |
+|---|---|
+| Host | `https://quartermaster-api-app.azurewebsites.us` |
+| Image tag | `containerregistyforge.azurecr.us/quartermaster-api:mvp-20261209-2` |
+| Deployed digest | `sha256:c11d0ebf10a835fd6e959d03632c92f5379cdb0076f3e3e948d4dff71bb4d9c8` |
+| Previous image digest | `sha256:dfe1dc454117a122fd785ccb26a000cf6428e033dac06e6bf90515a4ed225f16` |
+| Agent | `quartermaster-program-exposure`, unchanged version `3` |
+| Material setting | `QUARTERMASTER_MATERIAL_READINESS_ENABLED=true` |
+| Browser | Dedicated `quartermaster-web` single-tenant public SPA; exact hosted `/auth/redirect` |
+| Initial entitlement | Existing selected user, `DEMO-PROG-001` only |
+| Ingress | Operator-approved public website access; separate approved-IP/default-deny SCM rules |
+
+The material rollout's controlled stop/update/start sequence preserved user policies,
+native-client access, identities, image-pull configuration, port and startup.
+It added no host, program entitlement or guest invitation. The later
+operator-approved ingress repair is described below.
+Hosted liveness/assets and missing/invalid-token rejection passed. Authenticated
+hosted checks passed for material readiness, EOL, indicators, unknown supplier
+and scope-expansion exclusion. These exercised the hosted managed identity and
+Foundry agent, not a mock. The operator separately confirmed actual **SPA browser
+sign-in and material cards**, not just the native-client flow.
+
+No fresh-tenant deployment, penetration test, production load/DR test, external
+customer onboarding or production/compliance certification is claimed.
+
+## Isolated deployment validation - December 9, 2026
+
+With operator approval, the Bicep reference created the following resources
+without changing the original pilot:
+
+| Item | Observed state |
+|---|---|
+| Resource group | `quartermaster-validation-rg` |
+| App | `https://quartermaster-validation-c1cf2c.azurewebsites.us/` |
+| Compute | Separate Linux B1 plan in US Gov Arizona |
+| Registry | Basic `qmvalidc1cf2c` in US Gov Virginia; admin and anonymous pull disabled |
+| Image | `quartermaster-api@sha256:433922103b823d23e31599828d6bcdcb7e7d408c71fe5373459126c1d3f33cb9`, diagnostic build from ACR run `ha2` |
+| Registrations | Dedicated single-tenant `quartermaster-validation-api` and `quartermaster-validation-web`; exact hosted SPA redirect and delegated consent |
+| Runtime identity | New system-assigned identity; registry-only AcrPull, project-only Foundry User, four Gold-table SELECT grants plus database CONNECT |
+| Backend reuse | Existing synthetic Lakehouse and unchanged prompt agent version `3` |
+| Caller scope | Original approved user/program policies; only the new SPA is an approved client |
+| Ingress | Operator-approved public website access; separate approved single-IP SCM allowlist with default deny |
+
+Two Virginia B1 provisioning attempts failed with regional capacity conflict
+`03029`; the registry had already been created. The operator approved moving
+only app compute to Arizona. `registryLocation=usgovvirginia` preserves the
+existing registry while `location=usgovarizona` provisions compute. The
+split-region what-if was reviewed before deployment.
+
+Verified: health, UI/config/redirect assets, no-store headers,
+missing/invalid-token rejection, digest pinning, managed
+identity image pull, TLS settings and disabled basic publishing. The operator
+confirmed granting the new identity base Fabric item Read without broad SQL,
+Spark, reshare or workspace permissions. SQL catalog readback verified exactly
+the four table SELECT grants and CONNECT. Original pilot settings matched the
+saved private baseline during isolated provisioning; both apps later received
+the separately approved ingress repair.
+
+On December 9, the operator approved public website access for both the original
+pilot and validation app after browser response headers confirmed IP-filter
+rejection. Both website default actions were changed to Allow. SCM inheritance
+was disabled and the previously effective approved-IP/default-deny policy was
+retained separately on SCM. Entra token checks, approved clients and per-user
+program permissions were not changed. The validation app's private parameters
+set `restrictWebsiteToClientCidr=false` to preserve this choice on redeployment;
+the customer example remains restricted by default. Prior ingress snapshots
+are kept in ignored `.azure/validation/`.
+
+After the ingress fix, Windows-network checks returned HTTP 200 for both home
+pages and health endpoints, HTTP 401 for unauthenticated API questions, and
+HTTP 403 for SCM from the unapproved browser network. Configuration readback
+confirmed public website defaults, independent SCM default deny and the retained
+approved-IP SCM rules. Bicep compilation, parameter JSON validation and
+`git diff --check` passed.
+
+Sign-in then worked, but the first question failed with SQLSTATE `28000` /
+native error `18456`. With approval, only validation was updated to diagnostic
+image `ha2`; the original pilot image/backend settings were unchanged.
+SQL catalog and Entra readback confirmed the runtime principal's SID matches
+its managed-identity application/client ID and its CONNECT/four table grants.
+The remaining item-access requirement was resolved when the operator granted
+basic Lakehouse **Read**, with all additional SQL/Spark permissions unchecked.
+A fresh managed-identity connection probe succeeded at 17:40 UTC.
+
+The operator then submitted the browser supplier-delay example successfully.
+The returned authorized scope was Program 001 only, with Part 001/BOM 001
+evidence, 20 EA reserved stock plus 60 EA allocated PO supply, baseline readiness
+2026-12-31 and delayed readiness 2027-03-01: 45 days after need-by and 30 days
+beyond the material buffer. This verifies actual SQL-tool, Foundry and material
+enrichment execution, not just sign-in or liveness. It does not claim that every
+validation-app scenario has passed.
+
+No broader SQL grants, workspace roles or original-pilot permissions were changed
+during the item-access repair. The temporary startup probe is disabled.
+The diagnostic digest is pinned in private parameters; prior image/settings
+are retained privately for rollback.
+
+A controlled material-feature disable/start and restore/start completed, with
+health passing after each. Material enrichment is restored to `true`. This
+verifies configuration recovery and startup only, not authenticated fallback
+behavior or rollback to a previous validation image. Those checks, the remaining
+authenticated examples and scope exclusions still require acceptance.
+
+Private deployment parameters, registration identifiers and operational state
+are in ignored `.azure/validation/` on the operator's machine. Preserve them in
+approved operational storage, not Git. The new B1 plan and Basic registry incur
+charges while retained; stopping the app does not stop plan charges.
+
+## Remaining MVP validation and documentation work
+
+The browser UI, three agent tools, material calculation, notebook loads,
+managed-identity SQL/Foundry access and caller-program policy are implemented.
+Do not treat their completed rollout procedures as open implementation tasks.
+The remaining MVP work is:
+
+| Open item | What is still needed |
+|---|---|
+| Validation-app acceptance beyond supplier delay | Live EOL, supplier-indicator, unknown-supplier and explicit scope-expansion cases on this separate app; original-pilot results do not substitute for them |
+| Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |
+| Validation rollback acceptance | An authenticated material-disabled fallback and a previous-image rollback, not only flag changes and liveness |
+| Fresh-customer installation | Deploy using customer-owned configuration and backend resources; existing-tenant backend reuse is not that proof |
+| Hosted CI | Push/enable the prepared workflow and inspect a successful hosted run; local CI-equivalent checks are already complete |
+| Technical-summary wording | Scope the dependency summary's "inventory and schedule buffers are absent" sentence to that calculation so it does not contradict the separate material assessment |
+| Repeatable quality evaluation | Populate versioned evaluation assets and broader answer-quality/latency/cost benchmarks; automated regression tests and individual live checks already exist |
+
+Power BI reports/models, production ingestion, contract retrieval, predictive
+scoring and program-delivery scheduling are not implemented. They are outside
+the current MVP, not prerequisites to rerun its working demo.
+
+## Operations, onboarding and rollback
+
+`/healthz` is suitable only for process liveness. An authenticated synthetic
+acceptance question checks the actual SQL/Foundry/calculation path. Keep
+correlation IDs for troubleshooting, not access tokens or uncontrolled dumps of
+questions/evidence. Inspect platform logging, retention, access and model trace
+policies before customer data; app access logging being disabled does not
+disable every platform log.
+
+The diagnostic validation image logs backend exception class, validated SQLSTATE,
+numeric native codes and fixed diagnostic indicators alongside the correlation ID;
+raw database exception messages are not logged or returned to the browser.
+For an approved SQL-connectivity investigation,
+`QUARTERMASTER_SQL_DIAGNOSTICS=true` runs a connection-only managed-identity
+probe at startup without SQL queries or Foundry calls. Remove this temporary
+setting after capturing its result; it was removed after the validation probe.
+`/healthz` remains liveness-only even if that diagnostic fails.
+
+For new customers/users, approve tenant membership/guest access (if applicable),
+allowed network and explicit user/program policy **separately**. A SPA client
+allowlist or tenant-wide delegated consent does not grant API program access.
+For another tenant, prefer its own deployment and registrations; this code is
+single tenant. Changes to program identifiers/data contracts require validation,
+not just replacing tenant GUIDs.
+
+Before any update, record the old image digest, feature/browser settings, agent
+version and private policy/ingress baselines in approved operational storage.
+Build a new unique tag, verify its digest, stop the app, update the existing
+container image and only intended settings, then start and re-run acceptance.
+The current pilot uses
+`az webapp sitecontainers update --container-name "<existing-main-container>"`;
+the new Bicep reference uses classic `linuxFxVersion` container configuration.
+Do not mix those deployment models or change the proven image-pull identity.
+
+For a material-only incident, set
+`QUARTERMASTER_MATERIAL_READINESS_ENABLED=false` and restart using the controlled
+sequence. This disables enrichment while preserving browser Q&A and original
+agent behavior. For full rollback, stop/update/start the prior **digest**, keep
+agent version 3, remove `QUARTERMASTER_WEB_CLIENT_ID`, and restore the previous
+approved client allowlist from the private baseline if the old image lacks the
+browser UI. Verify existing native access and original scope again.
+Do not delete additive data tables, registrations or the shared `Fabric-RG`.
+
+## Production backlog, not MVP claims
+
+Before real/controlled customer data: approve data classification/residency and
+governance; verify supported service compliance status and the customer's
+authorization boundary; complete independent security review; design
+organization-scale entitlement provisioning/revocation and tenant isolation;
+review Conditional Access and token/session lifetimes; validate private
+connectivity and egress; define capacity, end-to-end timeouts and distributed
+rate limiting; add approved monitoring/alerts, retention and incident handling;
+pin/scan dependencies and base images, generate SBOM/provenance; exercise
+backup/recovery and schema migration; and approve cost ownership/SLOs.
+
+The current semaphore is per process, not a distributed limiter. The synthetic
+notebook driver limit is 10,000 rows per input and runtime evidence limits are
+200 rows/allocations, not a distributed production planning engine. No automatic
+retry or critical-path scheduling is provided. Review repository contents and
+Git history before public distribution; the repository remains private.

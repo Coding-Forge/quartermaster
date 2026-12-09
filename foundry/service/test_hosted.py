@@ -1,6 +1,8 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -8,8 +10,12 @@ from unittest.mock import Mock, patch
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 import jwt
+import pyodbc
 
-from hosted import GOVERNMENT_SCOPE, SQL_SCOPE, Settings, create_app, managed_answer
+from hosted import (
+    GOVERNMENT_SCOPE, SQL_SCOPE, Settings, backend_diagnostics, create_app,
+    create_app_from_environment, managed_answer,
+)
 
 
 TENANT = "11111111-1111-4111-8111-111111111111"
@@ -112,6 +118,68 @@ class HostedTests(unittest.TestCase):
         self.assertIn("Request ID:", response.json()["detail"])
         self.assertNotIn("sensitive", response.text)
 
+    def test_sql_failure_logs_only_codes_and_fixed_indicators_with_correlation(self):
+        self.runner.side_effect = pyodbc.InterfaceError(
+            "28000",
+            "[ODBC Driver 18]Login failed for user 'private-user' (18456); "
+            "server=private-host; token=private-token\nprivate-question",
+        )
+        with self.assertLogs("quartermaster", level="WARNING") as logs:
+            response = self.post(headers=self.headers())
+        self.assertEqual(response.status_code, 503)
+        request_id = response.json()["detail"].split("Request ID: ")[1]
+        self.assertIn(request_id, logs.output[0])
+        self.assertIn("InterfaceError", logs.output[0])
+        self.assertIn("sqlstate=28000 native_codes=18456 indicators=login_failed", logs.output[0])
+        self.assertNotIn("private", logs.output[0])
+        self.assertNotIn("28000", response.text)
+        self.assertNotIn("18456", response.text)
+
+    def test_sql_diagnostics_reject_free_text_states_and_non_sql_errors(self):
+        for error in (
+            pyodbc.Error(), pyodbc.Error("private\nstate", None),
+            RuntimeError("28000 private-token (18456)"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                self.assertEqual(
+                    backend_diagnostics(error),
+                    "sqlstate=unknown native_codes=none indicators=none",
+                )
+        self.assertEqual(
+            backend_diagnostics(pyodbc.OperationalError(
+                "HYT00", "private-host timeout (258) (258)",
+            )),
+            "sqlstate=HYT00 native_codes=258 indicators=timeout",
+        )
+
+    @patch("hosted.Settings.from_environment")
+    @patch("hosted.connect_with_token")
+    @patch("azure.identity.ManagedIdentityCredential")
+    def test_startup_sql_diagnostic_is_opt_in_redacted_and_does_not_prevent_startup(
+        self, identity_type, sql_connect, from_environment,
+    ):
+        from_environment.return_value = self.settings
+        credential = identity_type.return_value.__enter__.return_value
+        credential.get_token.return_value = SimpleNamespace(token="private-token")
+        with patch.dict("os.environ", {}, clear=True):
+            create_app_from_environment()
+        identity_type.assert_not_called()
+        with patch.dict("os.environ", {"QUARTERMASTER_SQL_DIAGNOSTICS": "true"}, clear=True):
+            with self.assertLogs("quartermaster", level="WARNING") as logs:
+                create_app_from_environment()
+            self.assertIn("succeeded", logs.output[0])
+            credential.get_token.assert_called_once_with(SQL_SCOPE)
+            sql_connect.assert_called_once_with("private-token")
+            sql_connect.return_value.close.assert_called_once()
+            sql_connect.side_effect = pyodbc.InterfaceError(
+                "28000", "Login failed for user private-user (18456) private-token",
+            )
+            with self.assertLogs("quartermaster", level="WARNING") as logs:
+                app = create_app_from_environment()
+            self.assertEqual(TestClient(app).get("/healthz").status_code, 200)
+            self.assertIn("sqlstate=28000 native_codes=18456", logs.output[0])
+            self.assertNotIn("private", logs.output[0])
+
     def test_health_is_liveness_only_and_docs_disabled(self):
         self.assertEqual(self.client.get("/healthz").json(), {"status": "up"})
         self.assertEqual(self.client.get("/docs").status_code, 404)
@@ -139,6 +207,13 @@ class HostedTests(unittest.TestCase):
         }
         with patch.dict("os.environ", environment, clear=True):
             self.assertEqual(Settings.from_environment().allowed_client_ids, (CLIENT,))
+            self.assertFalse(Settings.from_environment().material_readiness_enabled)
+            with patch.dict("os.environ", {"QUARTERMASTER_MATERIAL_READINESS_ENABLED": "true"}):
+                self.assertTrue(Settings.from_environment().material_readiness_enabled)
+            with patch.dict("os.environ", {"QUARTERMASTER_MATERIAL_READINESS_ENABLED": "yes"}), self.assertRaises(ValueError):
+                Settings.from_environment()
+            with patch.dict("os.environ", {"QUARTERMASTER_WEB_CLIENT_ID": CLIENT}):
+                self.assertEqual(Settings.from_environment().web_client_id, CLIENT)
         with patch.dict("os.environ", environment | {
             "QUARTERMASTER_ALLOWED_CLIENT_IDS": json.dumps({CLIENT: "not a list"}),
         }, clear=True), self.assertRaises(ValueError):
@@ -146,6 +221,63 @@ class HostedTests(unittest.TestCase):
         environment.pop("QUARTERMASTER_AGENT_VERSION")
         with patch.dict("os.environ", environment, clear=True), self.assertRaises(KeyError):
             Settings.from_environment()
+
+    def test_browser_configuration_is_opt_in_and_cannot_add_a_caller(self):
+        self.assertEqual(self.client.get("/web-config").json(), {"enabled": False})
+        with self.assertRaises(ValueError):
+            Settings(TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]}, web_client_id=OTHER)
+        settings = Settings(TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]}, web_client_id=CLIENT)
+        client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=self.runner))
+        response = client.get("/web-config")
+        self.assertEqual(response.json(), {
+            "enabled": True, "tenant_id": TENANT, "client_id": CLIENT,
+            "api_scope": f"api://{AUDIENCE}/access_as_user",
+        })
+        self.assertNotIn(USER, response.text)
+        self.assertNotIn("DEMO-PROG", response.text)
+        self.assertEqual(client.post("/ask", json={"question": "test"}).status_code, 401)
+        self.runner.assert_not_called()
+
+    def test_web_routes_are_same_origin_no_store_and_bridge_has_no_coop(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "web/dist/assets").mkdir(parents=True)
+            (root / "web/dist/auth/redirect").mkdir(parents=True)
+            (root / "web/dist/index.html").write_text("<html>Test UI</html>")
+            (root / "web/dist/auth/redirect/index.html").write_text("<html>Bridge</html>")
+            (root / "web/dist/assets/bridge.js").write_text("// Test bridge")
+            with patch("hosted.__file__", str(root / "hosted.py")):
+                client = TestClient(create_app(self.settings, signing_keys=self.keys, answer_question=self.runner))
+                for path in ("/", "/auth/redirect", "/assets/bridge.js", "/web-config"):
+                    with self.subTest(path=path):
+                        response = client.get(path)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response.headers["cache-control"], "no-store")
+                        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+                        ancestor = "'self'" if path == "/auth/redirect" else "'none'"
+                        self.assertIn(f"frame-ancestors {ancestor}", response.headers["content-security-policy"])
+                        self.assertNotIn("Cross-Origin-Opener-Policy", response.headers)
+                self.assertEqual(client.get("/assets/../../hosted.py").status_code, 404)
+        self.runner.assert_not_called()
+
+    def test_browser_requests_for_all_tools_preserve_policy_and_reject_scope(self):
+        questions = (
+            "Which programs are exposed if DEMO-SUP-001 slips 60 days on 2026-12-01?",
+            "Which sole-source parts on DEMO-PROG-001 reach EOL within 18 months of 2026-12-01?",
+            "What drives DEMO-SUP-001's risk as of 2026-12-01?",
+        )
+        for question in questions:
+            with self.subTest(question=question):
+                self.runner.reset_mock()
+                response = self.client.post("/ask", json={"question": question}, headers=self.headers())
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.runner.call_args.args[1].allowed_program_ids, ("DEMO-PROG-001",))
+                self.assertEqual(self.runner.call_args.args[2], question)
+                response = self.client.post("/ask", headers=self.headers(), json={
+                    "question": question, "allowed_programs": ["DEMO-PROG-002"],
+                })
+                self.assertEqual(response.status_code, 422)
+                self.runner.assert_called_once()
 
     @patch("azure.identity.get_bearer_token_provider")
     @patch("hosted.run_question")
@@ -167,6 +299,46 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(project_type.call_args.kwargs["credential_scopes"], [GOVERNMENT_SCOPE])
         self.assertEqual(run.call_args.kwargs["agent_version"], "1")
         sql_connect.return_value.close.assert_called_once()
+
+    @patch("azure.identity.get_bearer_token_provider")
+    @patch("hosted.get_material_readiness")
+    @patch("hosted.run_question")
+    @patch("hosted.connect_with_token")
+    @patch("azure.ai.projects.AIProjectClient")
+    @patch("azure.identity.ManagedIdentityCredential")
+    def test_material_enrichment_is_opt_in_authorized_and_uses_same_connection(
+        self, identity_type, project_type, sql_connect, run, readiness, bearer_provider,
+    ):
+        credential = identity_type.return_value.__enter__.return_value
+        credential.get_token.return_value = SimpleNamespace(token="synthetic-placeholder")
+        policy = self.settings.program_policies[USER]
+        base = {"answer": "Dependency evidence", "tool_result": {"programs": []}}
+        run.return_value = base
+        self.assertEqual(managed_answer(self.settings, policy, "Synthetic question"), base)
+        readiness.assert_not_called()
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            material_readiness_enabled=True,
+        )
+        readiness.return_value = {"status": "no_planning_data"}
+        result = managed_answer(settings, policy, "Synthetic question")
+        readiness.assert_called_once_with(sql_connect.return_value, policy, exposure=base["tool_result"])
+        self.assertEqual(result["material_readiness"], readiness.return_value)
+        self.assertNotIn("material_readiness", base)
+        self.assertEqual(result["tool_result"], base["tool_result"])
+        readiness.reset_mock()
+        run.return_value = {"answer": "EOL evidence", "tool_result": {"parts": []}}
+        self.assertNotIn("material_readiness", managed_answer(settings, policy, "Synthetic EOL question"))
+        readiness.assert_not_called()
+        run.return_value = base
+        readiness.side_effect = ValueError("Invalid planning data")
+        with self.assertRaises(ValueError):
+            managed_answer(settings, policy, "Synthetic question")
+        readiness.side_effect = None
+        readiness.return_value = {"oversized": "x" * 120001}
+        with self.assertRaisesRegex(ValueError, "response limit"):
+            managed_answer(settings, policy, "Synthetic question")
+        self.assertEqual(sql_connect.return_value.close.call_count, 5)
 
 
 if __name__ == "__main__":

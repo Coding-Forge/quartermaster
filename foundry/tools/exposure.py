@@ -205,7 +205,7 @@ def get_program_exposure(connection, policy, *, supplier_id, delay_days, as_of_d
         "schedule_impact_calculated": False,
         "limitations": [
             "Dependency exposure only; the hypothetical delay does not calculate program schedule slip.",
-            "Inventory, schedule buffers, alternate-source relationships, and program PO allocations are absent.",
+            "This dependency calculation does not assess inventory, schedule buffers, alternate sources, or program PO allocations.",
             "PO quantities are supplier/part context, not program demand; do not sum them across programs.",
             "Results apply only to the requested snapshot and authorized scope, not current operational data.",
             "No matching exposure may mean unknown supplier, missing snapshot, or no authorized dependency; it is not proof of no impact.",

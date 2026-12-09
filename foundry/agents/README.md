@@ -1,6 +1,18 @@
-# Managed prompt agent with local SQL dispatch
+# Managed prompt agent with application-side SQL dispatch
 
-`program_exposure.py` connects a managed Foundry prompt agent to the [local read-only exposure tool](../tools/README.md). The managed agent requests a function call; your local process executes the scoped SQL query and returns its evidence. No HTTP API host, Hosted Agent, Fabric Data Agent, or native Fabric connector is used.
+`program_exposure.py` connects a managed Foundry prompt agent to the
+[read-only data tools](../tools/README.md). The managed agent requests a function
+call; the application-side dispatcher executes the scoped SQL query and returns
+evidence. The deployed [API](../service/README.md) runs this dispatcher with
+managed identity; the local CLI uses the operator's Azure CLI identity.
+No Foundry Hosted Agent, Fabric Data Agent, MCP server or native Fabric connector
+is used.
+
+**Current state - December 9, 2026:** deployed agent version **3** supports
+supplier exposure, sole-source EOL and supplier indicators. The hosted API also
+adds deterministic material readiness without another agent tool/version.
+Browser sign-in and the validation app's supplier-delay/material answer are
+verified; the original pilot's three tool paths have passed hosted checks.
 
 The default Government project is `foundry-forge/quartermaster`, model deployment `quartermaster-exposure`, agent name `quartermaster-program-exposure`. The configured Azure CLI user must match the Government tenant/subscription environment variables and have project data-plane access. The project's managed identity also needs the appropriate parent resource access. No key-based or commercial endpoint fallback exists.
 
@@ -14,17 +26,21 @@ python -m pip install -r foundry/agents/requirements.txt
 
 Export the same four variables used by the local SQL tool: `AZURE_GOV_TENANT_ID`, `AZURE_GOV_SUBSCRIPTION_ID`, `QUARTERMASTER_SQL_SERVER`, and `QUARTERMASTER_SQL_DATABASE`. Token values must not be printed or stored in files.
 
-Create a persistent prompt-agent version only once:
+The existing demo agent is already provisioned; do not recreate it. For a new
+environment, create a persistent exposure-only base version once, then add the
+two- and three-tool versions described below:
 
 ```bash
 python foundry/agents/program_exposure.py create
 ```
 
-Creation refuses to alter an existing agent. It prints the created name/version; supply that exact version for subsequent requests. A version already created and verified in this environment is **`quartermaster-program-exposure`, version `1`**.
+Creation refuses to alter an existing agent. It prints the created name/version;
+use actual returned versions in a new environment. The existing demonstration
+uses **`quartermaster-program-exposure`, version `3`**:
 
 ```bash
 python foundry/agents/program_exposure.py ask \
-  --agent-version 1 \
+  --agent-version 3 \
   --allow-program DEMO-PROG-001 \
   --question "For the synthetic snapshot 2026-12-01, which programs are exposed if supplier DEMO-SUP-001 slips 60 days?"
 ```
@@ -35,15 +51,27 @@ The runner uses the stable project Responses endpoint and an explicit, version-p
 
 ## Bounded answer flow
 
-Each invocation accepts one question of at most 4,000 characters, makes at most two model requests, permits exactly one exposure function call, and executes only that recognized function with exactly its three input fields. Missing inputs or unsupported requests fail instead of inventing facts. The SQL tool enforces snapshot, classification, source lineage, row limits, and program scope.
+Each invocation accepts one question of at most 4,000 characters, makes at most
+two model requests, and permits exactly one recognized function call with its
+declared input fields. Version 3 can select exposure, obsolescence or supplier
+indicators. Missing inputs or unsupported requests fail instead of inventing
+facts. The SQL tools enforce snapshot, classification, source lineage, row limits
+and program scope. Hosted material enrichment follows a validated exposure result
+without another model request.
 
 The agent's final response is structured facts, not unchecked free-form prose. The dispatcher compares those facts to the complete authorized tool result, rejecting invented programs, substituted evidence, changed snapshot/delay values, or schedule-impact claims. Human-readable text is then rendered deterministically from the trusted evidence. This demonstrates model-driven tool selection and evidence return, not unrestricted conversational reasoning.
 
 A per-question conversation is created and deleted in `finally`, including on query/validation failure. The persistent agent remains. Conversation deletion is not a guarantee of purging all provider-side response retention or service telemetry. Only synthetic questions and evidence are appropriate; model calls incur usage charges. Request timeouts are bounded and automatic SDK retries are disabled.
 
-## Remaining deployment gates
+## Local and hosted validation boundaries
 
-Local tests use your interactive Azure CLI identity for SQL and Foundry. They do not validate unattended application/managed-identity SQL access, authenticated service caller policies, network isolation, or a separately deployed API/dispatcher. The agent is not published as a production endpoint. Role grants were performed by the user, not by these scripts.
+The local CLI uses your interactive Azure CLI identity for SQL and Foundry.
+Those local checks alone do not prove hosted identity or caller authorization.
+The deployed API's managed-identity path and scoped answers have now been
+verified separately. Private networking, fresh-customer deployment and
+production acceptance remain outside that result; see the
+[runbook](../../docs/customer-deployment.md#remaining-mvp-validation-and-documentation-work).
+These scripts do not grant roles or publish a production-certified endpoint.
 
 Tests without network calls:
 
@@ -52,13 +80,13 @@ python -m unittest discover -s foundry/agents -p 'test_*.py'
 python -m unittest discover -s foundry/tools -p 'test_*.py'
 ```
 
-## Opt-in obsolescence version (prepared, not yet deployed)
+## Obsolescence agent version (deployed)
 
-The existing agent version `1`, its prompt/schema, and its supplier-exposure
-workflow remain unchanged. The dispatcher now also recognizes
-`get_obsolescence_exposure`. That function must be registered in a **new** managed
-prompt-agent version before the hosted service can route EOL-window questions.
-Code changes alone do not add a tool to an already-created agent.
+Version `2` introduced `get_obsolescence_exposure`; the current version `3`
+retains it. Versions `1` and `2` remain available for compatible rollback.
+The procedure below is for building a new environment's two-tool version,
+not an outstanding rollout on the existing demo. Code changes alone do not add
+a tool to an already-created agent.
 
 After separately approving agent-version creation, run:
 
@@ -74,7 +102,7 @@ answer schema. It does not update/delete the base version or select a new versio
 for the hosted API. Use the **actual returned version**, not an assumed `2`.
 The original `create` command still refuses to alter an existing agent.
 
-After loading the [new lifecycle tables](../../fabric/notebooks/README.md#additive-synthetic-lifecycle-dataset-prepared-not-yet-deployed),
+After loading the [lifecycle tables](../../fabric/notebooks/README.md#additive-synthetic-lifecycle-dataset-loaded-and-verified) in that environment,
 test the new version locally using the same read-authorized Government operator:
 
 ```bash
@@ -97,14 +125,15 @@ The new version can answer both supported question types. The existing version-1
 structured exposure format remains accepted for rollback. The container image
 must include `obsolescence.py` before the host is pinned to the new agent version;
 the old deployed image cannot dispatch the new function. See the
-[hosted rollout sequence](../service/README.md#obsolescence-rollout-prepared-not-yet-deployed).
+[new-environment rollout guidance](../service/README.md#agent-tools-and-new-environment-rollout).
 
-## Opt-in supplier risk version (prepared, not yet deployed)
+## Supplier-risk agent version (deployed)
 
-The live version-2 pilot supports supplier exposure and EOL-window questions.
-`create-supplier-risk-version` is an explicit opt-in for a **new three-tool
-version**; it does not alter versions 1/2 or select a version for the API.
-After separately approving agent-version creation:
+The deployed version `3` supports all three tools, including
+`get_supplier_risk_drivers`. For a new environment,
+`create-supplier-risk-version` creates a **new three-tool version**; it does not
+alter earlier versions or select a version for the API.
+After separately approving that environment's agent-version creation:
 
 ```bash
 python foundry/agents/program_exposure.py create-supplier-risk-version \
@@ -118,7 +147,7 @@ Use the actual returned numeric version, not an assumed `3`. This registers
 answer may be populated; both others must be null. The existing one-/two-tool
 answer formats remain supported for rollback.
 
-Load the [new Gold table](../../fabric/notebooks/README.md#evidence-only-supplier-risk-inputs-prepared-not-yet-deployed)
+Load the [Gold table](../../fabric/notebooks/README.md#evidence-only-supplier-risk-inputs-loaded-and-verified)
 and, using a read-authorized Government operator, test:
 
 ```bash
@@ -139,4 +168,4 @@ The existing two-request/one-tool bound and conversation cleanup remain unchange
 
 Before the host selects that new version, deploy an image containing
 `supplier_risk.py`. Recheck both existing tool paths with the new version, then
-follow the [supplier-risk rollout](../service/README.md#supplier-risk-rollout-prepared-not-yet-deployed).
+follow the [new-environment rollout guidance](../service/README.md#agent-tools-and-new-environment-rollout).

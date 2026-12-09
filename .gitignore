@@ -25,3 +25,9 @@ data/output/
 Thumbs.db
 .vscode/
 .idea/
+
+# Web UI build/test artifacts
+node_modules/
+foundry/service/web/dist/
+foundry/service/web/test-results/
+foundry/service/web/playwright-report/

@@ -1,6 +1,6 @@
 # Local Program Exposure tool
 
-`exposure.py` is a local, read-only function-calling candidate over persisted Gold evidence. It does not expose HTTP, create an agent, deploy resources, or grant permissions.
+`exposure.py` is the read-only exposure function used by the deployed API and local CLI over persisted Gold evidence. The tool module itself does not expose HTTP, create an agent, deploy resources, or grant permissions.
 
 ## Run
 
@@ -22,7 +22,13 @@ Default schema is `dbo`; use `--sql-schema` only if the Gold table is in another
 
 The local operator configures `AccessPolicy`; the model-facing `TOOL_SCHEMA` contains only supplier ID, hypothetical delay, and snapshot date. `get_program_exposure` never accepts model-provided program scope or arbitrary SQL. Queries parameterize all values and apply the allowlist in SQL; returned rows are checked again before serialization.
 
-This is **not a service authorization implementation**. The local operator already controls the CLI identity and can edit the allowlist. Before deployment, a trusted dispatcher must authenticate callers and derive their policy from server-controlled entitlements; it must never accept allowlists from the model or untrusted clients. The current CLI user may have broader database privileges than this tool uses. Application/managed-identity SQL access, database least privilege, service authentication, network controls, auditing, and API hosting are still unverified.
+The local CLI alone is **not a service authorization boundary**: its operator
+controls the CLI identity and allowlist and may hold broader database access.
+The deployed [API](../service/README.md) validates Government Entra tokens,
+derives an immutable per-user program policy, and passes that trusted policy
+to these tools. Hosted managed-identity SQL access and scoped answers are
+verified. Production authorization, monitoring and independent security
+assessment remain in the [runbook backlog](../../docs/customer-deployment.md#production-backlog-not-mvp-claims).
 
 ## Response semantics
 
@@ -30,7 +36,7 @@ The tool reads `qm_gold_exposure_evidence` using the [shared `direct-dependency-
 
 Only the exact requested snapshot is queried; no implicit latest-date fallback exists. Mixed dataset versions or unsupported calculation/classification fields fail closed. No matches is deliberately ambiguous between missing supplier, missing snapshot, and no authorized dependency; it must not be interpreted as no global impact. The snapshot date is not a last-refresh timestamp, and the fixed starter fixture is not current operational data.
 
-Delay is validated in the range 0..365 and echoed as hypothetical context only. It does not alter dependency membership, PO dates, or program schedules. `schedule_impact_calculated` is false. PO quantities are supplier/part context and not program allocations; summing repeated quantities across programs is invalid.
+Delay is validated in the range 0..365 and echoed as hypothetical context in the dependency result. It does not alter dependency membership, the original PO dates, or program schedules. The separate material-readiness enrichment uses it to adjust allocated receipt availability. `schedule_impact_calculated` is false. Dependency PO quantities are supplier/part context and not program allocations; summing repeated quantities across programs is invalid.
 
 Local tests (no database required):
 
@@ -38,12 +44,12 @@ Local tests (no database required):
 python -m unittest discover -s foundry/tools -p 'test_*.py'
 ```
 
-## Sole-source obsolescence tool (prepared, not yet deployed)
+## Sole-source obsolescence tool (deployed)
 
 `obsolescence.py` adds `get_obsolescence_exposure` over the new
 `qm_gold_obsolescence_evidence` table. Create its synthetic data using the
-[additive lifecycle notebook](../../fabric/notebooks/README.md#additive-synthetic-lifecycle-dataset-prepared-not-yet-deployed)
-before running it. It reuses the same Government SQL connection and trusted
+[additive lifecycle notebook](../../fabric/notebooks/README.md#additive-synthetic-lifecycle-dataset-loaded-and-verified)
+for a new environment; it is already loaded in the demo. The tool reuses the same Government SQL connection and trusted
 `AccessPolicy`; a requested program must already be in that policy, and is never
 an entitlement grant.
 
@@ -71,17 +77,18 @@ The [calculation contract](../../fabric/notebooks/README.md#calculation-contract
 defines month-end handling and limitations.
 
 This code creates no data, permissions, agent versions, or cloud deployments.
-The existing hosted identity's old Gold-table grant does not authorize the new
-table; a separately approved table-only read grant is required.
+The existing hosted identities have the required table-only SELECT grant.
+New runtime identities need their own approved item Read and table-only grants.
 
-## Evidence-only supplier risk indicators (prepared, not yet deployed)
+## Evidence-only supplier risk indicators (deployed)
 
 `supplier_risk.py` adds `get_supplier_risk_drivers`, requiring a supplier ID and
 exact snapshot (no delay or scoring weights). It queries only the new
 `qm_gold_supplier_risk_evidence` table with the trusted `AccessPolicy` applied in
 SQL and checked on returned rows. Load the
-[new additive Gold notebook](../../fabric/notebooks/README.md#evidence-only-supplier-risk-inputs-prepared-not-yet-deployed)
-first; it uses existing Silver data without inventing new records.
+[additive Gold notebook](../../fabric/notebooks/README.md#evidence-only-supplier-risk-inputs-loaded-and-verified)
+for a new environment; it is already loaded in the demo and uses existing
+Silver data without inventing new records.
 
 ```bash
 python foundry/tools/supplier_risk.py \
@@ -105,6 +112,16 @@ See the [calculation contract](../../fabric/notebooks/README.md#calculation-cont
 
 This tool does not read or explain the illustrative `RiskScore`, compute a
 composite score, rank suppliers, or add financial/quality signals. It changes no
-permissions or cloud resources. A separately approved `SELECT` grant on this
-single new Gold table is required for the hosted identity; do not broaden caller
-program access or grant the host reads on the source Silver tables.
+permissions or cloud resources. The existing hosted identities have SELECT on
+this Gold table. For a new runtime identity, approve that table-only grant
+without broadening caller program access or granting source Silver reads.
+
+## Allocated material readiness (deployed)
+
+`material_readiness.py` enriches a validated supplier-exposure result using
+`qm_gold_material_readiness_evidence`, the same SQL connection and the same
+trusted caller policy. It is deterministic API logic, not a fourth agent tool.
+It reports reserved stock, allocated PO supply, baseline/delayed material
+readiness and days beyond the milestone material buffer. Missing planning
+dependencies and insufficient allocations are explicit; no program delivery
+slip is inferred. See the [calculation contract](../../fabric/notebooks/README.md#calculation-contract-allocated-material-readiness-v1).

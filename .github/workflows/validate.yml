@@ -1,0 +1,48 @@
+name: Validate customer MVP
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: foundry/service/web/package-lock.json
+      - name: Install test dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r foundry/service/requirements-test.txt
+          npm --prefix foundry/service/web ci
+          cd foundry/service/web
+          npx playwright install --with-deps chromium
+      - name: Test data, tools, agent and service without cloud credentials
+        run: |
+          .venv/bin/python -m unittest discover -s fabric/notebooks -p 'test_*.py'
+          .venv/bin/python -m unittest discover -s foundry/tools -p 'test_*.py'
+          .venv/bin/python -m unittest discover -s foundry/agents -p 'test_*.py'
+          .venv/bin/python -m unittest discover -s foundry/service -p 'test_*.py'
+      - name: Build and test browser application
+        run: npm --prefix foundry/service/web test -- --reporter=dot
+      - name: Compile infrastructure and check whitespace
+        run: |
+          az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+          git diff --check

@@ -1,0 +1,17 @@
+{
+  "name": "quartermaster-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "../../../.venv/bin/python -m uvicorn server:app --app-dir tests --host 127.0.0.1 --port 8765 --no-access-log",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@azure/msal-browser": "5.31.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "esbuild": "0.28.2"
+  }
+}

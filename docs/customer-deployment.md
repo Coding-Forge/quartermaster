@@ -250,6 +250,9 @@ customer onboarding or production/compliance certification is claimed.
 With operator approval, the Bicep reference created the following resources
 without changing the original pilot:
 
+The table records the initial validation baseline. Its image and agent mode
+were subsequently superseded by the assisted-question rollout below.
+
 | Item | Observed state |
 |---|---|
 | Resource group | `quartermaster-validation-rg` |
@@ -314,19 +317,59 @@ validation-app scenario has passed.
 
 No broader SQL grants, workspace roles or original-pilot permissions were changed
 during the item-access repair. The temporary startup probe is disabled.
-The diagnostic digest is pinned in private parameters; prior image/settings
-are retained privately for rollback.
+The diagnostic digest was pinned in private parameters before the assisted
+rollout below; prior image/settings are retained privately for rollback.
 
 A controlled material-feature disable/start and restore/start completed, with
 health passing after each. Material enrichment is restored to `true`. This
 verifies configuration recovery and startup only, not authenticated fallback
-behavior or rollback to a previous validation image. Those checks, the remaining
-authenticated examples and scope exclusions still require acceptance.
+behavior or rollback to a previous validation image. Subsequent example
+acceptance is recorded below; authenticated fallback, previous-image rollback,
+and scope exclusions remain open.
 
 Private deployment parameters, registration identifiers and operational state
 are in ignored `.azure/validation/` on the operator's machine. Preserve them in
 approved operational storage, not Git. The new B1 plan and Basic registry incur
 charges while retained; stopping the app does not stop plan charges.
+
+### Assisted-question validation rollout - December 9, 2026
+
+The existing validation website now runs assisted planner version **4**, keeping
+legacy version **3** pinned for fallback. No additional website, role assignment,
+SQL grant, or data load was created. The original pilot's image/container
+configuration, app settings, identity, and network fingerprints were unchanged.
+
+ACR run `ha3` built tag `assisted-20261209-210207`. Validation is pinned to
+`quartermaster-api@sha256:133c8ca756df2f788eeb920b7f7826ea7bd002192a926717e5a9476024cdaaf9`.
+Only its image and two new settings changed:
+`QUARTERMASTER_ASSISTED_AGENT_VERSION=4` and
+`QUARTERMASTER_DEFAULT_SNAPSHOT=2026-12-01`. Existing identity, ingress,
+approved callers, user/program policies, and material-readiness settings were
+preserved. The ignored validation parameters record the new image and mode.
+
+Verified: new version/schema readback, a live operator-identity Foundry/SQL
+overview without an explicit date, deployed health and assisted web configuration,
+real signed-out Chromium controls/default snapshot/overview example, enabled
+Entra sign-in button, and HTTP 401 for missing/invalid bearer tokens.
+The Program 001 overview returned four suppliers, four distinct parts, four
+dependencies, two sole-source parts, zero parts with recorded EOL status, and
+three contextual open POs. It did not assess inventory coverage or delivery slip.
+
+The operator-identity smoke test alone is not a managed-identity or authenticated
+browser test of the new deployment. The operator subsequently confirmed that the
+signed-in broad question without a date, supplier/delay clarification follow-ups,
+and all three original examples (supplier delay, EOL, and supplier indicators)
+checked out on the validation website. This is operator-reported manual
+acceptance, not an independently captured browser trace or security assessment.
+Unsupported requests, absent snapshots/date overrides, unknown suppliers,
+explicit scope exclusions, fault scenarios, and rollback still require separate
+acceptance. The original pilot has not been promoted.
+
+Private rollback artifacts are retained in the deployment session. To return
+validation to its previous release, restore the `ha2` digest recorded above,
+remove the two new settings, and restore the corresponding private image/mode
+parameters. Keep the legacy agent pin at `3`; do not change the original pilot.
+Previous-image rollback has not been exercised as part of this rollout.
 
 ## Remaining MVP validation and documentation work
 
@@ -337,7 +380,8 @@ The remaining MVP work is:
 
 | Open item | What is still needed |
 |---|---|
-| Validation-app acceptance beyond supplier delay | Live EOL, supplier-indicator, unknown-supplier and explicit scope-expansion cases on this separate app; original-pilot results do not substitute for them |
+| Assisted-mode edge-case acceptance | Live unsupported-request, absent-snapshot and date-override checks; core broad questions, clarification and original examples are operator-confirmed |
+| Validation-app access/unknown-supplier acceptance | Live unknown-supplier and explicit scope-expansion exclusion cases on this separate app; original-pilot results do not substitute for them |
 | Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |
 | Validation rollback acceptance | An authenticated material-disabled fallback and a previous-image rollback, not only flag changes and liveness |
 | Fresh-customer installation | Deploy using customer-owned configuration and backend resources; existing-tenant backend reuse is not that proof |

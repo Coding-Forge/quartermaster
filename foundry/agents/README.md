@@ -54,8 +54,10 @@ The runner uses the stable project Responses endpoint and an explicit, version-p
 Each invocation accepts one question of at most 4,000 characters, makes at most
 two model requests, and permits exactly one recognized function call with its
 declared input fields. Version 3 can select exposure, obsolescence or supplier
-indicators. Missing inputs or unsupported requests fail instead of inventing
-facts. The SQL tools enforce snapshot, classification, source lineage, row limits
+indicators. In the updated source, a completed response with no tool produces
+fixed clarification guidance instead of inventing facts or reporting an outage.
+Incomplete execution, multiple calls, and invalid evidence still fail closed.
+The SQL tools enforce snapshot, classification, source lineage, row limits
 and program scope. Hosted material enrichment follows a validated exposure result
 without another model request.
 
@@ -72,6 +74,60 @@ verified separately. Private networking, fresh-customer deployment and
 production acceptance remain outside that result; see the
 [runbook](../../docs/customer-deployment.md#remaining-mvp-validation-and-documentation-work).
 These scripts do not grant roles or publish a production-certified endpoint.
+
+## Assisted question planner (validation deployment)
+
+`assisted_questions.py` adds an opt-in alternative orchestration path. It makes
+one bounded model request for a strict intent/parameter plan, with no registered
+model tools. The application validates that plan, asks fixed clarification
+questions for missing details, or executes one approved data tool. Overview and
+existing tool answers are rendered deterministically from checked evidence;
+the planner never supplies answer facts.
+
+The planner supports the three existing intents plus a general dependency
+overview. Supplied program IDs can only narrow the caller's policy. IDs must
+appear in user text, not just assistant examples; dates must come from the
+visible selected snapshot or explicit user dates. Invalid plans and evidence
+remain failures, not clarification. Context cannot grant access.
+
+Planner version **4** is created and selected only by the separate validation
+website. A live operator-identity overview passed against Government Foundry
+and scoped Fabric SQL. The original pilot remains pinned to version **3**.
+The operator confirmed signed-in broad questions, clarification follow-ups,
+and the three original examples on the new validation image. Negative/failure
+and rollback acceptance remain separate.
+
+The following procedure is for a future approved rollout, not a request to
+recreate the existing planner. After separate approval, create one new version
+using the existing Government-authenticated SDK helper:
+
+```bash
+python foundry/agents/program_exposure.py create-assisted-version \
+  --base-version 3
+```
+
+Use the actual base and returned versions for the target environment. This
+creates a new version of the same prompt agent with `assisted-questions.system.md`
+and a strict planning schema. It does not alter the legacy versions or configure
+the hosted application. Do not select this version for the legacy runner.
+
+For an approved live check against that new version:
+
+```bash
+python foundry/agents/program_exposure.py ask \
+  --agent-version "<returned-planner-version>" \
+  --assisted \
+  --snapshot-date 2026-12-01 \
+  --allow-program DEMO-PROG-001 \
+  --question "What can you tell me about our supplies?"
+```
+
+The CLI uses the read-authorized operator's identity and prints the selected
+snapshot in its result. Hosted access still uses managed identity and
+server-controlled caller policies. Follow
+[activation and rollback](../service/README.md#activation-and-rollback)
+before enabling the browser/API path. Government schema compatibility, live
+counts, and full access/error behavior still require acceptance checks.
 
 Tests without network calls:
 

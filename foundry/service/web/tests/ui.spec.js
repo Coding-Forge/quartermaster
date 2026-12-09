@@ -8,8 +8,10 @@ const config = {
   api_scope: "api://22222222-2222-4222-8222-222222222222/access_as_user",
 };
 
-async function prepare(page, { enabled = true, signInFails = false, tokenFails = false } = {}) {
-  await page.route("**/web-config", (route) => route.fulfill({ json: { ...config, enabled } }));
+async function prepare(page, { enabled = true, signInFails = false, tokenFails = false, assisted = false } = {}) {
+  await page.route("**/web-config", (route) => route.fulfill({ json: {
+    ...config, enabled, ...(assisted ? { assisted_questions: true, default_snapshot: "2026-12-01" } : {}),
+  } }));
   await page.route("**/assets/auth.js", (route) => route.fulfill({
     contentType: "text/javascript",
     body: `export async function createAuth() {
@@ -98,6 +100,7 @@ test("loading blocks duplicate submissions and a failed next request clears prio
 for (const [status, message] of [
   [401, "session was rejected"], [403, "No program access"],
   [422, "question was rejected"], [429, "pilot is busy"],
+  [502, "could not verify an answer"],
 ]) {
   test(`HTTP ${status} is handled without raw details or retry`, async ({ page }) => {
     let count = 0;
@@ -426,5 +429,112 @@ test("inconsistent or unauthorized material enrichment is not displayed", async 
     await expect(page.getByRole("alert")).toContainText("unexpected response");
     await expect(page.locator("#result")).not.toBeVisible();
     await expect(page.locator("#material-cards")).toHaveText("");
+  }
+});
+
+test("a broad supply question uses the visible snapshot and renders an overview without quantities", async ({ page }) => {
+  let submitted;
+  await page.route("**/ask", (route) => {
+    submitted = route.request().postDataJSON();
+    return route.fulfill({ json: {
+      request_id: requestId, status: "answered", snapshot_date: "2026-12-01",
+      answer: "Your supply dependency overview includes 1 supplier and 1 distinct part.",
+      tool_result: {
+        ...scopedSnapshot, overview_type: "supply_dependency_overview",
+        supplier_count: 1, part_count: 1, dependency_count: 1, open_po_count: 1,
+        sole_source_part_count: 1, eol_part_count: 0,
+        suppliers: [{ supplier_id: "DEMO-SUP-001", part_ids: ["DEMO-PART-001"] }],
+      },
+    } });
+  });
+  await prepare(page, { assisted: true });
+  await signIn(page);
+  await expect(page.getByLabel("Snapshot date")).toHaveValue("2026-12-01");
+  await page.getByLabel("Your question").fill("What can you tell me about our supplies?");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.locator("#answer")).toContainText("1 supplier");
+  await expect(page.locator("#answer-facts")).toContainText("DEMO-SUP-001: DEMO-PART-001");
+  await expect(page.locator("#answer-limitations")).toContainText("not an inventory balance");
+  await expect(page.locator("#material-readiness")).not.toBeVisible();
+  expect(submitted).toEqual({
+    question: "What can you tell me about our supplies?",
+    snapshot_date: "2026-12-01", clarification_context: [],
+  });
+});
+
+test("clarification replies carry bounded context and completed answers start a new question", async ({ page }) => {
+  const requests = [];
+  const clarification = "Which supplier should I examine? Enter its ID, such as DEMO-SUP-001.";
+  await page.route("**/ask", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: requests.length === 1 ? {
+      request_id: requestId, status: "clarification", answer: clarification,
+      snapshot_date: "2026-12-01", tool_result: null,
+    } : {
+      request_id: requestId, status: "answered", answer: "Recorded supplier indicators.",
+      snapshot_date: "2026-12-01", tool_result: riskEvidence,
+    } });
+  });
+  await prepare(page, { assisted: true });
+  await signIn(page);
+  await page.getByLabel("Your question").fill("What are our supplier indicators?");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.locator("#clarification-answer")).toHaveText(clarification);
+  await expect(page.getByRole("alert")).not.toBeVisible();
+  await expect(page.locator("#result")).not.toBeVisible();
+  await page.getByLabel("Your question").fill("DEMO-SUP-001");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.locator("#answer")).toContainText("DEMO-SUP-001");
+  expect(requests[1].clarification_context).toEqual([
+    { role: "user", content: "What are our supplier indicators?" },
+    { role: "assistant", content: clarification },
+  ]);
+  await page.getByLabel("Your question").fill("What are our supplier indicators?");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.locator("#answer")).toBeVisible();
+  expect(requests[2].clarification_context).toEqual([]);
+});
+
+test("new questions, example selection, and snapshot changes discard clarification context", async ({ page }) => {
+  const requests = [];
+  await page.route("**/ask", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: {
+      request_id: requestId, status: "clarification", answer: "Which supplier?",
+      tool_result: null, snapshot_date: requests.at(-1).snapshot_date,
+    } });
+  });
+  await prepare(page, { assisted: true });
+  await signIn(page);
+  for (const reset of ["new", "example", "snapshot"]) {
+    await page.getByLabel("Your question").fill("Show supplier indicators");
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#clarification")).toBeVisible();
+    if (reset === "new") await page.getByRole("button", { name: "Start a new question" }).click();
+    if (reset === "example") await page.getByRole("button", { name: "Supply overview", exact: true }).click();
+    if (reset === "snapshot") await page.getByLabel("Snapshot date").fill("2026-11-01");
+    await expect(page.locator("#clarification")).not.toBeVisible();
+    await page.getByLabel("Your question").fill("A new supply question");
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#clarification")).toBeVisible();
+    expect(requests.at(-1).clarification_context).toEqual([]);
+  }
+  await page.getByRole("button", { name: "Supplier delay", exact: true }).click();
+  await expect(page.getByLabel("Your question")).toHaveValue(/2026-11-01/);
+});
+
+test("unsupported requests and legacy missing-tool responses show guidance rather than outage errors", async ({ page }) => {
+  for (const [assisted, status] of [[true, "unsupported"], [false, "clarification"]]) {
+    await page.route("**/ask", (route) => route.fulfill({ json: {
+      request_id: requestId, status, tool_result: null,
+      answer: "I can help with supplier dependencies and recorded indicators, but not delivery forecasts.",
+    } }));
+    await prepare(page, { assisted });
+    await signIn(page);
+    await page.getByLabel("Your question").fill("Predict our deliveries");
+    await page.getByRole("button", { name: "Ask question" }).click();
+    await expect(page.locator("#clarification-answer")).toContainText("not delivery forecasts");
+    await expect(page.getByRole("alert")).not.toBeVisible();
+    await expect(page.locator("#result")).not.toBeVisible();
   }
 });

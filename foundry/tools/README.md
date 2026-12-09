@@ -44,6 +44,25 @@ Local tests (no database required):
 python -m unittest discover -s foundry/tools -p 'test_*.py'
 ```
 
+## Supply dependency overview (validation deployment, assisted mode)
+
+`supply_overview.py` summarizes `qm_gold_exposure_evidence` using the same
+trusted `AccessPolicy` and exact snapshot contract. Program scope is applied
+in parameterized SQL and rechecked on every returned row. An optional supplier
+filter narrows that read; it never replaces the program policy.
+
+The overview counts suppliers, distinct parts, program/part dependencies,
+sole-source/current-EOL parts, and distinct contextual open PO IDs. Shared parts
+and POs are deduplicated across authorized programs. Conflicting facts or PO
+ownership, unexpected lineage/classification, mixed dataset versions, and row/PO
+limits fail closed rather than returning partial counts.
+
+No quantities are summed, and no stock coverage, material readiness, future
+EOL window, or program schedule is inferred. No matching evidence may mean
+a missing snapshot or no matching authorized dependencies, not healthy supplies.
+The [assisted question flow](../agents/README.md#assisted-question-planner-validation-deployment)
+can use this module without new tables or grants.
+
 ## Sole-source obsolescence tool (deployed)
 
 `obsolescence.py` adds `get_obsolescence_exposure` over the new

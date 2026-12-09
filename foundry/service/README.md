@@ -1,11 +1,15 @@
 # Authenticated hosted Quartermaster API and browser UI
 
 **Current state - December 9, 2026:** the browser UI, Government Entra sign-in,
-three agent tools and material-readiness enrichment are deployed. Agent version
-**3** is unchanged. The original pilot passed hosted material/EOL/indicator,
+three agent tools and material-readiness enrichment are deployed. The original
+pilot's agent version **3** and deployment are unchanged. It passed hosted material/EOL/indicator,
 unknown-supplier and Program 002 exclusion checks. The separate validation app
 has a verified browser supplier-delay/material answer after its ingress and
 Fabric item-Read repairs.
+Validation now runs assisted planner version **4** with a visible snapshot
+default; live planner/SQL and signed-out browser checks passed. The operator
+confirmed signed-in broad questions, clarification follow-ups, and the three
+original examples on this updated deployment.
 
 The [MVP deployment/runbook](../../docs/customer-deployment.md) is authoritative
 for image digests, approvals, acceptance, customer setup and rollback.
@@ -208,11 +212,102 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_AGENT_NAME` | Optional; default `quartermaster-program-exposure` |
 | `QUARTERMASTER_WEB_CLIENT_ID` | Approved SPA GUID already in the allowed-client list; unset disables browser sign-in |
 | `QUARTERMASTER_MATERIAL_READINESS_ENABLED` | `true` enables material enrichment; current deployments use `true`, default is `false` |
+| `QUARTERMASTER_ASSISTED_AGENT_VERSION` | Optional separately created question-planner version; unset preserves the legacy tool-selection flow |
+| `QUARTERMASTER_DEFAULT_SNAPSHOT` | Visible assisted-mode snapshot default; defaults to `2026-12-01`, not today's date |
 | `QUARTERMASTER_SQL_DIAGNOSTICS` | Diagnostic image only: temporary `true` enables a connection-only startup probe; currently unset |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the
 hosted runtime.
+
+### Assisted questions (validation deployment, opt-in)
+
+This feature is enabled only on the separate validation website. A real
+Government Foundry/SQL overview passed using the operator identity. The deployed
+website passed health, assisted configuration, signed-out browser controls, and
+missing/invalid-token rejection checks. The operator subsequently confirmed
+signed-in broad questions, missing-input clarification/follow-ups, and the
+supplier-delay, EOL, and supplier-indicator examples on the new image. These are
+operator-reported manual checks, not a complete negative/failure acceptance suite.
+It does not change Microsoft Entra sign-in, user/program policies, or the SQL
+managed identity. It is not the delegated-Fabric-permissions roadmap.
+
+With the updated image and compatible planner version explicitly enabled:
+
+- "What can you tell me about our supplies?" runs an authorized dependency
+  overview without requiring a supplier ID or a date in the question.
+- The browser visibly selects `QUARTERMASTER_DEFAULT_SNAPSHOT`. An explicit
+  ISO date in the user's question can override it, and the response updates
+  the displayed date. A missing snapshot returns no matching evidence, not
+  a healthy-supply claim or an automatic switch to another date.
+- Missing supplier/delay or program/EOL-horizon details produce a normal
+  clarification response, not an outage. The browser sends the pending
+  question and clarification turns with the next reply.
+- Unsupported capabilities produce fixed guidance without querying SQL.
+- Completed questions stand alone. Only pending clarifications retain context,
+  limited to six turns in browser memory. A new-question action, example,
+  snapshot change, sign-out, or reload clears that context.
+
+The new overview reads the already-permitted `qm_gold_exposure_evidence` table.
+It counts distinct suppliers, parts, program/part dependencies, and contextual
+open POs. It does **not** sum quantities, claim stock coverage, predict shortages,
+check future EOL windows, or calculate delivery slip. Existing supplier-delay
+questions retain their separate material-readiness enrichment when enabled.
+No new Fabric grants are required for an identity with the existing Gold access.
+
+`POST /ask` still requires `question`. Assisted mode additionally accepts:
+
+```json
+{
+  "question": "DEMO-SUP-001",
+  "snapshot_date": "2026-12-01",
+  "clarification_context": [
+    {"role": "user", "content": "Show supplier indicators"},
+    {"role": "assistant", "content": "Which supplier should I examine?"}
+  ]
+}
+```
+
+Context is bounded, untrusted conversational input, not authorization or a
+trusted model transcript. Every request revalidates the caller and resolves
+the current server policy. Only `user`/`assistant` roles and bounded text are
+accepted. There are no browser-selected identities, endpoints, or entitlements.
+Legacy-mode deployments reject assisted request fields instead of ignoring them.
+
+Responses have `status: answered`, `clarification`, or `unsupported`. Guidance
+has `tool_result: null`; answers contain checked evidence. Request IDs remain
+present. Missing tool selection in the legacy flow also returns fixed
+clarification guidance. Invalid evidence, malformed plans, invented identifiers,
+or incomplete/unbounded model execution fail closed with HTTP 502 and a
+sanitized verification message. Actual backend failures remain HTTP 503; neither
+returns raw exception details. Access denials remain HTTP 403.
+
+#### Activation and rollback
+
+1. Review the [planner-version creation procedure](../agents/README.md#assisted-question-planner-validation-deployment).
+   Create a new prompt-agent version only with approval and retain the actual
+   returned version. The planner has a different schema from legacy versions.
+2. Build/deploy the updated runtime image using the existing approved procedure.
+   The build context includes the new planner, prompt, and overview module.
+3. Keep `QUARTERMASTER_AGENT_VERSION` pinned to the existing legacy version.
+   Set `QUARTERMASTER_ASSISTED_AGENT_VERSION` to the new planner version and
+   confirm the visible default snapshot. It must differ from the legacy pin.
+   Bicep exposes optional `assistedAgentVersion` and `defaultSnapshot` parameters.
+4. Perform live checks for the broad question, each original intent, a missing
+   parameter and follow-up, unsupported requests, absent snapshots, an excluded
+   program, and backend failures. Confirm actual Government Responses-schema
+   behavior and SQL counts; mocked tests are not live acceptance.
+5. To disable assisted mode, remove `QUARTERMASTER_ASSISTED_AGENT_VERSION`.
+   The legacy agent pin and existing workflows remain available. Reload the
+   browser after a mode change. An image rollback must use that image's compatible
+   configuration.
+
+No versions, app settings, roles, data, or images are changed by local tests.
+With a compatible hosted deployment, the single-operator local runner supports
+`--assisted-questions --expected-agent-version "<planner-version>"` and optional
+`--default-snapshot YYYY-MM-DD`. Those switches do not deploy or enable the
+feature on the hosted API. The native CLI's interactive question loop remains
+single-turn.
 
 ### Inventory and material buffers (deployed)
 

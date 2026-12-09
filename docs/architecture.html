@@ -50,7 +50,7 @@
       <p class="eyebrow">Current request path</p>
       <h2 id="flow-title">The model interprets. The application enforces.</h2>
       <ol class="flow">
-        <li><div><strong>Authenticate the caller</strong><p>The browser uses Government Entra sign-in. The API validates the delegated token's signature, tenant, issuer, audience, lifetime, scope, and approved client.</p></div></li>
+        <li><div><strong>Authenticate the caller</strong><p>Microsoft Entra ID Government browser sign-in has been confirmed in the deployed application. The API validates the delegated token's signature, tenant, issuer, audience, lifetime, scope, and approved client.</p></div></li>
         <li><div><strong>Apply server-controlled program access</strong><p>The API resolves the validated user's program policy. Neither browser input nor model output can supply user identity or expand program entitlements.</p></div></li>
         <li><div><strong>Select one recognized tool</strong><p>The managed Foundry prompt agent interprets the question. A bounded dispatcher accepts exactly one supported function call and validates its argument schema.</p></div></li>
         <li><div><strong>Read curated Fabric evidence</strong><p>The API uses managed identity and parameterized SQL against four required Gold evidence tables. The application applies the user's narrower program filters and checks returned rows.</p></div></li>

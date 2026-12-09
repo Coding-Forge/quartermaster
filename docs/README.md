@@ -76,10 +76,16 @@ validation workflow includes these tests.
 npm --prefix foundry/service/web run record:demo
 ```
 
-The recording runs the real browser UI against the existing local test server.
-Playwright intercepts sign-in configuration, authentication, and API responses
-with synthetic fixtures. It blocks external browser requests. There is no live
-Entra login, Fabric query, Foundry invocation, or model charge.
+Microsoft Entra ID Government browser sign-in has been confirmed in the deployed
+application. The API validates delegated user tokens before enforcing program
+access.
+
+The recording runs the same browser UI against the existing local test server.
+For this recording only, Playwright substitutes synthetic sign-in configuration,
+authentication, and API responses, and blocks external browser requests.
+Generating the video does not initiate a live Entra login, Fabric query, Foundry
+invocation, or model charge; these substitutions do not describe the deployed
+application's authentication.
 
 Generated publication assets:
 

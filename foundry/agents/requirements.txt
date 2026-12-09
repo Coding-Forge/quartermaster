@@ -1,0 +1,3 @@
+-r ../tools/requirements.txt
+azure-ai-projects>=2.11,<3
+azure-identity>=1.25,<2

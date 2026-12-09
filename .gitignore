@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Secrets & local config
+*.local.json
+*.secrets.json
+.azure/
+
+# Generated data (keep small samples only in data/samples)
+data/output/
+*.parquet
+!data/samples/*.parquet
+
+# Power BI / Fabric local artifacts
+*.pbix
+.pbi/localSettings.json
+.pbi/cache.abf
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

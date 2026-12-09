@@ -1,0 +1,33 @@
+FROM python:3.13-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unixodbc \
+    && curl -fsSL https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -o /tmp/packages-microsoft-prod.deb \
+    && dpkg -i /tmp/packages-microsoft-prod.deb \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
+    && rm /tmp/packages-microsoft-prod.deb \
+    && apt-get clean \
+    && useradd --uid 10001 --create-home appuser
+
+WORKDIR /app
+COPY foundry/tools/requirements.txt foundry/tools/requirements.txt
+COPY foundry/agents/requirements.txt foundry/agents/requirements.txt
+COPY foundry/service/requirements.txt foundry/service/requirements.txt
+RUN python -m pip install --no-cache-dir -r foundry/service/requirements.txt
+
+COPY foundry/tools/exposure.py foundry/tools/exposure.py
+COPY foundry/tools/obsolescence.py foundry/tools/obsolescence.py
+COPY foundry/tools/supplier_risk.py foundry/tools/supplier_risk.py
+COPY foundry/agents/program_exposure.py foundry/agents/program_exposure.py
+COPY foundry/prompts/program-exposure-agent.system.md foundry/prompts/program-exposure-agent.system.md
+COPY foundry/prompts/program-exposure-obsolescence-agent.system.md foundry/prompts/program-exposure-obsolescence-agent.system.md
+COPY foundry/prompts/program-exposure-risk-agent.system.md foundry/prompts/program-exposure-risk-agent.system.md
+COPY foundry/service/hosted.py foundry/service/hosted.py
+
+USER appuser
+EXPOSE 8000
+CMD ["python", "-m", "uvicorn", "hosted:create_app_from_environment", "--factory", "--app-dir", "foundry/service", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

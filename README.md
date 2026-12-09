@@ -8,6 +8,13 @@ Foundry in Azure Government.**
 > customer credentials belong in this demonstration. Production use requires
 > the customer's data-owner, security, compliance, and operational approvals.
 
+## Solution showcase
+
+The [GitHub Pages site source](docs/index.html) presents the current capabilities,
+Government-cloud architecture choices, proposed roadmap, and a Playwright-recorded
+synthetic UI walkthrough. See [publishing and recording instructions](docs/README.md)
+before enabling Pages; creating the site does not publish it.
+
 ## What works
 
 The pilot and separate validation deployment serve a browser application and authenticated

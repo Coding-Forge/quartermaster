@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Project Quartermaster: evidence-based supply-chain questions on Microsoft Fabric and Foundry in Azure Government. Explore the working MVP, architecture, demo, and roadmap.">
+  <meta name="theme-color" content="#0c151c">
+  <title>Quartermaster | Evidence before answers</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">QM</span> Project Quartermaster</a>
+      <nav aria-label="Main navigation">
+        <a href="index.html" aria-current="page">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="roadmap.html">Roadmap</a>
+        <a href="https://github.com/Coding-Forge/quartermaster">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">Microsoft Fabric + Foundry / Azure Government</p>
+      <h1 id="hero-title">Complex dependencies.<br><span class="highlight">Defensible answers.</span></h1>
+      <p class="lead">Ask supply-chain questions in plain language. See the authorized evidence, the material implications, and the limits of what the data can actually tell you.</p>
+      <div class="actions">
+        <a class="button primary" href="#walkthrough">Watch the walkthrough</a>
+        <a class="button" href="architecture.html">Explore the architecture</a>
+      </div>
+      <p class="metadata">Working synthetic MVP / Status reviewed December 9, 2026 / Not a production-certified product</p>
+    </section>
+
+    <div class="status-strip" aria-label="Solution at a glance">
+      <div><strong>3 bounded question tools</strong><span>Exposure, obsolescence, supplier indicators</span></div>
+      <div><strong>Evidence-backed calculations</strong><span>Curated Fabric Gold data + deterministic Python</span></div>
+      <div><strong>Government-cloud deployment</strong><span>Entra sign-in, App Service, managed identities</span></div>
+    </div>
+
+    <section class="section" aria-labelledby="capabilities-title">
+      <p class="eyebrow">What works today</p>
+      <h2 id="capabilities-title">A focused assistant, not a black box.</h2>
+      <p class="section-intro">The deployed pilot answers three types of questions over a fixed synthetic snapshot. It uses explicit tools and checked facts instead of giving the model unrestricted database access.</p>
+      <div class="grid">
+        <article class="card">
+          <span class="card-number">01 / DEPENDENCY EXPOSURE</span>
+          <h3>What depends on this supplier?</h3>
+          <p>Find direct supplier, part, BOM, and program dependencies within the caller's authorized programs. Explore a hypothetical supplier delay with material-readiness enrichment.</p>
+        </article>
+        <article class="card">
+          <span class="card-number">02 / SOLE-SOURCE OBSOLESCENCE</span>
+          <h3>Which parts reach end of life?</h3>
+          <p>Find recorded sole-source EOL dates within an inclusive calendar-month window. Unknown dates and already-past EOL records stay explicit rather than becoming false reassurance.</p>
+        </article>
+        <article class="card">
+          <span class="card-number">03 / SUPPLIER INDICATORS</span>
+          <h3>What do the recorded indicators show?</h3>
+          <p>Inspect sole-source, current-EOL, and overdue-open-PO counts and shares. See the evidence and denominators, not an unexplained composite risk score.</p>
+        </article>
+      </div>
+      <div class="callout">
+        <p><strong>Trust is part of the response.</strong> Answers include readable conclusions, expandable source evidence, snapshot context, calculation limits, and a request ID. The API controls program scope; the browser and model cannot choose entitlements.</p>
+      </div>
+    </section>
+
+    <section class="section split" aria-labelledby="material-title">
+      <div>
+        <p class="eyebrow">From stock to material readiness</p>
+        <h2 id="material-title">A 60-day supplier delay is not a 60-day program slip.</h2>
+        <p class="section-intro">The synthetic Program 001 / Part 001 scenario combines reserved stock with allocated incoming purchase orders. It compares material-ready dates against need-by dates and milestone material buffers.</p>
+        <div class="equation" aria-label="20 units reserved stock plus 60 units allocated purchase orders equals 80 units demand">
+          <span>20 EA stock</span><b>+</b><span>60 EA incoming</span><b>=</b><span>80 EA demand</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="tag">Implemented calculation</span>
+        <p class="metric">30 days</p>
+        <h3>Beyond the material buffer</h3>
+        <p>A hypothetical 60-day supplier delay shifts material readiness from December 31, 2026 to March 1, 2027: 45 days after need-by and 30 days beyond a 15-day buffer.</p>
+        <p><strong>This is not a program delivery-slip forecast.</strong> There is no critical-path or working-calendar schedule model. Insufficient allocated supply means unknown completion, not zero delay.</p>
+      </div>
+    </section>
+
+    <section id="walkthrough" class="section" aria-labelledby="walkthrough-title">
+      <p class="eyebrow">See the experience</p>
+      <h2 id="walkthrough-title">A question. An answer. The evidence.</h2>
+      <p class="section-intro">This Playwright-recorded walkthrough uses the real browser UI with local synthetic response fixtures and simulated sign-in. It demonstrates presentation, not a live Government tenant connection or authentication test.</p>
+      <div class="demo-frame">
+        <div class="demo-label"><span>QUARTERMASTER / UI WALKTHROUGH</span><span>Synthetic fixtures / No audio / No live sign-in</span></div>
+        <video controls playsinline preload="none" poster="assets/quartermaster-demo-poster.png" aria-label="Synthetic Quartermaster browser walkthrough" aria-describedby="video-description">
+          <source src="assets/quartermaster-demo.webm" type="video/webm">
+          Your browser does not support this video. <a href="assets/quartermaster-demo.webm">Download the walkthrough</a> or read the transcript below.
+        </video>
+      </div>
+      <p id="video-description" class="metadata">No customer data, real accounts, tokens, or deployed service addresses are shown. The written walkthrough below covers the same content.</p>
+      <details>
+        <summary>Read the walkthrough transcript</summary>
+        <ol>
+          <li><strong>Start a simulated session.</strong> The Government-style UI opens with synthetic-data and program-scope notices. The recording uses mocked sign-in; it does not contact Entra.</li>
+          <li><strong>Ask about supplier delay.</strong> Select the 60-day delay example for DEMO-SUP-001 at the December 1, 2026 snapshot.</li>
+          <li><strong>Inspect the material answer.</strong> The response shows the authorized dependency, 20 EA reserved stock, 60 EA allocated PO supply, and material readiness 30 calendar days beyond the buffer. Program schedule impact is not calculated.</li>
+          <li><strong>Expand the evidence.</strong> Source evidence exposes the synthetic dependency and material-readiness objects behind the displayed conclusion.</li>
+          <li><strong>Explore the other supported questions.</strong> The EOL example shows a recorded sole-source EOL date; supplier indicators show counts without inventing a composite score.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="section" aria-labelledby="why-title">
+      <p class="eyebrow">Built for the capabilities that exist</p>
+      <h2 id="why-title">Government-cloud gaps shaped the design.</h2>
+      <div class="split">
+        <p class="section-intro">Fabric Data Agents, Foundry Hosted Agents, and the native Foundry Fabric tool are not available in the target Government environments at the reviewed date. Quartermaster combines supported prompt agents, application-side tools, and direct Fabric SQL instead.</p>
+        <div>
+          <p>This is an intentional composition of available services, not a claim to re-create all of Fabric IQ or Data Agent. The custom API owns authentication, scope enforcement, tool execution, and deterministic calculations.</p>
+          <a class="button" href="architecture.html">Why these components?</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="next-title">
+      <p class="eyebrow">Where this goes next</p>
+      <h2 id="next-title">From a domain demo to governed data exploration.</h2>
+      <div class="grid two">
+        <article class="card">
+          <span class="tag planned">Proposed / Not implemented</span>
+          <h3>Ask broader questions as yourself</h3>
+          <p>Add general read-only questions with delegated user authentication, authorized schema discovery, and Fabric SQL permissions as the data-access authority.</p>
+          <a href="roadmap.html">Explore the development sequence</a>
+        </article>
+        <article class="card">
+          <span class="tag boundary">Current boundaries</span>
+          <h3>Clear about what is not here</h3>
+          <p>No arbitrary SQL chat, conversation memory, predictive supplier scoring, multi-tier supplier graph, full schedule simulation, contract RAG, or Power BI semantic model is implemented.</p>
+          <a href="roadmap.html#production">See the production work ahead</a>
+        </article>
+      </div>
+      <aside class="callout warning">
+        <p><strong>Synthetic demonstration only.</strong> The snapshot is December 1, 2026, not current operational data. No CUI, real supplier/program information, or controlled technical data belongs in this demo. Production use requires customer approvals and separate security, compliance, and operational validation. This project confers no certification.</p>
+      </aside>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Project Quartermaster / Evidence before answers.<br>This static showcase does not sign you in, query Fabric, or collect questions.</p>
+      <div class="footer-links"><a href="https://github.com/Coding-Forge/quartermaster">Source repository</a><a href="architecture.html#references">Technical references</a></div>
+    </div>
+  </footer>
+</body>
+</html>

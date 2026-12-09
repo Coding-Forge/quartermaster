@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Why Quartermaster uses Foundry prompt agents, App Service, bounded Python tools, and Fabric SQL in Azure Government instead of unavailable managed integrations.">
+  <meta name="theme-color" content="#0c151c">
+  <title>Architecture | Project Quartermaster</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">QM</span> Project Quartermaster</a>
+      <nav aria-label="Main navigation">
+        <a href="index.html">Overview</a><a href="architecture.html" aria-current="page">Architecture</a><a href="roadmap.html">Roadmap</a><a href="https://github.com/Coding-Forge/quartermaster">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container">
+    <section class="hero" aria-labelledby="architecture-title">
+      <p class="eyebrow">Architecture / The why behind the stack</p>
+      <h1 id="architecture-title">Use supported services.<br><span class="highlight">Own the missing layer.</span></h1>
+      <p class="lead">Government-cloud availability is not commercial-cloud parity. Quartermaster keeps Fabric as the curated data foundation and Foundry as the language layer, with an explicit application-controlled bridge between them.</p>
+      <p class="metadata">Availability reviewed December 9, 2026. Revalidate region, feature, and compliance support for each deployment.</p>
+    </section>
+
+    <section class="section" aria-labelledby="gaps-title">
+      <p class="eyebrow">Constraints and choices</p>
+      <h2 id="gaps-title">What was missing, and what we used.</h2>
+      <div class="table-wrap">
+        <table>
+          <caption class="metadata">Target-environment feature gaps, not a statement about commercial Azure.</caption>
+          <thead><tr><th scope="col">Unavailable capability</th><th scope="col">Quartermaster approach</th><th scope="col">What that does not mean</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Fabric Data Agent</strong><br>Not listed as available in Fabric GCC High.</td><td>Foundry prompt agent with three explicit Python data tools.</td><td>Not general-purpose chat across all Fabric items.</td></tr>
+            <tr><td><strong>Foundry Hosted Agents</strong><br>Not available in Azure Government.</td><td>Run the custom FastAPI/tool-execution container on App Service; store its image in ACR.</td><td>The model and prompt agent are not self-hosted. They remain managed by Foundry.</td></tr>
+            <tr><td><strong>Native Foundry Microsoft Fabric tool</strong><br>Not available in Azure Government.</td><td>Execute parameterized Fabric SQL reads through application-side function dispatch.</td><td>No native Fabric connector, MCP server, or OpenAPI tool server is required or deployed.</td></tr>
+            <tr><td><strong>Fabric IQ ontology and graph items</strong><br>Not supported in Fabric GCC High.</td><td>Versioned relational dependencies and deterministic calculation contracts.</td><td>Not a full ontology, supplier-tier graph, or multi-level scheduling engine.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <aside class="callout">
+        <p><strong>Hosted Agents versus hosting our application:</strong> Foundry Hosted Agents is a specific managed container capability. We host our own API on App Service because that capability is unavailable. Foundry prompt agents and function calling are supported and are used today.</p>
+      </aside>
+    </section>
+
+    <section class="section" aria-labelledby="flow-title">
+      <p class="eyebrow">Current request path</p>
+      <h2 id="flow-title">The model interprets. The application enforces.</h2>
+      <ol class="flow">
+        <li><div><strong>Authenticate the caller</strong><p>The browser uses Government Entra sign-in. The API validates the delegated token's signature, tenant, issuer, audience, lifetime, scope, and approved client.</p></div></li>
+        <li><div><strong>Apply server-controlled program access</strong><p>The API resolves the validated user's program policy. Neither browser input nor model output can supply user identity or expand program entitlements.</p></div></li>
+        <li><div><strong>Select one recognized tool</strong><p>The managed Foundry prompt agent interprets the question. A bounded dispatcher accepts exactly one supported function call and validates its argument schema.</p></div></li>
+        <li><div><strong>Read curated Fabric evidence</strong><p>The API uses managed identity and parameterized SQL against four required Gold evidence tables. The application applies the user's narrower program filters and checks returned rows.</p></div></li>
+        <li><div><strong>Calculate and check</strong><p>Deterministic Python computes material readiness where applicable. Structured model facts must match the authorized tool evidence before the application renders the answer.</p></div></li>
+        <li><div><strong>Show the conclusion and its limits</strong><p>The UI displays supporting facts, material cards, snapshot context, expandable evidence, and a correlation ID. The temporary agent conversation is deleted; questions stand alone.</p></div></li>
+      </ol>
+      <div class="callout warning">
+        <p><strong>Current identity boundary:</strong> Fabric sees the API's managed identity, not the browser user. Program authorization is enforced separately by the API. Delegated user-to-Fabric access is a <a href="roadmap.html">proposed enhancement</a>, not a deployed capability.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="tradeoffs-title">
+      <p class="eyebrow">Intentional tradeoffs</p>
+      <h2 id="tradeoffs-title">Less magic. More visible contracts.</h2>
+      <div class="grid">
+        <article class="card"><h3>Bounded, not arbitrary</h3><p>Two model requests and one recognized tool call per question keep the MVP inspectable. The model cannot submit SQL, run notebooks, or write data. Broader questions require new tooling, not just a new prompt.</p></article>
+        <article class="card"><h3>Calculations, not predictions</h3><p>Supplier relationships and allocated material timing are explicit. There is no hidden risk score, alternate-part selection, critical path, or implied forecast of program delivery.</p></article>
+        <article class="card"><h3>Custom code has an owner</h3><p>App Service supplies hosting, not a complete managed-agent runtime. We own tool validation, authorization, error handling, evaluation, monitoring, and the operational lifecycle.</p></article>
+      </div>
+    </section>
+
+    <section class="section split" aria-labelledby="deployment-title">
+      <div>
+        <p class="eyebrow">Deployment foundation</p>
+        <h2 id="deployment-title">A working pilot, not a turnkey product.</h2>
+        <p>The browser and FastAPI API share an App Service origin. ACR holds the runtime image. Managed identities access the registry and downstream services. Fabric notebooks prepare the curated synthetic data.</p>
+        <p>A separate Bicep validation deployment has a verified browser supplier-delay/material-readiness answer. That does not prove a fresh-customer installation or full production acceptance.</p>
+      </div>
+      <div class="card">
+        <span class="tag boundary">Important boundaries</span>
+        <ul>
+          <li>Public HTTPS access with API authentication is not private networking.</li>
+          <li>Direct SQL does not inherit Power BI semantic-model RLS or DAX definitions automatically.</li>
+          <li>Regional availability is separate from customer compliance authorization.</li>
+          <li>Only synthetic data is approved for this demonstration.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="references" class="section" aria-labelledby="references-title">
+      <p class="eyebrow">Evidence and deeper reading</p>
+      <h2 id="references-title">Check the platform, not the assumption.</h2>
+      <div class="grid two">
+        <article class="card">
+          <h3>Microsoft availability references</h3>
+          <ul>
+            <li><a href="https://learn.microsoft.com/en-us/fabric/enterprise/us-government-community-cloud-high">Fabric GCC High supported capabilities</a></li>
+            <li><a href="https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/azure-government">Foundry Agent Service in Azure Government</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Repository design documents</h3>
+          <ul>
+            <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/architecture/government-agent-replacement.md">Government-cloud replacement architecture</a></li>
+            <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/service-availability.md">Availability evidence and verification boundaries</a></li>
+            <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/fabric-permission-aware-chat.md">Permission-aware chat development plan</a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Project Quartermaster / Synthetic demonstration only.<br>No customer data or credentials are required to view this showcase.</p>
+      <div class="footer-links"><a href="index.html#walkthrough">Watch the demo</a><a href="roadmap.html">What's next</a></div>
+    </div>
+  </footer>
+</body>
+</html>

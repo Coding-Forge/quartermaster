@@ -163,13 +163,14 @@ class LocalWebTests(unittest.TestCase):
         }
         self.assertEqual(self.ask().status_code, 200)
         self.assertEqual(self.ask({"question": "test", "snapshot_date": "2026-12-01"}).status_code, 422)
-        app = create_local_app(
-            TENANT, CLIENT, API, acquire_token=self.acquire, send_question=self.send,
-            expected_agent_version="4", assisted_questions=True,
-        )
+        with patch("hosted.__file__", str(Path(self.directory.name) / "hosted.py")):
+            app = create_local_app(
+                TENANT, CLIENT, API, acquire_token=self.acquire, send_question=self.send,
+                expected_agent_version="4", assisted_questions=True,
+            )
         client = TestClient(app, base_url=ORIGIN)
-        client.get("/")
-        client.post("/local-session/login", headers=HEADERS)
+        self.assertEqual(client.get("/").status_code, 200)
+        self.assertEqual(client.post("/local-session/login", headers=HEADERS).status_code, 200)
         self.send.return_value["agent_version"] = "4"
         context = [{"role": "user", "content": "Supplier indicators"}]
         result = client.post("/ask", headers=HEADERS, json={

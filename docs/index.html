@@ -36,7 +36,7 @@
     <div class="status-strip" aria-label="Solution at a glance">
       <div><strong>3 bounded question tools</strong><span>Exposure, obsolescence, supplier indicators</span></div>
       <div><strong>Evidence-backed calculations</strong><span>Curated Fabric Gold data + deterministic Python</span></div>
-      <div><strong>Government-cloud deployment</strong><span>Entra sign-in, App Service, managed identities</span></div>
+      <div><strong>Government-cloud deployment</strong><span>Confirmed Microsoft Entra sign-in, App Service, managed identities</span></div>
     </div>
 
     <section class="section" aria-labelledby="capabilities-title">
@@ -86,9 +86,10 @@
     <section id="walkthrough" class="section" aria-labelledby="walkthrough-title">
       <p class="eyebrow">See the experience</p>
       <h2 id="walkthrough-title">A question. An answer. The evidence.</h2>
-      <p class="section-intro">This Playwright-recorded walkthrough uses the real browser UI with local synthetic response fixtures and simulated sign-in. It demonstrates presentation, not a live Government tenant connection or authentication test.</p>
+      <p class="section-intro"><strong>Microsoft Entra ID Government sign-in has been confirmed in the deployed application.</strong> Users authenticate through Entra, and the API validates their delegated access tokens before enforcing program access.</p>
+      <p>This Playwright recording demonstrates the same application UI using simulated sign-in and local synthetic response fixtures. Those recording-only substitutions keep real accounts and live service interactions out of the video; they do not describe the deployed application's authentication.</p>
       <div class="demo-frame">
-        <div class="demo-label"><span>QUARTERMASTER / UI WALKTHROUGH</span><span>Synthetic fixtures / No audio / No live sign-in</span></div>
+        <div class="demo-label"><span>QUARTERMASTER / UI WALKTHROUGH</span><span>Recording only: simulated sign-in + fixtures / No audio</span></div>
         <video controls playsinline preload="none" poster="assets/quartermaster-demo-poster.png" aria-label="Synthetic Quartermaster browser walkthrough" aria-describedby="video-description">
           <source src="assets/quartermaster-demo.webm" type="video/webm">
           Your browser does not support this video. <a href="assets/quartermaster-demo.webm">Download the walkthrough</a> or read the transcript below.
@@ -98,7 +99,7 @@
       <details>
         <summary>Read the walkthrough transcript</summary>
         <ol>
-          <li><strong>Start a simulated session.</strong> The Government-style UI opens with synthetic-data and program-scope notices. The recording uses mocked sign-in; it does not contact Entra.</li>
+          <li><strong>Sign in with Microsoft Entra ID.</strong> Government Entra browser sign-in has been confirmed in the deployed application. The application opens with synthetic-data and program-scope notices. For this recording only, the sign-in step is simulated.</li>
           <li><strong>Ask about supplier delay.</strong> Select the 60-day delay example for DEMO-SUP-001 at the December 1, 2026 snapshot.</li>
           <li><strong>Inspect the material answer.</strong> The response shows the authorized dependency, 20 EA reserved stock, 60 EA allocated PO supply, and material readiness 30 calendar days beyond the buffer. Program schedule impact is not calculated.</li>
           <li><strong>Expand the evidence.</strong> Source evidence exposes the synthetic dependency and material-readiness objects behind the displayed conclusion.</li>

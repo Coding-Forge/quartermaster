@@ -51,10 +51,10 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("walkthrough plays and clearly discloses fixtures rather than live authentication", async ({ page }) => {
+test("walkthrough plays and distinguishes confirmed deployed sign-in from recording fixtures", async ({ page }) => {
   await page.goto("index.html#walkthrough");
   await expect(page.locator("#walkthrough")).toContainText("simulated sign-in");
-  await expect(page.locator("#walkthrough")).toContainText("not a live Government tenant connection");
+  await expect(page.locator("#walkthrough")).toContainText("Microsoft Entra ID Government sign-in has been confirmed in the deployed application.");
   const video = page.locator("video");
   await expect(video).toHaveAttribute("controls", "");
   const playback = await video.evaluate(async (element) => {
@@ -68,5 +68,5 @@ test("walkthrough plays and clearly discloses fixtures rather than live authenti
   expect(playback.time).toBeGreaterThan(0);
   expect(playback.width).toBe(1440);
   await page.getByText("Read the walkthrough transcript", { exact: true }).click();
-  await expect(page.getByText("Start a simulated session.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sign in with Microsoft Entra ID.", { exact: true })).toBeVisible();
 });

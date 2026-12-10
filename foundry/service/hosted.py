@@ -27,12 +27,17 @@ from program_exposure import (
 from exposure import ExposureError, connect_with_token, require
 from material_readiness import get_material_readiness
 from assisted_questions import DEFAULT_SNAPSHOT, QuestionAccessError, run_assisted_question
+from delegated_chat import HostedChatSettings, settings_from_environment as chat_settings_from_environment
 from delegated_identity import (
+    Caller,
     CallerNotApproved, CredentialUnavailable, DelegationUnavailable, InvalidAssertion,
     ProbeError, ReauthenticationRequired,
-    sql_error_codes, validate_assertion,
+    exchange_token, sql_error_codes, validate_assertion,
 )
-from delegated_probe import HostedProbeSettings, run_hosted_probe, settings_from_environment
+from delegated_probe import (
+    HostedProbeSettings, run_hosted_probe, settings_from_environment,
+    vault_certificate_credential,
+)
 
 
 LOGGER = logging.getLogger("quartermaster")
@@ -89,6 +94,7 @@ class Settings:
     assisted_agent_version: str | None = None
     default_snapshot: str = DEFAULT_SNAPSHOT
     delegated_probe: HostedProbeSettings | None = None
+    delegated_chat: HostedChatSettings | None = None
 
     def __post_init__(self):
         if type(self.material_readiness_enabled) is not bool:
@@ -129,6 +135,12 @@ class Settings:
             or self.delegated_probe.api_client_id == self.audience
         ):
             raise ValueError("The delegated probe must use a separate API audience in the same tenant.")
+        if self.delegated_chat is not None and (
+            not isinstance(self.delegated_chat, HostedChatSettings)
+            or self.delegated_chat.tenant_id != self.tenant_id
+            or self.delegated_chat.api_client_id != self.audience
+        ):
+            raise ValueError("Delegated chat must use this hosted API audience in the same tenant.")
 
     @classmethod
     def from_environment(cls):
@@ -152,6 +164,9 @@ class Settings:
             assisted_agent_version=os.environ.get("QUARTERMASTER_ASSISTED_AGENT_VERSION"),
             default_snapshot=os.environ.get("QUARTERMASTER_DEFAULT_SNAPSHOT", DEFAULT_SNAPSHOT),
             delegated_probe=settings_from_environment(os.environ["AZURE_GOV_TENANT_ID"]),
+            delegated_chat=chat_settings_from_environment(
+                os.environ["AZURE_GOV_TENANT_ID"], os.environ["QUARTERMASTER_API_CLIENT_ID"],
+            ),
         )
 
 
@@ -180,7 +195,7 @@ class DelegatedProbeRequest(BaseModel):
     mode: Literal["evidence", "restricted_view"] = "evidence"
 
 
-def authorize(authorization, settings, signing_keys):
+def authorize(authorization, settings, signing_keys, *, include_caller=False):
     if not isinstance(authorization, str) or len(authorization) > 16384:
         raise HTTPException(401, "A Government Entra bearer token is required.")
     parts = authorization.split()
@@ -208,10 +223,10 @@ def authorize(authorization, settings, signing_keys):
     policy = settings.program_policies.get(subject)
     if policy is None:
         raise HTTPException(403, "No program access is configured for this caller.")
-    return policy
+    return (policy, Caller(subject, parts[1])) if include_caller else policy
 
 
-def managed_answer(settings, policy, question, *, snapshot_date=None, clarification_context=()):
+def managed_answer(settings, policy, question, *, caller=None, snapshot_date=None, clarification_context=()):
     from azure.ai.projects import AIProjectClient
     from azure.identity import ManagedIdentityCredential, get_bearer_token_provider
 
@@ -225,7 +240,18 @@ def managed_answer(settings, policy, question, *, snapshot_date=None, clarificat
         def sql_connection():
             nonlocal connection
             if connection is None:
-                connection = connect_with_token(credential.get_token(SQL_SCOPE).token)
+                if settings.delegated_chat is None:
+                    token = credential.get_token(SQL_SCOPE).token
+                    connection = connect_with_token(token)
+                else:
+                    if not isinstance(caller, Caller):
+                        raise ValueError("Delegated chat requires the validated caller assertion.")
+                    chat = settings.delegated_chat
+                    secret = vault_certificate_credential(chat)
+                    token = exchange_token(caller, chat, secret)
+                    connection = connect_with_token(
+                        token, server=chat.sql_server, database=chat.sql_database,
+                    )
             return connection
 
         try:
@@ -376,7 +402,14 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
 
     @app.post("/ask")
     def ask(body: Question, authorization: str | None = Header(default=None)):
-        policy = authorize(authorization, settings, signing_keys)
+        auth = authorize(
+            authorization, settings, signing_keys,
+            include_caller=settings.delegated_chat is not None,
+        )
+        if settings.delegated_chat is None:
+            policy, caller = auth, None
+        else:
+            policy, caller = auth
         if not body.question.strip():
             raise HTTPException(422, "Question must not be blank.")
         if settings.assisted_agent_version is None and (body.snapshot_date is not None or body.clarification_context):
@@ -385,17 +418,40 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
             raise HTTPException(429, "Pilot concurrency limit reached.")
         request_id = str(uuid4())
         try:
+            answer_kwargs = {}
+            if settings.delegated_chat is not None:
+                answer_kwargs["caller"] = caller
             if settings.assisted_agent_version is not None:
                 result = answer_question(
                     settings, policy, body.question,
                     snapshot_date=body.snapshot_date or settings.default_snapshot,
                     clarification_context=[turn.model_dump() for turn in body.clarification_context],
+                    **answer_kwargs,
                 )
             else:
-                result = answer_question(settings, policy, body.question)
+                result = answer_question(settings, policy, body.question, **answer_kwargs)
             return {"request_id": request_id, **result}
         except QuestionAccessError:
             raise HTTPException(403, f"The requested program is not authorized for your account. Request ID: {request_id}") from None
+        except ReauthenticationRequired:
+            raise HTTPException(401, f"Delegation requires consent or reauthentication. Request ID: {request_id}") from None
+        except (CredentialUnavailable, DelegationUnavailable):
+            raise HTTPException(503, f"Delegated identity service unavailable. Request ID: {request_id}") from None
+        except pyodbc.Error as error:
+            if settings.delegated_chat is None:
+                LOGGER.warning(
+                    "Request %s failed (%s): %s.",
+                    request_id, type(error).__name__, backend_diagnostics(error),
+                )
+                raise HTTPException(503, f"Evidence service unavailable. Request ID: {request_id}") from None
+            state, codes = sql_error_codes(error)
+            LOGGER.warning("Request %s failed: %s.", request_id, backend_diagnostics(error))
+            if (
+                (state == "28000" and "18456" in codes)
+                or (state == "42000" and {"229", "373"}.intersection(codes))
+            ):
+                raise HTTPException(403, f"Fabric SQL rejected this delegated request. Request ID: {request_id}") from None
+            raise HTTPException(503, f"Evidence service unavailable. Request ID: {request_id}") from None
         except Exception as error:
             LOGGER.warning(
                 "Request %s failed (%s): %s.",
@@ -414,7 +470,7 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
 
 def create_app_from_environment():
     settings = Settings.from_environment()
-    if settings.delegated_probe is not None:
+    if settings.delegated_probe is not None or settings.delegated_chat is not None:
         pyodbc.pooling = False
     if os.environ.get("QUARTERMASTER_SQL_DIAGNOSTICS") == "true":
         from azure.identity import ManagedIdentityCredential

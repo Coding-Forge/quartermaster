@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 import jwt
 import pyodbc
 
+from delegated_chat import HostedChatSettings
+from delegated_identity import Caller, CredentialUnavailable, DelegationUnavailable, ReauthenticationRequired
 from hosted import (
     GOVERNMENT_SCOPE, SQL_SCOPE, AccessPolicy, ExposureError, Settings, backend_diagnostics, create_app,
     create_app_from_environment, managed_answer,
@@ -195,6 +197,49 @@ class HostedTests(unittest.TestCase):
         planner.responses.create.assert_not_called()
         connection.assert_not_called()
 
+    def test_delegated_chat_passes_validated_caller_to_answer_path(self):
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            delegated_chat=HostedChatSettings(
+                TENANT, AUDIENCE,
+                "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic",
+                "https://synthetic-vault.vault.usgovcloudapi.net/secrets/obo-certificate/" + ("a" * 32),
+            ),
+        )
+        answer = Mock(return_value={"answer": "delegated", "tool_result": {}})
+        client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=answer))
+        response = client.post("/ask", headers=self.headers(), json={"question": "Synthetic exposure question"})
+        self.assertEqual(response.status_code, 200)
+        caller = answer.call_args.kwargs["caller"]
+        self.assertEqual(caller.object_id, USER)
+        self.assertNotIn(caller.assertion, response.text)
+
+    def test_delegated_chat_maps_identity_failures_and_sql_permission_denials(self):
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            delegated_chat=HostedChatSettings(
+                TENANT, AUDIENCE,
+                "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic",
+                "https://synthetic-vault.vault.usgovcloudapi.net/secrets/obo-certificate/" + ("a" * 32),
+            ),
+        )
+        secret = "private-token-key-or-server-message"
+        for error, status in (
+            (ReauthenticationRequired(secret), 401),
+            (CredentialUnavailable(secret), 503),
+            (DelegationUnavailable(secret), 503),
+            (pyodbc.Error("42000", secret + " (373)"), 403),
+            (pyodbc.Error("28000", secret + " (18456)"), 403),
+            (pyodbc.Error("08S01", secret + " (373)"), 503),
+        ):
+            answer = Mock(side_effect=error)
+            client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=answer))
+            response = client.post("/ask", headers=self.headers(), json={"question": "Synthetic exposure question"})
+            with self.subTest(error=type(error).__name__):
+                self.assertEqual(response.status_code, status)
+                self.assertIn("Request ID:", response.json()["detail"])
+                self.assertNotIn(secret, response.text)
+
     def test_legacy_deployments_do_not_silently_ignore_assisted_request_fields(self):
         response = self.client.post("/ask", headers=self.headers(), json={
             "question": "Supplies?", "snapshot_date": "2026-12-01",
@@ -366,10 +411,12 @@ class HostedTests(unittest.TestCase):
     @patch("azure.identity.get_bearer_token_provider")
     @patch("hosted.run_question")
     @patch("hosted.connect_with_token")
+    @patch("hosted.exchange_token", return_value="delegated-sql-token")
+    @patch("hosted.vault_certificate_credential", return_value={"private_key": "synthetic"})
     @patch("azure.ai.projects.AIProjectClient")
     @patch("azure.identity.ManagedIdentityCredential")
     def test_hosted_path_uses_only_managed_identity_and_government_scopes(
-        self, identity_type, project_type, sql_connect, run, bearer_provider,
+        self, identity_type, project_type, cert, exchange, sql_connect, run, bearer_provider,
     ):
         credential = identity_type.return_value.__enter__.return_value
         credential.get_token.return_value = SimpleNamespace(token="synthetic-placeholder")
@@ -380,10 +427,35 @@ class HostedTests(unittest.TestCase):
         managed_answer(self.settings, policy, "Synthetic question")
         credential.get_token.assert_called_once_with(SQL_SCOPE)
         sql_connect.assert_called_once_with("synthetic-placeholder")
+        cert.assert_not_called()
+        exchange.assert_not_called()
         bearer_provider.assert_called_once_with(credential, GOVERNMENT_SCOPE)
         self.assertEqual(project_type.call_args.kwargs["credential_scopes"], [GOVERNMENT_SCOPE])
         self.assertEqual(run.call_args.kwargs["agent_version"], "1")
         sql_connect.return_value.close.assert_called_once()
+
+        delegated = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            delegated_chat=HostedChatSettings(
+                TENANT, AUDIENCE,
+                "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic",
+                "https://synthetic-vault.vault.usgovcloudapi.net/secrets/obo-certificate/" + ("a" * 32),
+            ),
+        )
+        sql_connect.reset_mock()
+        run.reset_mock()
+        managed_answer(delegated, policy, "Synthetic question", caller=Caller(USER, "synthetic-assertion"))
+        cert.assert_called_once_with(delegated.delegated_chat)
+        exchange.assert_called_once_with(
+            Caller(USER, "synthetic-assertion"), delegated.delegated_chat, {"private_key": "synthetic"},
+        )
+        sql_connect.assert_called_once_with(
+            "delegated-sql-token",
+            server=delegated.delegated_chat.sql_server,
+            database=delegated.delegated_chat.sql_database,
+        )
+        with self.assertRaisesRegex(ValueError, "validated caller assertion"):
+            managed_answer(delegated, policy, "Synthetic question")
 
     @patch("azure.identity.get_bearer_token_provider")
     @patch("hosted.get_material_readiness")

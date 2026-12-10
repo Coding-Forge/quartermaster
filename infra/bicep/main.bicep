@@ -49,6 +49,10 @@ param delegatedProbeEnabled bool = false
 param delegatedApiClientId string = ''
 param delegatedAllowedClientIds array = []
 
+@description('Default-off delegated SQL identity path for /ask. Uses the hosted API audience and pinned certificate URL when enabled.')
+param delegatedChatEnabled bool = false
+param delegatedChatApiClientId string = ''
+
 @secure()
 @description('Private object with allowedUserIds array for the delegated probe, separate from demo program policies.')
 param delegatedProbeAccess object = {}
@@ -133,6 +137,7 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'QUARTERMASTER_AGENT_VERSION', value: agentVersion }
         { name: 'QUARTERMASTER_MATERIAL_READINESS_ENABLED', value: toLower(string(materialReadinessEnabled)) }
         { name: 'QUARTERMASTER_DELEGATED_PROBE_ENABLED', value: toLower(string(delegatedProbeEnabled)) }
+        { name: 'QUARTERMASTER_DELEGATED_CHAT_ENABLED', value: toLower(string(delegatedChatEnabled)) }
       ], empty(assistedAgentVersion) ? [] : [
         { name: 'QUARTERMASTER_ASSISTED_AGENT_VERSION', value: assistedAgentVersion }
         { name: 'QUARTERMASTER_DEFAULT_SNAPSHOT', value: defaultSnapshot }
@@ -140,6 +145,9 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'QUARTERMASTER_DELEGATED_API_CLIENT_ID', value: delegatedApiClientId }
         { name: 'QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS', value: string(delegatedAllowedClientIds) }
         { name: 'QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS', value: string(delegatedProbeAccess.allowedUserIds) }
+      ], !delegatedChatEnabled ? [] : [
+        { name: 'QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID', value: empty(delegatedChatApiClientId) ? apiClientId : delegatedChatApiClientId }
+      ], !(delegatedProbeEnabled || delegatedChatEnabled) ? [] : [
         { name: 'QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL', value: delegatedCertificateSecretUrl }
       ])
     }

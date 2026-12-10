@@ -42,6 +42,7 @@ COPY foundry/prompts/assisted-questions.system.md foundry/prompts/assisted-quest
 COPY foundry/service/hosted.py foundry/service/hosted.py
 COPY foundry/service/delegated_identity.py foundry/service/delegated_identity.py
 COPY foundry/service/delegated_probe.py foundry/service/delegated_probe.py
+COPY foundry/service/delegated_chat.py foundry/service/delegated_chat.py
 COPY --from=web-build /web/dist foundry/service/web/dist
 
 USER appuser

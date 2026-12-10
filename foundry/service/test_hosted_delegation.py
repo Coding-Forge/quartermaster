@@ -18,8 +18,9 @@ import pyodbc
 from delegated_identity import (
     Caller, CredentialUnavailable, DelegationUnavailable, ProbeError, ReauthenticationRequired,
 )
+from delegated_chat import HostedChatSettings, settings_from_environment as chat_settings_from_environment
 from delegated_probe import (
-    HostedProbeSettings, run_hosted_probe, settings_from_environment,
+    HostedProbeSettings, run_hosted_probe, settings_from_environment as probe_settings_from_environment,
     vault_certificate_credential,
 )
 from hosted import Settings, create_app
@@ -57,6 +58,9 @@ class HostedDelegationTests(unittest.TestCase):
         self.probe = HostedProbeSettings(
             TENANT, PROBE_API, (PROBE_CLIENT,), (USER, OTHER),
             "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic", SECRET_URL,
+        )
+        self.chat = HostedChatSettings(
+            TENANT, DEMO_API, "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic", SECRET_URL,
         )
         self.settings = Settings(
             TENANT, DEMO_API, (DEMO_CLIENT,), {USER: ["DEMO-PROG-001"]},
@@ -260,10 +264,10 @@ class HostedDelegationTests(unittest.TestCase):
 
     def test_enablement_requires_pinned_government_configuration_and_separate_audience(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertIsNone(settings_from_environment(TENANT))
+            self.assertIsNone(probe_settings_from_environment(TENANT))
             os.environ["QUARTERMASTER_DELEGATED_PROBE_ENABLED"] = "1"
             with self.assertRaises(ValueError):
-                settings_from_environment(TENANT)
+                probe_settings_from_environment(TENANT)
             os.environ.update({
                 "QUARTERMASTER_DELEGATED_PROBE_ENABLED": "true",
                 "QUARTERMASTER_DELEGATED_API_CLIENT_ID": PROBE_API,
@@ -273,10 +277,10 @@ class HostedDelegationTests(unittest.TestCase):
                 "QUARTERMASTER_SQL_DATABASE": self.probe.sql_database,
                 "QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL": SECRET_URL,
             })
-            self.assertEqual(settings_from_environment(TENANT).api_client_id, PROBE_API)
+            self.assertEqual(probe_settings_from_environment(TENANT).api_client_id, PROBE_API)
             os.environ["QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS"] = "{}"
             with self.assertRaises(ValueError):
-                settings_from_environment(TENANT)
+                probe_settings_from_environment(TENANT)
         for updates in (
             {"certificate_secret_url": SECRET_URL.replace(".usgovcloudapi.net", ".azure.net")},
             {"certificate_secret_url": SECRET_URL.rsplit("/", 1)[0]},
@@ -289,6 +293,27 @@ class HostedDelegationTests(unittest.TestCase):
             replace(self.settings, program_policies={USER: ["DEMO-PROG-001"]}, delegated_probe=replace(self.probe, tenant_id=UNAPPROVED))
         with self.assertRaises(ValueError):
             replace(self.settings, program_policies={USER: ["DEMO-PROG-001"]}, delegated_probe=replace(self.probe, api_client_id=DEMO_API))
+
+    def test_chat_enablement_requires_pinned_government_configuration_and_demo_audience(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(chat_settings_from_environment(TENANT, DEMO_API))
+            os.environ["QUARTERMASTER_DELEGATED_CHAT_ENABLED"] = "1"
+            with self.assertRaises(ValueError):
+                chat_settings_from_environment(TENANT, DEMO_API)
+            os.environ.update({
+                "QUARTERMASTER_DELEGATED_CHAT_ENABLED": "true",
+                "QUARTERMASTER_SQL_SERVER": self.chat.sql_server,
+                "QUARTERMASTER_SQL_DATABASE": self.chat.sql_database,
+                "QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL": SECRET_URL,
+            })
+            self.assertEqual(chat_settings_from_environment(TENANT, DEMO_API).api_client_id, DEMO_API)
+            os.environ["QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID"] = PROBE_API
+            self.assertEqual(chat_settings_from_environment(TENANT, DEMO_API).api_client_id, PROBE_API)
+            os.environ["QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL"] = "https://vault.azure.net/secrets/x/" + ("a" * 32)
+            with self.assertRaises(ValueError):
+                chat_settings_from_environment(TENANT, DEMO_API)
+        with self.assertRaises(ValueError):
+            replace(self.settings, delegated_chat=replace(self.chat, api_client_id=PROBE_API))
 
 
 if __name__ == "__main__":

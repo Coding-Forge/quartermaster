@@ -46,6 +46,10 @@ A private-only design requires separate networking, SKU and cost validation.
 
 ## Request and identity flow
 
+The separate [delegated SQL identity probe](../../docs/fabric-permission-aware-chat.md#isolated-local-identity-probe)
+tests certificate-backed Government OBO locally. It is not part of this hosted
+request path and does not change the demo's managed-identity SQL authorization.
+
 ```text
 Government Entra browser/native delegated API token
     -> HTTPS POST /ask

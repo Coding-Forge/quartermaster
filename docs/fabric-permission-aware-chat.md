@@ -8,8 +8,9 @@ identity of the user authenticated to the application, rather than the
 application's managed identity.
 
 Target Azure Government / Fabric GCC High without depending on Fabric Data
-Agents. This document describes proposed development, not implemented or
-validated functionality.
+Agents. The hosted exploration architecture remains proposed. An isolated local
+identity probe is available below; it does not enable exploration in either
+website or establish that the full acceptance criteria have passed.
 
 ## Current application
 
@@ -90,6 +91,147 @@ token caching to ensure identity isolation.
 
 **Exit criterion:** Two users with different Fabric SQL permissions can connect
 through the application and receive only their respective authorized results.
+
+### Isolated local identity probe
+
+`foundry/service/delegated_sql_poc.py` implements the first identity experiment,
+not the hosted exploration API. Run it on a trusted operator workstation with
+the existing test/client dependencies and ODBC Driver 18 installed:
+
+```bash
+.venv/bin/python foundry/service/delegated_sql_poc.py \
+  --config .azure/delegated-poc/probe.local.json
+```
+
+The probe uses a dedicated native application's Government authorization-code/
+PKCE sign-in, validates the API token's signature, issuer, tenant, audience,
+version, expiry, delegated scope and approved client/user, then performs
+certificate-backed OBO for `https://database.usgovcloudapi.net/.default`.
+It creates a fresh in-memory confidential-client cache, disables ODBC pooling
+before its first connection, and closes its cursor/connection on success or
+failure. There is no client-secret, CLI-token, managed-identity or model fallback.
+Neither working website nor its registrations need changing.
+
+Prepare **separate, single-tenant** API and native-client registrations:
+
+1. Configure the API for v2 tokens, `api://<API-client-ID>` and an admin-consented
+   delegated `access_as_user` scope. Upload only the public half of a short-lived
+   RSA certificate; keep its private key owner-only on the trusted workstation.
+   The initial operator certificate has a 30-day lifetime, not automatic rotation.
+2. Discover the Government SQL service principal and its enabled
+   `user_impersonation` delegated scope in the actual tenant. Add that permission
+   to the API. Do not copy commercial-cloud resource IDs or use an application
+   permission.
+3. Configure the native client for the exact `http://localhost` redirect and
+   the API's delegated scope. Do not enable implicit flow, add a native-client
+   secret or register the native redirect as a SPA.
+4. An authorized administrator grants the API-to-SQL and client-to-API delegated
+   consent for each approved test principal. The initial setup uses
+   **principal-specific** consent, not tenant-wide `AllPrincipals`.
+   Application consent does not grant Fabric item or SQL data access.
+   When adding another principal, create a distinct Graph
+   `oauth2PermissionGrant` for that principal and verify both records. The CLI
+   `az ad app permission grant` helper replaced the first principal's grant
+   during this experiment; do not assume repeated calls append grants.
+   Check actual consent after browser sign-in too: an administrator can grant
+   organization-wide consent interactively, independently of this setup.
+5. Store configuration in ignored private operator storage. An example shape
+   (all IDs and targets below are placeholders):
+
+   ```json
+   {
+     "tenant_id": "11111111-1111-4111-8111-111111111111",
+     "api_client_id": "22222222-2222-4222-8222-222222222222",
+     "native_client_id": "33333333-3333-4333-8333-333333333333",
+     "allowed_user_ids": ["44444444-4444-4444-8444-444444444444"],
+     "sql_server": "example.high-datawarehouse.fabric.microsoft.us",
+     "sql_database": "synthetic_lakehouse",
+     "certificate_path": "certificate.pem",
+     "private_key_path": "key.pem"
+   }
+   ```
+
+Certificate/key paths are relative to the configuration file. Never commit or
+upload the private configuration, key, tokens or identity-bearing output.
+The existing runtime-only image builder excludes this local probe and its
+configuration; it is not deployed with the application.
+
+Each run opens a new sign-in, prints the SQL login/database user, and reads only
+fixed synthetic evidence counts by program from `dbo.qm_gold_exposure_evidence`
+for `2026-12-01`, limited to 10 programs and a 15-second query timeout. The
+optional restricted-view test below uses a second fixed source. The probe accepts
+no user/model-generated SQL and sends no results to Foundry. Compare the returned
+SQL identity to the selected test account. Counts reflect **Fabric permissions**,
+not the hosted demo's Program 001 policy; a privileged test user may see more
+synthetic programs. This is not a full permission inventory or authorization
+migration.
+
+Test a permitted operator first, then a second approved account without Fabric
+access. Confirm both reach OBO and the second cannot retrieve evidence. A failed
+connection alone does not prove a permission denial: distinguish account,
+licensing, network and service failures using approved platform diagnostics.
+After explicitly approved minimal item/table grants, repeat with the second
+account and check expected differences. Record observations privately. A single
+successful user, or an account with no access, does not complete the two-user
+positive-access exit criterion. Full row/column and revocation tests remain
+separate work.
+
+For the approved limited-access test, an administrator creates this additive
+view and grants only view SELECT to the second account:
+
+```sql
+CREATE VIEW [dbo].[qm_poc_program_001_exposure]
+AS
+SELECT [ProgramId], [AsOfDate], [IsSynthetic]
+FROM [dbo].[qm_gold_exposure_evidence]
+WHERE [ProgramId] = N'DEMO-PROG-001' AND [IsSynthetic] = 1;
+GO
+GRANT SELECT ON OBJECT::[dbo].[qm_poc_program_001_exposure]
+TO [<approved-test-user-UPN>];
+```
+
+Do not overwrite an existing view or grant underlying-table SELECT as a
+workaround. Use Fabric's supported external-principal resolution; the grant
+creates the database principal/CONNECT in this tested environment. Basic
+Lakehouse Read is still required separately.
+
+```bash
+.venv/bin/python foundry/service/delegated_sql_poc.py \
+  --config .azure/delegated-poc/probe.local.json --restricted-view
+```
+
+This mode requires nonempty Program 001-only view evidence, then attempts the
+fixed underlying-table query on the same connection. It succeeds only when the
+table query fails with SQLSTATE `42000` and a permission error (`229` or `373`).
+Unexpected table access, empty/wrong-scope view results, timeouts and network
+failures do not count as a successful limited-access test. SQL failures expose
+only validated SQLSTATE/native codes, not raw server messages.
+
+**Live local proof - December 10, 2026:** the operator's Government OBO connection
+reported the selected user's SQL identity and returned four synthetic evidence
+rows each for Programs 001, 002 and 003. A separate account passed API validation
+and OBO but initially failed SQL login (`28000` / `18456`); after operator-granted
+Lakehouse Read, the probe failed with `42000` / `373`. Following approval, the
+restricted view and view-only SELECT were added. The second account's delegated
+SQL connection then returned Program 001's four rows through the view, while
+direct underlying-table access was denied. Both working websites were left on
+their existing managed-identity paths. All 66 service tests passed.
+
+This establishes the **local two-user OBO/SQL identity and object-permission
+experiment**, not the hosted exploration exit criterion. Program filtering in a
+view is not a completed migration of the demo's authorization model, and does
+not cover all joins, row/column policies, revocation or concurrent-user scenarios.
+The next step is gated request-scoped hosted delegation; do not enable general
+exploration or remove existing program policies based on this probe alone.
+
+After testing, remove the dedicated consent grants/registrations when no longer
+needed and securely remove the local private key through the operator's approved
+process. Do not delete the working website registrations or change its grants.
+For long-lived hosted deployment, design protected credential storage and
+rotation separately; a local unencrypted owner-only key is not that design.
+
+References: [OBO flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow)
+and [MSAL confidential client](https://learn.microsoft.com/en-us/python/api/msal/msal.application.confidentialclientapplication).
 
 ## 2. Make Fabric authorization authoritative
 

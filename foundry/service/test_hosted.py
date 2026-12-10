@@ -14,6 +14,7 @@ import pyodbc
 
 from delegated_chat import HostedChatSettings
 from delegated_identity import Caller, CredentialUnavailable, DelegationUnavailable, ReauthenticationRequired
+from exploration import ExplorationSettings
 from hosted import (
     GOVERNMENT_SCOPE, SQL_SCOPE, AccessPolicy, ExposureError, Settings, backend_diagnostics, create_app,
     create_app_from_environment, managed_answer,
@@ -103,6 +104,57 @@ class HostedTests(unittest.TestCase):
         response = self.post(headers=self.headers(self.claims(oid=OTHER)))
         self.assertEqual(response.status_code, 403)
         self.runner.assert_not_called()
+
+    @patch("hosted.explore")
+    def test_exploration_has_its_own_gate_and_never_relaxes_ask_policy(self, explore):
+        path = "/exploration/schema"
+        self.assertEqual(self.client.get(path, headers=self.headers()).status_code, 404)
+        exploration = ExplorationSettings(
+            TENANT, AUDIENCE, "isolated.high-datawarehouse.fabric.microsoft.us", "Exploration",
+            "https://isolated.vault.usgovcloudapi.net/secrets/certificate/" + "a" * 32,
+            (OTHER,), ("qm_program_001",),
+        )
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]}, exploration=exploration,
+        )
+        client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=self.runner))
+        self.assertEqual(client.get(path).status_code, 401)
+        self.assertEqual(client.get(path, headers=self.headers(self.claims(oid=OTHER, aud=USER))).status_code, 401)
+        self.assertEqual(client.get(path, headers=self.headers()).status_code, 403)
+        explore.assert_not_called()
+
+        headers = self.headers(self.claims(oid=OTHER))
+        explore.return_value = {"views": []}
+        self.assertEqual(client.get(path, headers=headers).status_code, 200)
+        config, caller, sql = explore.call_args.args
+        self.assertEqual(config, exploration)
+        self.assertEqual(caller.object_id, OTHER)
+        self.assertIsNone(sql)
+        explore.side_effect = pyodbc.ProgrammingError("42000", "private SQL detail (373)")
+        query = client.post("/exploration/query", headers=headers, json={"sql": "SELECT ProgramId FROM dbo.qm_program_001"})
+        self.assertEqual(query.status_code, 403)
+        self.assertNotIn("private SQL detail", query.text)
+        self.assertEqual(client.post("/ask", headers=headers, json={"question": "Synthetic question"}).status_code, 403)
+        self.runner.assert_not_called()
+
+    def test_web_check_is_advertised_only_when_both_flags_are_on(self):
+        exploration = ExplorationSettings(
+            TENANT, AUDIENCE, "isolated.high-datawarehouse.fabric.microsoft.us", "Exploration",
+            "https://isolated.vault.usgovcloudapi.net/secrets/certificate/" + "a" * 32,
+            (USER,), ("qm_program_001",),
+        )
+        for configured, check, expected in (
+            (exploration, False, None),
+            (None, True, None),
+            (exploration, True, True),
+        ):
+            settings = Settings(
+                TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+                web_client_id=CLIENT, exploration=configured, exploration_check_enabled=check,
+            )
+            config = TestClient(create_app(settings)).get("/web-config").json()
+            self.assertEqual(config.get("exploration_check"), expected)
+            self.assertNotIn(USER, json.dumps(config))
 
     def test_request_cannot_supply_scope_or_unbounded_prompt(self):
         for body in (

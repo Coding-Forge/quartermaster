@@ -5,3 +5,4 @@ PyJWT[crypto]>=2.10,<3
 cryptography>=42,<51
 msal>=1.39,<2
 azure-keyvault-secrets>=4.10,<5
+sqlglot>=28,<29

@@ -38,6 +38,10 @@ from delegated_probe import (
     HostedProbeSettings, run_hosted_probe, settings_from_environment,
     vault_certificate_credential,
 )
+from exploration import (
+    MAX_SQL_LENGTH, ExplorationSettings, UnsupportedQuery, explore,
+    settings_from_environment as exploration_settings_from_environment,
+)
 
 
 LOGGER = logging.getLogger("quartermaster")
@@ -95,10 +99,14 @@ class Settings:
     default_snapshot: str = DEFAULT_SNAPSHOT
     delegated_probe: HostedProbeSettings | None = None
     delegated_chat: HostedChatSettings | None = None
+    exploration: ExplorationSettings | None = None
+    exploration_check_enabled: bool = False
 
     def __post_init__(self):
         if type(self.material_readiness_enabled) is not bool:
             raise ValueError("Material readiness must be explicitly enabled or disabled.")
+        if type(self.exploration_check_enabled) is not bool:
+            raise ValueError("The exploration check must be explicitly enabled or disabled.")
         object.__setattr__(self, "tenant_id", guid(self.tenant_id))
         object.__setattr__(self, "audience", guid(self.audience))
         if not isinstance(self.allowed_client_ids, tuple) or not self.allowed_client_ids:
@@ -141,6 +149,12 @@ class Settings:
             or self.delegated_chat.api_client_id != self.audience
         ):
             raise ValueError("Delegated chat must use this hosted API audience in the same tenant.")
+        if self.exploration is not None and (
+            not isinstance(self.exploration, ExplorationSettings)
+            or self.exploration.tenant_id != self.tenant_id
+            or self.exploration.api_client_id != self.audience
+        ):
+            raise ValueError("Exploration must use this hosted API audience in the same tenant.")
 
     @classmethod
     def from_environment(cls):
@@ -150,6 +164,9 @@ class Settings:
         material_enabled = os.environ.get("QUARTERMASTER_MATERIAL_READINESS_ENABLED", "false")
         if material_enabled not in ("true", "false"):
             raise ValueError("QUARTERMASTER_MATERIAL_READINESS_ENABLED must be true or false.")
+        exploration_check_enabled = os.environ.get("QUARTERMASTER_EXPLORATION_CHECK_ENABLED", "false")
+        if exploration_check_enabled not in ("true", "false"):
+            raise ValueError("QUARTERMASTER_EXPLORATION_CHECK_ENABLED must be true or false.")
         return cls(
             tenant_id=os.environ["AZURE_GOV_TENANT_ID"],
             audience=os.environ["QUARTERMASTER_API_CLIENT_ID"],
@@ -167,6 +184,10 @@ class Settings:
             delegated_chat=chat_settings_from_environment(
                 os.environ["AZURE_GOV_TENANT_ID"], os.environ["QUARTERMASTER_API_CLIENT_ID"],
             ),
+            exploration=exploration_settings_from_environment(
+                os.environ["AZURE_GOV_TENANT_ID"], os.environ["QUARTERMASTER_API_CLIENT_ID"],
+            ),
+            exploration_check_enabled=exploration_check_enabled == "true",
         )
 
 
@@ -195,7 +216,12 @@ class DelegatedProbeRequest(BaseModel):
     mode: Literal["evidence", "restricted_view"] = "evidence"
 
 
-def authorize(authorization, settings, signing_keys, *, include_caller=False):
+class ExplorationQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sql: StrictStr = Field(min_length=1, max_length=MAX_SQL_LENGTH)
+
+
+def authenticate(authorization, settings, signing_keys):
     if not isinstance(authorization, str) or len(authorization) > 16384:
         raise HTTPException(401, "A Government Entra bearer token is required.")
     parts = authorization.split()
@@ -220,10 +246,15 @@ def authorize(authorization, settings, signing_keys, *, include_caller=False):
         subject = guid(claims["oid"])
     except (jwt.PyJWTError, ValueError, TypeError, KeyError):
         raise HTTPException(401, "Bearer token validation failed.") from None
-    policy = settings.program_policies.get(subject)
+    return Caller(subject, parts[1])
+
+
+def authorize(authorization, settings, signing_keys, *, include_caller=False):
+    caller = authenticate(authorization, settings, signing_keys)
+    policy = settings.program_policies.get(caller.object_id)
     if policy is None:
         raise HTTPException(403, "No program access is configured for this caller.")
-    return (policy, Caller(subject, parts[1])) if include_caller else policy
+    return (policy, caller) if include_caller else policy
 
 
 def managed_answer(settings, policy, question, *, caller=None, snapshot_date=None, clarification_context=()):
@@ -343,6 +374,8 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
         }
         if settings.assisted_agent_version is not None:
             config.update(assisted_questions=True, default_snapshot=settings.default_snapshot)
+        if settings.exploration is not None and settings.exploration_check_enabled:
+            config["exploration_check"] = True
         return config
 
     if signing_keys is None:
@@ -352,9 +385,10 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
         )
     answer_question = answer_question or managed_answer
     capacity = BoundedSemaphore(2)
+    if settings.delegated_probe is not None or settings.delegated_chat is not None or settings.exploration is not None:
+        pyodbc.pooling = False
 
     if settings.delegated_probe is not None:
-        pyodbc.pooling = False
         delegated_runner = delegated_runner or run_hosted_probe
 
         @app.post("/delegated-probe")
@@ -395,6 +429,42 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
                 raise HTTPException(503, f"Delegated identity service unavailable. Request ID: {request_id}") from None
             finally:
                 capacity.release()
+
+    if settings.exploration is not None:
+        exploration_capacity = BoundedSemaphore(2)
+
+        def run_exploration(authorization, sql=None):
+            caller = authenticate(authorization, settings, signing_keys)
+            if caller.object_id not in settings.exploration.allowed_user_ids:
+                raise HTTPException(403, "This account is not approved for exploration.")
+            if not exploration_capacity.acquire(blocking=False):
+                raise HTTPException(429, "Exploration concurrency limit reached.")
+            request_id = str(uuid4())
+            try:
+                return {"request_id": request_id, **explore(settings.exploration, caller, sql)}
+            except UnsupportedQuery:
+                raise HTTPException(422, "Query is outside the supported exploration contract.") from None
+            except ReauthenticationRequired:
+                raise HTTPException(401, f"Delegation requires consent or reauthentication. Request ID: {request_id}") from None
+            except pyodbc.Error as error:
+                state, codes = sql_error_codes(error)
+                LOGGER.warning("Exploration request %s failed: %s.", request_id, backend_diagnostics(error))
+                if (state == "28000" and "18456" in codes) or (state == "42000" and {"229", "373"}.intersection(codes)):
+                    raise HTTPException(403, f"Fabric SQL rejected this delegated request. Request ID: {request_id}") from None
+                raise HTTPException(503, f"Exploration service unavailable. Request ID: {request_id}") from None
+            except Exception:
+                LOGGER.warning("Exploration request %s failed.", request_id)
+                raise HTTPException(503, f"Exploration service unavailable. Request ID: {request_id}") from None
+            finally:
+                exploration_capacity.release()
+
+        @app.get("/exploration/schema")
+        def exploration_schema(authorization: str | None = Header(default=None)):
+            return run_exploration(authorization)
+
+        @app.post("/exploration/query")
+        def exploration_query(body: ExplorationQuery, authorization: str | None = Header(default=None)):
+            return run_exploration(authorization, body.sql)
 
     @app.get("/healthz")
     def health():
@@ -470,7 +540,7 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
 
 def create_app_from_environment():
     settings = Settings.from_environment()
-    if settings.delegated_probe is not None or settings.delegated_chat is not None:
+    if settings.delegated_probe is not None or settings.delegated_chat is not None or settings.exploration is not None:
         pyodbc.pooling = False
     if os.environ.get("QUARTERMASTER_SQL_DIAGNOSTICS") == "true":
         from azure.identity import ManagedIdentityCredential

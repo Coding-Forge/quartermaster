@@ -1,6 +1,7 @@
 import { createAuth } from "./auth.js";
 import { presentAnswer } from "./answer.js";
 import { presentMaterial } from "./material.js";
+import { checkExploration, ExplorationCheckError } from "./exploration-check.js";
 
 const examples = {
   overview: "What can you tell me about our supplies?",
@@ -13,6 +14,7 @@ let auth;
 let signedIn = false;
 let busy = false;
 let assisted = false;
+let explorationCheckEnabled = false;
 let clarificationContext = [];
 
 class DisplayError extends Error {}
@@ -26,6 +28,8 @@ function controls() {
   element("question").disabled = busy;
   element("snapshot").disabled = busy || !assisted;
   element("new-question").disabled = busy;
+  element("exploration-check").hidden = !explorationCheckEnabled || !signedIn;
+  element("run-exploration-check").disabled = busy || !explorationCheckEnabled || !signedIn;
   element("identity").textContent = signedIn ? "Signed in with Government Entra" : "Signed out";
   element("question-form").setAttribute("aria-busy", String(busy));
 }
@@ -95,6 +99,26 @@ element("signout").addEventListener("click", async () => {
     window.location.reload();
   } catch {
     error("The session could not be cleared. Retry or stop the local application process.");
+  } finally {
+    busy = false;
+    controls();
+  }
+});
+
+element("run-exploration-check").addEventListener("click", async () => {
+  if (busy || !explorationCheckEnabled || !signedIn) return;
+  const status = element("exploration-check-status");
+  status.hidden = false;
+  status.textContent = "Running the signed-in exploration check...";
+  busy = true;
+  controls();
+  try {
+    const token = await auth.token().catch(() => null);
+    if (!token) throw new ExplorationCheckError("Sign in again before running the exploration check.");
+    await checkExploration(token);
+    status.textContent = "Passed: Program 001 only. Programs 002 and 003 returned no rows. The base table and unassigned view were rejected.";
+  } catch (failure) {
+    status.textContent = `Exploration check failed. ${failure instanceof ExplorationCheckError ? failure.message : "The service returned an unexpected response."}`;
   } finally {
     busy = false;
     controls();
@@ -292,6 +316,7 @@ async function initialize() {
       return;
     }
     assisted = config.assisted_questions === true;
+    explorationCheckEnabled = config.exploration_check === true;
     if (assisted) {
       if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(config.default_snapshot)) throw new Error("Invalid snapshot configuration.");
       element("assisted-controls").hidden = false;

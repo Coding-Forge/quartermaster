@@ -8,9 +8,12 @@ const config = {
   api_scope: "api://22222222-2222-4222-8222-222222222222/access_as_user",
 };
 
-async function prepare(page, { enabled = true, signInFails = false, tokenFails = false, assisted = false } = {}) {
+async function prepare(page, {
+  enabled = true, signInFails = false, tokenFails = false, assisted = false, explorationCheck = false,
+} = {}) {
   await page.route("**/web-config", (route) => route.fulfill({ json: {
     ...config, enabled, ...(assisted ? { assisted_questions: true, default_snapshot: "2026-12-01" } : {}),
+    ...(explorationCheck ? { exploration_check: true } : {}),
   } }));
   await page.route("**/assets/auth.js", (route) => route.fulfill({
     contentType: "text/javascript",
@@ -143,6 +146,55 @@ test("disabled browser configuration does not enable sign-in", async ({ page }) 
   await prepare(page, { enabled: false });
   await expect(page.getByRole("status")).toContainText("not configured");
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+});
+
+test("the exploration check stays hidden when not configured", async ({ page }) => {
+  await prepare(page);
+  await signIn(page);
+  await expect(page.getByRole("button", { name: "Run exploration check" })).toBeHidden();
+});
+
+test("the signed-in exploration check verifies only the fixed validation cases", async ({ page }) => {
+  const view = "dbo.qm_exploration_program_001";
+  const calls = [];
+  await page.route("**/exploration/*", async (route) => {
+    const request = route.request();
+    calls.push(request);
+    if (request.method() === "GET") return route.fulfill({ json: {
+      views: [{ name: view, columns: ["ProgramId", "AsOfDate", "SupplierId", "PartId"].map((name) => ({ name })) }],
+    } });
+    const sql = request.postDataJSON().sql;
+    if (sql.includes("qm_exploration_fixture") || sql.includes("_restricted")) {
+      return route.fulfill({ status: 422, json: { detail: "Query is outside the supported exploration contract." } });
+    }
+    return route.fulfill({ json: {
+      view, columns: ["SupplierId", "PartId"], truncated: false,
+      rows: sql.includes("DEMO-PROG-001") ? [["DEMO-SUP-001", "DEMO-PART-001"]] : [],
+    } });
+  });
+  await prepare(page, { explorationCheck: true });
+  const button = page.getByRole("button", { name: "Run exploration check" });
+  await expect(button).toBeHidden();
+  await signIn(page);
+  await button.click();
+  await expect(page.locator("#exploration-check-status")).toContainText("Passed: Program 001 only");
+  expect(calls.map((request) => request.method())).toEqual(["GET", "POST", "POST", "POST", "POST", "POST"]);
+  expect(calls.every((request) => request.headers().authorization === "Bearer synthetic-browser-test-token")).toBe(true);
+});
+
+test("the exploration check stops on failure and reports only a safe correlation", async ({ page }) => {
+  let queries = 0;
+  await page.route("**/exploration/query", (route) => { queries++; return route.abort(); });
+  await page.route("**/exploration/schema", (route) => route.fulfill({
+    status: 503,
+    json: { detail: `Private provider details. Request ID: ${requestId}` },
+  }));
+  await prepare(page, { explorationCheck: true });
+  await signIn(page);
+  await page.getByRole("button", { name: "Run exploration check" }).click();
+  const status = page.locator("#exploration-check-status");
+  await expect(status).toHaveText(`Exploration check failed. Schema discovery: unexpected HTTP 503. Request ID: ${requestId}`);
+  expect(queries).toBe(0);
 });
 
 test("cancelled sign-in stays signed out without displaying identity-provider details", async ({ page }) => {

@@ -55,6 +55,10 @@ def create_context(source, destination):
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
+        target.chmod(0o644)
+    for path in destination.rglob("*"):
+        if path.is_dir():
+            path.chmod(0o755)
 
 
 def az_json(*arguments):

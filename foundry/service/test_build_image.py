@@ -1,5 +1,7 @@
+import os
 from pathlib import Path
 import shlex
+import stat
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -39,6 +41,21 @@ class ImageBuildTests(unittest.TestCase):
             (source / ".dockerignore").symlink_to(ROOT / ".dockerignore")
             with self.assertRaisesRegex(ValueError, "symlinks"):
                 create_context(source, destination)
+
+    def test_restrictive_umask_keeps_runtime_sources_readable_by_container_user(self):
+        with TemporaryDirectory() as directory:
+            target = Path(directory)
+            previous = os.umask(0o077)
+            try:
+                create_context(ROOT, target)
+            finally:
+                os.umask(previous)
+            for path in target.rglob("*"):
+                mode = path.stat().st_mode
+                self.assertTrue(mode & stat.S_IROTH, str(path))
+                if path.is_dir():
+                    self.assertTrue(mode & stat.S_IXOTH, str(path))
+                self.assertFalse(mode & (stat.S_IWGRP | stat.S_IWOTH), str(path))
 
     @patch("build_image.subprocess.run")
     @patch("build_image.az_json")

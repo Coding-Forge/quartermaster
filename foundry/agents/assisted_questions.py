@@ -108,6 +108,20 @@ def run_assisted_question(
         "Invalid clarification context.",
     )
     turns = [*clarification_context, {"role": "user", "content": question}]
+    user_turns = [turn["content"].upper() for turn in turns if turn["role"] == "user"]
+    requested_program_ids = set()
+    for text in reversed(user_turns):
+        requested_program_ids = set(re.findall(r"\bDEMO-PROG-[0-9]{3,8}\b", text))
+        requested_program_ids.update(
+            "DEMO-PROG-" + number.zfill(3)
+            for number in re.findall(r"\bPROGRAM\s+([0-9]{1,8})\b", text)
+        )
+        if requested_program_ids:
+            break
+    if requested_program_ids.difference(policy.allowed_program_ids):
+        raise QuestionAccessError("Requested program is outside the authorized scope.")
+    if requested_program_ids:
+        policy = AccessPolicy(tuple(sorted(requested_program_ids)), policy.sql_schema)
     selected_date = parse_date(snapshot_date).isoformat()
     conversation = client.conversations.create()
     try:
@@ -132,12 +146,18 @@ def run_assisted_question(
         turn["content"] for turn in turns if turn["role"] == "user"
     ))
     require(snapshot == selected_date or snapshot in explicit_dates, "Planner invented a snapshot date.")
-    user_text = "\n".join(turn["content"] for turn in turns if turn["role"] == "user").upper()
-    for field in ("supplier_id", "program_id"):
-        require(
-            plan[field] is None or re.search(r"\b" + re.escape(plan[field]) + r"\b", user_text),
-            "Planner invented an identifier.",
-        )
+    user_text = "\n".join(user_turns)
+    require(
+        plan["supplier_id"] is None
+        or re.search(r"\b" + re.escape(plan["supplier_id"]) + r"\b", user_text),
+        "Planner invented an identifier.",
+    )
+    require(
+        plan["program_id"] is None or plan["program_id"] in requested_program_ids,
+        "Planner invented an identifier.",
+    )
+    if plan["program_id"] is None and len(requested_program_ids) == 1:
+        plan["program_id"] = next(iter(requested_program_ids))
     result = {
         "agent_name": agent_name, "agent_version": agent_version,
         "snapshot_date": snapshot, "tool_result": None,

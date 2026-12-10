@@ -16,7 +16,7 @@ from hosted import (
     GOVERNMENT_SCOPE, SQL_SCOPE, AccessPolicy, ExposureError, Settings, backend_diagnostics, create_app,
     create_app_from_environment, managed_answer,
 )
-from assisted_questions import QuestionAccessError
+from assisted_questions import QuestionAccessError, run_assisted_question
 
 
 TENANT = "11111111-1111-4111-8111-111111111111"
@@ -167,6 +167,33 @@ class HostedTests(unittest.TestCase):
         denied = client.post("/ask", headers=self.headers(), json={"question": "Show DEMO-PROG-002"})
         self.assertEqual(denied.status_code, 403)
         self.assertNotIn("private", denied.text)
+
+    def test_explicit_program_scope_returns_403_before_planning_or_sql(self):
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            assisted_agent_version="4",
+        )
+        planner, connection = Mock(), Mock()
+
+        def answer(settings, policy, question, **kwargs):
+            return run_assisted_question(
+                planner, connection, policy, agent_name=settings.agent_name,
+                agent_version=settings.assisted_agent_version, question=question, **kwargs,
+            )
+
+        client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=answer))
+        for question in (
+            "What can you tell me about our supplies, especially for Program 002",
+            "Show supply exposure for DEMO-PROG-002.",
+        ):
+            with self.subTest(question=question):
+                response = client.post("/ask", headers=self.headers(), json={"question": question})
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(set(response.json()), {"detail"})
+                self.assertIn("not authorized", response.json()["detail"])
+        planner.conversations.create.assert_not_called()
+        planner.responses.create.assert_not_called()
+        connection.assert_not_called()
 
     def test_legacy_deployments_do_not_silently_ignore_assisted_request_fields(self):
         response = self.client.post("/ask", headers=self.headers(), json={

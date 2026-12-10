@@ -42,6 +42,7 @@ from exploration import (
     MAX_SQL_LENGTH, ExplorationSettings, UnsupportedQuery, explore,
     settings_from_environment as exploration_settings_from_environment,
 )
+from exploration_questions import ExplorationPlanError, explore_question
 
 
 LOGGER = logging.getLogger("quartermaster")
@@ -101,12 +102,18 @@ class Settings:
     delegated_chat: HostedChatSettings | None = None
     exploration: ExplorationSettings | None = None
     exploration_check_enabled: bool = False
+    exploration_model_deployment: str | None = None
 
     def __post_init__(self):
         if type(self.material_readiness_enabled) is not bool:
             raise ValueError("Material readiness must be explicitly enabled or disabled.")
         if type(self.exploration_check_enabled) is not bool:
             raise ValueError("The exploration check must be explicitly enabled or disabled.")
+        if self.exploration_model_deployment is not None and (
+            not isinstance(self.exploration_model_deployment, str)
+            or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", self.exploration_model_deployment)
+        ):
+            raise ValueError("Set an explicit exploration model deployment name.")
         object.__setattr__(self, "tenant_id", guid(self.tenant_id))
         object.__setattr__(self, "audience", guid(self.audience))
         if not isinstance(self.allowed_client_ids, tuple) or not self.allowed_client_ids:
@@ -188,6 +195,7 @@ class Settings:
                 os.environ["AZURE_GOV_TENANT_ID"], os.environ["QUARTERMASTER_API_CLIENT_ID"],
             ),
             exploration_check_enabled=exploration_check_enabled == "true",
+            exploration_model_deployment=os.environ.get("QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT"),
         )
 
 
@@ -219,6 +227,11 @@ class DelegatedProbeRequest(BaseModel):
 class ExplorationQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sql: StrictStr = Field(min_length=1, max_length=MAX_SQL_LENGTH)
+
+
+class ExplorationQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: StrictStr = Field(min_length=1, max_length=1000)
 
 
 def authenticate(authorization, settings, signing_keys):
@@ -376,6 +389,8 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
             config.update(assisted_questions=True, default_snapshot=settings.default_snapshot)
         if settings.exploration is not None and settings.exploration_check_enabled:
             config["exploration_check"] = True
+        if settings.exploration is not None and settings.exploration_model_deployment is not None:
+            config["exploration_questions"] = True
         return config
 
     if signing_keys is None:
@@ -433,17 +448,26 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
     if settings.exploration is not None:
         exploration_capacity = BoundedSemaphore(2)
 
-        def run_exploration(authorization, sql=None):
+        def run_exploration(authorization, sql=None, *, question=None):
             caller = authenticate(authorization, settings, signing_keys)
             if caller.object_id not in settings.exploration.allowed_user_ids:
                 raise HTTPException(403, "This account is not approved for exploration.")
+            if question is not None and not question.strip():
+                raise HTTPException(422, "Exploration question must not be blank.")
             if not exploration_capacity.acquire(blocking=False):
                 raise HTTPException(429, "Exploration concurrency limit reached.")
             request_id = str(uuid4())
             try:
-                return {"request_id": request_id, **explore(settings.exploration, caller, sql)}
+                result = (
+                    explore(settings.exploration, caller, sql) if question is None
+                    else explore_question(settings, caller, question)
+                )
+                return {"request_id": request_id, **result}
             except UnsupportedQuery:
                 raise HTTPException(422, "Query is outside the supported exploration contract.") from None
+            except ExplorationPlanError:
+                LOGGER.warning("Exploration request %s did not produce a verified result.", request_id)
+                raise HTTPException(502, f"The exploration service could not verify an answer. Request ID: {request_id}") from None
             except ReauthenticationRequired:
                 raise HTTPException(401, f"Delegation requires consent or reauthentication. Request ID: {request_id}") from None
             except pyodbc.Error as error:
@@ -465,6 +489,11 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
         @app.post("/exploration/query")
         def exploration_query(body: ExplorationQuery, authorization: str | None = Header(default=None)):
             return run_exploration(authorization, body.sql)
+
+        if settings.exploration_model_deployment is not None:
+            @app.post("/exploration/ask")
+            def exploration_ask(body: ExplorationQuestion, authorization: str | None = Header(default=None)):
+                return run_exploration(authorization, question=body.question)
 
     @app.get("/healthz")
     def health():

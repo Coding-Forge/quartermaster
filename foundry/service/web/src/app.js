@@ -2,6 +2,7 @@ import { createAuth } from "./auth.js";
 import { presentAnswer } from "./answer.js";
 import { presentMaterial } from "./material.js";
 import { checkExploration, ExplorationCheckError } from "./exploration-check.js";
+import { askExploration, ExplorationQuestionError } from "./exploration-questions.js";
 
 const examples = {
   overview: "What can you tell me about our supplies?",
@@ -15,6 +16,7 @@ let signedIn = false;
 let busy = false;
 let assisted = false;
 let explorationCheckEnabled = false;
+let explorationQuestionsEnabled = false;
 let clarificationContext = [];
 
 class DisplayError extends Error {}
@@ -30,6 +32,9 @@ function controls() {
   element("new-question").disabled = busy;
   element("exploration-check").hidden = !explorationCheckEnabled || !signedIn;
   element("run-exploration-check").disabled = busy || !explorationCheckEnabled || !signedIn;
+  element("exploration-panel").hidden = !explorationQuestionsEnabled || !signedIn;
+  element("exploration-submit").disabled = busy || !explorationQuestionsEnabled || !signedIn;
+  element("exploration-question").disabled = busy;
   element("identity").textContent = signedIn ? "Signed in with Government Entra" : "Signed out";
   element("question-form").setAttribute("aria-busy", String(busy));
 }
@@ -119,6 +124,45 @@ element("run-exploration-check").addEventListener("click", async () => {
     status.textContent = "Passed: Program 001 only. Programs 002 and 003 returned no rows. The base table and unassigned view were rejected.";
   } catch (failure) {
     status.textContent = `Exploration check failed. ${failure instanceof ExplorationCheckError ? failure.message : "The service returned an unexpected response."}`;
+  } finally {
+    busy = false;
+    controls();
+  }
+});
+
+element("exploration-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !explorationQuestionsEnabled || !signedIn) return;
+  const question = element("exploration-question").value.trim();
+  if (!question) return;
+  const status = element("exploration-status");
+  const rows = element("exploration-rows");
+  const source = element("exploration-source");
+  rows.replaceChildren();
+  source.textContent = "";
+  rows.hidden = source.hidden = true;
+  status.hidden = false;
+  status.textContent = "Checking the validation warehouse...";
+  busy = true;
+  controls();
+  try {
+    const token = await auth.token().catch(() => null);
+    if (!token) throw new ExplorationQuestionError("Sign in again before exploring.");
+    const result = await askExploration(token, question);
+    status.textContent = result.answer;
+    if (result.evidence) {
+      rows.replaceChildren(...result.evidence.rows.map(([part, supplier]) => {
+        const item = document.createElement("li");
+        item.textContent = `${part}: ${supplier}`;
+        return item;
+      }));
+      rows.hidden = !result.evidence.rows.length;
+      source.textContent = `Source: ${result.evidence.view}.${result.evidence.truncated ? " Results were truncated." : ""}`;
+      source.hidden = false;
+    }
+  } catch (failure) {
+    status.textContent = failure instanceof ExplorationQuestionError
+      ? failure.message : "The exploration request could not complete. Try again later.";
   } finally {
     busy = false;
     controls();
@@ -317,6 +361,7 @@ async function initialize() {
     }
     assisted = config.assisted_questions === true;
     explorationCheckEnabled = config.exploration_check === true;
+    explorationQuestionsEnabled = config.exploration_questions === true;
     if (assisted) {
       if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(config.default_snapshot)) throw new Error("Invalid snapshot configuration.");
       element("assisted-controls").hidden = false;

@@ -239,6 +239,7 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` | Enabled exploration only: JSON array of admitted Entra user object IDs; Fabric still determines what they may read |
 | `QUARTERMASTER_EXPLORATION_VIEWS` | Enabled exploration only: JSON array of unqualified `dbo` view names (up to 8), discoverable only with the caller's SQL permissions |
 | `QUARTERMASTER_EXPLORATION_CHECK_ENABLED` | Optional `true`/`false`; default `false`. With exploration enabled, shows the temporary check to signed-in validation users |
+| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment name supporting Responses structured output. With exploration enabled, adds `/exploration/ask` and its separate browser form |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the
@@ -388,11 +389,21 @@ The backend parses T-SQL, checks the projection and predicate against the
 caller's catalog, and rebuilds SQL with bound literal parameters. Queries are
 unordered, time-limited, and return at most 100 rows and 32 KB of result data
 with a `truncated` flag. Joins, subqueries, expressions, writes, and
-cross-database references are not supported. There is no model-generated SQL
-or natural-language exploration UI in this slice. For the isolated Program 001
-fixture, the optional **Run exploration check** button runs the fixed schema,
-allowed-row, and denied-source checks using the current browser sign-in. Disable
-the check flag after acceptance; the two backend routes can remain enabled.
+cross-database references are not supported. There is no model-generated SQL.
+
+With an explicit model deployment configured, **Explore the validation
+warehouse** accepts a natural-language supplier-to-part question for one
+explicit program, for example “Which supplier provides each part for Program
+001?” The planner receives only the question, program identifier, and eligible
+view names, with no tools or conversation history. The backend binds the
+requested program itself, validates the selected view against the caller's
+catalog, and renders the bounded SQL rows without sending them to the model.
+The existing **Ask Quartermaster** form still uses `/ask`.
+
+For the isolated Program 001 fixture, the optional **Run exploration check**
+button runs the fixed schema, allowed-row, and denied-source checks using the
+current browser sign-in. Disable the check flag after acceptance; the backend
+routes can remain enabled.
 
 ## Agent tools and new-environment rollout
 

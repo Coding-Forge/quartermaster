@@ -1,6 +1,6 @@
 """Default-off, delegated read-only exploration of configured Fabric views."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import date
 import json
@@ -196,17 +196,23 @@ def query_view(cursor, catalog, query):
     return result
 
 
-def explore(settings, caller, sql=None):
-    query = None if sql is None else parse_query(sql, {name.lower() for name in settings.views})
+@contextmanager
+def exploration_cursor(settings, caller):
     credential = vault_certificate_credential(settings)
     token = exchange_token(caller, settings, credential)
     with closing(connect_with_token(token, server=settings.sql_server, database=settings.sql_database)) as connection:
         connection.timeout = 15
         with closing(connection.cursor()) as cursor:
-            catalog = discover(cursor, settings)
-            if query is None:
-                return {"views": [
-                    {"name": f"dbo.{name}", "columns": list(columns.values())}
-                    for name, columns in catalog.items()
-                ]}
-            return query_view(cursor, catalog, query)
+            yield cursor
+
+
+def explore(settings, caller, sql=None):
+    query = None if sql is None else parse_query(sql, {name.lower() for name in settings.views})
+    with exploration_cursor(settings, caller) as cursor:
+        catalog = discover(cursor, settings)
+        if query is None:
+            return {"views": [
+                {"name": f"dbo.{name}", "columns": list(columns.values())}
+                for name, columns in catalog.items()
+            ]}
+        return query_view(cursor, catalog, query)

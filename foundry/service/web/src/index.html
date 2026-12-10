@@ -25,6 +25,17 @@
       <button id="run-exploration-check" type="button" disabled>Run exploration check</button>
       <p id="exploration-check-status" role="status" hidden></p>
     </section>
+    <section id="exploration-panel" class="panel" aria-labelledby="exploration-title" hidden>
+      <h2 id="exploration-title">Explore the validation warehouse</h2>
+      <form id="exploration-form">
+        <label for="exploration-question">Exploration question</label>
+        <textarea id="exploration-question" rows="2" maxlength="1000" required aria-describedby="exploration-help" placeholder="Which supplier provides each part for Program 001?"></textarea>
+        <div class="form-footer"><small id="exploration-help">Synthetic data only. Ask which suppliers provide the parts of one program.</small><button id="exploration-submit" type="submit" class="primary" disabled>Explore warehouse</button></div>
+      </form>
+      <p id="exploration-status" role="status" hidden></p>
+      <ul id="exploration-rows" hidden></ul>
+      <p id="exploration-source" class="metadata" hidden></p>
+    </section>
     <section aria-labelledby="question-title" class="panel">
       <h2 id="question-title">Ask Quartermaster</h2>
       <p id="question-intro">Start with an example or enter a complete, independent question.</p>

@@ -10,10 +10,12 @@ const config = {
 
 async function prepare(page, {
   enabled = true, signInFails = false, tokenFails = false, assisted = false, explorationCheck = false,
+  explorationQuestions = false,
 } = {}) {
   await page.route("**/web-config", (route) => route.fulfill({ json: {
     ...config, enabled, ...(assisted ? { assisted_questions: true, default_snapshot: "2026-12-01" } : {}),
     ...(explorationCheck ? { exploration_check: true } : {}),
+    ...(explorationQuestions ? { exploration_questions: true } : {}),
   } }));
   await page.route("**/assets/auth.js", (route) => route.fulfill({
     contentType: "text/javascript",
@@ -148,10 +150,11 @@ test("disabled browser configuration does not enable sign-in", async ({ page }) 
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
 });
 
-test("the exploration check stays hidden when not configured", async ({ page }) => {
+test("the exploration controls stay hidden when not configured", async ({ page }) => {
   await prepare(page);
   await signIn(page);
   await expect(page.getByRole("button", { name: "Run exploration check" })).toBeHidden();
+  await expect(page.getByLabel("Exploration question")).toBeHidden();
 });
 
 test("the signed-in exploration check verifies only the fixed validation cases", async ({ page }) => {
@@ -196,6 +199,63 @@ test("the exploration check stops on failure and reports only a safe correlation
   await expect(status).toHaveText(`Exploration check failed. Schema discovery: unexpected HTTP 503. Request ID: ${requestId}`);
   expect(queries).toBe(0);
 });
+
+test("Explore warehouse uses the separate authenticated route and renders only returned evidence", async ({ page }) => {
+  const calls = [];
+  let chat = 0;
+  await page.route("**/ask", (route) => { chat++; return route.abort(); });
+  await page.route("**/exploration/ask", async (route) => {
+    calls.push(route.request());
+    if (calls.length > 1) return route.fulfill({ json: {
+      status: "no_evidence", answer: "No supplier-part mappings found.",
+      evidence: { view: "dbo.qm_program_001", rows: [], truncated: false },
+    } });
+    return route.fulfill({ json: {
+      status: "answered", answer: "Recorded suppliers for each part in DEMO-PROG-001.",
+      evidence: { view: "dbo.qm_program_001", rows: [["DEMO-PART-001", "DEMO-SUP-001"]], truncated: true },
+    } });
+  });
+  await prepare(page, { explorationQuestions: true });
+  const question = page.getByLabel("Exploration question");
+  await expect(question).toBeHidden();
+  await signIn(page);
+  const button = page.getByRole("button", { name: "Explore warehouse" });
+  const prompt = "Which supplier provides each part for Program 001?";
+  await question.fill(prompt);
+  await button.click();
+  await expect(page.locator("#exploration-rows")).toHaveText("DEMO-PART-001: DEMO-SUP-001");
+  await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001. Results were truncated.");
+  expect(calls[0].postDataJSON()).toEqual({ question: prompt });
+  expect(calls[0].headers().authorization).toBe("Bearer synthetic-browser-test-token");
+  await question.fill("Which supplier provides each part for Program 002?");
+  await button.click();
+  await expect(page.locator("#exploration-status")).toHaveText("No supplier-part mappings found.");
+  await expect(page.locator("#exploration-rows")).toBeHidden();
+  expect(chat).toBe(0);
+});
+
+for (const [label, failure, message] of [
+  ["denied", { status: 403, json: { detail: "Private provider details" } }, "Your account cannot access this exploration request."],
+  ["malformed", { json: { status: "answered", answer: "Unverified answer", evidence: null } }, "Exploration returned an unexpected response."],
+]) {
+  test(`a ${label} exploration request clears previous evidence`, async ({ page }) => {
+    let count = 0;
+    await page.route("**/exploration/ask", (route) => route.fulfill(count++ ? failure : { json: {
+      status: "answered", answer: "Recorded suppliers for each part in DEMO-PROG-001.",
+      evidence: { view: "dbo.qm_program_001", rows: [["DEMO-PART-001", "DEMO-SUP-001"]], truncated: false },
+    } }));
+    await prepare(page, { explorationQuestions: true });
+    await signIn(page);
+    const button = page.getByRole("button", { name: "Explore warehouse" });
+    await page.getByLabel("Exploration question").fill("Which supplier provides each part for Program 001?");
+    await button.click();
+    await expect(page.locator("#exploration-rows")).toBeVisible();
+    await button.click();
+    await expect(page.locator("#exploration-status")).toHaveText(message);
+    await expect(page.locator("#exploration-rows")).toHaveText("");
+    await expect(page.locator("#exploration-source")).toHaveText("");
+  });
+}
 
 test("cancelled sign-in stays signed out without displaying identity-provider details", async ({ page }) => {
   await prepare(page, { signInFails: true });

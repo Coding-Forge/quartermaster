@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en-US" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Interim Ontology Architecture for Microsoft Fabric in GCC High</title>
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1f24; --muted:#5a6472; --line:#d5dbe3;
+  --accent:#0f5ea8; --accent-soft:#e8f1fb; --warn:#8a5a00; --warn-soft:#fff5e0;
+  --ok:#1f7a3d; --ok-soft:#e9f6ee; --redo:#a3361f; --redo-soft:#fbece8;
+  --card:#f7f9fc; --l1:#eef2f7; --l2:#e3f0fb; --l3:#e8f4ec; --l4:#f3ecfa; --l5:#fdf1e4;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#12161c; --fg:#e6eaef; --muted:#9aa5b3; --line:#2e3742;
+    --accent:#6cb2f2; --accent-soft:#16273a; --warn:#f0c060; --warn-soft:#2e2614;
+    --ok:#6fd19a; --ok-soft:#14291d; --redo:#f2937c; --redo-soft:#321b16;
+    --card:#1a2028; --l1:#1d232c; --l2:#17283a; --l3:#172a1f; --l4:#251c31; --l5:#2f2518;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.38 "Segoe UI",Arial,sans-serif}
+.page{max-inline-size:8.5in;margin-inline:auto;padding:0.35in 0.4in}
+header{border-block-end:3px solid var(--accent);padding-block-end:6px;margin-block-end:8px}
+h1{font-size:19px;margin:0;color:var(--accent)}
+.sub{color:var(--muted);margin:2px 0 0;font-size:11.5px}
+h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);margin:9px 0 5px}
+.status{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.callout{background:var(--warn-soft);border-inline-start:4px solid var(--warn);padding:5px 8px;border-radius:3px;font-size:11px}
+.callout.blue{background:var(--accent-soft);border-inline-start-color:var(--accent)}
+.callout b{display:block;margin-block-end:1px}
+.arch{border:1px solid var(--line);border-radius:5px;padding:6px;background:var(--card)}
+.layer{display:grid;grid-template-columns:1.05in 1fr 1.45in;gap:6px;align-items:stretch;margin-block-end:4px}
+.layer:last-child{margin-block-end:0}
+.lname{font-weight:700;font-size:10.5px;display:flex;align-items:center;color:var(--muted)}
+.boxes{display:flex;gap:5px}
+.box{flex:1;border:1px solid var(--line);border-radius:4px;padding:3px 6px;font-size:10.5px;background:var(--l1)}
+.box b{display:block;font-size:11px}
+.l2 .box{background:var(--l2)} .l3 .box{background:var(--l3)} .l4 .box{background:var(--l4)} .l5 .box{background:var(--l5)}
+.maps{font-size:10px;color:var(--accent);border-inline-start:2px dashed var(--accent);padding-inline-start:6px;display:flex;align-items:center}
+.arrow{text-align:center;color:var(--muted);font-size:9px;line-height:1;margin-block:-1px 2px}
+.cols{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
+.phase{border:1px solid var(--line);border-radius:5px;padding:4px 8px;margin-block-end:6px}
+.phase h3{margin:0 0 2px;font-size:11.5px}
+.phase h3 span{color:var(--muted);font-weight:400}
+ul.chk{list-style:none;margin:0;padding:0}
+ul.chk li{padding-inline-start:16px;text-indent:-16px;font-size:10.8px;margin-block:1.5px}
+ul.chk li::before{content:"\2610";display:inline-block;inline-size:16px;text-indent:0;color:var(--accent)}
+table{border-collapse:collapse;inline-size:100%;font-size:10.5px}
+th,td{border:1px solid var(--line);padding:3px 5px;text-align:start;vertical-align:top}
+th{background:var(--l1)}
+.keep{color:var(--ok);font-weight:700} .redo{color:var(--redo);font-weight:700}
+ul.tight{margin:0;padding-inline-start:15px;font-size:10.8px}
+ul.tight li{margin-block:2px}
+footer{margin-block-start:6px;border-block-start:1px solid var(--line);padding-block-start:4px;font-size:9.2px;color:var(--muted)}
+footer a{color:var(--accent)}
+@media print{
+  @page{size:letter;margin:0.3in}
+  body{font-size:11px}
+  .page{padding:0;max-inline-size:none}
+  .phase,.arch,table{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>Interim Ontology Architecture: Microsoft Fabric in GCC High</h1>
+  <p class="sub">Build the semantic and data foundation now, inside the GCC High boundary, so moving to Fabric IQ Ontology later is configuration rather than a rebuild. &nbsp;|&nbsp; Status as of December 10, 2026</p>
+</header>
+
+<div class="status">
+  <div class="callout"><b>Current state</b>Fabric IQ items (ontology, graph model, graph queryset, operations agent) are listed as not supported in GCC High. Ontology is still in preview in commercial Fabric.</div>
+  <div class="callout blue"><b>Interim approach</b>Rebuild each ontology layer from GCC High items that are already available: semantic model, Lakehouse, Eventhouse, Activator and API for GraphQL. Design every layer to map 1:1 to an ontology construct.</div>
+</div>
+
+<h2>Interim architecture</h2>
+<div class="arch">
+  <div class="layer l1">
+    <div class="lname">Sources &amp; ingestion</div>
+    <div class="boxes">
+      <div class="box"><b>Data Factory</b>Pipelines, Dataflow Gen2, VNet / on-prem gateways</div>
+      <div class="box"><b>Mirroring</b>Mirrored Azure SQL Database</div>
+      <div class="box"><b>Eventstream</b>Telemetry and operational events</div>
+    </div>
+    <div class="maps">Feeds ontology data bindings</div>
+  </div>
+  <div class="arrow">&#9660;</div>
+  <div class="layer l2">
+    <div class="lname">Entity store (OneLake)</div>
+    <div class="boxes">
+      <div class="box"><b>Lakehouse gold layer (Delta)</b>One table per entity type with a stable business key. Lakehouse schemas serve as domain namespaces.</div>
+      <div class="box"><b>Relationship bridge tables</b>One table per relationship type, holding the source key and target key</div>
+    </div>
+    <div class="maps">Entity types, keys, relationship types, bindings</div>
+  </div>
+  <div class="arrow">&#9660;</div>
+  <div class="layer l3">
+    <div class="lname">Semantic &amp; relationship layer</div>
+    <div class="boxes">
+      <div class="box"><b>Power BI semantic model</b>Where definitions live: descriptions, synonyms, governed DAX measures, relationships</div>
+      <div class="box"><b>Eventhouse KQL graph</b><code>make-graph</code> / <code>graph-match</code> for multi-hop, dependency and blast-radius questions</div>
+    </div>
+    <div class="maps">Ontology generated from the semantic model; materialized graph</div>
+  </div>
+  <div class="arrow">&#9660;</div>
+  <div class="layer l4">
+    <div class="lname">Rules &amp; actions</div>
+    <div class="boxes">
+      <div class="box"><b>Activator</b>Business rules and thresholds over eventstreams and KQL, with alerts and actions</div>
+    </div>
+    <div class="maps">Ontology rules</div>
+  </div>
+  <div class="arrow">&#9660;</div>
+  <div class="layer l5">
+    <div class="lname">Consumption</div>
+    <div class="boxes">
+      <div class="box"><b>Power BI + Copilot</b>Reports, Real-Time dashboards, "ask data questions"</div>
+      <div class="box"><b>API for GraphQL</b>Typed entity API for apps and approved agent services</div>
+    </div>
+    <div class="maps">Ontology agent and consumers</div>
+  </div>
+</div>
+
+<div class="cols">
+<div>
+  <h2>Migration checklist</h2>
+  <div class="phase">
+    <h3>Phase 1: Build now <span>(interim, in GCC High)</span></h3>
+    <ul class="chk">
+      <li>Publish an entity catalog listing each entity type with its definition, owner, business key and source system</li>
+      <li>Land every entity as a keyed Delta table in a Lakehouse, with one schema per domain</li>
+      <li>Model each relationship as a single bridge table that maps a source key to a target key</li>
+      <li>Make the semantic model the place where definitions live: descriptions, synonyms and measures</li>
+      <li>Pilot multi-hop questions with KQL graph semantics in Eventhouse, and save them in a KQL queryset</li>
+      <li>Implement business rules in Activator and record each one in the entity catalog</li>
+      <li>Expose curated entities through API for GraphQL for app and agent consumers</li>
+    </ul>
+  </div>
+  <div class="phase">
+    <h3>Phase 2: Readiness <span>(before Fabric IQ reaches GCC High)</span></h3>
+    <ul class="chk">
+      <li>Monitor the GCC High feature-availability page on Microsoft Learn for Fabric IQ items</li>
+      <li>Find sources that aren't Delta tables, which graph projection can't use, and plan how to convert them</li>
+      <li>Pre-stage tenant settings, admin approvals and capacity sizing for the ontology item</li>
+      <li>If approved, prototype the ontology design in a commercial sandbox with synthetic, non-CUI data only</li>
+      <li>Confirm the compliance posture (e.g., FedRAMP High status) before running production CUI on new items</li>
+    </ul>
+  </div>
+  <div class="phase">
+    <h3>Phase 3: Cutover <span>(when Fabric IQ is available in GCC High)</span></h3>
+    <ul class="chk">
+      <li>Generate the ontology from the semantic model, including measures and calculated columns</li>
+      <li>Bind entity types to the Lakehouse Delta tables and set entity type keys</li>
+      <li>Materialize the graph only for questions about relationships, and check its answers against the KQL graph results</li>
+      <li>Migrate the Activator rules and repoint agent grounding to the ontology</li>
+      <li>Retire the interim KQL graph queries and custom interfaces once the native replacements are proven</li>
+    </ul>
+  </div>
+</div>
+<div>
+  <h2>What carries forward</h2>
+  <table>
+    <tr><th>Interim asset</th><th>At cutover</th></tr>
+    <tr><td>Entity catalog</td><td class="keep">Carries forward</td></tr>
+    <tr><td>Semantic model</td><td class="keep">Carries forward<br><span style="font-weight:400">The ontology is generated from it</span></td></tr>
+    <tr><td>Keyed Delta entity tables</td><td class="keep">Carries forward<br><span style="font-weight:400">They become the data bindings</span></td></tr>
+    <tr><td>Bridge tables</td><td class="keep">Carries forward<br><span style="font-weight:400">They become the relationship bindings</span></td></tr>
+    <tr><td>Activator rules</td><td class="keep">Mostly carries forward</td></tr>
+    <tr><td>API for GraphQL</td><td class="keep">Optional to keep</td></tr>
+    <tr><td>KQL graph queries</td><td class="redo">Rework<br><span style="font-weight:400">Replaced by the ontology graph</span></td></tr>
+    <tr><td>Custom agent logic</td><td class="redo">Rework<br><span style="font-weight:400">Replaced by the ontology agent</span></td></tr>
+  </table>
+
+  <h2>Design principles</h2>
+  <ul class="tight">
+    <li><b>Boundary first:</b> keep everything in GCC High and use no preview features outside it.</li>
+    <li><b>Keys everywhere:</b> every entity and relationship needs a stable unique key, which graph projection requires.</li>
+    <li><b>Define once:</b> definitions live in the semantic model, and no one recreates measures downstream.</li>
+    <li><b>Delta only:</b> bound data stays in Lakehouse Delta tables so it's ready for ontology.</li>
+  </ul>
+
+  <h2>Key messages</h2>
+  <ul class="tight">
+    <li>"We're building what the ontology is generated from, not waiting for it."</li>
+    <li>"Graph-style questions work today in Eventhouse."</li>
+    <li>"The cutover reuses our models and tables and doesn't replace them."</li>
+  </ul>
+</div>
+</div>
+
+<footer>
+Sources (Microsoft Learn): <a href="https://learn.microsoft.com/en-us/fabric/enterprise/us-government-community-cloud-high">Microsoft Fabric for US Government GCC High customers</a> &middot;
+<a href="https://learn.microsoft.com/en-us/fabric/iq/ontology/overview">What is ontology (preview)?</a> &middot;
+<a href="https://learn.microsoft.com/en-us/fabric/iq/ontology/how-to-use-ontology-graph">Materialize an ontology graph (preview)</a>.
+Feature availability in government clouds changes over time, so check it against Microsoft Learn before you make planning decisions. Prepared by Brandon Campbell, Microsoft.
+</footer>
+</div>
+</body>
+</html>

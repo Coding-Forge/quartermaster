@@ -233,7 +233,12 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Enabled probe only: private nonempty JSON array of admitted test-user IDs, separate from demo program policies |
 | `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | Optional `true`/`false`; default `false` keeps `/ask` on managed-identity SQL |
 | `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | Enabled chat only: API client ID for OBO; defaults to `QUARTERMASTER_API_CLIENT_ID` |
-| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Enabled probe/chat only: version-pinned Government Key Vault secret URL; never certificate/key material |
+| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Enabled probe/chat/exploration only: version-pinned Government Key Vault secret URL; never certificate/key material |
+| `QUARTERMASTER_EXPLORATION_ENABLED` | Optional `true`/`false`; default `false` leaves exploration routes unregistered |
+| `QUARTERMASTER_EXPLORATION_SQL_SERVER`, `QUARTERMASTER_EXPLORATION_SQL_DATABASE` | Enabled exploration only: separate GCC High Fabric SQL target for validation; never the `/ask` database |
+| `QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` | Enabled exploration only: JSON array of admitted Entra user object IDs; Fabric still determines what they may read |
+| `QUARTERMASTER_EXPLORATION_VIEWS` | Enabled exploration only: JSON array of unqualified `dbo` view names (up to 8), discoverable only with the caller's SQL permissions |
+| `QUARTERMASTER_EXPLORATION_CHECK_ENABLED` | Optional `true`/`false`; default `false`. With exploration enabled, shows the temporary check to signed-in validation users |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the
@@ -358,6 +363,36 @@ the [notebook guide](../../fabric/notebooks/README.md#curated-material-readiness
 and customer runbook rather than rerunning the demo's completed notebooks.
 Rollback disables the material flag and, if needed, restores the prior digest;
 do not delete data tables.
+
+## Read-only exploration backend (validation only)
+
+Exploration does not change `/ask` or the existing program policies. The
+validation API must have a registered OBO certificate and delegated
+SQL consent for each admitted test user. Set the exploration settings only in
+validation. Give admitted Fabric users basic warehouse Read and SQL `SELECT`
+on the intended views, not ReadData or base-table access. Disable the flag to
+remove both routes.
+
+Both routes use the existing hosted API bearer token and exchange it for a
+per-request user-delegated SQL token. There is no managed-identity SQL fallback.
+`GET /exploration/schema` lists supported columns for configured views the
+caller can select from. `POST /exploration/query` accepts a JSON `sql` field:
+
+```json
+{"sql":"SELECT SupplierId, PartId FROM dbo.qm_exploration_program_001 WHERE ProgramId = 'DEMO-PROG-001'"}
+```
+
+The initial contract is one schema-qualified view, explicit unqualified column
+names, and an optional equality predicate with a string or integer literal.
+The backend parses T-SQL, checks the projection and predicate against the
+caller's catalog, and rebuilds SQL with bound literal parameters. Queries are
+unordered, time-limited, and return at most 100 rows and 32 KB of result data
+with a `truncated` flag. Joins, subqueries, expressions, writes, and
+cross-database references are not supported. There is no model-generated SQL
+or natural-language exploration UI in this slice. For the isolated Program 001
+fixture, the optional **Run exploration check** button runs the fixed schema,
+allowed-row, and denied-source checks using the current browser sign-in. Disable
+the check flag after acceptance; the two backend routes can remain enabled.
 
 ## Agent tools and new-environment rollout
 

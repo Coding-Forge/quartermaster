@@ -24,8 +24,17 @@ FILES = (
     "foundry/prompts/program-exposure-risk-agent.system.md",
     "foundry/prompts/assisted-questions.system.md",
     "foundry/service/requirements.txt", "foundry/service/hosted.py",
+    "foundry/service/delegated_identity.py", "foundry/service/delegated_probe.py",
     "foundry/service/web/package.json", "foundry/service/web/package-lock.json",
     "foundry/service/web/build.mjs",
+    "images/quartermaster-icon.png",
+    "images/quartermaster-favicon/quartermaster-favicon.ico",
+    "images/quartermaster-favicon/quartermaster-favicon-16.png",
+    "images/quartermaster-favicon/quartermaster-favicon-32.png",
+    "images/quartermaster-favicon/quartermaster-favicon-48.png",
+    "images/quartermaster-favicon/quartermaster-favicon-180.png",
+    "images/quartermaster-favicon/quartermaster-favicon-192.png",
+    "images/quartermaster-favicon/quartermaster-favicon-512.png",
 )
 
 

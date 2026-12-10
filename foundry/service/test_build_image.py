@@ -1,4 +1,5 @@
 from pathlib import Path
+import shlex
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -13,11 +14,23 @@ class ImageBuildTests(unittest.TestCase):
             create_context(ROOT, target)
             self.assertTrue((target / "foundry/service/web/src/material.js").is_file())
             self.assertTrue((target / "foundry/tools/material_readiness.py").is_file())
+            self.assertTrue((target / "foundry/service/delegated_probe.py").is_file())
+            self.assertTrue((target / "foundry/service/delegated_identity.py").is_file())
+            self.assertEqual(
+                (target / "images/quartermaster-icon.png").read_bytes(),
+                (ROOT / "images/quartermaster-icon.png").read_bytes(),
+            )
+            self.assertTrue((target / "images/quartermaster-favicon/quartermaster-favicon-32.png").is_file())
             self.assertFalse((target / ".git").exists())
             self.assertFalse((target / "foundry/service/web/node_modules").exists())
             self.assertFalse((target / "foundry/service/local_web.py").exists())
+            self.assertFalse((target / "foundry/service/delegated_sql_poc.py").exists())
             self.assertFalse((target / "fabric").exists())
             self.assertFalse(list(target.rglob("test_*.py")))
+            for line in (target / "foundry/service/Dockerfile").read_text().splitlines():
+                if line.startswith("COPY ") and not line.startswith("COPY --from="):
+                    for source in shlex.split(line)[1:-1]:
+                        self.assertTrue((target / source).exists(), f"Missing Docker COPY source: {source}")
 
     def test_context_rejects_symlinked_runtime_source(self):
         with TemporaryDirectory() as directory:

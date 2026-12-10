@@ -51,7 +51,10 @@ tests certificate-backed Government OBO locally. It is not part of this hosted
 request path and does not change the demo's managed-identity SQL authorization.
 The [default-off hosted probe](../../docs/fabric-permission-aware-chat.md#default-off-hosted-identity-probe)
 adds a separate native-client test endpoint with a Key Vault-backed certificate.
-Its code is locally tested, not cloud-deployed or live-accepted.
+With `QUARTERMASTER_DELEGATED_CHAT_ENABLED=true`, `/ask` can also use
+certificate-backed OBO per request (same API audience) instead of managed-
+identity SQL. This remains default-off and requires separate operational
+approval and acceptance.
 
 ```text
 Government Entra browser/native delegated API token
@@ -76,10 +79,12 @@ tokens and users without a configured program policy are denied. Only the
 configured Government JWKS URL is used; token-supplied URLs cannot redirect
 key discovery. The initial selected user is restricted to `DEMO-PROG-001`.
 
-Outgoing Foundry/SQL authentication uses `ManagedIdentityCredential` and
-Government scopes only. There is no hosted CLI, client-secret or API-key
-fallback. Fabric sees the service identity; the API separately enforces each
-user's narrower policy in SQL parameters and returned evidence.
+Foundry authentication always uses `ManagedIdentityCredential` and Government
+scopes only. SQL uses managed identity by default. When delegated chat is
+enabled, SQL uses user-delegated certificate-backed OBO per request, with no
+service-identity SQL fallback. There is no hosted CLI, client-secret or
+API-key fallback. The API separately enforces each user's narrower policy in
+SQL parameters and returned evidence.
 
 Two concurrent questions are allowed per process; excess work receives 429.
 This is not distributed rate limiting. Existing query/model timeouts, row limits
@@ -226,7 +231,9 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Required only when enabled: separate approved OBO API audience in the same tenant |
 | `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | Enabled probe only: nonempty JSON array of dedicated caller IDs; existing browser sign-in is unchanged |
 | `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Enabled probe only: private nonempty JSON array of admitted test-user IDs, separate from demo program policies |
-| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Enabled probe only: version-pinned Government Key Vault secret URL; never certificate/key material |
+| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | Optional `true`/`false`; default `false` keeps `/ask` on managed-identity SQL |
+| `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | Enabled chat only: API client ID for OBO; defaults to `QUARTERMASTER_API_CLIENT_ID` |
+| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Enabled probe/chat only: version-pinned Government Key Vault secret URL; never certificate/key material |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the

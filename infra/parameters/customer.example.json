@@ -29,6 +29,7 @@
     },
     "startApp": { "value": false },
     "materialReadinessEnabled": { "value": false },
-    "delegatedProbeEnabled": { "value": false }
+    "delegatedProbeEnabled": { "value": false },
+    "delegatedChatEnabled": { "value": false }
   }
 }

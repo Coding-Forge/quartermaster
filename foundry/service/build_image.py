@@ -25,6 +25,7 @@ FILES = (
     "foundry/prompts/assisted-questions.system.md",
     "foundry/service/requirements.txt", "foundry/service/hosted.py",
     "foundry/service/delegated_identity.py", "foundry/service/delegated_probe.py",
+    "foundry/service/delegated_chat.py",
     "foundry/service/web/package.json", "foundry/service/web/package-lock.json",
     "foundry/service/web/build.mjs",
     "images/quartermaster-icon.png",

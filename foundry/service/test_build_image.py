@@ -18,6 +18,7 @@ class ImageBuildTests(unittest.TestCase):
             self.assertTrue((target / "foundry/tools/material_readiness.py").is_file())
             self.assertTrue((target / "foundry/service/delegated_probe.py").is_file())
             self.assertTrue((target / "foundry/service/delegated_identity.py").is_file())
+            self.assertTrue((target / "foundry/service/delegated_chat.py").is_file())
             self.assertEqual(
                 (target / "images/quartermaster-icon.png").read_bytes(),
                 (ROOT / "images/quartermaster-icon.png").read_bytes(),

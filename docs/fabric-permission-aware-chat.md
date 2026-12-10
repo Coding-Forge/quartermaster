@@ -262,10 +262,12 @@ Each request independently validates the caller, retrieves a pinned certificate
 secret through the app's managed identity, performs OBO with a fresh in-memory
 MSAL cache, and opens/closes its own SQL connection. SQL receives only the
 user-delegated token. Managed identity is used for **Key Vault**, never as a data
-fallback for this endpoint. Demo `/ask` retains its existing identities, program
-policies, evidence contracts and Foundry path. Enabling the probe disables ODBC
-pooling at startup before any SQL connection; both routes share the existing
-two-request per-process concurrency bound. This is not a distributed limiter.
+fallback for this endpoint. Demo `/ask` retains its existing identities unless
+`QUARTERMASTER_DELEGATED_CHAT_ENABLED=true`, which switches `/ask` SQL access
+to certificate-backed OBO for the same hosted API audience. Enabling either
+probe or delegated chat disables ODBC pooling at startup before any SQL
+connection; both routes share the existing two-request per-process concurrency
+bound. This is not a distributed limiter.
 The identity/evidence query timeout is 15 seconds; endpoint/model discovery,
 OBO, Key Vault and connection operations also have bounded individual timeouts,
 not a single end-to-end deadline.
@@ -298,6 +300,8 @@ Configure privately, using placeholders only in source:
 | `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Dedicated OBO API client ID, different from the demo API |
 | `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | JSON array containing the approved dedicated native client ID |
 | `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Private JSON array of approved test-user object IDs |
+| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | `true` enables delegated SQL identity for `/ask` (default `false`) |
+| `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | Optional `/ask` OBO API client ID; defaults to `QUARTERMASTER_API_CLIENT_ID` and should match browser audience |
 | `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | `https://<vault>.vault.usgovcloudapi.net/secrets/<name>/<32-hex-version>` |
 
 The probe uses the existing configured SQL server/database, captured at startup,

@@ -163,7 +163,7 @@ def discover(cursor, settings):
     return catalog
 
 
-def query_view(cursor, catalog, query):
+def query_view(cursor, catalog, query, *, browser_integers=False):
     requested_view, requested_columns, predicate = query
     candidates = [name for name in catalog if name.lower() == requested_view]
     if len(candidates) != 1:
@@ -187,6 +187,9 @@ def query_view(cursor, catalog, query):
     budget = MAX_BYTES - len(json.dumps(result))
     for row in cursor.fetchmany(MAX_ROWS + 1):
         values = [value.isoformat() if isinstance(value, date) else value for value in row]
+        if browser_integers:
+            # Keep large integers exact in browser JSON and count the encoded bytes.
+            values = [str(value) if type(value) is int and abs(value) >= 2**53 else value for value in values]
         cost = len(json.dumps(values, allow_nan=False)) + 2
         if len(result["rows"]) == MAX_ROWS or cost > budget:
             result["truncated"] = True

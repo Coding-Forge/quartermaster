@@ -30,10 +30,12 @@
       <form id="exploration-form">
         <label for="exploration-question">Exploration question</label>
         <textarea id="exploration-question" rows="2" maxlength="1000" required aria-describedby="exploration-help" placeholder="Which supplier provides each part for Program 001?"></textarea>
-        <div class="form-footer"><small id="exploration-help">Synthetic data only. Ask which suppliers provide the parts of one program.</small><button id="exploration-submit" type="submit" class="primary" disabled>Explore warehouse</button></div>
+        <div class="form-footer"><small id="exploration-help">Synthetic data only. Ask for recorded fields, such as parts, suppliers, or the snapshot date, for one program.</small><button id="exploration-submit" type="submit" class="primary" disabled>Explore warehouse</button></div>
       </form>
       <p id="exploration-status" role="status" hidden></p>
-      <ul id="exploration-rows" hidden></ul>
+      <div id="exploration-results" hidden>
+        <table id="exploration-table" aria-label="Warehouse results"></table>
+      </div>
       <p id="exploration-source" class="metadata" hidden></p>
     </section>
     <section aria-labelledby="question-title" class="panel">

@@ -156,6 +156,35 @@ class HostedTests(unittest.TestCase):
             self.assertEqual(config.get("exploration_check"), expected)
             self.assertNotIn(USER, json.dumps(config))
 
+    @patch("hosted.explore_question")
+    def test_exploration_question_requires_model_gate_and_delegated_admission(self, run):
+        exploration = ExplorationSettings(
+            TENANT, AUDIENCE, "isolated.high-datawarehouse.fabric.microsoft.us", "Exploration",
+            "https://isolated.vault.usgovcloudapi.net/secrets/certificate/" + "a" * 32,
+            (USER,), ("qm_program_001",),
+        )
+        path = "/exploration/ask"
+        question = "Which supplier provides each part for Program 001?"
+        body = {"question": question}
+        for deployment, expected in ((None, 404), ("fixture-model", 200)):
+            settings = Settings(
+                TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+                web_client_id=CLIENT, exploration=exploration, exploration_model_deployment=deployment,
+            )
+            client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=self.runner))
+            self.assertEqual(client.get("/web-config").json().get("exploration_questions", False), deployment is not None)
+            if deployment is not None:
+                self.assertEqual(client.post(path, json=body).status_code, 401)
+                self.assertEqual(client.post(path, json=body, headers=self.headers(self.claims(oid=OTHER))).status_code, 403)
+                run.assert_not_called()
+            run.return_value = {"status": "answered", "answer": "Verified result", "evidence": {}}
+            response = client.post(path, json=body, headers=self.headers())
+            self.assertEqual(response.status_code, expected)
+        _, caller, received = run.call_args.args
+        self.assertEqual(caller.object_id, USER)
+        self.assertEqual(received, question)
+        self.runner.assert_not_called()
+
     def test_request_cannot_supply_scope_or_unbounded_prompt(self):
         for body in (
             {"question": "Synthetic question", "allowed_programs": ["DEMO-PROG-002"]},

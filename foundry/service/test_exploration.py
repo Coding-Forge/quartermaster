@@ -1,10 +1,12 @@
 from datetime import date
 import json
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from delegated_identity import Caller, CredentialUnavailable
 from exploration import ExplorationSettings, UnsupportedQuery, explore, parse_query, settings_from_environment
+from exploration_questions import ExplorationPlanError, explore_question
 
 
 TENANT = "11111111-1111-4111-8111-111111111111"
@@ -123,3 +125,50 @@ class ExplorationTests(unittest.TestCase):
         }, clear=True):
             with self.assertRaisesRegex(ValueError, "separate"):
                 settings_from_environment(TENANT, API)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_questions_bind_the_explicit_program_and_render_only_verified_rows(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        columns = [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")]
+        planner.return_value = json.dumps({"intent": "supplier_parts", "view": f"dbo.{VIEW}"})
+        settings = SimpleNamespace(exploration=self.settings)
+        for program, rows in (("001", [("DEMO-PART-001", "DEMO-SUP-001")]), ("002", [])):
+            with self.subTest(program=program):
+                cursor.fetchmany.side_effect = [columns, rows]
+                result = explore_question(settings, self.caller, f"Which supplier provides each part for Program {program}?")
+                self.assertEqual(result["status"], "answered" if rows else "no_evidence")
+                self.assertEqual(result["evidence"]["rows"], [list(row) for row in rows])
+                sql, value = cursor.execute.call_args.args
+                self.assertIn("SELECT TOP (101) [PartId], [SupplierId]", sql)
+                self.assertTrue(sql.endswith("WHERE [ProgramId] = ?"))
+                self.assertEqual(value, f"DEMO-PROG-{program}")
+        open_cursor.assert_called_with(self.settings, self.caller)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_broader_or_inaccessible_plans_never_execute_a_data_query(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        question = "Which supplier provides each part for Program 001?"
+        for text, catalog, plan, outcome in (
+            ("Compare Program 001 with Program 002", [], "", "unsupported"),
+            (question, [self.catalog[0]], "", "unsupported"),
+            (question, [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")],
+             '{"intent":"supplier_parts","view":"dbo.another_view"}', "error"),
+            (question, [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")],
+             json.dumps({"intent": "supplier_parts", "view": f"dbo.{VIEW}", "program_id": "DEMO-PROG-002"}), "error"),
+        ):
+            with self.subTest(text=text, plan=plan):
+                cursor.reset_mock()
+                open_cursor.reset_mock()
+                planner.reset_mock()
+                cursor.fetchmany.return_value = catalog
+                planner.return_value = plan
+                if outcome == "error":
+                    with self.assertRaises(ExplorationPlanError):
+                        explore_question(settings, self.caller, text)
+                else:
+                    self.assertEqual(explore_question(settings, self.caller, text)["status"], outcome)
+                    planner.assert_not_called()
+                self.assertEqual(cursor.execute.call_count, int(text == question))

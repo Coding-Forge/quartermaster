@@ -213,17 +213,20 @@ def get_program_exposure(connection, policy, *, supplier_id, delay_days, as_of_d
     }
 
 
-def connect_with_token(access_token):
+def connect_with_token(access_token, *, server=None, database=None):
     import pyodbc
 
     require(isinstance(access_token, str) and bool(access_token), "SQL access token is required.")
-    server = os.environ.get("QUARTERMASTER_SQL_SERVER", "").strip()
+    server = os.environ.get("QUARTERMASTER_SQL_SERVER", "") if server is None else server
     require(
-        re.fullmatch(r"[A-Za-z0-9-]+\.high-datawarehouse\.fabric\.microsoft\.us", server, re.IGNORECASE),
+        isinstance(server, str)
+        and re.fullmatch(r"[A-Za-z0-9-]+\.high-datawarehouse\.fabric\.microsoft\.us", server.strip(), re.IGNORECASE),
         "Expected a GCC High Fabric SQL hostname.",
     )
-    database = os.environ.get("QUARTERMASTER_SQL_DATABASE", "").strip()
-    require(bool(database), "Missing environment variable: QUARTERMASTER_SQL_DATABASE")
+    server = server.strip()
+    database = os.environ.get("QUARTERMASTER_SQL_DATABASE", "") if database is None else database
+    require(isinstance(database, str) and bool(database.strip()), "Missing environment variable: QUARTERMASTER_SQL_DATABASE")
+    database = database.strip()
     token = access_token.encode("utf-16-le")
 
     def escape(value):

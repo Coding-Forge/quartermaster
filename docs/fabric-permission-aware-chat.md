@@ -221,8 +221,8 @@ This establishes the **local two-user OBO/SQL identity and object-permission
 experiment**, not the hosted exploration exit criterion. Program filtering in a
 view is not a completed migration of the demo's authorization model, and does
 not cover all joins, row/column policies, revocation or concurrent-user scenarios.
-The next step is gated request-scoped hosted delegation; do not enable general
-exploration or remove existing program policies based on this probe alone.
+The gated hosted probe below is the next implementation step; do not enable
+general exploration or remove existing program policies based on this proof.
 
 After testing, remove the dedicated consent grants/registrations when no longer
 needed and securely remove the local private key through the operator's approved
@@ -232,6 +232,111 @@ rotation separately; a local unencrypted owner-only key is not that design.
 
 References: [OBO flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow)
 and [MSAL confidential client](https://learn.microsoft.com/en-us/python/api/msal/msal.application.confidentialclientapplication).
+
+### Default-off hosted identity probe
+
+**Local implementation only:** no Key Vault, role assignment, hosted setting,
+registration or deployment was created/changed for this step. Live hosted
+OBO/Key Vault acceptance remains pending separate operator approval.
+Local validation passed 74 service tests, 30 SQL-tool tests, 35 browser tests,
+dependency consistency, Bicep compilation and whitespace checks. Browser tests
+used a session-local ALSA library without a system package installation. Runtime
+context/COPY sources are tested, but an actual container build remains pending:
+Docker is unavailable locally and no cloud image build was approved.
+
+The application can expose `POST /delegated-probe` when
+`QUARTERMASTER_DELEGATED_PROBE_ENABLED=true`. Otherwise the route is absent
+(404) and no probe credentials are loaded. This is a fixed synthetic identity
+experiment, not arbitrary SQL or general chat. Its supported modes are
+`{"mode":"evidence"}` and `{"mode":"restricted_view"}`; extra fields are rejected.
+Both use the same fixed queries/snapshot as the local probe. Restricted mode
+also requires direct-table permission denial.
+
+The endpoint accepts the **separate OBO API's audience**, approved caller IDs,
+and explicit test-user admission list, not the browser demo's audience or
+program mapping. The dedicated native client acquires that API token through
+Government Entra authorization-code/PKCE. The existing browser still requests
+the original demo API token and has no new exploration control.
+
+Each request independently validates the caller, retrieves a pinned certificate
+secret through the app's managed identity, performs OBO with a fresh in-memory
+MSAL cache, and opens/closes its own SQL connection. SQL receives only the
+user-delegated token. Managed identity is used for **Key Vault**, never as a data
+fallback for this endpoint. Demo `/ask` retains its existing identities, program
+policies, evidence contracts and Foundry path. Enabling the probe disables ODBC
+pooling at startup before any SQL connection; both routes share the existing
+two-request per-process concurrency bound. This is not a distributed limiter.
+The identity/evidence query timeout is 15 seconds; endpoint/model discovery,
+OBO, Key Vault and connection operations also have bounded individual timeouts,
+not a single end-to-end deadline.
+
+Before any **validation-only** activation, separately approve:
+
+1. A Government Key Vault and its network/egress policy. Store exactly one PEM
+   public certificate and its matching unencrypted RSA private key together in
+   a protected secret. No PFX/password parser is provided. Register the public
+   certificate on the dedicated OBO API and plan renewal before expiry; the
+   original local certificate is short-lived, not an automatic rotation design.
+2. Read permission for the validation app's system-assigned identity scoped
+   to that specific secret (for example, an approved secret-scoped Key Vault
+   Secrets User assignment). Do not grant vault-wide administrator access or
+   broaden its existing Fabric permissions. The private key is exported into
+   server memory for MSAL signing, so this is not non-exportable/HSM signing.
+3. Explicit per-test-user delegated consent on both hops and separately
+   verified Fabric item/SQL access. Preserve the local proof's restricted view;
+   do not grant the service identity access as a delegation workaround.
+4. An image containing `delegated_identity.py`, `delegated_probe.py` and the
+   declared MSAL/Key Vault/cryptography dependencies. The runtime-only builder
+   includes these modules but still excludes local interactive clients,
+   operator files, private keys and live test results.
+
+Configure privately, using placeholders only in source:
+
+| Setting | Required enabled value |
+|---|---|
+| `QUARTERMASTER_DELEGATED_PROBE_ENABLED` | `true` |
+| `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Dedicated OBO API client ID, different from the demo API |
+| `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | JSON array containing the approved dedicated native client ID |
+| `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Private JSON array of approved test-user object IDs |
+| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | `https://<vault>.vault.usgovcloudapi.net/secrets/<name>/<32-hex-version>` |
+
+The probe uses the existing configured SQL server/database, captured at startup,
+with no request-time environment mutation. Only Government vault URLs with an
+explicit version are accepted; latest/versionless URLs, commercial vaults,
+query strings and alternate hosts are rejected. The PEM is retrieved and
+validated per request, not stored in app settings, images or the repository.
+There is no filesystem, CLI, client-secret or other credential fallback.
+The reference Bicep adds default-off settings only; it does **not** create a
+vault, upload credentials, grant secret access or configure Entra consent.
+Its private `delegatedProbeAccess` parameter is an object containing the
+`allowedUserIds` array.
+
+For hosted acceptance, use the dedicated native-client token in memory with a
+no-redirect HTTPS client against the approved validation hostname. Do not paste
+tokens into a terminal command, browser console, GitHub issue or test artifact.
+Run both modes with the appropriate two accounts and verify the SQL identity,
+permitted results and denial boundary. Repeat concurrent-user isolation,
+unassigned/wrong-audience/expired-token, consent/reauthentication, Key Vault
+unavailability, certificate expiry, SQL-denial and timeout scenarios before
+claiming live hosted readiness. Local fixtures test these routing and isolation
+mechanisms but do not replace real Government-cloud acceptance.
+
+Responses are `401` for invalid API authentication or an OBO consent/
+reauthentication requirement, `403` for an unapproved caller or recognized SQL
+permission/login rejection, `422` for unsupported input, `429` for capacity,
+`502` for unverified probe results, and `503` for other dependency failures.
+Errors include a request ID, never raw provider messages, claims challenges,
+tokens or key material. Recognized SQL login failure alone does not identify
+the exact missing permission. This proof returns a reauthentication instruction;
+automated Conditional Access claims-challenge handling is future work.
+
+To disable the probe, set its enable flag to `false` and restart, confirming the
+route returns 404 and `/ask` is unchanged. For image rollback, restore the saved
+digest and matching settings; preserve the demo's identities and program
+policies. Certificate rotation creates a new registered certificate/secret
+version and explicitly updates the pinned URL after validation. Cleanup of
+dedicated registrations, consent, vault secrets and test grants requires its
+own approved operational step.
 
 ## 2. Make Fabric authorization authoritative
 

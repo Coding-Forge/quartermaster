@@ -31,6 +31,26 @@ async function signIn(page) {
   await expect(page.getByRole("button", { name: "Ask question" })).toBeEnabled();
 }
 
+test("provided branding and favicon assets load from the same origin", async ({ page }) => {
+  await prepare(page);
+  const icon = page.locator("header .brand img");
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveJSProperty("complete", true);
+  expect(await icon.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  for (const link of await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').all()) {
+    const href = await link.getAttribute("href");
+    const response = await page.request.get(href);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()["content-type"]).toMatch(/^image\//);
+    expect(new URL(response.url()).origin).toBe(new URL(page.url()).origin);
+    const sizes = await link.getAttribute("sizes");
+    if (sizes && response.headers()["content-type"].startsWith("image/png")) {
+      const bytes = await response.body();
+      expect(sizes).toBe(`${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`);
+    }
+  }
+});
+
 for (const [label, expected, tool] of [
   ["Supplier delay", "slips 60 days", "get_program_exposure"],
   ["Sole-source EOL", "within 18 months", "get_obsolescence_exposure"],

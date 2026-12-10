@@ -49,6 +49,9 @@ A private-only design requires separate networking, SKU and cost validation.
 The separate [delegated SQL identity probe](../../docs/fabric-permission-aware-chat.md#isolated-local-identity-probe)
 tests certificate-backed Government OBO locally. It is not part of this hosted
 request path and does not change the demo's managed-identity SQL authorization.
+The [default-off hosted probe](../../docs/fabric-permission-aware-chat.md#default-off-hosted-identity-probe)
+adds a separate native-client test endpoint with a Key Vault-backed certificate.
+Its code is locally tested, not cloud-deployed or live-accepted.
 
 ```text
 Government Entra browser/native delegated API token
@@ -219,6 +222,11 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_ASSISTED_AGENT_VERSION` | Optional separately created question-planner version; unset preserves the legacy tool-selection flow |
 | `QUARTERMASTER_DEFAULT_SNAPSHOT` | Visible assisted-mode snapshot default; defaults to `2026-12-01`, not today's date |
 | `QUARTERMASTER_SQL_DIAGNOSTICS` | Diagnostic image only: temporary `true` enables a connection-only startup probe; currently unset |
+| `QUARTERMASTER_DELEGATED_PROBE_ENABLED` | Optional `true`/`false`; default `false` leaves `/delegated-probe` absent |
+| `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Required only when enabled: separate approved OBO API audience in the same tenant |
+| `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | Enabled probe only: nonempty JSON array of dedicated caller IDs; existing browser sign-in is unchanged |
+| `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Enabled probe only: private nonempty JSON array of admitted test-user IDs, separate from demo program policies |
+| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Enabled probe only: version-pinned Government Key Vault secret URL; never certificate/key material |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the

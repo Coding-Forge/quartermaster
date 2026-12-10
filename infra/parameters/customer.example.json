@@ -28,6 +28,7 @@
       "value": "quartermaster-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
     },
     "startApp": { "value": false },
-    "materialReadinessEnabled": { "value": false }
+    "materialReadinessEnabled": { "value": false },
+    "delegatedProbeEnabled": { "value": false }
   }
 }

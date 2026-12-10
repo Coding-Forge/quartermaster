@@ -4,6 +4,7 @@ COPY foundry/service/web/package.json foundry/service/web/package-lock.json ./
 RUN npm ci
 COPY foundry/service/web/build.mjs ./
 COPY foundry/service/web/src ./src
+COPY images /images
 RUN npm run build
 
 FROM python:3.13-slim-bookworm
@@ -39,6 +40,8 @@ COPY foundry/prompts/program-exposure-obsolescence-agent.system.md foundry/promp
 COPY foundry/prompts/program-exposure-risk-agent.system.md foundry/prompts/program-exposure-risk-agent.system.md
 COPY foundry/prompts/assisted-questions.system.md foundry/prompts/assisted-questions.system.md
 COPY foundry/service/hosted.py foundry/service/hosted.py
+COPY foundry/service/delegated_identity.py foundry/service/delegated_identity.py
+COPY foundry/service/delegated_probe.py foundry/service/delegated_probe.py
 COPY --from=web-build /web/dist foundry/service/web/dist
 
 USER appuser

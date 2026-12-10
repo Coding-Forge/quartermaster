@@ -7,6 +7,8 @@ p { margin: 0 0 1rem; }
 .eyebrow { color: #6de0d1; font-size: .75rem; font-weight: 750; letter-spacing: .16em; margin-bottom: .35rem; }
 .boundary, .metadata, small, footer { color: #b6c6d8; font-size: .85rem; }
 .boundary { margin: 0; }
+.brand { display: flex; gap: .85rem; align-items: center; }
+.brand img { flex: 0 0 64px; object-fit: contain; border-radius: 8px; }
 .identity { display: flex; gap: .75rem; align-items: center; font-size: .85rem; flex-wrap: wrap; }
 h1 { font-size: clamp(2rem, 5vw, 3.8rem); line-height: 1.12; letter-spacing: -.035em; margin: 1rem 0 1.5rem; }
 h2 { font-size: 1.35rem; margin: 0 0 .75rem; }

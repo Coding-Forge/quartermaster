@@ -44,6 +44,18 @@ param assistedAgentVersion string = ''
 @description('Visible demo snapshot default for assisted questions; not a current operational date.')
 param defaultSnapshot string = '2026-12-01'
 
+@description('Default-off synthetic identity probe only. Requires separately approved Government Key Vault setup; does not enable exploration chat.')
+param delegatedProbeEnabled bool = false
+param delegatedApiClientId string = ''
+param delegatedAllowedClientIds array = []
+
+@secure()
+@description('Private object with allowedUserIds array for the delegated probe, separate from demo program policies.')
+param delegatedProbeAccess object = {}
+
+@description('Version-pinned https://<vault>.vault.usgovcloudapi.net/secrets/<name>/<version>. No key material.')
+param delegatedCertificateSecretUrl string = ''
+
 @description('Approved IPv4/IPv6 CIDR for SCM and, when restrictWebsiteToClientCidr=true, website access.')
 param allowedClientCidr string
 
@@ -120,9 +132,15 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'QUARTERMASTER_AGENT_NAME', value: agentName }
         { name: 'QUARTERMASTER_AGENT_VERSION', value: agentVersion }
         { name: 'QUARTERMASTER_MATERIAL_READINESS_ENABLED', value: toLower(string(materialReadinessEnabled)) }
+        { name: 'QUARTERMASTER_DELEGATED_PROBE_ENABLED', value: toLower(string(delegatedProbeEnabled)) }
       ], empty(assistedAgentVersion) ? [] : [
         { name: 'QUARTERMASTER_ASSISTED_AGENT_VERSION', value: assistedAgentVersion }
         { name: 'QUARTERMASTER_DEFAULT_SNAPSHOT', value: defaultSnapshot }
+      ], !delegatedProbeEnabled ? [] : [
+        { name: 'QUARTERMASTER_DELEGATED_API_CLIENT_ID', value: delegatedApiClientId }
+        { name: 'QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS', value: string(delegatedAllowedClientIds) }
+        { name: 'QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS', value: string(delegatedProbeAccess.allowedUserIds) }
+        { name: 'QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL', value: delegatedCertificateSecretUrl }
       ])
     }
   }

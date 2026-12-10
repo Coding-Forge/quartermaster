@@ -2,9 +2,9 @@ from copy import deepcopy
 from datetime import date
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from exposure import AccessPolicy, ExposureError, FIELDS, get_program_exposure
+from exposure import AccessPolicy, ExposureError, FIELDS, connect_with_token, get_program_exposure
 
 
 def evidence(**changes):
@@ -21,6 +21,25 @@ def evidence(**changes):
 
 
 class ExposureTests(unittest.TestCase):
+    @patch("pyodbc.connect")
+    def test_explicit_connection_targets_do_not_fall_back_to_environment(self, connect):
+        with patch.dict("os.environ", {
+            "QUARTERMASTER_SQL_SERVER": "other.high-datawarehouse.fabric.microsoft.us",
+            "QUARTERMASTER_SQL_DATABASE": "other",
+        }):
+            connect_with_token(
+                "synthetic-token", server="selected.high-datawarehouse.fabric.microsoft.us",
+                database="selected}database",
+            )
+            text = connect.call_args.args[0]
+            self.assertIn("selected.high-datawarehouse.fabric.microsoft.us", text)
+            self.assertIn("DATABASE={selected}}database}", text)
+            self.assertNotIn("other", text)
+            for arguments in ({"server": ""}, {"database": ""}, {"server": "commercial.database.windows.net"}):
+                with self.subTest(arguments=arguments), self.assertRaises(ExposureError):
+                    connect_with_token("synthetic-token", **arguments)
+        self.assertEqual(connect.call_count, 1)
+
     def setUp(self):
         self.connection = Mock()
         self.cursor = self.connection.cursor.return_value

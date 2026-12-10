@@ -27,6 +27,12 @@ from program_exposure import (
 from exposure import ExposureError, connect_with_token, require
 from material_readiness import get_material_readiness
 from assisted_questions import DEFAULT_SNAPSHOT, QuestionAccessError, run_assisted_question
+from delegated_identity import (
+    CallerNotApproved, CredentialUnavailable, DelegationUnavailable, InvalidAssertion,
+    ProbeError, ReauthenticationRequired,
+    sql_error_codes, validate_assertion,
+)
+from delegated_probe import HostedProbeSettings, run_hosted_probe, settings_from_environment
 
 
 LOGGER = logging.getLogger("quartermaster")
@@ -82,6 +88,7 @@ class Settings:
     material_readiness_enabled: bool = False
     assisted_agent_version: str | None = None
     default_snapshot: str = DEFAULT_SNAPSHOT
+    delegated_probe: HostedProbeSettings | None = None
 
     def __post_init__(self):
         if type(self.material_readiness_enabled) is not bool:
@@ -116,6 +123,12 @@ class Settings:
             raise ValueError("Pin a separate numeric assisted agent version.")
         if date.fromisoformat(self.default_snapshot).isoformat() != self.default_snapshot:
             raise ValueError("Default snapshot must be YYYY-MM-DD.")
+        if self.delegated_probe is not None and (
+            not isinstance(self.delegated_probe, HostedProbeSettings)
+            or self.delegated_probe.tenant_id != self.tenant_id
+            or self.delegated_probe.api_client_id == self.audience
+        ):
+            raise ValueError("The delegated probe must use a separate API audience in the same tenant.")
 
     @classmethod
     def from_environment(cls):
@@ -138,6 +151,7 @@ class Settings:
             material_readiness_enabled=material_enabled == "true",
             assisted_agent_version=os.environ.get("QUARTERMASTER_ASSISTED_AGENT_VERSION"),
             default_snapshot=os.environ.get("QUARTERMASTER_DEFAULT_SNAPSHOT", DEFAULT_SNAPSHOT),
+            delegated_probe=settings_from_environment(os.environ["AZURE_GOV_TENANT_ID"]),
         )
 
 
@@ -159,6 +173,11 @@ class Question(BaseModel):
         if value is not None and date.fromisoformat(value).isoformat() != value:
             raise ValueError("Snapshot must be YYYY-MM-DD.")
         return value
+
+
+class DelegatedProbeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["evidence", "restricted_view"] = "evidence"
 
 
 def authorize(authorization, settings, signing_keys):
@@ -283,7 +302,7 @@ def create_web_app():
     return app
 
 
-def create_app(settings, *, signing_keys=None, answer_question=None):
+def create_app(settings, *, signing_keys=None, answer_question=None, delegated_runner=None):
     app = create_web_app()
 
     @app.get("/web-config")
@@ -307,6 +326,49 @@ def create_app(settings, *, signing_keys=None, answer_question=None):
         )
     answer_question = answer_question or managed_answer
     capacity = BoundedSemaphore(2)
+
+    if settings.delegated_probe is not None:
+        pyodbc.pooling = False
+        delegated_runner = delegated_runner or run_hosted_probe
+
+        @app.post("/delegated-probe")
+        def delegated_probe(body: DelegatedProbeRequest, authorization: str | None = Header(default=None)):
+            if not isinstance(authorization, str) or len(authorization) > 16384:
+                raise HTTPException(401, "A Government Entra bearer token is required.")
+            parts = authorization.split()
+            if len(parts) != 2 or parts[0].lower() != "bearer":
+                raise HTTPException(401, "A Government Entra bearer token is required.")
+            try:
+                caller = validate_assertion(parts[1], settings.delegated_probe, signing_keys)
+            except InvalidAssertion:
+                raise HTTPException(401, "Bearer token validation failed.") from None
+            except CallerNotApproved:
+                raise HTTPException(403, "This account is not approved for the delegated probe.") from None
+            if not capacity.acquire(blocking=False):
+                raise HTTPException(429, "Pilot concurrency limit reached.")
+            request_id = str(uuid4())
+            try:
+                result = delegated_runner(
+                    settings.delegated_probe, caller, restricted_view=body.mode == "restricted_view",
+                )
+                return {"request_id": request_id, **result}
+            except ReauthenticationRequired:
+                raise HTTPException(401, f"Delegation requires consent or reauthentication. Request ID: {request_id}") from None
+            except (CredentialUnavailable, DelegationUnavailable):
+                raise HTTPException(503, f"Delegated identity service unavailable. Request ID: {request_id}") from None
+            except pyodbc.Error as error:
+                state, codes = sql_error_codes(error)
+                LOGGER.warning("Delegated request %s failed: %s.", request_id, backend_diagnostics(error))
+                if (state == "28000" and "18456" in codes) or (state == "42000" and {"229", "373"}.intersection(codes)):
+                    raise HTTPException(403, f"Fabric SQL rejected this delegated request. Request ID: {request_id}") from None
+                raise HTTPException(503, f"Delegated SQL service unavailable. Request ID: {request_id}") from None
+            except ProbeError:
+                raise HTTPException(502, f"The delegated probe could not verify a result. Request ID: {request_id}") from None
+            except Exception:
+                LOGGER.warning("Delegated request %s failed.", request_id)
+                raise HTTPException(503, f"Delegated identity service unavailable. Request ID: {request_id}") from None
+            finally:
+                capacity.release()
 
     @app.get("/healthz")
     def health():
@@ -352,6 +414,8 @@ def create_app(settings, *, signing_keys=None, answer_question=None):
 
 def create_app_from_environment():
     settings = Settings.from_environment()
+    if settings.delegated_probe is not None:
+        pyodbc.pooling = False
     if os.environ.get("QUARTERMASTER_SQL_DIAGNOSTICS") == "true":
         from azure.identity import ManagedIdentityCredential
 

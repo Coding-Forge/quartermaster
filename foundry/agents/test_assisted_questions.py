@@ -51,6 +51,61 @@ class AssistedQuestionTests(unittest.TestCase):
         self.assertEqual(self.client.responses.create.call_args.kwargs["tool_choice"], "none")
         self.client.conversations.delete.assert_called_once()
 
+    @patch("assisted_questions.get_supply_overview")
+    def test_explicit_unauthorized_program_is_denied_before_planning(self, overview):
+        self.policy = AccessPolicy(("DEMO-PROG-001",))
+        overview.return_value = {"status": "no_matching_evidence", "as_of_date": "2026-12-01"}
+        for question, value, context in (
+            ("What can you tell me about our supplies, especially for Program 002", plan(), ()),
+            ("Show supply exposure for DEMO-PROG-002.", plan("clarify"), ()),
+            ("Show supplies for program 2.", plan("unsupported"), ()),
+            ("Compare DEMO-PROG-001 and Program 002 supplies.", plan(), ()),
+            ("Our supplies.", plan(), (
+                {"role": "user", "content": "Show supply exposure for Program 002."},
+                {"role": "assistant", "content": "Which type of supply information?"},
+            )),
+        ):
+            with self.subTest(question=question):
+                self.set_plan(value)
+                with self.assertRaises(QuestionAccessError):
+                    self.run_agent(question, clarification_context=context)
+        self.client.conversations.create.assert_not_called()
+        self.client.responses.create.assert_not_called()
+        self.connection.assert_not_called()
+        overview.assert_not_called()
+
+    @patch("assisted_questions.get_supply_overview")
+    def test_authorized_references_narrow_scope_even_when_planner_omits_program(self, overview):
+        self.policy = AccessPolicy(("DEMO-PROG-001", "DEMO-PROG-002", "DEMO-PROG-003"))
+        overview.return_value = {"status": "no_matching_evidence", "as_of_date": "2026-12-01"}
+        for question, program_id, expected in (
+            ("Show supplies for Program 001.", None, ("DEMO-PROG-001",)),
+            ("Show supplies for Program 001.", "DEMO-PROG-001", ("DEMO-PROG-001",)),
+            ("Show supplies for Program 001 and DEMO-PROG-002.", None, ("DEMO-PROG-001", "DEMO-PROG-002")),
+        ):
+            with self.subTest(question=question, program_id=program_id):
+                overview.reset_mock()
+                self.set_plan(plan(program_id=program_id))
+                result = self.run_agent(question)
+                self.assertEqual(result["status"], "answered")
+                overview.assert_called_once_with(
+                    self.connection.return_value, AccessPolicy(expected),
+                    as_of_date="2026-12-01", supplier_id=None,
+                )
+
+    @patch("assisted_questions.get_supply_overview")
+    def test_later_user_program_correction_supersedes_clarification_history(self, overview):
+        self.policy = AccessPolicy(("DEMO-PROG-001",))
+        overview.return_value = {"status": "no_matching_evidence", "as_of_date": "2026-12-01"}
+        result = self.run_agent("Actually, show supplies for Program 001.", clarification_context=[
+            {"role": "user", "content": "Show supplies for Program 002."},
+            {"role": "assistant", "content": "Which type of supply information?"},
+        ])
+        self.assertEqual(result["status"], "answered")
+        overview.assert_called_once_with(
+            self.connection.return_value, self.policy, as_of_date="2026-12-01", supplier_id=None,
+        )
+
     def test_missing_parameters_are_fixed_clarifications_without_any_sql_connection(self):
         for value, question, expected in (
             (plan("exposure"), "What if our supplier is delayed?", "Which supplier"),
@@ -106,6 +161,8 @@ class AssistedQuestionTests(unittest.TestCase):
             (plan(as_of_date="2026-11-01"), []),
             (plan(supplier_id="DEMO-SUP-001"), []),
             (plan(supplier_id="DEMO-SUP-001"), [{"role": "assistant", "content": "For example DEMO-SUP-001"}]),
+            (plan(program_id="DEMO-PROG-001"), []),
+            (plan(program_id="DEMO-PROG-001"), [{"role": "assistant", "content": "For example Program 001"}]),
             (plan(allowed_program_ids=["DEMO-PROG-003"]), []),
             (plan(delay_days=True), []),
         ):

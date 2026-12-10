@@ -392,12 +392,15 @@ with a `truncated` flag. Joins, subqueries, expressions, writes, and
 cross-database references are not supported. There is no model-generated SQL.
 
 With an explicit model deployment configured, **Explore the validation
-warehouse** accepts a natural-language supplier-to-part question for one
-explicit program, for example “Which supplier provides each part for Program
-001?” The planner receives only the question, program identifier, and eligible
-view names, with no tools or conversation history. The backend binds the
-requested program itself, validates the selected view against the caller's
-catalog, and renders the bounded SQL rows without sending them to the model.
+warehouse** accepts natural-language questions about recorded fields in a
+single explicit program. Examples: “Which supplier provides each part for
+Program 001?” or “Show the snapshot date for Program 001.” The planner
+receives the question, program identifier, and
+eligible view and column metadata, with no tools or conversation history. The
+backend checks the selected fields against the caller-visible view and binds
+the program itself. The browser renders the bounded results as a table with
+its source and any truncation notice; SQL rows are never sent to the model.
+Additional filters, comparisons, sorting, and aggregates are not supported.
 The existing **Ask Quartermaster** form still uses `/ask`.
 
 For the isolated Program 001 fixture, the optional **Run exploration check**

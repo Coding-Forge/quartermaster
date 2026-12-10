@@ -2,7 +2,7 @@ import { createAuth } from "./auth.js";
 import { presentAnswer } from "./answer.js";
 import { presentMaterial } from "./material.js";
 import { checkExploration, ExplorationCheckError } from "./exploration-check.js";
-import { askExploration, ExplorationQuestionError } from "./exploration-questions.js";
+import { askExploration, ExplorationQuestionError, renderExplorationTable } from "./exploration-questions.js";
 
 const examples = {
   overview: "What can you tell me about our supplies?",
@@ -136,11 +136,12 @@ element("exploration-form").addEventListener("submit", async (event) => {
   const question = element("exploration-question").value.trim();
   if (!question) return;
   const status = element("exploration-status");
-  const rows = element("exploration-rows");
+  const results = element("exploration-results");
+  const table = element("exploration-table");
   const source = element("exploration-source");
-  rows.replaceChildren();
+  table.replaceChildren();
   source.textContent = "";
-  rows.hidden = source.hidden = true;
+  results.hidden = source.hidden = true;
   status.hidden = false;
   status.textContent = "Checking the validation warehouse...";
   busy = true;
@@ -151,12 +152,10 @@ element("exploration-form").addEventListener("submit", async (event) => {
     const result = await askExploration(token, question);
     status.textContent = result.answer;
     if (result.evidence) {
-      rows.replaceChildren(...result.evidence.rows.map(([part, supplier]) => {
-        const item = document.createElement("li");
-        item.textContent = `${part}: ${supplier}`;
-        return item;
-      }));
-      rows.hidden = !result.evidence.rows.length;
+      if (result.evidence.rows.length) {
+        renderExplorationTable(table, result.evidence);
+        results.hidden = false;
+      }
       source.textContent = `Source: ${result.evidence.view}.${result.evidence.truncated ? " Results were truncated." : ""}`;
       source.hidden = false;
     }

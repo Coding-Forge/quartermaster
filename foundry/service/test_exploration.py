@@ -131,7 +131,7 @@ class ExplorationTests(unittest.TestCase):
     def test_questions_bind_the_explicit_program_and_render_only_verified_rows(self, open_cursor, planner):
         cursor = open_cursor.return_value.__enter__.return_value
         columns = [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")]
-        planner.return_value = json.dumps({"intent": "supplier_parts", "view": f"dbo.{VIEW}"})
+        planner.return_value = json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["PartId", "SupplierId"]})
         settings = SimpleNamespace(exploration=self.settings)
         for program, rows in (("001", [("DEMO-PART-001", "DEMO-SUP-001")]), ("002", [])):
             with self.subTest(program=program):
@@ -147,17 +147,40 @@ class ExplorationTests(unittest.TestCase):
 
     @patch("exploration_questions.model_plan")
     @patch("exploration_questions.exploration_cursor")
+    def test_questions_project_recorded_fields_from_a_restricted_view(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        cursor.fetchmany.side_effect = [
+            self.catalog + [(VIEW, "IsSynthetic", "bit", None), (VIEW, "RecordId", "bigint", None)],
+            [(date(2026, 12, 1), True, 2**63 - 1), (None, False, 32)],
+        ]
+        columns = ["AsOfDate", "IsSynthetic", "RecordId"]
+        planner.return_value = json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": columns})
+        settings = SimpleNamespace(exploration=self.settings)
+        question = "Show the snapshot date, synthetic status, and record ID for Program 001"
+        result = explore_question(settings, self.caller, question)
+        self.assertEqual(result["evidence"]["columns"], columns)
+        self.assertEqual(result["evidence"]["rows"], [["2026-12-01", True, str(2**63 - 1)], [None, False, 32]])
+        metadata = planner.call_args.args[-1][f"dbo.{VIEW}"]
+        self.assertEqual([field["name"] for field in metadata], ["ProgramId", *columns])
+        self.assertEqual(cursor.execute.call_args.args, (
+            "SELECT TOP (101) [AsOfDate], [IsSynthetic], [RecordId] FROM [dbo].[qm_program_001] WHERE [ProgramId] = ?",
+            "DEMO-PROG-001",
+        ))
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
     def test_broader_or_inaccessible_plans_never_execute_a_data_query(self, open_cursor, planner):
         cursor = open_cursor.return_value.__enter__.return_value
         settings = SimpleNamespace(exploration=self.settings)
         question = "Which supplier provides each part for Program 001?"
         for text, catalog, plan, outcome in (
             ("Compare Program 001 with Program 002", [], "", "unsupported"),
-            (question, [self.catalog[0]], "", "unsupported"),
-            (question, [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")],
-             '{"intent":"supplier_parts","view":"dbo.another_view"}', "error"),
-            (question, [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")],
-             json.dumps({"intent": "supplier_parts", "view": f"dbo.{VIEW}", "program_id": "DEMO-PROG-002"}), "error"),
+            (question, [self.catalog[1]], "", "unsupported"),
+            (question, self.catalog, '{"intent":"unsupported","view":null,"columns":[]}', "planner_unsupported"),
+            (question, self.catalog, '{"intent":"table","view":"dbo.another_view","columns":["AsOfDate"]}', "error"),
+            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["SupplierId"]}), "error"),
+            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate", "AsOfDate"]}), "error"),
+            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate"], "program_id": "DEMO-PROG-002"}), "error"),
         ):
             with self.subTest(text=text, plan=plan):
                 cursor.reset_mock()
@@ -169,6 +192,7 @@ class ExplorationTests(unittest.TestCase):
                     with self.assertRaises(ExplorationPlanError):
                         explore_question(settings, self.caller, text)
                 else:
-                    self.assertEqual(explore_question(settings, self.caller, text)["status"], outcome)
+                    self.assertEqual(explore_question(settings, self.caller, text)["status"], "unsupported")
+                if outcome == "unsupported":
                     planner.assert_not_called()
                 self.assertEqual(cursor.execute.call_count, int(text == question))

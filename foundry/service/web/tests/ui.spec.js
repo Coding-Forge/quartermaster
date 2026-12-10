@@ -207,12 +207,15 @@ test("Explore warehouse uses the separate authenticated route and renders only r
   await page.route("**/exploration/ask", async (route) => {
     calls.push(route.request());
     if (calls.length > 1) return route.fulfill({ json: {
-      status: "no_evidence", answer: "No supplier-part mappings found.",
-      evidence: { view: "dbo.qm_program_001", rows: [], truncated: false },
+      status: "no_evidence", answer: "No matching rows found.",
+      evidence: { view: "dbo.qm_program_001", columns: ["PartId", "SupplierId"], rows: [], truncated: false },
     } });
     return route.fulfill({ json: {
-      status: "answered", answer: "Recorded suppliers for each part in DEMO-PROG-001.",
-      evidence: { view: "dbo.qm_program_001", rows: [["DEMO-PART-001", "DEMO-SUP-001"]], truncated: true },
+      status: "answered", answer: "Recorded data for DEMO-PROG-001.",
+      evidence: {
+        view: "dbo.qm_program_001", columns: ["PartId", "SupplierId"],
+        rows: [["DEMO-PART-001", "DEMO-SUP-001"]], truncated: true,
+      },
     } });
   });
   await prepare(page, { explorationQuestions: true });
@@ -223,36 +226,45 @@ test("Explore warehouse uses the separate authenticated route and renders only r
   const prompt = "Which supplier provides each part for Program 001?";
   await question.fill(prompt);
   await button.click();
-  await expect(page.locator("#exploration-rows")).toHaveText("DEMO-PART-001: DEMO-SUP-001");
+  const table = page.getByRole("table", { name: "Warehouse results" });
+  await expect(table.getByRole("columnheader")).toHaveText(["PartId", "SupplierId"]);
+  await expect(table.getByRole("cell")).toHaveText(["DEMO-PART-001", "DEMO-SUP-001"]);
   await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001. Results were truncated.");
   expect(calls[0].postDataJSON()).toEqual({ question: prompt });
   expect(calls[0].headers().authorization).toBe("Bearer synthetic-browser-test-token");
   await question.fill("Which supplier provides each part for Program 002?");
   await button.click();
-  await expect(page.locator("#exploration-status")).toHaveText("No supplier-part mappings found.");
-  await expect(page.locator("#exploration-rows")).toBeHidden();
+  await expect(page.locator("#exploration-status")).toHaveText("No matching rows found.");
+  await expect(table).toBeHidden();
   expect(chat).toBe(0);
 });
 
 for (const [label, failure, message] of [
   ["denied", { status: 403, json: { detail: "Private provider details" } }, "Your account cannot access this exploration request."],
-  ["malformed", { json: { status: "answered", answer: "Unverified answer", evidence: null } }, "Exploration returned an unexpected response."],
+  ["malformed", { json: { status: "answered", answer: "Unverified answer", evidence: {
+    view: "dbo.qm_program_001", columns: ["AsOfDate"], rows: [["2026-12-01", true]], truncated: false,
+  } } }, "Exploration returned an unexpected response."],
 ]) {
   test(`a ${label} exploration request clears previous evidence`, async ({ page }) => {
     let count = 0;
     await page.route("**/exploration/ask", (route) => route.fulfill(count++ ? failure : { json: {
-      status: "answered", answer: "Recorded suppliers for each part in DEMO-PROG-001.",
-      evidence: { view: "dbo.qm_program_001", rows: [["DEMO-PART-001", "DEMO-SUP-001"]], truncated: false },
+      status: "answered", answer: "Recorded data for DEMO-PROG-001.",
+      evidence: {
+        view: "dbo.qm_program_001", columns: ["AsOfDate", "IsSynthetic", "Note", "RecordId"],
+        rows: [[null, true, "<img src=x onerror=alert(1)>", "9223372036854775807"]], truncated: false,
+      },
     } }));
     await prepare(page, { explorationQuestions: true });
     await signIn(page);
     const button = page.getByRole("button", { name: "Explore warehouse" });
-    await page.getByLabel("Exploration question").fill("Which supplier provides each part for Program 001?");
+    await page.getByLabel("Exploration question").fill("Show the snapshot date, synthetic status, note, and record ID for Program 001");
     await button.click();
-    await expect(page.locator("#exploration-rows")).toBeVisible();
+    const table = page.getByRole("table", { name: "Warehouse results" });
+    await expect(table.getByRole("cell")).toHaveText(["Not recorded", "true", "<img src=x onerror=alert(1)>", "9223372036854775807"]);
+    await expect(table.locator("img")).toHaveCount(0);
     await button.click();
     await expect(page.locator("#exploration-status")).toHaveText(message);
-    await expect(page.locator("#exploration-rows")).toHaveText("");
+    await expect(page.locator("#exploration-table")).toHaveText("");
     await expect(page.locator("#exploration-source")).toHaveText("");
   });
 }

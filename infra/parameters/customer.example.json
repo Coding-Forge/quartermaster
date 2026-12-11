@@ -30,6 +30,9 @@
     "startApp": { "value": false },
     "materialReadinessEnabled": { "value": false },
     "delegatedProbeEnabled": { "value": false },
-    "delegatedChatEnabled": { "value": false }
+    "delegatedChatEnabled": { "value": true },
+    "delegatedCertificateSecretUrl": {
+      "value": "https://replace-with-vault.vault.usgovcloudapi.net/secrets/obo-certificate/00000000000000000000000000000000"
+    }
   }
 }

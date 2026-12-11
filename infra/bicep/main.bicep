@@ -49,8 +49,9 @@ param delegatedProbeEnabled bool = false
 param delegatedApiClientId string = ''
 param delegatedAllowedClientIds array = []
 
-@description('Default-off delegated SQL identity path for /ask. Uses the hosted API audience and pinned certificate URL when enabled.')
-param delegatedChatEnabled bool = false
+@description('Required delegated SQL identity for /ask. Managed identity is never used for Fabric retrieval.')
+@allowed([true])
+param delegatedChatEnabled bool = true
 param delegatedChatApiClientId string = ''
 
 @secure()
@@ -58,7 +59,8 @@ param delegatedChatApiClientId string = ''
 param delegatedProbeAccess object = {}
 
 @description('Version-pinned https://<vault>.vault.usgovcloudapi.net/secrets/<name>/<version>. No key material.')
-param delegatedCertificateSecretUrl string = ''
+@minLength(1)
+param delegatedCertificateSecretUrl string
 
 @description('Approved IPv4/IPv6 CIDR for SCM and, when restrictWebsiteToClientCidr=true, website access.')
 param allowedClientCidr string

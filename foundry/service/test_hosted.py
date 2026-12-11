@@ -15,6 +15,7 @@ import pyodbc
 from delegated_chat import HostedChatSettings
 from delegated_identity import Caller, CredentialUnavailable, DelegationUnavailable, ReauthenticationRequired
 from exploration import ExplorationSettings
+from exploration_questions import ExplorationPlanError
 from hosted import (
     GOVERNMENT_SCOPE, SQL_SCOPE, AccessPolicy, ExposureError, Settings, backend_diagnostics, create_app,
     create_app_from_environment, managed_answer,
@@ -183,6 +184,121 @@ class HostedTests(unittest.TestCase):
         _, caller, received = run.call_args.args
         self.assertEqual(caller.object_id, USER)
         self.assertEqual(received, question)
+        self.runner.assert_not_called()
+
+    @patch("hosted.explore_question")
+    @patch("hosted.explore")
+    def test_all_exploration_routes_reject_invalid_signed_claims_before_execution(self, explore, question):
+        exploration = ExplorationSettings(
+            TENANT, AUDIENCE, "isolated.high-datawarehouse.fabric.microsoft.us", "Exploration",
+            "https://isolated.vault.usgovcloudapi.net/secrets/certificate/" + "a" * 32,
+            (USER,), ("qm_program_001",),
+        )
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            exploration=exploration, exploration_model_deployment="fixture-model",
+        )
+        client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=self.runner))
+        invalid_headers = [
+            {},
+            {"Authorization": "Bearer invalid"},
+            self.headers(self.claims(exp=1)),
+            self.headers(self.claims(nbf=int(datetime.now(timezone.utc).timestamp()) + 3600)),
+            self.headers(self.claims(aud=OTHER)),
+            self.headers(self.claims(tid=OTHER)),
+            self.headers(self.claims(iss=f"https://login.microsoftonline.com/{TENANT}/v2.0")),
+            self.headers(self.claims(azp=OTHER)),
+            self.headers(self.claims(scp="unrelated")),
+            self.headers(key=self.other_key),
+        ]
+        for path, body in (
+            ("/exploration/schema", None),
+            ("/exploration/query", {"sql": "SELECT ProgramId FROM dbo.qm_program_001"}),
+            ("/exploration/ask", {"question": "Show the snapshot date for Program 001"}),
+        ):
+            cases = [(headers, 401) for headers in invalid_headers]
+            cases.append((self.headers(self.claims(oid=OTHER)), 403))
+            for case, (headers, expected) in enumerate(cases):
+                with self.subTest(path=path, case=case, expected=expected):
+                    response = (
+                        client.get(path, headers=headers) if body is None
+                        else client.post(path, headers=headers, json=body)
+                    )
+                    self.assertEqual(response.status_code, expected)
+                    self.assertEqual(set(response.json()), {"detail"})
+                    self.assertEqual(response.headers["cache-control"], "no-store")
+        explore.assert_not_called()
+        question.assert_not_called()
+        self.runner.assert_not_called()
+
+    @patch("hosted.explore_question")
+    @patch("hosted.explore")
+    def test_exploration_failures_are_sanitized_and_recover_without_demo_fallback(self, explore, question):
+        exploration = ExplorationSettings(
+            TENANT, AUDIENCE, "isolated.high-datawarehouse.fabric.microsoft.us", "Exploration",
+            "https://isolated.vault.usgovcloudapi.net/secrets/certificate/" + "a" * 32,
+            (USER,), ("qm_program_001",),
+        )
+        settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+            exploration=exploration, exploration_model_deployment="fixture-model",
+        )
+        client = TestClient(create_app(settings, signing_keys=self.keys, answer_question=self.runner))
+        headers = self.headers()
+        private_detail = "private-token-key-or-provider-message"
+        for path, body, run in (
+            ("/exploration/schema", None, explore),
+            ("/exploration/query", {"sql": "SELECT ProgramId FROM dbo.qm_program_001"}, explore),
+            ("/exploration/ask", {"question": "Show the snapshot date for Program 001"}, question),
+        ):
+            def request():
+                return (
+                    client.get(path, headers=headers) if body is None
+                    else client.post(path, headers=headers, json=body)
+                )
+
+            for error, expected in (
+                (ReauthenticationRequired(private_detail), 401),
+                (CredentialUnavailable(private_detail), 503),
+                (DelegationUnavailable(private_detail), 503),
+                (pyodbc.Error("42000", private_detail + " (229)"), 403),
+                (pyodbc.Error("28000", private_detail + " (18456)"), 403),
+                (pyodbc.Error("HYT00", private_detail + " (258)"), 503),
+                (pyodbc.Error("08S01", private_detail + " (373)"), 503),
+                (RuntimeError(private_detail), 503),
+            ):
+                with self.subTest(path=path, error=type(error).__name__, expected=expected):
+                    run.side_effect = error
+                    with patch("hosted.LOGGER.warning") as warning:
+                        response = request()
+                    self.assertNotIn(private_detail, repr(warning.call_args_list))
+                    self.assertEqual(response.status_code, expected)
+                    self.assertEqual(set(response.json()), {"detail"})
+                    self.assertIn("Request ID:", response.json()["detail"])
+                    self.assertNotIn(private_detail, response.text)
+                    self.assertEqual(response.headers["cache-control"], "no-store")
+                    run.side_effect = None
+                    run.return_value = {"status": "recovered"}
+                    recovered = request()
+                    self.assertEqual(recovered.status_code, 200)
+                    self.assertEqual(recovered.json()["status"], "recovered")
+            run.reset_mock()
+        question.side_effect = ExplorationPlanError(private_detail)
+        with self.assertLogs("quartermaster", level="WARNING") as logged:
+            response = client.post(
+                "/exploration/ask", headers=headers,
+                json={"question": "Show the snapshot date for Program 001"},
+            )
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn(private_detail, response.text)
+        self.assertNotIn(private_detail, "\n".join(logged.output))
+        question.side_effect = None
+        recovered = client.post(
+            "/exploration/ask", headers=headers,
+            json={"question": "Show the snapshot date for Program 001"},
+        )
+        self.assertEqual(recovered.status_code, 200)
+        self.assertEqual(recovered.json()["status"], "recovered")
         self.runner.assert_not_called()
 
     def test_request_cannot_supply_scope_or_unbounded_prompt(self):

@@ -47,7 +47,7 @@
     </section>
 
     <section class="section" aria-labelledby="flow-title">
-      <p class="eyebrow">Current request path</p>
+      <p class="eyebrow">Current supply-chain request path</p>
       <h2 id="flow-title">The model interprets. The application enforces.</h2>
       <ol class="flow">
         <li><div><strong>Authenticate the caller</strong><p>Microsoft Entra ID Government browser sign-in has been confirmed in the deployed application. The API validates the delegated token's signature, tenant, issuer, audience, lifetime, scope, and approved client.</p></div></li>
@@ -58,15 +58,16 @@
         <li><div><strong>Show the conclusion and its limits</strong><p>The UI displays supporting facts, material cards, snapshot context, expandable evidence, and a correlation ID. The temporary agent conversation is deleted; questions stand alone.</p></div></li>
       </ol>
       <div class="callout warning">
-        <p><strong>Current identity boundary:</strong> Fabric sees the API's managed identity, not the browser user. Program authorization is enforced separately by the API. Delegated user-to-Fabric access is a <a href="roadmap.html">proposed enhancement</a>, not a deployed capability.</p>
+        <p><strong>Two distinct identity paths:</strong> In supply-chain mode, Fabric sees the API's managed identity and the API enforces program policies. In the deployed Explore mode, Government Entra certificate-backed OBO supplies a user-delegated SQL token, so Fabric view permissions govern metadata and results. Admission, view allowlists and query limits remain server-controlled; delegation failure never falls back to service-identity SQL. Managed identity still accesses Foundry and the pinned Key Vault credential.</p>
       </div>
+      <p>Explore is enabled on the original and validation apps against one isolated synthetic warehouse. It supports authorized metadata, recorded-field lookups, row/distinct counts, one text grouping field and one optional text equality filter, not unrestricted SQL or cross-workspace discovery. See the <a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/fabric-permission-aware-chat.md">scoped acceptance record</a> and <a href="roadmap.html">remaining roadmap</a>.</p>
     </section>
 
     <section class="section" aria-labelledby="tradeoffs-title">
       <p class="eyebrow">Intentional tradeoffs</p>
       <h2 id="tradeoffs-title">Less magic. More visible contracts.</h2>
       <div class="grid">
-        <article class="card"><h3>Bounded, not arbitrary</h3><p>Two model requests and one recognized tool call per question keep the MVP inspectable. The model cannot submit SQL, run notebooks, or write data. Broader questions require new tooling, not just a new prompt.</p></article>
+        <article class="card"><h3>Bounded, not arbitrary</h3><p>The supply-chain path uses a recognized tool call and checked evidence. Explore uses structured plans and backend-built, validated read queries. Neither permits model-selected unrestricted SQL, notebook execution or writes. Broader questions require new tooling, not just a new prompt.</p></article>
         <article class="card"><h3>Calculations, not predictions</h3><p>Supplier relationships and allocated material timing are explicit. There is no hidden risk score, alternate-part selection, critical path, or implied forecast of program delivery.</p></article>
         <article class="card"><h3>Custom code has an owner</h3><p>App Service supplies hosting, not a complete managed-agent runtime. We own tool validation, authorization, error handling, evaluation, monitoring, and the operational lifecycle.</p></article>
       </div>
@@ -77,7 +78,7 @@
         <p class="eyebrow">Deployment foundation</p>
         <h2 id="deployment-title">A working pilot, not a turnkey product.</h2>
         <p>The browser and FastAPI API share an App Service origin. ACR holds the runtime image. Managed identities access the registry and downstream services. Fabric notebooks prepare the curated synthetic data.</p>
-        <p>A separate Bicep validation deployment has a verified browser supplier-delay/material-readiness answer. That does not prove a fresh-customer installation or full production acceptance.</p>
+        <p>The accepted validation image was promoted by digest to the original app on December 11. Automated release/authentication checks and scoped original-site supply-chain and regular/restricted Explore browser checkpoints passed; validation was preserved. This does not prove a fresh-customer installation, concurrent-user isolation or full production acceptance.</p>
       </div>
       <div class="card">
         <span class="tag boundary">Important boundaries</span>

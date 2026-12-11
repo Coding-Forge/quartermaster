@@ -526,7 +526,7 @@ No further routine manual grouped-count checks are planned.
 Private owner-only before/after snapshots, build evidence, acceptance results
 and the rollback image are retained under `.azure/validation/grouped-counts-20261211/`.
 
-### Remaining checks and return to the original app
+### Recovery and return to the original app
 
 The current operator's concurrency testing is permanently tabled. Concurrent-user
 isolation remains customer-owned deployment acceptance, not a passed check or a
@@ -548,34 +548,66 @@ failure acceptance. Deliberately expiring/revoking credentials or disrupting
 dependencies requires a separate plan and approval; do not make those changes to
 shared resources merely to finish a demo checklist.
 
-The next proposed step is original-app promotion preflight, not another feature
-or repetition of the closed validation checks. After reviewing these results
-and retained limitations, obtain separate approval to promote Explore to the
-original app. This is a controlled demo rollout, not a claim that the full
-customer/production backlog is complete. Before promotion:
+### Original-app promotion and acceptance - December 11, 2026
 
-- Capture the original app's current digest and private configuration baseline,
-  and verify the accepted validation image is an appropriate release candidate.
-- Check the original site's browser redirect, API audience/client admission,
-  delegated credential access and isolated Explore SQL configuration; validation
-  acceptance does not prove these on another hostname or managed identity.
-- Preserve the original supply-chain mode's program policies, managed-identity
-  SQL path, identities and existing settings. Use its existing sitecontainers
-  deployment model, not validation's classic `linuxFxVersion` procedure.
-- Define rollback to the original app's captured baseline, then perform a short
-  original-site sign-in, supply-chain and Explore permission-boundary acceptance
-  after the approved rollout.
+The separately approved preflight, preparation and promotion are complete.
+The accepted grouped-count image was imported by digest into the original
+registry and deployed through the existing main sitecontainer, pinned to
+`quartermaster-api@sha256:518118d862f66ebbebed588cb150bc7195c7aaefdbee30b66ffa0ce4a39b16d6`.
+The original main container's prior image remains the rollback baseline:
+`quartermaster-api@sha256:370f4a11bdca235a7208361dc32ec9a4467a901a1626271fa8de7169fb613e48`.
 
-No promotion or live fault injection is authorized merely by documenting this
-sequence. Broader live failure acceptance, governance and production-readiness
-requirements remain explicit limitations or customer acceptance work; they are
-not implied by returning the demo to the original app.
+Preparation configured a dedicated original-API OBO certificate, a
+version-pinned secret with secret-scoped runtime read access, additive approved
+vault egress rules and SQL delegated consent for only the two approved
+principals. No tenant-wide SQL consent or Fabric grants were added. Temporary
+operator upload access was explicitly approved, then removed and verified
+absent. The vault's default-deny policy, existing rules and validation
+credential were preserved.
+
+Only the original app's image and seven reviewed Explore/credential settings
+changed during deployment. Its existing supply-chain program policies,
+managed-identity SQL path, agent pins, managed identities, image-pull identity,
+port, startup, ingress and other settings were preserved. The separate
+validation deployment was unchanged.
+
+Health, exact accepted HTML/callback/client assets, original browser/API
+configuration, response protections and eight missing/malformed-token HTTP 401
+checks passed. The dedicated probe remained disabled. Operator-supplied
+screenshots then confirmed the original-site supplier-delay/material-readiness
+answer, the regular account's grouped count, and the restricted account's
+permitted date plus unsupported supplier/part request with no stale table.
+See the [detailed observations and limits](fabric-permission-aware-chat.md#original-app-promotion-acceptance).
+These are scoped browser observations, not independent SQL tracing or
+production certification. No further routine operator checks are planned.
+
+The original digest and settings are retained for rollback; no rollback was
+needed or exercised during this promotion. For a future approved rollback,
+stop the original app, restore its captured main sitecontainer image and
+pre-promotion settings, then start and verify it. Preserve its sitecontainers
+deployment model and pull identity; do not use validation's classic
+`linuxFxVersion` update procedure.
+
+**Renew the original app's dedicated demo certificate before January 10, 2027
+at 21:11 UTC**, including a verified, approved version-pin update. This is a
+30-day credential, not automatic rotation. Private owner-only preparation,
+baseline, rollback and acceptance records are retained under the ignored
+`.azure/validation/original-app-preparation-20261211/` and
+`.azure/validation/original-app-promotion-20261211/` directories.
+
+Broader live failure acceptance, governance and production-readiness work
+remain separate. This rollout does not authorize future deployment, permission
+changes or live fault injection.
 
 ## Remaining MVP validation and documentation work
 
 The browser UI, three agent tools, material calculation, notebook loads,
 managed-identity SQL/Foundry access and caller-program policy are implemented.
 Do not treat their completed rollout procedures as open implementation tasks.
+Hosted CI is active: the readiness regression/documentation change in
+[#21](https://github.com/Coding-Forge/quartermaster/pull/21) passed the hosted
+test/build/Bicep workflow and secret scanning before merge. The original-app
+promotion and scoped browser checkpoints above are also complete.
 The remaining MVP work is:
 
 | Open item | What is still needed |
@@ -585,7 +617,6 @@ The remaining MVP work is:
 | Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |
 | Validation rollback acceptance | Authenticated material-disabled fallback remains; Explore previous-image rollback/restoration passed as recorded above, without implying original-app rollback acceptance |
 | Fresh-customer installation | Deploy using customer-owned configuration and backend resources; existing-tenant backend reuse is not that proof |
-| Hosted CI | Push/enable the prepared workflow and inspect a successful hosted run; local CI-equivalent checks are already complete |
 | Technical-summary wording | Scope the dependency summary's "inventory and schedule buffers are absent" sentence to that calculation so it does not contradict the separate material assessment |
 | Repeatable quality evaluation | Populate versioned evaluation assets and broader answer-quality/latency/cost benchmarks; automated regression tests and individual live checks already exist |
 

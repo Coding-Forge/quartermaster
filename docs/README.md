@@ -8,7 +8,7 @@ application backend.
 |---|---|
 | [Overview](index.html) | Working capabilities, synthetic material scenario, embedded walkthrough, and current limits |
 | [Architecture](architecture.html) | Government-cloud feature gaps, component choices, request flow, and identity boundaries |
-| [Roadmap](roadmap.html) | Proposed permission-aware exploration and separate production-readiness work |
+| [Roadmap](roadmap.html) | Deployed bounded Explore, proposed broader discovery and separate production-readiness work |
 
 The detailed [permission-aware chat plan](fabric-permission-aware-chat.md) remains
 the implementation reference. The site distinguishes implemented features from
@@ -104,7 +104,8 @@ depicted results still match the documented calculation contracts.
 ## Content maintenance
 
 Revalidate Microsoft availability references before changing Government-cloud
-claims. Keep current service-identity access separate from proposed delegated
-user-to-Fabric access. Do not imply that custom hosting is Foundry Hosted
+claims. Distinguish the supply-chain managed-identity SQL path from deployed
+user-delegated Explore, and bounded demo acceptance from proposed broader
+discovery or production readiness. Do not imply that custom hosting is Foundry Hosted
 Agents, that material timing predicts program delivery, or that this sample
 provides a compliance certification.

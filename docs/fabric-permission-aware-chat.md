@@ -273,6 +273,40 @@ filter-scope rendering and clearing unsupported results.
 checks are planned for this feature. This does not reopen prior checkpoints or
 establish broader production readiness.
 
+### Grouped-count browser acceptance
+
+The grouped-count extension from merged source `0e728da` (PR #19) was built
+with the runtime-only Government ACR helper (run `hag`) and deployed only to
+validation on December 11. The accepted text-filtering image was retained
+as the rollback baseline. Health, updated HTML/bundled-client checks and six
+missing/malformed-token Explore rejections passed. Configuration readback
+confirmed that only validation's image changed, preserving the original pilot
+and both apps' other settings, identities, ingress and sitecontainers.
+
+The operator supplied three signed-in browser screenshots in the requested
+regular/regular/restricted account order:
+
+| Account | Program 001 request | Observed outcome |
+|---|---|---|
+| Regular | Distinct parts per supplier | SupplierId `DEMO-SUP-001` with `DistinctCount` = `1`, citing `dbo.qm_exploration_program_001`; the answer disclosed distinct non-null PartId counts and database comparison rules |
+| Regular | Rows per supplier where PartId equals `DEMO-PART-999` | No matching groups; the answer disclosed the PartId filter, retained the regular-view source, and displayed no table or invented zero-count group |
+| Restricted | Rows per supplier | Generic unsupported-request guidance with no supplier results or result table |
+
+These are operator-run browser observations, not an independently captured
+SQL trace or automated live suite. The restricted response demonstrates
+application refusal, not a new direct SQL permission-denial check. No
+permissions or consent changed.
+
+The implementation also passed 19 backend exploration tests and 23 selected
+browser cases, the UI build and whitespace checks. These use cloud fixtures
+and cover null/empty groups, exact large and zero distinct counts, malformed
+results, inaccessible fields, bound program/filter values, output limits and
+generic table/source rendering; those edge cases are not additional live claims.
+
+**The scoped grouped-count checkpoint is complete.** No further routine manual
+checks are planned for this feature. Prior checkpoints remain closed, and
+broader production-readiness boundaries remain separate.
+
 ### Remaining acceptance boundaries
 
 - **Strict concurrent-request isolation is deferred, not failed.** The current
@@ -286,9 +320,10 @@ establish broader production readiness.
   and timeout handling. Successful sign-in and the repaired consent path do not
   substitute for those checks.
 - These results cover configured single-view lookups, bounded row/distinct-field
-  counts and one additional text-field equality condition only. They do not
-  establish joins, other aggregations or filters, arbitrary SQL, additional
-  workspaces/databases, or general row/column-security-policy acceptance.
+  counts with at most one text grouping field, and one additional text-field
+  equality condition only. They do not establish joins, other aggregations,
+  grouping dimensions or filters, arbitrary SQL, additional workspaces/databases,
+  or general row/column-security-policy acceptance.
 - Production data-handling review and explicit rollout/rollback acceptance remain
   required before promoting or broadening Explore. No additional accounts or
   permission changes are needed merely to document these results.

@@ -475,7 +475,7 @@ and the rollback image are retained under `.azure/validation/counts-20261211/`.
 
 With separate operator approval, merged source `0e19d55` from PR #17 was built
 using the runtime-only Government ACR helper (run `haf`) and deployed only to
-validation. Its current image is pinned to
+validation. Its image was pinned to
 `quartermaster-api@sha256:c519f4d633898c87edd9123d3973e71e715ad1c5a76b0e7924e82236e732c433`.
 The accepted counts image recorded above is the retained rollback baseline;
 previous-image rollback was not exercised during this rollout.
@@ -498,6 +498,33 @@ No further routine manual filtering checks are planned.
 Private owner-only before/after snapshots, build evidence, acceptance results
 and the rollback image are retained under
 `.azure/validation/text-filtering-20261211/`.
+
+### Grouped-count validation rollout and acceptance - December 11, 2026
+
+With separate operator approval, merged source `0e728da` from PR #19 was built
+using the runtime-only Government ACR helper (run `hag`) and deployed only to
+validation. Its current image is pinned to
+`quartermaster-api@sha256:518118d862f66ebbebed588cb150bc7195c7aaefdbee30b66ffa0ce4a39b16d6`.
+The accepted text-filtering image recorded above is the retained rollback
+baseline; previous-image rollback was not exercised during this rollout.
+
+Health and updated HTML/bundled-client checks passed. All three Explore
+endpoints returned HTTP 401 for both missing and malformed bearer tokens.
+Before/after readback confirmed that only validation's image changed: both
+apps' other settings, identities, ingress and sitecontainers were preserved,
+as were the original pilot's image and public responses. No permissions,
+consent or model configuration changed.
+
+Operator-supplied signed-in screenshots then confirmed a distinct part count
+of `1` for `DEMO-SUP-001`, no matching groups for a nonmatching PartId filter
+with the filter and source disclosed but no invented zero-count group, and
+unsupported guidance without supplier results for the restricted account.
+This completes the grouped-count feature's scoped browser checkpoint, not
+production-readiness acceptance. See the [detailed observations and limits](fabric-permission-aware-chat.md#grouped-count-browser-acceptance).
+No further routine manual grouped-count checks are planned.
+
+Private owner-only before/after snapshots, build evidence, acceptance results
+and the rollback image are retained under `.azure/validation/grouped-counts-20261211/`.
 
 ## Remaining MVP validation and documentation work
 

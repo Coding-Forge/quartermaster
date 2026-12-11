@@ -182,9 +182,9 @@ rows exist. Counts outside JavaScript's safe integer range are rendered exactly
 as decimal strings.
 
 Missing programs can request clarification. Unavailable fields and unsupported
-plans cannot execute a data query. Grouping, joins, multiple counts per request,
+plans cannot execute a data query. Joins, multiple aggregates per request,
 comparisons and other calculations remain unsupported. The optional text-field
-equality condition is described below. The raw
+equality condition and single-field grouped counts are described below. The raw
 `/exploration/query` contract is unchanged and still rejects aggregate SQL.
 Existing table lookups and Ask Quartermaster retain their behavior.
 
@@ -226,19 +226,19 @@ null tests, non-text fields and unavailable fields remain unsupported.
 The raw `/exploration/query` contract is unchanged. Questions without an
 additional filter retain their prior behavior.
 
-This extension is deployed to validation only from merged source `0e19d55`
+The text-filtering release was deployed to validation only from merged source `0e19d55`
 (Government ACR run `haf`, December 11, 2026). The operator reported a matching
 part lookup, a nonmatching SupplierId-filtered row count of `0` with the filter
 disclosed in the answer, and unsupported guidance for the restricted account's
 SupplierId-filtered date lookup. The scoped filtering checkpoint is complete;
 see the [acceptance record](../../docs/fabric-permission-aware-chat.md#text-field-filtering-browser-acceptance).
-Only validation's image changed. The accepted counts image remains the rollback
-baseline; the original pilot, permissions, consent and other app settings were
-preserved.
+Only validation's image changed. The accepted counts image was retained as that
+release's rollback baseline; the original pilot, permissions, consent and other
+app settings were preserved.
 
-### Grouped counts in Explore (local implementation)
+### Grouped counts in Explore (validation deployment)
 
-The local source supports one text grouping field and one aggregate in a
+The implementation supports one text grouping field and one aggregate in a
 single authorized view for one explicit program:
 
 - "How many rows are recorded per supplier for Program 001?"
@@ -270,9 +270,16 @@ user-selected sorting, joins, cross-program comparisons and arbitrary SQL
 remain unsupported. The raw `/exploration/query` contract still rejects
 aggregate/grouped SQL. Existing ungrouped lookups and counts are unchanged.
 
-This extension is local only, with automated cloud-fixture coverage; it has
-not been deployed or evaluated against the live model/Fabric path. No
-permissions, consent, cloud settings or dependencies changed.
+This extension is deployed to validation only from merged source `0e728da`
+(Government ACR run `hag`, December 11, 2026). Operator-supplied screenshots
+confirmed a distinct part count of `1` for `DEMO-SUP-001`, no matching groups
+for a nonmatching PartId filter with source provenance retained, and
+unsupported guidance without supplier results for the restricted account.
+The scoped grouped-count checkpoint is complete; see the
+[acceptance record](../../docs/fabric-permission-aware-chat.md#grouped-count-browser-acceptance).
+Only validation's image changed. The accepted text-filtering image is the
+rollback baseline; the original pilot, permissions, consent and other app
+settings were preserved.
 
 ### Real local application using the existing pilot
 

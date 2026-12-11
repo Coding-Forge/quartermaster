@@ -448,7 +448,7 @@ the prior rollback digest and release manifest are retained under
 
 With separate operator approval, merged source `13a39aa` from PR #15 was built
 using the runtime-only Government ACR helper (run `hae`) and deployed only to
-validation. Its current image is pinned to
+validation. Its image was pinned to
 `quartermaster-api@sha256:9e1269ec1b0a1fde78def7bb9dff9dd733adebee3701d49bbb11161db39bc1e9`.
 The available-data image recorded above is the retained rollback baseline;
 previous-image rollback was not exercised during this rollout.
@@ -470,6 +470,34 @@ No further routine manual count checks are planned.
 
 Private owner-only before/after snapshots, build evidence, acceptance results
 and the rollback image are retained under `.azure/validation/counts-20261211/`.
+
+### Text-field filtering validation rollout and acceptance - December 11, 2026
+
+With separate operator approval, merged source `0e19d55` from PR #17 was built
+using the runtime-only Government ACR helper (run `haf`) and deployed only to
+validation. Its current image is pinned to
+`quartermaster-api@sha256:c519f4d633898c87edd9123d3973e71e715ad1c5a76b0e7924e82236e732c433`.
+The accepted counts image recorded above is the retained rollback baseline;
+previous-image rollback was not exercised during this rollout.
+
+Health and updated HTML/bundled-client checks passed. All three Explore
+endpoints returned HTTP 401 for both missing and malformed bearer tokens.
+Before/after readback confirmed that only validation's image changed: both
+apps' other settings, identities, ingress and sitecontainers configuration
+were preserved, as were the original pilot's image and public responses.
+No permissions, consent or model configuration changed.
+
+The operator then reported a matching supplier-filtered part lookup, a
+nonmatching SupplierId-filtered row count of `0` with the filter disclosed
+in the answer, and unsupported guidance for the restricted account's
+SupplierId-filtered date lookup. These chat-reported outcomes complete the
+filtering feature's scoped browser checkpoint, not production-readiness
+acceptance. See the [detailed observations and limits](fabric-permission-aware-chat.md#text-field-filtering-browser-acceptance).
+No further routine manual filtering checks are planned.
+
+Private owner-only before/after snapshots, build evidence, acceptance results
+and the rollback image are retained under
+`.azure/validation/text-filtering-20261211/`.
 
 ## Remaining MVP validation and documentation work
 

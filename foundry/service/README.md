@@ -183,11 +183,12 @@ as decimal strings.
 
 Missing programs can request clarification. Unavailable fields and unsupported
 plans cannot execute a data query. Grouping, joins, multiple counts per request,
-extra filters, comparisons and other calculations remain unsupported. The raw
+comparisons and other calculations remain unsupported. The optional text-field
+equality condition is described below. The raw
 `/exploration/query` contract is unchanged and still rejects aggregate SQL.
 Existing table lookups and Ask Quartermaster retain their behavior.
 
-This implementation is deployed to validation only from merged source
+The original count release was deployed to validation only from merged source
 `13a39aa` (Government ACR run `hae`, December 11, 2026). Operator-run browser
 acceptance passed: the regular account received a distinct supplier count of
 `1`, the restricted account received a row count of `1` from its restricted
@@ -196,9 +197,9 @@ a result table. See the [scoped acceptance record](../../docs/fabric-permission-
 Only validation's image changed; permissions, consent, model configuration
 and other app settings were preserved. The original pilot remains unchanged.
 
-### Text-field equality filtering in Explore (local implementation)
+### Text-field equality filtering in Explore (validation deployment)
 
-The local source extends recorded-field lookups and both count intents with
+The implementation extends recorded-field lookups and both count intents with
 one optional text-field equality condition in the same accessible view:
 
 - "Show parts for Program 001 supplied by DEMO-SUP-001."
@@ -225,10 +226,15 @@ null tests, non-text fields and unavailable fields remain unsupported.
 The raw `/exploration/query` contract is unchanged. Questions without an
 additional filter retain their prior behavior.
 
-This extension is local only and has not been deployed or evaluated against
-the live model/Fabric path. The validation deployment described above retains
-its previously accepted contract. No permissions, consent, cloud settings
-or dependency manifests changed.
+This extension is deployed to validation only from merged source `0e19d55`
+(Government ACR run `haf`, December 11, 2026). The operator reported a matching
+part lookup, a nonmatching SupplierId-filtered row count of `0` with the filter
+disclosed in the answer, and unsupported guidance for the restricted account's
+SupplierId-filtered date lookup. The scoped filtering checkpoint is complete;
+see the [acceptance record](../../docs/fabric-permission-aware-chat.md#text-field-filtering-browser-acceptance).
+Only validation's image changed. The accepted counts image remains the rollback
+baseline; the original pilot, permissions, consent and other app settings were
+preserved.
 
 ### Real local application using the existing pilot
 

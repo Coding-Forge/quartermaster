@@ -240,6 +240,39 @@ fixtures and are not additional live acceptance claims.
 checks are planned for this feature. The original pilot remains unchanged;
 broader production-readiness boundaries below remain separate.
 
+### Text-field filtering browser acceptance
+
+The text-field equality extension from merged source `0e19d55` (PR #17) was
+built with the runtime-only Government ACR helper (run `haf`) and deployed only
+to validation on December 11. The accepted counts image was retained as the
+rollback baseline. Health, updated HTML/bundled-client checks and six
+missing/malformed-token Explore rejections passed. Configuration readback
+confirmed that only validation's image changed, with the original pilot,
+both apps' other settings, identities, ingress and sitecontainers preserved.
+
+The operator reported these signed-in browser outcomes in chat:
+
+| Account | Program 001 request | Reported outcome |
+|---|---|---|
+| Regular | Show parts supplied by `DEMO-SUP-001` | PartId reported as `demo-part-001` |
+| Regular | Count rows where SupplierId equals `DEMO-SUP-999` | `RowCount` = `0`; the answer explicitly disclosed `SupplierId equals "DEMO-SUP-999"` and the row-versus-entity limitation |
+| Restricted | Show the snapshot date where SupplierId equals `DEMO-SUP-001` | Generic unsupported-request guidance |
+
+These are operator-reported UI outcomes, not an independently captured SQL
+trace or automated live suite. The restricted response establishes application
+refusal, not a new direct SQL permission-denial check; no result-table visibility
+claim is inferred from its text-only report. No permissions or consent changed.
+
+The implementation also passed 15 local backend tests, the UI build and
+22 selected browser regressions. These use cloud fixtures and cover bound
+quoted/injection-like values, literal wildcard characters, exact leading-zero
+and Unicode values, inaccessible/non-text fields, count and result limits,
+filter-scope rendering and clearing unsupported results.
+
+**The scoped text-filtering checkpoint is complete.** No further routine manual
+checks are planned for this feature. This does not reopen prior checkpoints or
+establish broader production readiness.
+
 ### Remaining acceptance boundaries
 
 - **Strict concurrent-request isolation is deferred, not failed.** The current
@@ -252,9 +285,10 @@ broader production-readiness boundaries below remain separate.
   expired tokens, Conditional Access, unavailable Key Vault, expired certificate,
   and timeout handling. Successful sign-in and the repaired consent path do not
   substitute for those checks.
-- These results cover configured single-view lookups and bounded row/distinct-field
-  counts only. They do not establish joins, other aggregations, arbitrary SQL,
-  additional workspaces/databases, or general row/column-security-policy acceptance.
+- These results cover configured single-view lookups, bounded row/distinct-field
+  counts and one additional text-field equality condition only. They do not
+  establish joins, other aggregations or filters, arbitrary SQL, additional
+  workspaces/databases, or general row/column-security-policy acceptance.
 - Production data-handling review and explicit rollout/rollback acceptance remain
   required before promoting or broadening Explore. No additional accounts or
   permission changes are needed merely to document these results.

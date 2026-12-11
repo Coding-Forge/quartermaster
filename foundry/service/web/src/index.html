@@ -25,27 +25,19 @@
       <button id="run-exploration-check" type="button" disabled>Run exploration check</button>
       <p id="exploration-check-status" role="status" hidden></p>
     </section>
-    <section id="exploration-panel" class="panel" aria-labelledby="exploration-title" hidden>
-      <h2 id="exploration-title">Explore the validation warehouse</h2>
-      <button id="show-exploration-schema" type="button" aria-controls="exploration-schema" disabled>Show available data</button>
-      <p id="exploration-schema-status" class="metadata" role="status" hidden></p>
-      <div id="exploration-schema" role="region" aria-label="Available data" hidden></div>
-      <form id="exploration-form">
-        <label for="exploration-question">Exploration question</label>
-        <textarea id="exploration-question" rows="2" maxlength="1000" required aria-describedby="exploration-help" placeholder="Which supplier provides each part for Program 001?"></textarea>
-        <div class="form-footer"><small id="exploration-help">Synthetic data only. Ask for recorded fields or counts for one program. Counts can be grouped by one text field; requests can also match one text field to an explicit value.</small><button id="exploration-submit" type="submit" class="primary" disabled>Explore warehouse</button></div>
-      </form>
-      <p id="exploration-status" role="status" hidden></p>
-      <div id="exploration-results" hidden>
-        <table id="exploration-table" aria-label="Warehouse results"></table>
-      </div>
-      <p id="exploration-source" class="metadata" hidden></p>
-    </section>
     <section aria-labelledby="question-title" class="panel">
       <h2 id="question-title">Ask Quartermaster</h2>
       <p id="question-intro">Start with an example or enter a complete, independent question.</p>
       <p id="connection-mode" class="metadata"></p>
-      <div class="examples" aria-label="Example questions">
+      <div id="question-mode-controls" hidden>
+        <label for="question-mode">Question mode</label>
+        <select id="question-mode" aria-describedby="question-mode-help">
+          <option value="supply">Analyze supply chain</option>
+          <option value="explore">Explore data</option>
+        </select>
+        <p id="question-mode-help" class="metadata">Both modes query Fabric as you. Your permissions still determine what you can read.</p>
+      </div>
+      <div id="question-examples" class="examples" aria-label="Example questions">
         <button id="overview-example" type="button" data-example="overview" hidden>Supply overview</button>
         <button type="button" data-example="exposure">Supplier delay</button>
         <button type="button" data-example="obsolescence">Sole-source EOL</button>
@@ -70,6 +62,17 @@
         <p id="clarification-request" class="metadata"></p>
       </aside>
       <p id="error" role="alert" hidden></p>
+    </section>
+    <section id="exploration-panel" class="panel" aria-labelledby="exploration-title" hidden>
+      <h2 id="exploration-title">Explore the validation warehouse</h2>
+      <button id="show-exploration-schema" type="button" aria-controls="exploration-schema" disabled>Show available data</button>
+      <p id="exploration-schema-status" class="metadata" role="status" hidden></p>
+      <div id="exploration-schema" role="region" aria-label="Available data" hidden></div>
+      <p id="exploration-status" role="status" hidden></p>
+      <div id="exploration-results" hidden>
+        <table id="exploration-table" aria-label="Warehouse results"></table>
+      </div>
+      <p id="exploration-source" class="metadata" hidden></p>
     </section>
     <section id="result" class="panel" aria-labelledby="answer-title" hidden>
       <p class="eyebrow">EVIDENCE-BASED RESPONSE</p>

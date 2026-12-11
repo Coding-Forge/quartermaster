@@ -22,21 +22,44 @@ let clarificationContext = [];
 
 class DisplayError extends Error {}
 
+function exploring() {
+  return explorationQuestionsEnabled && element("question-mode").value === "explore";
+}
+
 function controls() {
+  if (!signedIn || !explorationQuestionsEnabled) element("question-mode").value = "supply";
+  const explore = exploring();
   element("signin").hidden = signedIn;
   element("signin").disabled = busy || !auth;
   element("signout").hidden = !signedIn;
   element("signout").disabled = busy;
   element("submit").disabled = busy || !signedIn;
   element("question").disabled = busy;
-  element("snapshot").disabled = busy || !assisted;
+  element("snapshot").disabled = busy || !assisted || explore;
   element("new-question").disabled = busy;
+  element("question-mode-controls").hidden = !explorationQuestionsEnabled || !signedIn;
+  element("question-mode").disabled = busy || !signedIn;
+  element("question-examples").hidden = explore;
+  element("assisted-controls").hidden = !assisted || explore;
+  element("question").maxLength = explore ? 1000 : 4000;
+  element("question").placeholder = explore
+    ? "Which supplier provides each part for Program 001?"
+    : "Include the snapshot date and identifiers needed for your question.";
+  element("question-intro").textContent = explore
+    ? "Ask for recorded fields or counts in the configured validation warehouse."
+    : assisted
+      ? "Ask a broad supply question or choose an example. If details are missing, Quartermaster will ask a follow-up."
+      : "Start with an example or enter a complete, independent question.";
+  element("question-help").textContent = explore
+    ? "1,000 characters maximum. Ask for recorded fields or counts for one program. Counts can be grouped by one text field; requests can also match one text field to an explicit value."
+    : assisted
+      ? "4,000 characters maximum. Only clarification replies carry context; completed questions stand alone."
+      : "4,000 characters maximum. Each question stands alone.";
+  element("submit").textContent = explore ? "Explore warehouse" : "Ask question";
   element("exploration-check").hidden = !explorationCheckEnabled || !signedIn;
   element("run-exploration-check").disabled = busy || !explorationCheckEnabled || !signedIn;
-  element("exploration-panel").hidden = !explorationQuestionsEnabled || !signedIn;
-  element("exploration-submit").disabled = busy || !explorationQuestionsEnabled || !signedIn;
+  element("exploration-panel").hidden = !explore || !signedIn;
   element("show-exploration-schema").disabled = busy || !explorationQuestionsEnabled || !signedIn;
-  element("exploration-question").disabled = busy;
   element("exploration-panel").setAttribute("aria-busy", String(busy));
   element("identity").textContent = signedIn ? "Signed in with Government Entra" : "Signed out";
   element("question-form").setAttribute("aria-busy", String(busy));
@@ -68,7 +91,15 @@ function clearExplorationSchema() {
   element("exploration-schema-status").hidden = true;
 }
 
+function clearExplorationResult() {
+  element("exploration-table").replaceChildren();
+  element("exploration-source").textContent = "";
+  element("exploration-status").textContent = "";
+  for (const id of ["exploration-results", "exploration-source", "exploration-status"]) element(id).hidden = true;
+}
+
 function readyStatus() {
+  if (exploring()) return "Ready. Ask about recorded data or show available data.";
   return assisted ? "Ready. Ask about your supplies or choose an example." : "Ready. Submit a complete synthetic question.";
 }
 
@@ -81,6 +112,8 @@ async function clearSession() {
   signedIn = false;
   resetClarification();
   clearExplorationSchema();
+  clearExplorationResult();
+  element("question-mode").value = "supply";
   await auth.clear().catch(() => {});
 }
 
@@ -171,19 +204,19 @@ element("show-exploration-schema").addEventListener("click", async () => {
   }
 });
 
-element("exploration-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
+async function submitExploration() {
   if (busy || !explorationQuestionsEnabled || !signedIn) return;
-  const question = element("exploration-question").value.trim();
-  if (!question) return;
   clearExplorationSchema();
+  clearExplorationResult();
+  const question = element("question").value.trim();
+  if (!question || question.length > 1000) {
+    error("Enter an exploration question of 1 to 1,000 characters.");
+    return;
+  }
   const status = element("exploration-status");
   const results = element("exploration-results");
   const table = element("exploration-table");
   const source = element("exploration-source");
-  table.replaceChildren();
-  source.textContent = "";
-  results.hidden = source.hidden = true;
   status.hidden = false;
   status.textContent = "Checking the validation warehouse...";
   busy = true;
@@ -208,6 +241,16 @@ element("exploration-form").addEventListener("submit", async (event) => {
     busy = false;
     controls();
   }
+}
+
+element("question-mode").addEventListener("change", () => {
+  if (busy) return;
+  resetClarification();
+  clearResult();
+  clearExplorationSchema();
+  clearExplorationResult();
+  controls();
+  element("status").textContent = signedIn ? readyStatus() : "Sign in with your approved Government Entra account.";
 });
 
 for (const button of document.querySelectorAll("[data-example]")) {
@@ -241,6 +284,11 @@ element("snapshot").addEventListener("change", () => {
 element("question-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (busy || !signedIn) return;
+  clearResult();
+  if (exploring()) {
+    await submitExploration();
+    return;
+  }
   const question = element("question").value.trim();
   if (!question || question.length > 4000) {
     clearResult();
@@ -283,7 +331,7 @@ element("question-form").addEventListener("submit", async (event) => {
     if (!response.ok) {
       const messages = {
         401: "Your session was rejected. Sign in again.",
-        403: "No program access is configured for this caller, or the requested program is not authorized.",
+        403: "Your account cannot access the requested program or its Fabric data.",
         422: "The question was rejected. Use a complete question of at most 4,000 characters.",
         429: "The pilot is busy. Wait before submitting again.",
         502: "The service could not verify an answer. No unverified data was returned.",
@@ -405,11 +453,8 @@ async function initialize() {
     explorationQuestionsEnabled = config.exploration_questions === true;
     if (assisted) {
       if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(config.default_snapshot)) throw new Error("Invalid snapshot configuration.");
-      element("assisted-controls").hidden = false;
       element("overview-example").hidden = false;
       element("snapshot").value = config.default_snapshot;
-      element("question-intro").textContent = "Ask a broad supply question or choose an example. If details are missing, Quartermaster will ask a follow-up.";
-      element("question-help").textContent = "4,000 characters maximum. Only clarification replies carry context; completed questions stand alone.";
       element("scope-notice").textContent = "Synthetic demonstration only. No CUI or real supplier data. Program access remains server-controlled. The selected snapshot is not live data. No delivery forecasts or composite risk scores. Clarification context stays in this tab and is sent only to interpret follow-up replies.";
     }
     auth = await createAuth(config);

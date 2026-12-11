@@ -31,9 +31,10 @@ async function prepare(page, {
   if (enabled) await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
 }
 
-async function signIn(page) {
+async function signIn(page, { explore = false } = {}) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("button", { name: "Ask question" })).toBeEnabled();
+  if (explore) await page.getByLabel("Question mode", { exact: true }).selectOption("explore");
 }
 
 test("provided branding and favicon assets load from the same origin", async ({ page }) => {
@@ -123,7 +124,7 @@ test("loading blocks duplicate submissions and a failed next request clears prio
 });
 
 for (const [status, message] of [
-  [401, "session was rejected"], [403, "No program access"],
+  [401, "session was rejected"], [403, "cannot access the requested program or its Fabric data"],
   [422, "question was rejected"], [429, "pilot is busy"],
   [502, "could not verify an answer"],
 ]) {
@@ -154,8 +155,100 @@ test("the exploration controls stay hidden when not configured", async ({ page }
   await prepare(page);
   await signIn(page);
   await expect(page.getByRole("button", { name: "Run exploration check" })).toBeHidden();
-  await expect(page.getByLabel("Exploration question")).toBeHidden();
+  await expect(page.getByLabel("Question mode", { exact: true })).toBeHidden();
+  await expect(page.locator("textarea")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Show available data" })).toBeHidden();
+});
+
+test("one question box routes by mode and clears cross-mode evidence and clarification context", async ({ page }) => {
+  const supply = [];
+  const exploration = [];
+  await page.route("**/ask", (route) => {
+    supply.push(route.request().postDataJSON());
+    return route.fulfill({ json: {
+      request_id: requestId, status: "clarification", answer: "Which supplier?",
+      tool_result: null, snapshot_date: "2026-12-01",
+    } });
+  });
+  await page.route("**/exploration/ask", (route) => {
+    exploration.push(route.request().postDataJSON());
+    expect(route.request().headers().authorization).toBe("Bearer synthetic-browser-test-token");
+    return route.fulfill({ json: {
+      status: "answered", answer: "Recorded date.",
+      evidence: { view: "dbo.qm_program_001", columns: ["AsOfDate"], rows: [["2026-12-01"]], truncated: false },
+    } });
+  });
+  await prepare(page, { assisted: true, explorationQuestions: true });
+  await signIn(page);
+  const mode = page.getByLabel("Question mode", { exact: true });
+  const question = page.getByLabel("Your question");
+  await expect(page.locator("textarea")).toHaveCount(1);
+  await expect(mode).toHaveValue("supply");
+  await question.fill("Tell me about suppliers");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.locator("#clarification")).toBeVisible();
+  await mode.selectOption("explore");
+  await expect(page.locator("#clarification")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Supplier delay", exact: true })).toBeHidden();
+  await expect(page.getByLabel("Snapshot date", { exact: true })).toBeDisabled();
+  await expect(question).toHaveAttribute("maxlength", "1000");
+  await question.fill("Show the snapshot date for Program 001");
+  await page.getByRole("button", { name: "Explore warehouse" }).click();
+  await expect(page.locator("#exploration-table")).toContainText("2026-12-01");
+  expect(exploration).toEqual([{ question: "Show the snapshot date for Program 001" }]);
+  expect(supply).toHaveLength(1);
+  await mode.selectOption("supply");
+  await expect(page.locator("#exploration-table")).toHaveText("");
+  await expect(page.locator("#exploration-status")).toBeHidden();
+  await expect(page.locator("#exploration-source")).toHaveText("");
+  await expect(question).toHaveAttribute("maxlength", "4000");
+  await expect(page.getByLabel("Snapshot date", { exact: true })).toBeEnabled();
+  await question.fill("Tell me about supplies");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.locator("#clarification")).toBeVisible();
+  expect(supply[1]).toEqual({
+    question: "Tell me about supplies", snapshot_date: "2026-12-01", clarification_context: [],
+  });
+  await mode.selectOption("explore");
+  await page.getByRole("button", { name: "Clear session" }).click();
+  await expect(mode).toBeHidden();
+  await signIn(page);
+  await expect(mode).toHaveValue("supply");
+});
+
+test("mode switching preserves drafts, enforces exploration limits and is blocked during requests", async ({ page }) => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  let calls = 0;
+  await page.route("**/exploration/ask", async (route) => {
+    calls++;
+    await pending;
+    await route.fulfill({ json: { status: "unsupported", answer: "Use recorded fields.", evidence: null } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page, { explorationQuestions: true });
+  await signIn(page);
+  const question = page.getByLabel("Your question");
+  const mode = page.getByLabel("Question mode", { exact: true });
+  const draft = "x".repeat(1001);
+  await question.fill(draft);
+  await mode.selectOption("explore");
+  await expect(question).toHaveValue(draft);
+  await page.locator("#question-form").dispatchEvent("submit");
+  await expect(page.getByRole("alert")).toHaveText("Enter an exploration question of 1 to 1,000 characters.");
+  expect(calls).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await question.fill("Show the snapshot date for Program 001");
+  const submit = page.getByRole("button", { name: "Explore warehouse" });
+  await submit.click();
+  await expect(mode).toBeDisabled();
+  await expect(question).toBeDisabled();
+  await expect(submit).toBeDisabled();
+  release();
+  await expect(mode).toBeEnabled();
+  await expect(page.locator("#exploration-status")).toHaveText("Use recorded fields.");
+  expect(calls).toBe(1);
+  await expect(page.locator("textarea")).toHaveCount(1);
 });
 
 const schemaView = (restricted = false) => ({
@@ -180,7 +273,7 @@ for (const restricted of [false, true]) {
     await prepare(page, { explorationQuestions: true });
     const button = page.getByRole("button", { name: "Show available data" });
     await expect(button).toBeHidden();
-    await signIn(page);
+    await signIn(page, { explore: true });
     expect(requests).toHaveLength(0);
     await button.click();
     const schema = page.getByRole("region", { name: "Available data" });
@@ -203,7 +296,7 @@ test("available exploration data refreshes permissions, handles no views, and cl
   let calls = 0;
   await page.route("**/exploration/schema", (route) => route.fulfill({ json: responses[calls++] }));
   await prepare(page, { explorationQuestions: true });
-  await signIn(page);
+  await signIn(page, { explore: true });
   const button = page.getByRole("button", { name: "Show available data" });
   const schema = page.locator("#exploration-schema");
   await button.click();
@@ -241,7 +334,7 @@ for (const [label, failure, message] of [
       return failure ? route.fulfill(failure) : route.abort();
     });
     await prepare(page, { explorationQuestions: true });
-    await signIn(page);
+    await signIn(page, { explore: true });
     const button = page.getByRole("button", { name: "Show available data" });
     const schema = page.locator("#exploration-schema");
     await button.click();
@@ -259,7 +352,7 @@ test("available exploration data does not request metadata when token renewal fa
   let calls = 0;
   await page.route("**/exploration/schema", (route) => { calls++; return route.abort(); });
   await prepare(page, { explorationQuestions: true, tokenFails: true });
-  await signIn(page);
+  await signIn(page, { explore: true });
   await page.getByRole("button", { name: "Show available data" }).click();
   await expect(page.locator("#exploration-schema-status")).toHaveText("Sign in again before viewing available data.");
   await expect(page.locator("#exploration-schema")).toBeHidden();
@@ -329,9 +422,9 @@ test("Explore warehouse uses the separate authenticated route and renders only r
     } });
   });
   await prepare(page, { explorationQuestions: true });
-  const question = page.getByLabel("Exploration question");
-  await expect(question).toBeHidden();
-  await signIn(page);
+  const question = page.getByLabel("Your question");
+  await expect(page.getByLabel("Question mode", { exact: true })).toBeHidden();
+  await signIn(page, { explore: true });
   await page.getByRole("button", { name: "Show available data" }).click();
   await expect(page.locator("#exploration-schema")).toBeVisible();
   const button = page.getByRole("button", { name: "Explore warehouse" });
@@ -367,8 +460,8 @@ test("exploration renders count evidence including zero and exact large counts",
     } });
   });
   await prepare(page, { explorationQuestions: true });
-  await signIn(page);
-  const question = page.getByLabel("Exploration question");
+  await signIn(page, { explore: true });
+  const question = page.getByLabel("Your question");
   const table = page.getByRole("table", { name: "Warehouse results" });
   for (const [index, prompt] of [
     "How many rows are recorded for Program 002?",
@@ -396,8 +489,8 @@ test("exploration renders grouped counts, null groups and exact values, then cle
     },
   } }));
   await prepare(page, { explorationQuestions: true });
-  await signIn(page);
-  const question = page.getByLabel("Exploration question");
+  await signIn(page, { explore: true });
+  const question = page.getByLabel("Your question");
   await question.fill("How many distinct parts are recorded per supplier for Program 001?");
   await page.getByRole("button", { name: "Explore warehouse" }).click();
   const table = page.getByRole("table", { name: "Warehouse results" });
@@ -436,8 +529,8 @@ test("exploration displays filtered lookup and count scope as text and clears un
     return route.fulfill({ json: answers[calls++] });
   });
   await prepare(page, { explorationQuestions: true });
-  await signIn(page);
-  const question = page.getByLabel("Exploration question");
+  await signIn(page, { explore: true });
+  const question = page.getByLabel("Your question");
   const table = page.getByRole("table", { name: "Warehouse results" });
   for (const [index, prompt] of prompts.entries()) {
     await question.fill(prompt);
@@ -470,8 +563,8 @@ test("exploration asks for a missing program, clears evidence, and accepts an ed
       } } });
   });
   await prepare(page, { explorationQuestions: true });
-  await signIn(page);
-  const question = page.getByLabel("Exploration question");
+  await signIn(page, { explore: true });
+  const question = page.getByLabel("Your question");
   const button = page.getByRole("button", { name: "Explore warehouse" });
   const table = page.getByRole("table", { name: "Warehouse results" });
   await question.fill(complete);
@@ -505,9 +598,9 @@ for (const [label, failure, message] of [
       },
     } }));
     await prepare(page, { explorationQuestions: true });
-    await signIn(page);
+    await signIn(page, { explore: true });
     const button = page.getByRole("button", { name: "Explore warehouse" });
-    await page.getByLabel("Exploration question").fill("Show the snapshot date, synthetic status, note, and record ID for Program 001");
+    await page.getByLabel("Your question").fill("Show the snapshot date, synthetic status, note, and record ID for Program 001");
     await button.click();
     const table = page.getByRole("table", { name: "Warehouse results" });
     await expect(table.getByRole("cell")).toHaveText(["Not recorded", "true", "<img src=x onerror=alert(1)>", "9223372036854775807"]);

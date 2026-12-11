@@ -157,8 +157,40 @@ Signed-in browser acceptance also passed: the regular account saw ProgramId,
 AsOfDate, SupplierId and PartId in its regular view; the restricted account saw
 only ProgramId, AsOfDate and IsSynthetic in its restricted view.
 The original pilot is unchanged. The existing Explore gate and
-admission rules still apply. This does not enable joins, aggregations, extra
-filters or arbitrary SQL.
+admission rules still apply. The metadata control does not broaden the
+supported question or SQL contract.
+
+### Bounded counts in Explore (local implementation)
+
+The source now supports two additional question types for one explicit program
+in one accessible configured view:
+
+- **Row count:** "How many rows are recorded for Program 001?"
+- **Distinct-field count:** "How many distinct suppliers are recorded for Program 001?"
+
+The planner selects only an intent, view and optional single column from
+user-authorized metadata. Backend code constructs `COUNT_BIG(*)` or
+`COUNT_BIG(DISTINCT [column])` and binds the program as a parameter on the same
+delegated connection. Counts cover matching rows in the accessible view, not
+just the first 100 displayed records. The existing 15-second SQL timeout
+remains in effect.
+
+Row counts are not necessarily entity counts. Distinct counts exclude nulls
+and follow the database's comparison rules. Zero is a valid count, including
+when no rows match; zero distinct non-null values does not establish that no
+rows exist. Counts outside JavaScript's safe integer range are rendered exactly
+as decimal strings.
+
+Missing programs can request clarification. Unavailable fields and unsupported
+plans cannot execute a data query. Grouping, joins, multiple counts per request,
+extra filters, comparisons and other calculations remain unsupported. The raw
+`/exploration/query` contract is unchanged and still rejects aggregate SQL.
+Existing table lookups and Ask Quartermaster retain their behavior.
+
+This count implementation is local only, with focused backend and browser
+fixture coverage; it has not been evaluated against the live model/SQL path or
+deployed to either website. No new dependencies, permissions, consent, model
+configuration or deployment settings are required.
 
 ### Real local application using the existing pilot
 

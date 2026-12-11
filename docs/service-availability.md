@@ -24,7 +24,7 @@ are also different capabilities.
 
 | Capability | Verified state | Remaining boundary |
 |---|---|---|
-| Fabric Lakehouse and SQL analytics endpoint | Synthetic dependency, lifecycle, supplier-risk, planning and material-readiness tables loaded and SQL-verified; all hosted reads now require user OBO | Original-site delegated supply-chain sharing gate in the [runbook](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026), production ingestion, larger datasets and customer-specific permissions |
+| Fabric Lakehouse and SQL analytics endpoint | Synthetic dependency, lifecycle, supplier-risk, planning and material-readiness tables loaded and SQL-verified; all hosted reads now require user OBO | Scoped delegated supply-chain acceptance limits in the [runbook](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026), production ingestion, larger datasets and customer-specific permissions |
 | Foundry Agent Service | `quartermaster-program-exposure`, current version `3`; exposure, EOL and supplier-indicator tool paths passed hosted pilot checks | Broader repeatable answer-quality, latency and cost evaluation |
 | Azure OpenAI model | `quartermaster-exposure` deployment; actual agent Responses/function-calling round trips passed | Capacity and behavior must be revalidated for each customer |
 | App Service and ACR | Linux B1/Basic pilot and separate Bicep validation deployment; AMD64 cloud builds and managed-identity image pull verified | Fresh-customer installation, production load and recovery |

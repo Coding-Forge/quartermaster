@@ -670,10 +670,13 @@ corrected to preserve the actual probe baseline and use bounded transient-read
 retries. Recovery kept OBO enabled. The original deployment passed without
 recovery.
 
-**Sharing gate: pending the original-site signed-in supplier-delay/material
-recheck after this identity migration.** Earlier screenshots prove the older
-release's behavior, not this new SQL identity path. Do not mark the migration
-accepted solely from health, configuration readback or mocked tests.
+**Scoped sharing gate passed:** after the migration, the operator reported a
+fresh original-site supplier-delay answer with the correct delayed material
+date, **March 1, 2027**. This is operator-reported browser acceptance paired with
+the mandatory-OBO image/settings verification above, not an independent SQL
+identity trace or full live negative/failure assessment. Earlier screenshots
+remain evidence for the older release only. The identity correction did not
+change the UI: supply-chain and Explore still have separate question boxes.
 
 The immediately previous image is the retained `518118d...` release recorded
 above. Any rollback must keep `QUARTERMASTER_DELEGATED_CHAT_ENABLED=true` and the
@@ -696,7 +699,6 @@ The remaining MVP work is:
 
 | Open item | What is still needed |
 |---|---|
-| Mandatory-OBO sharing gate | Original-site signed-in supplier-delay/material recheck after the all-path identity migration; earlier screenshots used the previous path |
 | Assisted-mode edge-case acceptance | Live unsupported-request, absent-snapshot and date-override checks; core broad questions, clarification and original examples are operator-confirmed |
 | Validation-app access/unknown-supplier acceptance | Live unknown-supplier and explicit scope-expansion exclusion cases on this separate app; original-pilot results do not substitute for them |
 | Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |

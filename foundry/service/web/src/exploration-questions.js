@@ -51,7 +51,7 @@ export async function askExploration(token, question) {
   }
   const evidence = result?.evidence;
   if (typeof result?.answer !== "string" || !result.answer.trim()
-    || !(result.status === "unsupported" ? evidence === null
+    || !(["unsupported", "clarification"].includes(result.status) ? evidence === null
       : ["answered", "no_evidence"].includes(result.status)
         && validEvidence(evidence, result.status === "answered"))) {
     throw new ExplorationQuestionError("Exploration returned an unexpected response.");

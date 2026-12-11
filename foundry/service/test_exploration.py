@@ -169,6 +169,32 @@ class ExplorationTests(unittest.TestCase):
 
     @patch("exploration_questions.model_plan")
     @patch("exploration_questions.exploration_cursor")
+    def test_questions_without_a_program_can_clarify_without_accessing_fabric(self, open_cursor, planner):
+        settings = SimpleNamespace(exploration=self.settings)
+        question = "Show the snapshot date"
+        planner.return_value = '{"intent":"clarify_program","view":null,"columns":[]}'
+        result = explore_question(settings, self.caller, question)
+        self.assertEqual(result["status"], "clarification")
+        self.assertIn("Which program?", result["answer"])
+        self.assertIsNone(result["evidence"])
+        planner.assert_called_once_with(settings, question, None, {})
+
+        planner.return_value = '{"intent":"unsupported","view":null,"columns":[]}'
+        result = explore_question(settings, self.caller, "How many parts are there?")
+        self.assertEqual(result["status"], "unsupported")
+        self.assertIsNone(result["evidence"])
+
+        for invalid in (
+            {"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate"]},
+            {"intent": "clarify_program", "view": f"dbo.{VIEW}", "columns": []},
+        ):
+            with self.subTest(plan=invalid), self.assertRaises(ExplorationPlanError):
+                planner.return_value = json.dumps(invalid)
+                explore_question(settings, self.caller, question)
+        open_cursor.assert_not_called()
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
     def test_broader_or_inaccessible_plans_never_execute_a_data_query(self, open_cursor, planner):
         cursor = open_cursor.return_value.__enter__.return_value
         settings = SimpleNamespace(exploration=self.settings)
@@ -177,6 +203,7 @@ class ExplorationTests(unittest.TestCase):
             ("Compare Program 001 with Program 002", [], "", "unsupported"),
             (question, [self.catalog[1]], "", "unsupported"),
             (question, self.catalog, '{"intent":"unsupported","view":null,"columns":[]}', "planner_unsupported"),
+            (question, self.catalog, '{"intent":"clarify_program","view":null,"columns":[]}', "error"),
             (question, self.catalog, '{"intent":"table","view":"dbo.another_view","columns":["AsOfDate"]}', "error"),
             (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["SupplierId"]}), "error"),
             (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate", "AsOfDate"]}), "error"),

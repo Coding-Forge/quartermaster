@@ -11,6 +11,9 @@ HELP = (
     "Ask for recorded fields for one explicit program, such as the suppliers, parts, "
     "or snapshot date for Program 001. Comparisons, calculations, and additional filters are not supported."
 )
+PROGRAM_CLARIFICATION = "Which program? Add one program to your question (for example, Program 001) and submit it again."
+UNSUPPORTED_PLAN = {"intent": "unsupported", "view": None, "columns": []}
+CLARIFICATION_PLAN = {"intent": "clarify_program", "view": None, "columns": []}
 FIELD_GUIDANCE = {
     "programid": "Program identifier",
     "partid": "Part identifier",
@@ -21,7 +24,7 @@ FIELD_GUIDANCE = {
 PLAN_SCHEMA = {
     "type": "object",
     "properties": {
-        "intent": {"type": "string", "enum": ["table", "unsupported"]},
+        "intent": {"type": "string", "enum": ["table", "clarify_program", "unsupported"]},
         "view": {"type": ["string", "null"]},
         "columns": {"type": "array", "items": {"type": "string"}},
     },
@@ -30,6 +33,11 @@ PLAN_SCHEMA = {
 }
 INSTRUCTIONS = (
     "Plan a table of recorded fields for exactly the specified program in a synthetic warehouse. "
+    "When program_id is null, return clarify_program with null view and empty columns only if "
+    "the question asks to read recorded fields and the missing explicit program is the only "
+    "obstacle apparent from the question. Do not look for views or guess a program. Unrelated, "
+    "ambiguous, analytical, or multi-program requests are unsupported, not clarify_program. "
+    "Never return clarify_program when program_id is supplied. "
     "Use table only when one eligible view contains all requested fields. Copy one exact view "
     "name and distinct exact column names from its catalog, in the order useful for the question "
     "(part before supplier for a supplier-per-part question). Return only requested columns. "
@@ -76,7 +84,7 @@ def model_plan(settings, question, program_id, eligible_views):
     return response.output_text
 
 
-def parse_plan(text, eligible_views):
+def read_plan(text):
     if not isinstance(text, str) or not 1 <= len(text) <= 4096:
         raise ExplorationPlanError()
     try:
@@ -85,7 +93,12 @@ def parse_plan(text, eligible_views):
         raise ExplorationPlanError() from None
     if not isinstance(plan, dict) or set(plan) != {"intent", "view", "columns"}:
         raise ExplorationPlanError()
-    if plan == {"intent": "unsupported", "view": None, "columns": []}:
+    return plan
+
+
+def parse_plan(text, eligible_views):
+    plan = read_plan(text)
+    if plan == UNSUPPORTED_PLAN:
         return None
     view, columns = plan["view"], plan["columns"]
     if plan["intent"] != "table" or not isinstance(view, str) or view not in eligible_views:
@@ -102,7 +115,14 @@ def parse_plan(text, eligible_views):
 
 def explore_question(settings, caller, question):
     programs = {"DEMO-PROG-" + (full or short.zfill(3)) for full, short in PROGRAM.findall(question)}
-    if len(programs) != 1:
+    if not programs:
+        plan = read_plan(model_plan(settings, question, None, {}))
+        if plan == CLARIFICATION_PLAN:
+            return {"status": "clarification", "answer": PROGRAM_CLARIFICATION, "evidence": None}
+        if plan == UNSUPPORTED_PLAN:
+            return unsupported()
+        raise ExplorationPlanError()
+    if len(programs) > 1:
         return unsupported()
     program_id, = programs
     with exploration_cursor(settings.exploration, caller) as cursor:

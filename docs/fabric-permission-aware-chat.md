@@ -209,6 +209,37 @@ dependency-only limitations and no authorization or service error. This
 establishes that overview's authenticated post-restore regression, not every
 existing tool path or authenticated execution while Explore was disabled.
 
+### Bounded-count browser acceptance
+
+The bounded-count implementation from merged source `13a39aa` (PR #15) was
+built with the runtime-only Government ACR helper (run `hae`) and deployed only
+to validation on December 11. Health, updated HTML/bundled-client checks and
+six missing/malformed-token Explore rejections passed. Readback confirmed
+that only validation's image changed; both apps' settings, identities, ingress
+and sitecontainers configuration were preserved.
+
+The operator then supplied three signed-in browser screenshots:
+
+| Account | Program 001 request | Observed outcome |
+|---|---|---|
+| Regular | Distinct suppliers | `DistinctCount` = `1`, described as distinct non-null SupplierId values, citing `dbo.qm_exploration_program_001` |
+| Restricted | Rows | `RowCount` = `1`, with the row-versus-entity limitation, citing `dbo.qm_exploration_program_001_restricted` |
+| Restricted | Distinct suppliers | Generic unsupported-request guidance and no result table |
+
+These are operator-run browser observations of the live question path, not
+an independently captured SQL execution trace. The restricted supplier
+request demonstrates application refusal without supplier results, not a
+new direct SQL permission-denial check. No permissions or consent changed.
+
+The implementation also passed 13 local backend tests, the UI build and
+21 selected browser regressions, including zero and exact large counts,
+inaccessible fields and malformed count results. Those cases use cloud
+fixtures and are not additional live acceptance claims.
+
+**The scoped counts checkpoint is complete.** No further routine manual
+checks are planned for this feature. The original pilot remains unchanged;
+broader production-readiness boundaries below remain separate.
+
 ### Remaining acceptance boundaries
 
 - **Strict concurrent-request isolation is deferred, not failed.** The current
@@ -221,9 +252,9 @@ existing tool path or authenticated execution while Explore was disabled.
   expired tokens, Conditional Access, unavailable Key Vault, expired certificate,
   and timeout handling. Successful sign-in and the repaired consent path do not
   substitute for those checks.
-- These results cover configured single-view lookups only. They do not establish
-  joins, aggregations, arbitrary SQL, additional workspaces/databases, or general
-  row/column-security-policy acceptance.
+- These results cover configured single-view lookups and bounded row/distinct-field
+  counts only. They do not establish joins, other aggregations, arbitrary SQL,
+  additional workspaces/databases, or general row/column-security-policy acceptance.
 - Production data-handling review and explicit rollout/rollback acceptance remain
   required before promoting or broadening Explore. No additional accounts or
   permission changes are needed merely to document these results.

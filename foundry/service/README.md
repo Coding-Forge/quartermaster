@@ -236,6 +236,44 @@ Only validation's image changed. The accepted counts image remains the rollback
 baseline; the original pilot, permissions, consent and other app settings were
 preserved.
 
+### Grouped counts in Explore (local implementation)
+
+The local source supports one text grouping field and one aggregate in a
+single authorized view for one explicit program:
+
+- "How many rows are recorded per supplier for Program 001?"
+- "How many distinct parts are recorded per supplier for Program 001?"
+- "How many rows are recorded per supplier for Program 001 where PartId equals DEMO-PART-001?"
+
+The structured planner selects `grouped_row_count` with the grouping column,
+or `grouped_distinct_count` with the grouping column first and the counted
+column second. The fields must differ. Grouping requires an authorized bounded
+text column other than ProgramId; the existing optional text-field equality
+filter remains available. Backend code constructs `COUNT_BIG`/`GROUP BY` SQL
+from verified metadata and binds the program and optional filter values.
+The model never supplies SQL, operators or ordering.
+
+Counts cover all matching rows for each group, not a sampled row set. The
+backend orders by the grouping field for stable presentation and returns at
+most 100 groups within the existing 32,000-byte evidence budget and 15-second
+SQL timeout. Truncation does not imply the largest or most important groups
+were selected; no ranking or grand total is calculated.
+
+Grouping and distinctness follow database comparison rules. Null grouping
+values are included and displayed as **Not recorded**; distinct counts exclude
+nulls in the counted field. A group can therefore have a distinct count of
+zero. No matching groups produce `no_evidence`, not an invented zero-count
+group. Large counts remain exact decimal strings when needed by the browser.
+
+Multiple grouping fields, multiple aggregates, HAVING, totals, ranking,
+user-selected sorting, joins, cross-program comparisons and arbitrary SQL
+remain unsupported. The raw `/exploration/query` contract still rejects
+aggregate/grouped SQL. Existing ungrouped lookups and counts are unchanged.
+
+This extension is local only, with automated cloud-fixture coverage; it has
+not been deployed or evaluated against the live model/Fabric path. No
+permissions, consent, cloud settings or dependencies changed.
+
 ### Real local application using the existing pilot
 
 `local_web.py` runs the real UI on your computer and forwards questions to the

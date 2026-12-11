@@ -247,6 +247,48 @@ def count_view(cursor, catalog, requested_view, program_id, *, column=None, text
     }
 
 
+def grouped_count_view(cursor, catalog, requested_view, program_id, group, *, column=None, text_filter=None):
+    candidates = [name for name in catalog if name.lower() == requested_view]
+    if len(candidates) != 1:
+        raise UnsupportedQuery()
+    view, = candidates
+    available = catalog[view]
+    if (
+        available.get("programid", {}).get("type") not in TEXT_TYPES
+        or group == "programid" or available.get(group, {}).get("type") not in TEXT_TYPES
+        or column is not None and (column not in available or column == group)
+    ):
+        raise UnsupportedQuery()
+    extra_sql, extra_parameters = text_filter_clause(available, text_filter)
+    group_name = available[group]["name"]
+    projection = "COUNT_BIG(*)" if column is None else f"COUNT_BIG(DISTINCT [{available[column]['name']}])"
+    alias = "RowCount" if column is None else "DistinctCount"
+    if group_name.lower() == alias.lower():
+        alias = "AggregateCount"
+    cursor.execute(
+        f"SELECT TOP ({MAX_ROWS + 1}) [{group_name}], {projection} AS [{alias}] FROM [dbo].[{view}] "
+        f"WHERE [{available['programid']['name']}] = ?{extra_sql} "
+        f"GROUP BY [{group_name}] ORDER BY [{group_name}]",
+        program_id, *extra_parameters,
+    )
+    result = {"view": f"dbo.{view}", "columns": [group_name, alias], "rows": [], "truncated": False}
+    budget = MAX_BYTES - len(json.dumps(result))
+    for row in cursor.fetchmany(MAX_ROWS + 1):
+        if (
+            len(row) != 2 or row[0] is not None and (not isinstance(row[0], str) or len(row[0]) > 256)
+            or type(row[1]) is not int or not 0 <= row[1] < 2**63
+        ):
+            raise ValueError("Unexpected grouped count result.")
+        values = [row[0], str(row[1]) if row[1] >= 2**53 else row[1]]
+        cost = len(json.dumps(values)) + 2
+        if len(result["rows"]) == MAX_ROWS or cost > budget:
+            result["truncated"] = True
+            break
+        result["rows"].append(values)
+        budget -= cost
+    return result
+
+
 @contextmanager
 def exploration_cursor(settings, caller):
     credential = vault_certificate_credential(settings)

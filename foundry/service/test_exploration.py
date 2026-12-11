@@ -42,6 +42,7 @@ class ExplorationTests(unittest.TestCase):
             "SELECT ProgramId FROM dbo.qm_program_001 JOIN dbo.qm_fixture ON 1 = 1",
             "SELECT COUNT_BIG(*) FROM dbo.qm_program_001",
             "SELECT COUNT_BIG(DISTINCT ProgramId) FROM dbo.qm_program_001",
+            "SELECT SupplierId, COUNT_BIG(*) FROM dbo.qm_program_001 GROUP BY SupplierId",
             "SELECT ProgramId FROM dbo.qm_program_001 WHERE ProgramId = 'DEMO-PROG-001' AND SupplierId = 'DEMO-SUP-001'",
         ):
             with self.subTest(sql=sql), self.assertRaises(UnsupportedQuery):
@@ -283,6 +284,126 @@ class ExplorationTests(unittest.TestCase):
 
     @patch("exploration_questions.model_plan")
     @patch("exploration_questions.exploration_cursor")
+    def test_grouped_counts_bind_scope_and_preserve_null_and_exact_counts(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        metadata = self.catalog + [
+            (VIEW, name, "nvarchar", 256) for name in ("SupplierId", "PartId", "RowCount", "DistinctCount")
+        ]
+        for intent, group, text_filter, rows in (
+            ("grouped_row_count", "SupplierId", None, [("DEMO-SUP-001", 137), (None, 2)]),
+            ("grouped_distinct_count", "SupplierId", None, [("DEMO-SUP-001", 2**63 - 1), (None, 0)]),
+            ("grouped_row_count", "SupplierId", {"column": "PartId", "value": "O'Brien' OR 1=1--"}, [("DEMO-SUP-001", 1)]),
+            ("grouped_row_count", "RowCount", None, [("recorded-group", 1)]),
+            ("grouped_distinct_count", "DistinctCount", None, [("recorded-group", 1)]),
+            ("grouped_row_count", "SupplierId", None, []),
+            ("grouped_distinct_count", "SupplierId", {"column": "PartId", "value": "UNKNOWN"}, []),
+        ):
+            with self.subTest(intent=intent, group=group, text_filter=text_filter):
+                columns = [group] + (["PartId"] if intent == "grouped_distinct_count" else [])
+                planner.return_value = json.dumps({
+                    "intent": intent, "view": f"dbo.{VIEW}", "columns": columns, "filter": text_filter,
+                })
+                cursor.fetchmany.side_effect = [metadata, rows]
+                question = f"For Program 1, count rows or distinct parts by {group}"
+                if text_filter:
+                    question += f" where PartId equals {text_filter['value']}"
+                result = explore_question(settings, self.caller, question)
+                evidence = result["evidence"]
+                self.assertEqual(result["status"], "answered" if rows else "no_evidence")
+                self.assertEqual(evidence["view"], f"dbo.{VIEW}")
+                self.assertEqual(evidence["columns"][0], group)
+                self.assertEqual(len({name.lower() for name in evidence["columns"]}), 2)
+                self.assertEqual(evidence["rows"], [
+                    [name, str(value) if value >= 2**53 else value] for name, value in rows
+                ])
+                self.assertFalse(evidence["truncated"])
+                if rows:
+                    self.assertIn(f"by {group}", result["answer"])
+                    self.assertIn("null groups are included", result["answer"])
+                projection = "COUNT_BIG(DISTINCT [PartId])" if len(columns) == 2 else "COUNT_BIG(*)"
+                alias = evidence["columns"][1]
+                where = "WHERE [ProgramId] = ?"
+                parameters = ("DEMO-PROG-001",)
+                if text_filter:
+                    where += " AND [PartId] = ?"
+                    parameters += (text_filter["value"],)
+                    self.assertIn(f'PartId equals {json.dumps(text_filter["value"])}', result["answer"])
+                self.assertEqual(cursor.execute.call_args.args, (
+                    f"SELECT TOP (101) [{group}], {projection} AS [{alias}] FROM [dbo].[{VIEW}] "
+                    f"{where} GROUP BY [{group}] ORDER BY [{group}]",
+                    *parameters,
+                ))
+                cursor.fetchmany.assert_called_with(101)
+                open_cursor.assert_called_with(self.settings, self.caller)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_grouped_counts_enforce_row_and_byte_limits(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        planner.return_value = json.dumps({
+            "intent": "grouped_row_count", "view": f"dbo.{VIEW}", "columns": ["SupplierId"], "filter": None,
+        })
+        for suffix in ("x", "\u00e9" * 253):
+            with self.subTest(group_length=len(suffix)):
+                rows = [(f"{index:03}{suffix}", index + 1) for index in range(101)]
+                cursor.fetchmany.side_effect = [self.catalog + [(VIEW, "SupplierId", "nvarchar", 256)], rows]
+                result = explore_question(settings, self.caller, "Count rows by supplier for Program 001")
+                self.assertTrue(result["evidence"]["truncated"])
+                self.assertLessEqual(len(json.dumps(result["evidence"])), 32000)
+                if suffix == "x":
+                    self.assertEqual(len(result["evidence"]["rows"]), 100)
+                else:
+                    self.assertLess(len(result["evidence"]["rows"]), 100)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_invalid_or_inaccessible_grouped_plans_never_query_data(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        metadata = self.catalog + [(VIEW, "SupplierId", "varchar", 20), (VIEW, "PartId", "varchar", 20)]
+        for intent, columns, catalog in (
+            ("grouped_row_count", ["SupplierId"], self.catalog),
+            ("grouped_row_count", ["ProgramId"], metadata),
+            ("grouped_row_count", ["AsOfDate"], metadata),
+            ("grouped_row_count", [], metadata),
+            ("grouped_row_count", ["SupplierId", "PartId"], metadata),
+            ("grouped_distinct_count", ["SupplierId"], metadata),
+            ("grouped_distinct_count", ["SupplierId", "PartId", "AsOfDate"], metadata),
+            ("grouped_distinct_count", ["SupplierId", "SupplierId"], metadata),
+            ("grouped_distinct_count", ["SupplierId", "Hidden"], metadata),
+            ("grouped_row_count", ["SupplierId]; DELETE FROM dbo.qm_fixture;--"], metadata),
+        ):
+            with self.subTest(intent=intent, columns=columns):
+                cursor.reset_mock()
+                cursor.fetchmany.return_value = catalog
+                planner.return_value = json.dumps({
+                    "intent": intent, "view": f"dbo.{VIEW}", "columns": columns, "filter": None,
+                })
+                with self.assertRaises(ExplorationPlanError):
+                    explore_question(settings, self.caller, "Count distinct parts by supplier for Program 001")
+                self.assertEqual(cursor.execute.call_count, 1)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_invalid_grouped_count_results_fail_closed(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        planner.return_value = json.dumps({
+            "intent": "grouped_row_count", "view": f"dbo.{VIEW}", "columns": ["SupplierId"], "filter": None,
+        })
+        for row in (
+            (), ("DEMO-SUP-001",), ("DEMO-SUP-001", 1, 2), (1, 2), ("x" * 257, 1),
+            ("DEMO-SUP-001", None), ("DEMO-SUP-001", True), ("DEMO-SUP-001", -1),
+            ("DEMO-SUP-001", 2**63), ("DEMO-SUP-001", "1"), ("DEMO-SUP-001", 1.5),
+        ):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "Unexpected grouped count result"):
+                cursor.fetchmany.side_effect = [self.catalog + [(VIEW, "SupplierId", "varchar", 20)], [row]]
+                explore_question(settings, self.caller, "Count rows by supplier for Program 001")
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
     def test_invalid_or_inaccessible_text_filters_never_query_data(self, open_cursor, planner):
         cursor = open_cursor.return_value.__enter__.return_value
         settings = SimpleNamespace(exploration=self.settings)
@@ -304,13 +425,16 @@ class ExplorationTests(unittest.TestCase):
             {"column": "SupplierId] OR 1=1--", "value": "DEMO-SUP-001"},
             [{"column": "SupplierId", "value": "DEMO-SUP-001"}],
         ):
-            for intent in ("table", "row_count", "distinct_count"):
+            for intent, columns in (
+                ("table", ["AsOfDate"]), ("row_count", []), ("distinct_count", ["AsOfDate"]),
+                ("grouped_row_count", ["SupplierId"]), ("grouped_distinct_count", ["SupplierId", "AsOfDate"]),
+            ):
                 with self.subTest(intent=intent, text_filter=text_filter):
                     cursor.reset_mock()
                     cursor.fetchmany.return_value = metadata
                     planner.return_value = json.dumps({
                         "intent": intent, "view": f"dbo.{VIEW}",
-                        "columns": [] if intent == "row_count" else ["AsOfDate"], "filter": text_filter,
+                        "columns": columns, "filter": text_filter,
                     })
                     with self.assertRaises(ExplorationPlanError):
                         explore_question(
@@ -336,6 +460,7 @@ class ExplorationTests(unittest.TestCase):
         for question in (
             "Show the snapshot date", "How many rows are recorded?", "How many distinct suppliers are recorded?",
             "Show parts supplied by DEMO-SUP-001", "Count rows where SupplierId equals DEMO-SUP-001",
+            "How many rows are recorded per supplier?", "How many distinct parts are recorded per supplier?",
         ):
             planner.reset_mock()
             planner.return_value = '{"intent":"clarify_program","view":null,"columns":[],"filter":null}'
@@ -373,6 +498,7 @@ class ExplorationTests(unittest.TestCase):
         question = "Which supplier provides each part for Program 001?"
         for text, catalog, plan, outcome in (
             ("Compare Program 001 with Program 002", [], "", "unsupported"),
+            ("Count rows by supplier for Program 001 and Program 002", [], "", "unsupported"),
             (question, [self.catalog[1]], "", "unsupported"),
             (question, self.catalog, '{"intent":"unsupported","view":null,"columns":[],"filter":null}', "planner_unsupported"),
             (question, self.catalog, '{"intent":"clarify_program","view":null,"columns":[],"filter":null}', "error"),

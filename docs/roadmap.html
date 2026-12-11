@@ -32,11 +32,11 @@
       <ol class="roadmap">
         <li>
           <div><span class="tag">Working MVP</span><p class="phase">Foundation</p></div>
-          <div><h3>Keep the evidence-based domain assistant</h3><p>The deployed supply-chain tools, program policies, managed-identity SQL path, deterministic calculations, and readable evidence are preserved. Explore is a separate feature-gated mode.</p></div>
+          <div><h3>Keep the evidence-based domain assistant</h3><p>The supply-chain tools, program policies, deterministic calculations and readable evidence are preserved. All hosted Fabric retrieval now requires the signed-in user's delegated identity; the former managed-identity SQL path is removed. Explore remains a separate feature-gated capability.</p></div>
         </li>
         <li>
           <div><span class="tag">Demo validated</span><p class="phase">01 / Identity</p></div>
-          <div><h3>Connect to Fabric as the signed-in user</h3><p>Government Entra certificate-backed OBO and delegated SQL are deployed against the isolated GCC High test warehouse. Managed identity remains the Foundry identity; delegation failures do not fall back to service-identity SQL.</p><p><strong>Scoped checkpoint passed:</strong> Regular and restricted accounts returned their permitted results on the original app. Browser observations do not prove concurrent-user isolation or all live failure cases.</p></div>
+          <div><h3>Connect to Fabric as the signed-in user</h3><p>Government Entra certificate-backed OBO is required for supply-chain SQL, material enrichment and isolated-warehouse Explore. Managed identity remains the Foundry/Key Vault identity, never a Fabric retrieval fallback.</p><p><strong>Scoped checkpoint passed:</strong> Regular and restricted Explore accounts returned permitted results on the original app. The later supply-chain identity correction has its own acceptance gate in the deployment runbook; prior browser observations do not prove that migration, concurrent-user isolation or all live failure cases.</p></div>
         </li>
         <li>
           <div><span class="tag">View boundary validated</span><p class="phase">02 / Authorization</p></div>

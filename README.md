@@ -109,21 +109,23 @@ gaps. Customer access and ingress changes require approval; do not share credent
 Government Entra browser sign-in (authorization code / PKCE)
     -> same-origin browser UI and bearer-authenticated /ask
     -> server-controlled caller program policy
-    -> App Service managed identity
-    -> Foundry prompt agent + bounded local tool dispatcher
+    -> Foundry prompt agent (application managed identity)
+    -> bounded local tool dispatcher
+    -> Government Entra OBO -> signed-in user's Fabric SQL permissions
     -> parameterized, authorized Fabric Gold SQL reads
     -> checked structured evidence + deterministic material calculations
     -> readable answer with source evidence and limitations
 ```
 
-This is the supply-chain path. Explore instead uses caller admission,
-certificate-backed OBO, authorized schema discovery and backend-validated
-read queries under the user's Fabric permissions; managed identity still
-accesses Foundry and the pinned credential in Key Vault.
+Both supply-chain analysis and Explore retrieve Fabric data using the signed-in
+user's certificate-backed OBO identity. Supply-chain tools retain their program
+filters; Explore retains its admission/view allowlists and bounded queries.
+Managed identity accesses Foundry, Key Vault and the registry, never Fabric SQL.
+Missing configuration, delegation failure or denied SQL access fails closed.
 
-The supply-chain API identity reads only the required Gold tables. It does not get
-Bronze/Silver SELECT, broad database roles, workspace administration, or
-browser-selected scope. Global reservation-capacity validation happens in the
+Approved supply-chain users need Fabric item access and SELECT on the required
+Gold tables, not Bronze/Silver SELECT, broad database roles or workspace
+administration. Browser input cannot expand scope. Global reservation-capacity validation happens in the
 Gold notebook before consumers receive scoped evidence.
 
 No Fabric Data Agent, Fabric IQ, native Foundry Fabric tool, or Foundry Hosted
@@ -156,7 +158,7 @@ tested commercial-Azure or multitenant SaaS deployment.
 
 The Bicep reference has provisioned a **separate validation app, plan and
 registry in the existing Government tenant**, reusing the synthetic Fabric and
-Foundry backends. Its browser sign-in, managed-identity SQL connection and
+Foundry backends. Its browser sign-in, delegated-user SQL connection and
 authenticated supplier-delay/material-readiness answer pass. Its remaining
 live acceptance cases are listed in the [runbook](docs/customer-deployment.md#remaining-mvp-validation-and-documentation-work).
 Hosted CI is active and has passed data/tool/agent/API/browser/showcase tests
@@ -203,11 +205,12 @@ a proxy/tunnel or use it as customer-facing multiuser hosting.
 
 ## Verified original-app state - December 11, 2026
 
-The accepted grouped-count release was imported by digest into the original
+The initial accepted grouped-count release was imported by digest into the original
 registry and promoted using the existing main sitecontainer. Only its image
 and seven reviewed Explore/credential settings changed. Existing supply-chain
 policies, managed-identity SQL access, agent pins, image-pull identity, port,
-startup and ingress were preserved; validation remained unchanged.
+startup and ingress were preserved; validation remained unchanged. That was
+the Explore promotion checkpoint, not completion of the all-path OBO migration.
 
 Health, exact release assets, browser configuration and missing/malformed-token
 rejections passed. Operator-supplied screenshots completed the original-site
@@ -218,7 +221,14 @@ indicators, unknown suppliers and Program 002 exclusion; they were not all
 repeated during this rollout.
 
 The original image/settings rollback is retained but was not exercised during
-this promotion. The dedicated OBO demo certificate expires **January 10, 2027**;
+that promotion. The subsequent mandatory-OBO correction removes the
+managed-identity SQL path and requires delegation for supply-chain tools and
+material enrichment as well as Explore. See the
+[migration and sharing gate](docs/customer-deployment.md#mandatory-user-delegation-correction---december-11-2026)
+for current deployment and signed-in acceptance status. Never restore an unset
+or false delegation switch when rolling back an older image.
+
+The dedicated OBO demo certificate expires **January 10, 2027**;
 renewal and a verified version-pin update require operational ownership before
 expiry. See the [deployment record](docs/customer-deployment.md#original-app-promotion-and-acceptance---december-11-2026)
 for the release and remaining limitations.

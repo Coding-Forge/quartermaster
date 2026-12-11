@@ -18,7 +18,7 @@ production acceptance or general-purpose query support. See the completed
 
 The application already provides Government Entra browser sign-in, a
 bearer-authenticated FastAPI API, Foundry integration, and Fabric SQL access.
-Its existing bounded supply-chain workflow has the following constraints;
+Its bounded supply-chain workflow has the following constraints;
 the separate user-delegated Explore mode is described below:
 
 | Area | Current behavior |
@@ -26,7 +26,7 @@ the separate user-delegated Explore mode is described below:
 | Browser authentication | Government Entra authorization code / PKCE through MSAL |
 | API authentication | Validates delegated tokens, tenant, audience, issuer, scope, and approved clients |
 | User authorization | `QUARTERMASTER_PROGRAM_POLICIES` maps user object IDs to allowed program IDs |
-| SQL identity | App Service managed identity, not the signed-in user |
+| SQL identity | Signed-in user's certificate-backed OBO identity; required for tools and material enrichment, without managed-identity SQL fallback |
 | Data scope | One configured Fabric SQL endpoint/database and specific Gold evidence tables |
 | Agent tools | Supplier exposure, obsolescence exposure, and supplier risk drivers |
 | Agent execution | Exactly one supported tool call followed by a checked answer |
@@ -359,6 +359,11 @@ evidence is retained under `.azure/validation/rollback-rehearsal-20261211/`.
 
 ## Original-app promotion acceptance
 
+This is the historical Explore-only promotion. The later
+[mandatory user-delegation correction](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026)
+supersedes its supply-chain identity and rollback assumptions and has a separate
+signed-in acceptance gate.
+
 On December 11, 2026, preparation and deployment received separate operator
 approvals. The accepted grouped-count image was imported into the original
 registry without rebuilding and promoted to
@@ -662,10 +667,9 @@ Each request independently validates the caller, retrieves a pinned certificate
 secret through the app's managed identity, performs OBO with a fresh in-memory
 MSAL cache, and opens/closes its own SQL connection. SQL receives only the
 user-delegated token. Managed identity is used for **Key Vault**, never as a data
-fallback for this endpoint. Demo `/ask` retains its existing identities unless
-`QUARTERMASTER_DELEGATED_CHAT_ENABLED=true`, which switches `/ask` SQL access
-to certificate-backed OBO for the same hosted API audience. Enabling either
-probe or delegated chat disables ODBC pooling at startup before any SQL
+fallback for this endpoint. Hosted `/ask` now requires certificate-backed OBO
+for the same API audience. `QUARTERMASTER_DELEGATED_CHAT_ENABLED` defaults to
+`true`; explicit disablement fails startup. ODBC pooling is disabled before any SQL
 connection; both routes share the existing two-request per-process concurrency
 bound. This is not a distributed limiter.
 The identity/evidence query timeout is 15 seconds; endpoint/model discovery,
@@ -700,7 +704,7 @@ Configure privately, using placeholders only in source:
 | `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Dedicated OBO API client ID, different from the demo API |
 | `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | JSON array containing the approved dedicated native client ID |
 | `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Private JSON array of approved test-user object IDs |
-| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | `true` enables delegated SQL identity for `/ask` (default `false`) |
+| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | Required behavior for `/ask`: defaults to `true`; `false` is rejected |
 | `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | Optional `/ask` OBO API client ID; defaults to `QUARTERMASTER_API_CLIENT_ID` and should match browser audience |
 | `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | `https://<vault>.vault.usgovcloudapi.net/secrets/<name>/<32-hex-version>` |
 
@@ -710,7 +714,8 @@ explicit version are accepted; latest/versionless URLs, commercial vaults,
 query strings and alternate hosts are rejected. The PEM is retrieved and
 validated per request, not stored in app settings, images or the repository.
 There is no filesystem, CLI, client-secret or other credential fallback.
-The reference Bicep adds default-off settings only; it does **not** create a
+The reference Bicep keeps the probe default-off but requires delegated `/ask`
+and a pinned certificate URL. It does **not** create a
 vault, upload credentials, grant secret access or configure Entra consent.
 Its private `delegatedProbeAccess` parameter is an object containing the
 `allowedUserIds` array.
@@ -842,12 +847,14 @@ Conversation history is not required for the initial release. If added later:
 Introduce a separately gated **Explore data** mode while retaining the existing
 bounded supply-chain workflow.
 
-The existing demo should retain its program policies, managed-identity data
-path, deterministic calculations, and checked evidence behavior until an
-explicit migration is approved.
+The existing demo retains its program policies, deterministic calculations and
+checked evidence behavior. The user approved migration of all hosted Fabric
+retrieval on December 11; the former managed-identity SQL path is now removed.
+See the [migration and acceptance gate](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026).
 
-Exploration must never route through the demo's managed-identity SQL path when
-delegated access fails. Keep the two execution paths explicit.
+Neither supply-chain nor exploration may route through managed-identity SQL
+when delegation fails. Keep the capability-specific limits explicit without
+changing the shared user-delegated identity rule.
 
 Update configuration documentation, infrastructure parameters, runtime image
 inputs, and dependency manifests as required by the implementation. Do not

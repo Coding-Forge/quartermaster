@@ -104,8 +104,9 @@ depicted results still match the documented calculation contracts.
 ## Content maintenance
 
 Revalidate Microsoft availability references before changing Government-cloud
-claims. Distinguish the supply-chain managed-identity SQL path from deployed
-user-delegated Explore, and bounded demo acceptance from proposed broader
-discovery or production readiness. Do not imply that custom hosting is Foundry Hosted
+claims. Both supply-chain and Explore must use signed-in-user OBO for Fabric;
+managed identity is only for supporting services. Distinguish bounded demo
+acceptance from proposed broader discovery or production readiness.
+Do not imply that custom hosting is Foundry Hosted
 Agents, that material timing predicts program delivery, or that this sample
 provides a compliance certification.

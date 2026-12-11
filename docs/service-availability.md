@@ -24,12 +24,12 @@ are also different capabilities.
 
 | Capability | Verified state | Remaining boundary |
 |---|---|---|
-| Fabric Lakehouse and SQL analytics endpoint | Synthetic dependency, lifecycle, supplier-risk, planning and material-readiness tables loaded and SQL-verified; hosted managed-identity reads work | Production ingestion, larger datasets and customer-specific permissions |
+| Fabric Lakehouse and SQL analytics endpoint | Synthetic dependency, lifecycle, supplier-risk, planning and material-readiness tables loaded and SQL-verified; all hosted reads now require user OBO | Original-site delegated supply-chain sharing gate in the [runbook](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026), production ingestion, larger datasets and customer-specific permissions |
 | Foundry Agent Service | `quartermaster-program-exposure`, current version `3`; exposure, EOL and supplier-indicator tool paths passed hosted pilot checks | Broader repeatable answer-quality, latency and cost evaluation |
 | Azure OpenAI model | `quartermaster-exposure` deployment; actual agent Responses/function-calling round trips passed | Capacity and behavior must be revalidated for each customer |
 | App Service and ACR | Linux B1/Basic pilot and separate Bicep validation deployment; AMD64 cloud builds and managed-identity image pull verified | Fresh-customer installation, production load and recovery |
 | Browser and API authentication | Government Entra SPA sign-in, server-controlled user/program policies and missing/invalid-token rejection verified | Complete live negative-access matrix for the validation app and new customers |
-| Validation-app backend | Managed-identity SQL connection and authenticated supplier-delay/material-readiness answer verified | Remaining validation-app examples, exclusions and rollback acceptance |
+| Validation-app backend | User-delegated SQL and authenticated supplier-delay/material-readiness path verified; mandatory-OBO image deployed | Remaining validation-app examples, exclusions and rollback acceptance |
 | Power BI semantic model/reports | Documented available in GCC High; not implemented in Quartermaster | Governed model/report implementation and API/semantic measure parity if added |
 | Private connectivity | Fabric tenant-level Private Link is documented; workspace Private Link is unsupported | A private deployment design is not implemented or tested |
 

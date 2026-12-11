@@ -383,6 +383,35 @@ test("exploration renders count evidence including zero and exact large counts",
   }
 });
 
+test("exploration renders grouped counts, null groups and exact values, then clears empty results", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/exploration/ask", (route) => route.fulfill({ json: calls++ ? {
+    status: "no_evidence", answer: "No matching groups were found.",
+    evidence: { view: "dbo.qm_program_001", columns: ["SupplierId", "DistinctCount"], rows: [], truncated: false },
+  } : {
+    status: "answered", answer: "Recorded distinct non-null PartId counts by SupplierId for DEMO-PROG-001.",
+    evidence: {
+      view: "dbo.qm_program_001", columns: ["SupplierId", "DistinctCount"],
+      rows: [[null, 0], ["DEMO-SUP-001", "9007199254740993"]], truncated: true,
+    },
+  } }));
+  await prepare(page, { explorationQuestions: true });
+  await signIn(page);
+  const question = page.getByLabel("Exploration question");
+  await question.fill("How many distinct parts are recorded per supplier for Program 001?");
+  await page.getByRole("button", { name: "Explore warehouse" }).click();
+  const table = page.getByRole("table", { name: "Warehouse results" });
+  await expect(table.getByRole("columnheader")).toHaveText(["SupplierId", "DistinctCount"]);
+  await expect(table.getByRole("cell")).toHaveText(["Not recorded", "0", "DEMO-SUP-001", "9007199254740993"]);
+  await expect(page.locator("#exploration-status")).toContainText("counts by SupplierId");
+  await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001. Results were truncated.");
+  await question.fill("How many distinct parts are recorded per supplier for Program 002?");
+  await page.getByRole("button", { name: "Explore warehouse" }).click();
+  await expect(page.locator("#exploration-status")).toHaveText("No matching groups were found.");
+  await expect(table).toBeHidden();
+  await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001.");
+});
+
 test("exploration displays filtered lookup and count scope as text and clears unsupported results", async ({ page }) => {
   const value = '<img src=x onerror=alert(1)>';
   const scope = `DEMO-PROG-001 where SupplierId equals "${value}"`;

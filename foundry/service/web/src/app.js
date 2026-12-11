@@ -158,7 +158,7 @@ element("show-exploration-schema").addEventListener("click", async () => {
     if (views.length) {
       renderExplorationSchema(element("exploration-schema"), views);
       element("exploration-schema").hidden = false;
-      status.textContent = "Available views and columns in the configured exploration database. Refresh this list after access changes. Ask for listed fields or counts for one explicit program, optionally matching one listed text field to an explicit value.";
+      status.textContent = "Available views and columns in the configured exploration database. Refresh this list after access changes. Ask for listed fields or counts for one explicit program. Counts can be grouped by one listed text field; requests can also match one listed text field to an explicit value.";
     } else {
       status.textContent = "No supported views are currently available to your account in the configured exploration database.";
     }

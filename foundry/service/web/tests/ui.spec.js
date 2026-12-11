@@ -353,6 +353,36 @@ test("Explore warehouse uses the separate authenticated route and renders only r
   expect(chat).toBe(0);
 });
 
+test("exploration renders count evidence including zero and exact large counts", async ({ page }) => {
+  const counts = [
+    { columns: ["RowCount"], rows: [[0]], answer: "Recorded row count for DEMO-PROG-002: 0." },
+    { columns: ["DistinctCount"], rows: [["9007199254740993"]], answer: "Recorded distinct non-null SupplierId count for DEMO-PROG-001: 9007199254740993." },
+  ];
+  let calls = 0;
+  await page.route("**/exploration/ask", (route) => {
+    const { answer, ...evidence } = counts[calls++];
+    return route.fulfill({ json: {
+      status: "answered", answer,
+      evidence: { view: "dbo.qm_program_001", truncated: false, ...evidence },
+    } });
+  });
+  await prepare(page, { explorationQuestions: true });
+  await signIn(page);
+  const question = page.getByLabel("Exploration question");
+  const table = page.getByRole("table", { name: "Warehouse results" });
+  for (const [index, prompt] of [
+    "How many rows are recorded for Program 002?",
+    "How many distinct suppliers are recorded for Program 001?",
+  ].entries()) {
+    await question.fill(prompt);
+    await page.getByRole("button", { name: "Explore warehouse" }).click();
+    await expect(table.getByRole("columnheader")).toHaveText(counts[index].columns);
+    await expect(table.getByRole("cell")).toHaveText(String(counts[index].rows[0][0]));
+    await expect(page.locator("#exploration-status")).toHaveText(counts[index].answer);
+    await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001.");
+  }
+});
+
 test("exploration asks for a missing program, clears evidence, and accepts an edited question", async ({ page }) => {
   const prompt = "Show the snapshot date";
   const complete = `${prompt} for Program 001`;

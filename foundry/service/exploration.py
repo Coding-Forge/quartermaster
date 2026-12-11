@@ -199,6 +199,35 @@ def query_view(cursor, catalog, query, *, browser_integers=False):
     return result
 
 
+def count_view(cursor, catalog, requested_view, program_id, *, column=None):
+    candidates = [name for name in catalog if name.lower() == requested_view]
+    if len(candidates) != 1:
+        raise UnsupportedQuery()
+    view, = candidates
+    available = catalog[view]
+    if (
+        available.get("programid", {}).get("type") not in TEXT_TYPES
+        or column is not None and column not in available
+    ):
+        raise UnsupportedQuery()
+
+    projection = "COUNT_BIG(*)" if column is None else f"COUNT_BIG(DISTINCT [{available[column]['name']}])"
+    alias = "RowCount" if column is None else "DistinctCount"
+    cursor.execute(
+        f"SELECT {projection} AS [{alias}] FROM [dbo].[{view}] "
+        f"WHERE [{available['programid']['name']}] = ?",
+        program_id,
+    )
+    rows = cursor.fetchmany(2)
+    if len(rows) != 1 or len(rows[0]) != 1 or type(rows[0][0]) is not int or not 0 <= rows[0][0] < 2**63:
+        raise ValueError("Unexpected count result.")
+    value = rows[0][0]
+    return {
+        "view": f"dbo.{view}", "columns": [alias],
+        "rows": [[str(value) if value >= 2**53 else value]], "truncated": False,
+    }
+
+
 @contextmanager
 def exploration_cursor(settings, caller):
     credential = vault_certificate_credential(settings)

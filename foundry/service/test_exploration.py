@@ -40,6 +40,8 @@ class ExplorationTests(unittest.TestCase):
             "SELECT ProgramId FROM dbo.qm_program_001 OPTION (MAXDOP 2)",
             "SELECT ProgramId FROM dbo.qm_program_001 WITH (NOLOCK)",
             "SELECT ProgramId FROM dbo.qm_program_001 JOIN dbo.qm_fixture ON 1 = 1",
+            "SELECT COUNT_BIG(*) FROM dbo.qm_program_001",
+            "SELECT COUNT_BIG(DISTINCT ProgramId) FROM dbo.qm_program_001",
         ):
             with self.subTest(sql=sql), self.assertRaises(UnsupportedQuery):
                 parse_query(sql, {VIEW})
@@ -169,18 +171,85 @@ class ExplorationTests(unittest.TestCase):
 
     @patch("exploration_questions.model_plan")
     @patch("exploration_questions.exploration_cursor")
+    def test_count_questions_use_full_view_aggregates_with_the_callers_program(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        for intent, columns, program, value, projection, alias in (
+            ("row_count", [], "001", 137, "COUNT_BIG(*)", "RowCount"),
+            ("row_count", [], "002", 0, "COUNT_BIG(*)", "RowCount"),
+            ("distinct_count", ["SupplierId"], "001", 4, "COUNT_BIG(DISTINCT [SupplierId])", "DistinctCount"),
+            ("distinct_count", ["SupplierId"], "001", 0, "COUNT_BIG(DISTINCT [SupplierId])", "DistinctCount"),
+            ("row_count", [], "001", 2**63 - 1, "COUNT_BIG(*)", "RowCount"),
+        ):
+            with self.subTest(intent=intent, program=program, value=value):
+                catalog = self.catalog + ([(VIEW, "SupplierId", "varchar", 20)] if columns else [])
+                cursor.fetchmany.side_effect = [catalog, [(value,)]]
+                planner.return_value = json.dumps({"intent": intent, "view": f"dbo.{VIEW}", "columns": columns})
+                question = (f"How many distinct suppliers are recorded for Program {program}?" if columns
+                            else f"How many rows are recorded for Program {program}?")
+                result = explore_question(settings, self.caller, question)
+                expected_value = str(value) if value >= 2**53 else value
+                self.assertEqual(result["status"], "answered")
+                self.assertEqual(result["evidence"], {
+                    "view": f"dbo.{VIEW}", "columns": [alias], "rows": [[expected_value]], "truncated": False,
+                })
+                self.assertIn(str(value), result["answer"])
+                self.assertIn("non-null SupplierId" if columns else "not necessarily distinct entities", result["answer"])
+                self.assertEqual(cursor.execute.call_args.args, (
+                    f"SELECT {projection} AS [{alias}] FROM [dbo].[{VIEW}] WHERE [ProgramId] = ?",
+                    f"DEMO-PROG-{program}",
+                ))
+                open_cursor.assert_called_with(self.settings, self.caller)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_inaccessible_or_broader_count_plans_never_query_data(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        for plan in (
+            {"intent": "distinct_count", "view": f"dbo.{VIEW}", "columns": ["SupplierId"]},
+            {"intent": "distinct_count", "view": f"dbo.{VIEW}", "columns": []},
+            {"intent": "distinct_count", "view": f"dbo.{VIEW}", "columns": ["ProgramId", "AsOfDate"]},
+            {"intent": "row_count", "view": f"dbo.{VIEW}", "columns": ["AsOfDate"]},
+            {"intent": "row_count", "view": "dbo.qm_fixture", "columns": []},
+            {"intent": "sum", "view": f"dbo.{VIEW}", "columns": ["AsOfDate"]},
+            {"intent": "distinct_count", "view": f"dbo.{VIEW}", "columns": ["ProgramId); DELETE FROM dbo.qm_fixture;--"]},
+            {"intent": "row_count", "view": f"dbo.{VIEW}", "columns": [], "program_id": "DEMO-PROG-002"},
+        ):
+            with self.subTest(plan=plan):
+                cursor.reset_mock()
+                cursor.fetchmany.return_value = self.catalog
+                planner.return_value = json.dumps(plan)
+                with self.assertRaises(ExplorationPlanError):
+                    explore_question(settings, self.caller, "How many distinct suppliers are recorded for Program 001?")
+                self.assertEqual(cursor.execute.call_count, 1)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_invalid_count_results_fail_closed(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        planner.return_value = json.dumps({"intent": "row_count", "view": f"dbo.{VIEW}", "columns": []})
+        for rows in ([], [(None,)], [(True,)], [(-1,)], [(2**63,)], [(1,), (2,)], [(1, 2)]):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "Unexpected count result"):
+                cursor.fetchmany.side_effect = [self.catalog, rows]
+                explore_question(settings, self.caller, "How many rows are recorded for Program 001?")
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
     def test_questions_without_a_program_can_clarify_without_accessing_fabric(self, open_cursor, planner):
         settings = SimpleNamespace(exploration=self.settings)
-        question = "Show the snapshot date"
-        planner.return_value = '{"intent":"clarify_program","view":null,"columns":[]}'
-        result = explore_question(settings, self.caller, question)
-        self.assertEqual(result["status"], "clarification")
-        self.assertIn("Which program?", result["answer"])
-        self.assertIsNone(result["evidence"])
-        planner.assert_called_once_with(settings, question, None, {})
+        for question in ("Show the snapshot date", "How many rows are recorded?", "How many distinct suppliers are recorded?"):
+            planner.reset_mock()
+            planner.return_value = '{"intent":"clarify_program","view":null,"columns":[]}'
+            result = explore_question(settings, self.caller, question)
+            self.assertEqual(result["status"], "clarification")
+            self.assertIn("Which program?", result["answer"])
+            self.assertIsNone(result["evidence"])
+            planner.assert_called_once_with(settings, question, None, {})
 
         planner.return_value = '{"intent":"unsupported","view":null,"columns":[]}'
-        result = explore_question(settings, self.caller, "How many parts are there?")
+        result = explore_question(settings, self.caller, "What is the average part cost?")
         self.assertEqual(result["status"], "unsupported")
         self.assertIsNone(result["evidence"])
 

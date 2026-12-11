@@ -1,15 +1,15 @@
-"""Plan a bounded table lookup without giving the model SQL or data access."""
+"""Plan bounded lookups and counts without giving the model SQL or data access."""
 
 import json
 import re
 
-from exploration import MAX_COLUMNS, TEXT_TYPES, discover, exploration_cursor, query_view
+from exploration import MAX_COLUMNS, TEXT_TYPES, count_view, discover, exploration_cursor, query_view
 
 
 PROGRAM = re.compile(r"\b(?:DEMO-PROG-([0-9]{3,8})|PROGRAM\s+([0-9]{1,8}))\b", re.IGNORECASE)
 HELP = (
-    "Ask for recorded fields for one explicit program, such as the suppliers, parts, "
-    "or snapshot date for Program 001. Comparisons, calculations, and additional filters are not supported."
+    "Ask for recorded fields, a row count, or one distinct-field count for one explicit program, "
+    "such as Program 001. Joins, comparisons, other calculations, and additional filters are not supported."
 )
 PROGRAM_CLARIFICATION = "Which program? Add one program to your question (for example, Program 001) and submit it again."
 UNSUPPORTED_PLAN = {"intent": "unsupported", "view": None, "columns": []}
@@ -24,7 +24,7 @@ FIELD_GUIDANCE = {
 PLAN_SCHEMA = {
     "type": "object",
     "properties": {
-        "intent": {"type": "string", "enum": ["table", "clarify_program", "unsupported"]},
+        "intent": {"type": "string", "enum": ["table", "row_count", "distinct_count", "clarify_program", "unsupported"]},
         "view": {"type": ["string", "null"]},
         "columns": {"type": "array", "items": {"type": "string"}},
     },
@@ -32,16 +32,23 @@ PLAN_SCHEMA = {
     "additionalProperties": False,
 }
 INSTRUCTIONS = (
-    "Plan a table of recorded fields for exactly the specified program in a synthetic warehouse. "
+    "Plan a recorded-field lookup or a single count for exactly the specified program in a synthetic warehouse. "
     "When program_id is null, return clarify_program with null view and empty columns only if "
-    "the question asks to read recorded fields and the missing explicit program is the only "
+    "the question asks to read recorded fields or a supported count and the missing explicit program is the only "
     "obstacle apparent from the question. Do not look for views or guess a program. Unrelated, "
-    "ambiguous, analytical, or multi-program requests are unsupported, not clarify_program. "
+    "ambiguous, other analytical, or multi-program requests are unsupported, not clarify_program. "
     "Never return clarify_program when program_id is supplied. "
     "Use table only when one eligible view contains all requested fields. Copy one exact view "
     "name and distinct exact column names from its catalog, in the order useful for the question "
     "(part before supplier for a supplier-per-part question). Return only requested columns. "
-    "No extra filters, sorting, joins, computations, aggregation, or multiple programs. "
+    "Use row_count only for an explicit count of rows or records, with one eligible view and empty columns. "
+    "A row count is not an entity count. Use distinct_count with one eligible view and exactly one "
+    "listed column for the number of distinct non-null values in that column. For a count of entities, "
+    "such as suppliers or parts, use distinct_count on the matching identifier column only when its "
+    "meaning is clear from the catalog. Never substitute row_count for an unavailable entity identifier. "
+    "Distinct counts ignore nulls and use the database's comparison rules. "
+    "Do not combine a count with other fields or counts. No extra filters, sorting, grouping, joins, "
+    "other computations or aggregations, or multiple programs. "
     "Do not infer which programs a view contains from its name; Fabric checks the requested "
     "program and may return no rows. If any requested field is unavailable, the request is "
     "ambiguous, or it is outside this scope, return unsupported with null view and empty columns. "
@@ -100,17 +107,20 @@ def parse_plan(text, eligible_views):
     plan = read_plan(text)
     if plan == UNSUPPORTED_PLAN:
         return None
-    view, columns = plan["view"], plan["columns"]
-    if plan["intent"] != "table" or not isinstance(view, str) or view not in eligible_views:
+    intent, view, columns = plan["intent"], plan["view"], plan["columns"]
+    if intent not in ("table", "row_count", "distinct_count") or not isinstance(view, str) or view not in eligible_views:
         raise ExplorationPlanError()
     available = {column["name"] for column in eligible_views[view]}
     if (
-        not isinstance(columns, list) or not 1 <= len(columns) <= MAX_COLUMNS
+        not isinstance(columns, list)
         or any(not isinstance(column, str) or column not in available for column in columns)
         or len(set(columns)) != len(columns)
+        or intent == "table" and not 1 <= len(columns) <= MAX_COLUMNS
+        or intent == "row_count" and len(columns) != 0
+        or intent == "distinct_count" and len(columns) != 1
     ):
         raise ExplorationPlanError()
-    return view.removeprefix("dbo.").lower(), tuple(column.lower() for column in columns)
+    return intent, view.removeprefix("dbo.").lower(), tuple(column.lower() for column in columns)
 
 
 def explore_question(settings, caller, question):
@@ -140,8 +150,24 @@ def explore_question(settings, caller, question):
         plan = parse_plan(model_plan(settings, question, program_id, eligible), eligible)
         if plan is None:
             return unsupported()
-        view, columns = plan
-        evidence = query_view(cursor, catalog, (view, columns, ("programid", program_id)), browser_integers=True)
+        intent, view, columns = plan
+        if intent == "table":
+            evidence = query_view(cursor, catalog, (view, columns, ("programid", program_id)), browser_integers=True)
+        else:
+            column = columns[0] if intent == "distinct_count" else None
+            evidence = count_view(cursor, catalog, view, program_id, column=column)
+            if column is None:
+                description = "row count"
+                limitation = "This counts rows in the accessible view, not necessarily distinct entities."
+            else:
+                actual_view = evidence["view"].removeprefix("dbo.")
+                description = f"distinct non-null {catalog[actual_view][column]['name']} count"
+                limitation = "Distinctness follows the database's comparison rules."
+            return {
+                "status": "answered",
+                "answer": f"Recorded {description} for {program_id}: {evidence['rows'][0][0]}. {limitation}",
+                "evidence": evidence,
+            }
     if not evidence["rows"]:
         return {
             "status": "no_evidence",

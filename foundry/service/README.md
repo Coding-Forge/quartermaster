@@ -160,7 +160,7 @@ The original pilot is unchanged. The existing Explore gate and
 admission rules still apply. The metadata control does not broaden the
 supported question or SQL contract.
 
-### Bounded counts in Explore (local implementation)
+### Bounded counts in Explore (validation deployment)
 
 The source now supports two additional question types for one explicit program
 in one accessible configured view:
@@ -187,10 +187,14 @@ extra filters, comparisons and other calculations remain unsupported. The raw
 `/exploration/query` contract is unchanged and still rejects aggregate SQL.
 Existing table lookups and Ask Quartermaster retain their behavior.
 
-This count implementation is local only, with focused backend and browser
-fixture coverage; it has not been evaluated against the live model/SQL path or
-deployed to either website. No new dependencies, permissions, consent, model
-configuration or deployment settings are required.
+This implementation is deployed to validation only from merged source
+`13a39aa` (Government ACR run `hae`, December 11, 2026). Operator-run browser
+acceptance passed: the regular account received a distinct supplier count of
+`1`, the restricted account received a row count of `1` from its restricted
+view, and its supplier-count request returned unsupported guidance without
+a result table. See the [scoped acceptance record](../../docs/fabric-permission-aware-chat.md#bounded-count-browser-acceptance).
+Only validation's image changed; permissions, consent, model configuration
+and other app settings were preserved. The original pilot remains unchanged.
 
 ### Real local application using the existing pilot
 

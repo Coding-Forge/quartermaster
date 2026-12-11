@@ -440,9 +440,36 @@ the restricted account saw only
 `dbo.qm_exploration_program_001_restricted` with ProgramId, AsOfDate and
 IsSynthetic. These observations complete this control's two-account acceptance,
 not broader exploration acceptance.
-The PR remains unmerged. Private before/after snapshots, the prior rollback
-digest and release manifest are retained under
+PR #14 was subsequently merged as `25b5959`. Private before/after snapshots,
+the prior rollback digest and release manifest are retained under
 `.azure/validation/available-data-20261211/`.
+
+### Bounded-count validation rollout and acceptance - December 11, 2026
+
+With separate operator approval, merged source `13a39aa` from PR #15 was built
+using the runtime-only Government ACR helper (run `hae`) and deployed only to
+validation. Its current image is pinned to
+`quartermaster-api@sha256:9e1269ec1b0a1fde78def7bb9dff9dd733adebee3701d49bbb11161db39bc1e9`.
+The available-data image recorded above is the retained rollback baseline;
+previous-image rollback was not exercised during this rollout.
+
+Health and new HTML/bundled-client checks passed. All three Explore endpoints
+returned HTTP 401 for both missing and malformed bearer tokens. Before/after
+readback confirmed that only validation's image changed: both apps' settings,
+identities, ingress and sitecontainers configuration were preserved, as were
+the original pilot's image and public responses. No permissions, consent or
+model configuration changed.
+
+Operator-supplied signed-in screenshots then confirmed the regular account's
+distinct supplier count of `1`, the restricted account's row count of `1` from
+its restricted view, and unsupported guidance without a result table for the
+restricted account's supplier-count request. This completes the counts
+feature's scoped browser checkpoint, not production-readiness acceptance.
+See the [detailed observations and limits](fabric-permission-aware-chat.md#bounded-count-browser-acceptance).
+No further routine manual count checks are planned.
+
+Private owner-only before/after snapshots, build evidence, acceptance results
+and the rollback image are retained under `.azure/validation/counts-20261211/`.
 
 ## Remaining MVP validation and documentation work
 

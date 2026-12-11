@@ -8,15 +8,17 @@ identity of the user authenticated to the application, rather than the
 application's managed identity.
 
 Target Azure Government / Fabric GCC High without depending on Fabric Data
-Agents. The hosted exploration architecture remains proposed. An isolated local
-identity probe is available below; it does not enable exploration in either
-website or establish that the full acceptance criteria have passed.
+Agents. Bounded hosted exploration is enabled on the separate validation
+website against a synthetic test warehouse. The December 11 live checks below
+establish specific permission boundaries, not full acceptance or general-purpose
+query support. The original pilot remains unchanged.
 
 ## Current application
 
 The application already provides Government Entra browser sign-in, a
 bearer-authenticated FastAPI API, Foundry integration, and Fabric SQL access.
-However, its data access and questions are intentionally constrained:
+Its existing bounded supply-chain workflow has the following constraints;
+the separate validation Explore mode is described below:
 
 | Area | Current behavior |
 |---|---|
@@ -40,6 +42,191 @@ Relevant implementation:
   `dispatch_call()`, `run_question()`, answer validation, and rendering.
 - [Browser authentication](../foundry/service/web/src/auth.js).
 - [Question submission and presentation](../foundry/service/web/src/app.js).
+
+## Validation Explore acceptance - December 11, 2026
+
+This record covers operator-run SSMS checks, signed-in browser observations,
+and the direct HTTP authentication checks described below on
+`https://quartermaster-validation-c1cf2c.azurewebsites.us/`, using only synthetic
+data in `QuartermasterExplorationTest`. The SSMS/browser checks are manual,
+not an automated live acceptance suite.
+The original pilot and its bounded supply-chain workflow were not changed.
+
+**Checkpoint status: scoped functional validation complete.** The observed
+permission boundaries, revoke/restore behavior, session clearing,
+unsupported/no-evidence responses, Explore disable/restore, and post-restore
+supply overview are sufficient to close this manual validation checkpoint.
+No further routine manual checks are planned for this checkpoint. Continue
+validation-environment development without treating the remaining boundaries
+below as failed tests or completed production-readiness acceptance; promotion
+remains a separate decision.
+
+### Permission and admission setup
+
+The warehouse owner administers grants but is not the restricted test identity.
+Two separate non-admin accounts have basic warehouse **Read**, with different
+view-only SQL grants:
+
+| Test account | SQL SELECT access | Intended result |
+|---|---|---|
+| Regular | `dbo.qm_exploration_program_001` | Program 001 date and supplier/part mapping |
+| Restricted | `dbo.qm_exploration_program_001_restricted` | Program 001 date, without supplier/part columns |
+
+The restricted account has no workspace role, ReadData, ReadAll, or base-table
+SELECT. Workspace Viewer or broad item permissions must not be added merely to
+make the Fabric query editor available. Direct SQL diagnostics can instead use
+SSMS under the test account's Entra identity; the website is the end-to-end test.
+
+Both accounts are admitted through the validation-only
+`QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` setting, and
+`QUARTERMASTER_EXPLORATION_VIEWS` includes both views. Adding the restricted
+account preserved the regular account's admission. API-to-SQL delegated
+`user_impersonation` consent was added for the restricted principal only,
+preserving the regular principal's consent without adding tenant-wide SQL
+consent. Application admission and delegated consent do not grant Fabric data
+access. Keep user IDs and account mappings in approved private configuration.
+
+### Observed results
+
+| Check | Observed outcome |
+|---|---|
+| Restricted SQL identity | SSMS reported the restricted account's login/database user and the test warehouse |
+| Restricted SQL positive access | Restricted view returned `DEMO-PROG-001` and `2026-12-01` |
+| Restricted SQL negative access | Operator reported broader-view and base-table queries denied; Programs 002 and 003 returned no rows through the restricted view |
+| Restricted browser date lookup | Returned `2026-12-01`, citing `dbo.qm_exploration_program_001_restricted` |
+| Restricted browser program boundary | Separate date lookups for Programs 002 and 003 returned no matching rows, citing the restricted view, with no date or stale Program 001 table |
+| Restricted browser supplier/part lookup | Returned no supplier/part data and cleared the previous date table |
+| Regular browser supplier/part lookup | Returned `DEMO-PART-001` / `DEMO-SUP-001`, citing `dbo.qm_exploration_program_001` |
+| SELECT revoked during restricted browser session | Subsequent date lookup returned "No view you can read supports a lookup by program"; no date or stale table remained |
+| SELECT restored in the same signed-in session | Date lookup again returned `2026-12-01` from the restricted view, without signing out |
+| Two-profile comparison and follow-up | Regular account received the mapping, restricted account received no mapping, and the restricted account's subsequent date lookup still succeeded |
+| Regular browser comparison request | "Compare the snapshot dates for Program 001 and Program 002" returned unsupported-request guidance, no comparison data, and no prior result table |
+| Restricted browser Clear session | Page showed Signed out, removed the Explore panel and its displayed results, and disabled Ask question pending sign-in |
+
+The restricted supplier/part response is generic unsupported-request guidance,
+not an explicit permission-denied message. It demonstrates that no values were
+returned; the direct SQL checks separately establish the denied object boundary.
+The revoke/restore observations establish that these permission changes took
+effect for subsequent requests in an existing browser session. Exact SQL-change
+and query timestamps were not captured, so no propagation duration or SLA is
+claimed.
+
+The Clear session observation establishes visible application-session clearing,
+not Entra SSO sign-out or revocation of previously issued tokens.
+
+### Live HTTP authentication rejection
+
+Direct requests to the validation site on December 11 returned the following:
+
+| Endpoint | No Authorization header | Malformed bearer token |
+|---|---|---|
+| `GET /exploration/schema` | HTTP 401 | HTTP 401 |
+| `POST /exploration/query` | HTTP 401 | HTTP 401 |
+| `POST /exploration/ask` | HTTP 401 | HTTP 401 |
+
+Both POST endpoints received valid-shaped bodies: a read-only Program 001 view
+query and the snapshot-date question, respectively. All six responses contained
+only a sanitized authentication error, with no schema or data returned. These
+checks used no real access tokens and changed no settings or permissions.
+They do not establish rejection of correctly signed but expired, wrong-audience,
+wrong-tenant, or unapproved-client tokens; those remain separate live checks.
+
+### Local backend contract regression
+
+On December 11, all **10 existing exploration tests passed** with:
+
+```bash
+.venv/bin/python -m unittest discover -s foundry/service -p 'test_exploration.py' -v
+```
+
+The parser cases reject `SELECT INTO`, a multi-statement SELECT/DELETE,
+unconfigured sources, cross-database references, joins, UNION, subqueries,
+wildcard projections, caller-supplied TOP, hints, and query options. Other cases
+check metadata-based column access, parameterized query reconstruction, bounded
+results, caller delegation, and rejection of broader/inaccessible model plans.
+They also check that invalid query input or missing credentials cannot open a
+SQL connection, and missing-program questions can clarify without Fabric access.
+
+These are local tests with mocked cloud dependencies, not authenticated HTTP
+tests of the deployed SQL-query endpoint. No write statement was sent to Fabric.
+The browser comparison observation above establishes unsupported-question
+handling only; it is not the proof of backend SQL enforcement.
+
+### Local browser regression
+
+On December 11, all **11 selected existing browser tests passed** after building
+the UI:
+
+```bash
+LD_LIBRARY_PATH="$PWD/.venv/playwright-runtime/usr/lib/aarch64-linux-gnu" \
+  npm --prefix foundry/service/web test -- ui.spec.js \
+  --grep 'exploration|Explore warehouse|sign-in|token renewal|real MSAL' \
+  --reporter=dot
+```
+
+Run from the repository root. The library path is specific to the existing
+local Linux ARM64 browser runtime: the initial attempt could not launch Chromium
+because `libasound.so.2` was not on the loader path. The rerun used the existing
+local library without installing packages or changing system configuration.
+
+The selected tests cover hidden/unconfigured controls, authenticated Explore
+routing, evidence and source rendering, missing-program clarification,
+stale-result clearing on denied/malformed responses, disabled/cancelled sign-in,
+token-renewal failure, and real MSAL initialization under the service CSP.
+These are local browser fixtures, not additional live Entra/Fabric acceptance.
+The live Clear session observation is recorded separately above.
+
+### Validation-only Explore disable/restore check
+
+On December 11, with operator approval, the validation app's
+`QUARTERMASTER_EXPLORATION_ENABLED` setting was changed from `true` to `false`
+and then restored to `true`. No image, SQL grants, consent, or original-pilot
+configuration was changed during this check.
+
+While disabled, public configuration no longer advertised Explore, all three
+Explore routes returned HTTP 404, health remained up, and `/ask` still returned
+HTTP 401 for a valid-shaped unauthenticated request. The operator refreshed the
+browser and confirmed Explore was hidden while Ask Quartermaster remained
+visible. This does not establish authenticated Ask Quartermaster execution.
+
+After restoration, saved configuration confirmed `true`, public configuration
+advertised Explore again, all three Explore routes again returned HTTP 401
+without authentication, and health remained up. The operator then confirmed
+authenticated browser recovery as the restricted account: the Program 001
+snapshot lookup returned `2026-12-01`, citing
+`dbo.qm_exploration_program_001_restricted`. **The Explore feature-switch
+disable/restore check passed, including authenticated retrieval after
+restoration.** This is not rollback to a previous image or full deployment
+rollback acceptance.
+
+After restoration, the operator also verified **Ask Quartermaster** as the
+regular account using Supply overview with the `2026-12-01` snapshot. The
+response reported four suppliers, four distinct parts, four program/part
+relationships across one program, two sole-source parts, zero parts with
+recorded EOL status, and three distinct contextual open purchase orders.
+Supporting facts displayed the four supplier/part mappings, with the expected
+dependency-only limitations and no authorization or service error. This
+establishes that overview's authenticated post-restore regression, not every
+existing tool path or authenticated execution while Explore was disabled.
+
+### Remaining acceptance boundaries
+
+- **Strict concurrent-request isolation is deferred, not failed.** The current
+  operator has deferred the coordinated live check while testing alone.
+  Separate browser profiles returned the correct account-specific results, but
+  screenshots do not establish overlapping server execution or prove all token,
+  connection, result, and conversation isolation paths. This does not block the
+  other scoped validation checks or establish full acceptance.
+- Broader live authentication/dependency failure checks remain open, including
+  expired tokens, Conditional Access, unavailable Key Vault, expired certificate,
+  and timeout handling. Successful sign-in and the repaired consent path do not
+  substitute for those checks.
+- These results cover configured single-view lookups only. They do not establish
+  joins, aggregations, arbitrary SQL, additional workspaces/databases, or general
+  row/column-security-policy acceptance.
+- Production data-handling review and explicit rollout/rollback acceptance remain
+  required before promoting or broadening Explore. No additional accounts or
+  permission changes are needed merely to document these results.
 
 ## Proposed architecture
 

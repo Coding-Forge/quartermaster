@@ -371,6 +371,54 @@ remove the two new settings, and restore the corresponding private image/mode
 parameters. Keep the legacy agent pin at `3`; do not change the original pilot.
 Previous-image rollback has not been exercised as part of this rollout.
 
+### Validation Explore permission checks - December 11, 2026
+
+**Scoped functional validation checkpoint complete.** No further routine manual
+checks are planned for this checkpoint. Deferred concurrency and broader
+production-readiness work remain separate from continued validation development;
+this is not approval to promote the original pilot.
+
+The separate validation website passed operator-run two-user permission checks
+against the synthetic `QuartermasterExplorationTest` warehouse: the regular
+account received Program 001's supplier/part mapping, while the restricted
+account received only its permitted date lookup. Revoking and restoring the
+restricted view's SELECT stopped and restored the date lookup without signing
+the restricted user out; denied/unsupported requests cleared prior result
+tables. Validation-only admission and principal-specific SQL consent were
+extended to the restricted account while preserving the regular account.
+The original pilot was unchanged.
+
+See the [acceptance record and remaining boundaries](fabric-permission-aware-chat.md#validation-explore-acceptance---december-11-2026).
+Correct results in two browser profiles do not establish overlapping server
+execution: strict concurrent-request isolation is deferred while the operator
+is testing alone, not recorded as failed. Six direct HTTP checks also confirmed
+that the Explore schema, query and question endpoints reject both missing
+authentication and malformed bearer tokens with HTTP 401 and no data.
+These checks do not cover correctly signed expired or otherwise unauthorized
+tokens. A signed-in multi-program comparison returned unsupported-request
+guidance with no data or stale table. Clearing the restricted user's application
+session showed Signed out, removed Explore/results, and disabled Ask question;
+this is not Entra SSO sign-out or token revocation. All 10 existing local
+exploration backend tests and 11 selected browser regression tests passed;
+these do not establish live authenticated SQL-endpoint enforcement. Exact
+permission-propagation time was not measured, and broader failure acceptance
+and promotion remain separate work.
+
+An approved validation-only Explore feature-switch check disabled and restored
+`QUARTERMASTER_EXPLORATION_ENABLED`. Disabled Explore routes returned 404 and the
+operator confirmed the browser hid Explore while retaining Ask Quartermaster.
+The flag is restored to `true`; public configuration, protected route
+registration and health recovered. Authenticated post-restore Explore retrieval
+also passed: the restricted account received `2026-12-01` for Program 001 from
+`dbo.qm_exploration_program_001_restricted`. This completes the Explore
+feature-switch check, not previous-image rollback acceptance.
+
+Authenticated post-restore **Ask Quartermaster** regression also passed for
+Supply overview using the `2026-12-01` snapshot: four suppliers, four distinct
+parts and four program/part relationships across one program, with supporting
+mappings and dependency-only limitations. No authorization or service error
+was displayed. This confirms that overview path, not all existing agent tools.
+
 ## Remaining MVP validation and documentation work
 
 The browser UI, three agent tools, material calculation, notebook loads,

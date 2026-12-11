@@ -49,6 +49,9 @@ pre { background: #0c1523; padding: 1rem; overflow: auto; max-height: 32rem; fon
 #exploration-results { overflow-x: auto; }
 #exploration-table { border-collapse: collapse; width: 100%; }
 #exploration-table :is(th, td) { border-bottom: 1px solid #2d4056; padding: .5rem; text-align: left; }
+#exploration-schema { overflow-wrap: anywhere; }
+#exploration-schema-status, #exploration-schema section { margin-top: 1rem; }
+#exploration-schema ul { padding-left: 1.25rem; }
 [hidden] { display: none !important; }
 @media (max-width: 650px) {
   header { align-items: flex-start; flex-direction: column; }

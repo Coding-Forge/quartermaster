@@ -3,6 +3,7 @@ import { presentAnswer } from "./answer.js";
 import { presentMaterial } from "./material.js";
 import { checkExploration, ExplorationCheckError } from "./exploration-check.js";
 import { askExploration, ExplorationQuestionError, renderExplorationTable } from "./exploration-questions.js";
+import { getExplorationSchema, ExplorationSchemaError, renderExplorationSchema } from "./exploration-schema.js";
 
 const examples = {
   overview: "What can you tell me about our supplies?",
@@ -34,7 +35,9 @@ function controls() {
   element("run-exploration-check").disabled = busy || !explorationCheckEnabled || !signedIn;
   element("exploration-panel").hidden = !explorationQuestionsEnabled || !signedIn;
   element("exploration-submit").disabled = busy || !explorationQuestionsEnabled || !signedIn;
+  element("show-exploration-schema").disabled = busy || !explorationQuestionsEnabled || !signedIn;
   element("exploration-question").disabled = busy;
+  element("exploration-panel").setAttribute("aria-busy", String(busy));
   element("identity").textContent = signedIn ? "Signed in with Government Entra" : "Signed out";
   element("question-form").setAttribute("aria-busy", String(busy));
 }
@@ -58,6 +61,13 @@ function resetClarification() {
   clarificationContext = [];
 }
 
+function clearExplorationSchema() {
+  element("exploration-schema").replaceChildren();
+  element("exploration-schema").hidden = true;
+  element("exploration-schema-status").textContent = "";
+  element("exploration-schema-status").hidden = true;
+}
+
 function readyStatus() {
   return assisted ? "Ready. Ask about your supplies or choose an example." : "Ready. Submit a complete synthetic question.";
 }
@@ -70,12 +80,14 @@ function error(message) {
 async function clearSession() {
   signedIn = false;
   resetClarification();
+  clearExplorationSchema();
   await auth.clear().catch(() => {});
 }
 
 element("signin").addEventListener("click", async () => {
   busy = true;
   clearResult();
+  clearExplorationSchema();
   controls();
   element("status").textContent = "Complete sign-in in the Government Entra window.";
   try {
@@ -96,6 +108,7 @@ element("signin").addEventListener("click", async () => {
 element("signout").addEventListener("click", async () => {
   busy = true;
   clearResult();
+  clearExplorationSchema();
   element("question").value = "";
   controls();
   try {
@@ -130,11 +143,40 @@ element("run-exploration-check").addEventListener("click", async () => {
   }
 });
 
+element("show-exploration-schema").addEventListener("click", async () => {
+  if (busy || !explorationQuestionsEnabled || !signedIn) return;
+  clearExplorationSchema();
+  const status = element("exploration-schema-status");
+  status.hidden = false;
+  status.textContent = "Checking the views and columns available to your account...";
+  busy = true;
+  controls();
+  try {
+    const token = await auth.token().catch(() => null);
+    if (!token) throw new ExplorationSchemaError("Sign in again before viewing available data.");
+    const views = await getExplorationSchema(token);
+    if (views.length) {
+      renderExplorationSchema(element("exploration-schema"), views);
+      element("exploration-schema").hidden = false;
+      status.textContent = "Available views and columns in the configured exploration database. Refresh this list after access changes. Ask for listed fields for one explicit program.";
+    } else {
+      status.textContent = "No supported views are currently available to your account in the configured exploration database.";
+    }
+  } catch (failure) {
+    status.textContent = failure instanceof ExplorationSchemaError
+      ? failure.message : "Available data could not be loaded. Try again later.";
+  } finally {
+    busy = false;
+    controls();
+  }
+});
+
 element("exploration-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (busy || !explorationQuestionsEnabled || !signedIn) return;
   const question = element("exploration-question").value.trim();
   if (!question) return;
+  clearExplorationSchema();
   const status = element("exploration-status");
   const results = element("exploration-results");
   const table = element("exploration-table");

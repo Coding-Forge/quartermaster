@@ -135,6 +135,31 @@ framing. CSP limits identity connections/frames to Government Entra.
 Preserve these headers on new deployments. Full customer Conditional Access
 and session-policy acceptance remains a production task.
 
+### Available data in Explore (validation deployment)
+
+The source now adds **Show available data** to the existing signed-in Explore
+panel. It calls `/exploration/schema` with the current user's delegated API
+token and displays only the returned configured views, column names and SQL
+types. This describes the configured exploration database, not all Fabric
+workspaces or every object in that database. No rows are queried by this control,
+and no additional permissions, consent, model calls or settings are required.
+
+Each click retrieves current metadata without browser caching. Previous
+metadata is cleared before a refresh, on session changes, and when submitting
+an exploration question; failed or empty refreshes cannot leave an older schema
+displayed. Responses are validated before text-only rendering. Permission,
+reauthentication and connectivity failures use sanitized messages.
+
+This UI change is deployed to the validation website only from source commit
+`96f8ace` (Government ACR run `had`, December 11, 2026). Health, new assets,
+unsigned-schema rejection and unchanged configuration boundaries were verified.
+Signed-in browser acceptance also passed: the regular account saw ProgramId,
+AsOfDate, SupplierId and PartId in its regular view; the restricted account saw
+only ProgramId, AsOfDate and IsSynthetic in its restricted view.
+The original pilot is unchanged. The existing Explore gate and
+admission rules still apply. This does not enable joins, aggregations, extra
+filters or arbitrary SQL.
+
 ### Real local application using the existing pilot
 
 `local_web.py` runs the real UI on your computer and forwards questions to the

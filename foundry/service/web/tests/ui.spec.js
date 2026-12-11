@@ -155,6 +155,115 @@ test("the exploration controls stay hidden when not configured", async ({ page }
   await signIn(page);
   await expect(page.getByRole("button", { name: "Run exploration check" })).toBeHidden();
   await expect(page.getByLabel("Exploration question")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show available data" })).toBeHidden();
+});
+
+const schemaView = (restricted = false) => ({
+  name: `dbo.qm_exploration_program_001${restricted ? "_restricted" : ""}`,
+  columns: [
+    { name: "ProgramId", type: "varchar" },
+    { name: "AsOfDate", type: "date" },
+    ...(restricted
+      ? [{ name: "IsSynthetic", type: "bit" }]
+      : [{ name: "PartId", type: "varchar" }, { name: "SupplierId", type: "varchar" }]),
+  ],
+});
+
+for (const restricted of [false, true]) {
+  test(`available exploration data displays only returned ${restricted ? "restricted" : "regular"} metadata`, async ({ page }) => {
+    const requests = [];
+    const view = schemaView(restricted);
+    await page.route("**/exploration/schema", (route) => {
+      requests.push(route.request());
+      return route.fulfill({ json: { views: [view] } });
+    });
+    await prepare(page, { explorationQuestions: true });
+    const button = page.getByRole("button", { name: "Show available data" });
+    await expect(button).toBeHidden();
+    await signIn(page);
+    expect(requests).toHaveLength(0);
+    await button.click();
+    const schema = page.getByRole("region", { name: "Available data" });
+    await expect(schema.getByRole("heading")).toHaveText(view.name);
+    await expect(schema.getByRole("listitem")).toHaveText(view.columns.map(({ name, type }) => `${name} (${type})`));
+    if (restricted) await expect(schema).not.toContainText(/PartId|SupplierId/);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method()).toBe("GET");
+    expect(requests[0].headers().authorization).toBe("Bearer synthetic-browser-test-token");
+  });
+}
+
+test("available exploration data refreshes permissions, handles no views, and clears on session changes", async ({ page }) => {
+  const responses = [
+    { views: [schemaView(), { name: "dbo.additional_view", columns: [{ name: "ProgramId", type: "varchar" }] }] },
+    { views: [schemaView(true)] },
+    { views: [] },
+    { views: [schemaView(true)] },
+  ];
+  let calls = 0;
+  await page.route("**/exploration/schema", (route) => route.fulfill({ json: responses[calls++] }));
+  await prepare(page, { explorationQuestions: true });
+  await signIn(page);
+  const button = page.getByRole("button", { name: "Show available data" });
+  const schema = page.locator("#exploration-schema");
+  await button.click();
+  await expect(schema.getByRole("heading")).toHaveText([schemaView().name, "dbo.additional_view"]);
+  await button.click();
+  await expect(schema.getByRole("heading")).toHaveText(schemaView(true).name);
+  await expect(schema).not.toContainText(/PartId|SupplierId|additional_view/);
+  await button.click();
+  await expect(page.locator("#exploration-schema-status")).toContainText("No supported views are currently available");
+  await expect(schema).toBeHidden();
+  await expect(schema).toHaveText("");
+  await button.click();
+  await expect(schema).toBeVisible();
+  await page.getByRole("button", { name: "Clear session" }).click();
+  await expect(page.locator("#identity")).toHaveText("Signed out");
+  await expect(schema).toHaveText("");
+  await signIn(page);
+  await expect(schema).toBeHidden();
+  expect(calls).toBe(4);
+});
+
+for (const [label, failure, message] of [
+  ["denied", { status: 403, json: { detail: `Private provider details. Request ID: ${requestId}` } },
+    `Your account cannot access available exploration data. Request ID: ${requestId}`],
+  ["expired", { status: 401, json: { detail: "Private provider details" } },
+    "Sign in again before viewing available data."],
+  ["malformed", { json: { views: [schemaView(), { name: "<img src=x onerror=alert(1)>", columns: [] }] } },
+    "Available data returned an unexpected response."],
+  ["disconnected", null, "Available data could not be loaded. Try again later."],
+]) {
+  test(`a ${label} available exploration data refresh clears previous metadata`, async ({ page }) => {
+    let calls = 0;
+    await page.route("**/exploration/schema", (route) => {
+      if (!calls++) return route.fulfill({ json: { views: [schemaView()] } });
+      return failure ? route.fulfill(failure) : route.abort();
+    });
+    await prepare(page, { explorationQuestions: true });
+    await signIn(page);
+    const button = page.getByRole("button", { name: "Show available data" });
+    const schema = page.locator("#exploration-schema");
+    await button.click();
+    await expect(schema).toContainText("SupplierId");
+    await button.click();
+    await expect(page.locator("#exploration-schema-status")).toHaveText(message);
+    await expect(schema).toBeHidden();
+    await expect(schema).toHaveText("");
+    await expect(schema.locator("img")).toHaveCount(0);
+    expect(calls).toBe(2);
+  });
+}
+
+test("available exploration data does not request metadata when token renewal fails", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/exploration/schema", (route) => { calls++; return route.abort(); });
+  await prepare(page, { explorationQuestions: true, tokenFails: true });
+  await signIn(page);
+  await page.getByRole("button", { name: "Show available data" }).click();
+  await expect(page.locator("#exploration-schema-status")).toHaveText("Sign in again before viewing available data.");
+  await expect(page.locator("#exploration-schema")).toBeHidden();
+  expect(calls).toBe(0);
 });
 
 test("the signed-in exploration check verifies only the fixed validation cases", async ({ page }) => {
@@ -203,6 +312,7 @@ test("the exploration check stops on failure and reports only a safe correlation
 test("Explore warehouse uses the separate authenticated route and renders only returned evidence", async ({ page }) => {
   const calls = [];
   let chat = 0;
+  await page.route("**/exploration/schema", (route) => route.fulfill({ json: { views: [schemaView()] } }));
   await page.route("**/ask", (route) => { chat++; return route.abort(); });
   await page.route("**/exploration/ask", async (route) => {
     calls.push(route.request());
@@ -222,6 +332,8 @@ test("Explore warehouse uses the separate authenticated route and renders only r
   const question = page.getByLabel("Exploration question");
   await expect(question).toBeHidden();
   await signIn(page);
+  await page.getByRole("button", { name: "Show available data" }).click();
+  await expect(page.locator("#exploration-schema")).toBeVisible();
   const button = page.getByRole("button", { name: "Explore warehouse" });
   const prompt = "Which supplier provides each part for Program 001?";
   await question.fill(prompt);
@@ -229,6 +341,8 @@ test("Explore warehouse uses the separate authenticated route and renders only r
   const table = page.getByRole("table", { name: "Warehouse results" });
   await expect(table.getByRole("columnheader")).toHaveText(["PartId", "SupplierId"]);
   await expect(table.getByRole("cell")).toHaveText(["DEMO-PART-001", "DEMO-SUP-001"]);
+  await expect(page.locator("#exploration-schema")).toHaveText("");
+  await expect(page.locator("#exploration-schema")).toBeHidden();
   await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001. Results were truncated.");
   expect(calls[0].postDataJSON()).toEqual({ question: prompt });
   expect(calls[0].headers().authorization).toBe("Bearer synthetic-browser-test-token");

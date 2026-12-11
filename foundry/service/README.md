@@ -152,9 +152,11 @@ reauthentication and connectivity failures use sanitized messages.
 
 This UI change is deployed to the validation website only from source commit
 `96f8ace` (Government ACR run `had`, December 11, 2026). Health, new assets,
-unsigned-schema rejection and unchanged configuration boundaries were verified;
-signed-in metadata display for the regular and restricted accounts remains
-pending. The original pilot is unchanged. The existing Explore gate and
+unsigned-schema rejection and unchanged configuration boundaries were verified.
+Signed-in browser acceptance also passed: the regular account saw ProgramId,
+AsOfDate, SupplierId and PartId in its regular view; the restricted account saw
+only ProgramId, AsOfDate and IsSynthetic in its restricted view.
+The original pilot is unchanged. The existing Explore gate and
 admission rules still apply. This does not enable joins, aggregations, extra
 filters or arbitrary SQL.
 

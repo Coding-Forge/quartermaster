@@ -433,9 +433,13 @@ configuration was unchanged.
 
 The new **Show available data** control reuses user-delegated schema discovery
 within the configured exploration database; no permissions, consent, model
-configuration or database scope changed. Signed-in display of the regular and
-restricted accounts' respective metadata is pending. This does not reopen the
-completed functional checkpoint or establish broader exploration acceptance.
+configuration or database scope changed. Signed-in browser acceptance passed
+for both accounts: the regular account saw
+`dbo.qm_exploration_program_001` with ProgramId, AsOfDate, SupplierId and PartId;
+the restricted account saw only
+`dbo.qm_exploration_program_001_restricted` with ProgramId, AsOfDate and
+IsSynthetic. These observations complete this control's two-account acceptance,
+not broader exploration acceptance.
 The PR remains unmerged. Private before/after snapshots, the prior rollback
 digest and release manifest are retained under
 `.azure/validation/available-data-20261211/`.

@@ -239,6 +239,40 @@ test("Explore warehouse uses the separate authenticated route and renders only r
   expect(chat).toBe(0);
 });
 
+test("exploration asks for a missing program, clears evidence, and accepts an edited question", async ({ page }) => {
+  const prompt = "Show the snapshot date";
+  const complete = `${prompt} for Program 001`;
+  const clarification = "Which program? Add one program to your question and submit it again.";
+  const requests = [];
+  await page.route("**/exploration/ask", (route) => {
+    const request = route.request().postDataJSON();
+    requests.push(request);
+    return route.fulfill({ json: request.question === prompt
+      ? { status: "clarification", answer: clarification, evidence: null }
+      : { status: "answered", answer: "Recorded data for DEMO-PROG-001.", evidence: {
+        view: "dbo.qm_program_001", columns: ["AsOfDate"], rows: [["2026-12-01"]], truncated: false,
+      } } });
+  });
+  await prepare(page, { explorationQuestions: true });
+  await signIn(page);
+  const question = page.getByLabel("Exploration question");
+  const button = page.getByRole("button", { name: "Explore warehouse" });
+  const table = page.getByRole("table", { name: "Warehouse results" });
+  await question.fill(complete);
+  await button.click();
+  await expect(table.getByRole("cell")).toHaveText("2026-12-01");
+  await question.fill(prompt);
+  await button.click();
+  await expect(page.locator("#exploration-status")).toHaveText(clarification);
+  await expect(table).toBeHidden();
+  await expect(page.locator("#exploration-source")).toBeHidden();
+  await expect(question).toHaveValue(prompt);
+  await question.fill(complete);
+  await button.click();
+  await expect(table.getByRole("cell")).toHaveText("2026-12-01");
+  expect(requests).toEqual([{ question: complete }, { question: prompt }, { question: complete }]);
+});
+
 for (const [label, failure, message] of [
   ["denied", { status: 403, json: { detail: "Private provider details" } }, "Your account cannot access this exploration request."],
   ["malformed", { json: { status: "answered", answer: "Unverified answer", evidence: {

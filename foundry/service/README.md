@@ -401,6 +401,10 @@ backend checks the selected fields against the caller-visible view and binds
 the program itself. The browser renders the bounded results as a table with
 its source and any truncation notice; SQL rows are never sent to the model.
 Additional filters, comparisons, sorting, and aggregates are not supported.
+If a lookup is missing the program, the planner can request clarification
+without opening a Fabric connection or receiving catalog metadata. The user
+adds one program to the question and resubmits; this form does not retain
+conversation history.
 The existing **Ask Quartermaster** form still uses `/ask`.
 
 For the isolated Program 001 fixture, the optional **Run exploration check**

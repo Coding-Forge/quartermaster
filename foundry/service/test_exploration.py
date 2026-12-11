@@ -42,6 +42,7 @@ class ExplorationTests(unittest.TestCase):
             "SELECT ProgramId FROM dbo.qm_program_001 JOIN dbo.qm_fixture ON 1 = 1",
             "SELECT COUNT_BIG(*) FROM dbo.qm_program_001",
             "SELECT COUNT_BIG(DISTINCT ProgramId) FROM dbo.qm_program_001",
+            "SELECT ProgramId FROM dbo.qm_program_001 WHERE ProgramId = 'DEMO-PROG-001' AND SupplierId = 'DEMO-SUP-001'",
         ):
             with self.subTest(sql=sql), self.assertRaises(UnsupportedQuery):
                 parse_query(sql, {VIEW})
@@ -133,7 +134,9 @@ class ExplorationTests(unittest.TestCase):
     def test_questions_bind_the_explicit_program_and_render_only_verified_rows(self, open_cursor, planner):
         cursor = open_cursor.return_value.__enter__.return_value
         columns = [(VIEW, column, "varchar", 20) for column in ("ProgramId", "PartId", "SupplierId")]
-        planner.return_value = json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["PartId", "SupplierId"]})
+        planner.return_value = json.dumps({
+            "intent": "table", "view": f"dbo.{VIEW}", "columns": ["PartId", "SupplierId"], "filter": None,
+        })
         settings = SimpleNamespace(exploration=self.settings)
         for program, rows in (("001", [("DEMO-PART-001", "DEMO-SUP-001")]), ("002", [])):
             with self.subTest(program=program):
@@ -156,7 +159,7 @@ class ExplorationTests(unittest.TestCase):
             [(date(2026, 12, 1), True, 2**63 - 1), (None, False, 32)],
         ]
         columns = ["AsOfDate", "IsSynthetic", "RecordId"]
-        planner.return_value = json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": columns})
+        planner.return_value = json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": columns, "filter": None})
         settings = SimpleNamespace(exploration=self.settings)
         question = "Show the snapshot date, synthetic status, and record ID for Program 001"
         result = explore_question(settings, self.caller, question)
@@ -184,7 +187,9 @@ class ExplorationTests(unittest.TestCase):
             with self.subTest(intent=intent, program=program, value=value):
                 catalog = self.catalog + ([(VIEW, "SupplierId", "varchar", 20)] if columns else [])
                 cursor.fetchmany.side_effect = [catalog, [(value,)]]
-                planner.return_value = json.dumps({"intent": intent, "view": f"dbo.{VIEW}", "columns": columns})
+                planner.return_value = json.dumps({
+                    "intent": intent, "view": f"dbo.{VIEW}", "columns": columns, "filter": None,
+                })
                 question = (f"How many distinct suppliers are recorded for Program {program}?" if columns
                             else f"How many rows are recorded for Program {program}?")
                 result = explore_question(settings, self.caller, question)
@@ -219,7 +224,7 @@ class ExplorationTests(unittest.TestCase):
             with self.subTest(plan=plan):
                 cursor.reset_mock()
                 cursor.fetchmany.return_value = self.catalog
-                planner.return_value = json.dumps(plan)
+                planner.return_value = json.dumps({**plan, "filter": None})
                 with self.assertRaises(ExplorationPlanError):
                     explore_question(settings, self.caller, "How many distinct suppliers are recorded for Program 001?")
                 self.assertEqual(cursor.execute.call_count, 1)
@@ -229,7 +234,7 @@ class ExplorationTests(unittest.TestCase):
     def test_invalid_count_results_fail_closed(self, open_cursor, planner):
         cursor = open_cursor.return_value.__enter__.return_value
         settings = SimpleNamespace(exploration=self.settings)
-        planner.return_value = json.dumps({"intent": "row_count", "view": f"dbo.{VIEW}", "columns": []})
+        planner.return_value = json.dumps({"intent": "row_count", "view": f"dbo.{VIEW}", "columns": [], "filter": None})
         for rows in ([], [(None,)], [(True,)], [(-1,)], [(2**63,)], [(1,), (2,)], [(1, 2)]):
             with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "Unexpected count result"):
                 cursor.fetchmany.side_effect = [self.catalog, rows]
@@ -237,18 +242,110 @@ class ExplorationTests(unittest.TestCase):
 
     @patch("exploration_questions.model_plan")
     @patch("exploration_questions.exploration_cursor")
+    def test_filtered_lookups_and_counts_bind_and_disclose_the_exact_value(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        metadata = self.catalog + [
+            (VIEW, "SupplierId", "nvarchar", 256), (VIEW, "PartId", "varchar", 20),
+        ]
+        for intent, value, rows, expected_rows in (
+            ("table", "DEMO-SUP-001", [("DEMO-PART-001",)], [["DEMO-PART-001"]]),
+            ("table", "O'Brien", [], []),
+            ("table", "x' OR 1 = 1;--", [("DEMO-PART-001",)] * 101, [["DEMO-PART-001"]] * 100),
+            ("row_count", "DEMO-SUP-%", [(0,)], [[0]]),
+            ("row_count", "\u00e9" * 256, [(137,)], [[137]]),
+            ("distinct_count", "001", [(2**63 - 1,)], [[str(2**63 - 1)]]),
+        ):
+            with self.subTest(intent=intent, value=value):
+                columns = [] if intent == "row_count" else ["PartId"]
+                planner.return_value = json.dumps({
+                    "intent": intent, "view": f"dbo.{VIEW}", "columns": columns,
+                    "filter": {"column": "SupplierId", "value": value},
+                })
+                cursor.fetchmany.side_effect = [metadata, rows]
+                result = explore_question(
+                    settings, self.caller,
+                    f"For Program 1, show parts or their count where SupplierId equals {value}",
+                )
+                self.assertEqual(result["status"], "answered" if expected_rows else "no_evidence")
+                self.assertEqual(result["evidence"]["rows"], expected_rows)
+                self.assertEqual(result["evidence"]["truncated"], len(rows) > 100)
+                self.assertIn(f"SupplierId equals {json.dumps(value, ensure_ascii=False)}", result["answer"])
+                projection = {
+                    "table": "TOP (101) [PartId]", "row_count": "COUNT_BIG(*) AS [RowCount]",
+                    "distinct_count": "COUNT_BIG(DISTINCT [PartId]) AS [DistinctCount]",
+                }[intent]
+                self.assertEqual(cursor.execute.call_args.args, (
+                    f"SELECT {projection} FROM [dbo].[{VIEW}] WHERE [ProgramId] = ? AND [SupplierId] = ?",
+                    "DEMO-PROG-001", value,
+                ))
+                open_cursor.assert_called_with(self.settings, self.caller)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
+    def test_invalid_or_inaccessible_text_filters_never_query_data(self, open_cursor, planner):
+        cursor = open_cursor.return_value.__enter__.return_value
+        settings = SimpleNamespace(exploration=self.settings)
+        metadata = self.catalog + [(VIEW, "SupplierId", "varchar", 20), (VIEW, "IsSynthetic", "bit", None)]
+        for text_filter in (
+            {"column": "Missing", "value": "DEMO-SUP-001"},
+            {"column": "ProgramId", "value": "DEMO-PROG-001"},
+            {"column": "AsOfDate", "value": "2026-12-01"},
+            {"column": "IsSynthetic", "value": "true"},
+            {"column": "SupplierId", "value": "DEMO-SUP-002"},
+            {"column": "SupplierId", "value": ""},
+            {"column": "SupplierId", "value": "x" * 257},
+            {"column": "SupplierId", "value": None},
+            {"column": "SupplierId", "value": 1},
+            {"column": "SupplierId", "value": ["DEMO-SUP-001"]},
+            {"column": "SupplierId", "value": "DEMO-SUP-001", "operator": "LIKE"},
+            {"column": "SupplierId"},
+            {"column": ["SupplierId"], "value": "DEMO-SUP-001"},
+            {"column": "SupplierId] OR 1=1--", "value": "DEMO-SUP-001"},
+            [{"column": "SupplierId", "value": "DEMO-SUP-001"}],
+        ):
+            for intent in ("table", "row_count", "distinct_count"):
+                with self.subTest(intent=intent, text_filter=text_filter):
+                    cursor.reset_mock()
+                    cursor.fetchmany.return_value = metadata
+                    planner.return_value = json.dumps({
+                        "intent": intent, "view": f"dbo.{VIEW}",
+                        "columns": [] if intent == "row_count" else ["AsOfDate"], "filter": text_filter,
+                    })
+                    with self.assertRaises(ExplorationPlanError):
+                        explore_question(
+                            settings, self.caller,
+                            "For Program 001, show dates or their count where SupplierId equals DEMO-SUP-001",
+                        )
+                    self.assertEqual(cursor.execute.call_count, 1)
+
+        cursor.reset_mock()
+        cursor.fetchmany.return_value = self.catalog
+        planner.return_value = json.dumps({
+            "intent": "row_count", "view": f"dbo.{VIEW}", "columns": [],
+            "filter": {"column": "SupplierId", "value": "DEMO-SUP-001"},
+        })
+        with self.assertRaises(ExplorationPlanError):
+            explore_question(settings, self.caller, "Count rows for Program 001 where SupplierId equals DEMO-SUP-001")
+        self.assertEqual(cursor.execute.call_count, 1)
+
+    @patch("exploration_questions.model_plan")
+    @patch("exploration_questions.exploration_cursor")
     def test_questions_without_a_program_can_clarify_without_accessing_fabric(self, open_cursor, planner):
         settings = SimpleNamespace(exploration=self.settings)
-        for question in ("Show the snapshot date", "How many rows are recorded?", "How many distinct suppliers are recorded?"):
+        for question in (
+            "Show the snapshot date", "How many rows are recorded?", "How many distinct suppliers are recorded?",
+            "Show parts supplied by DEMO-SUP-001", "Count rows where SupplierId equals DEMO-SUP-001",
+        ):
             planner.reset_mock()
-            planner.return_value = '{"intent":"clarify_program","view":null,"columns":[]}'
+            planner.return_value = '{"intent":"clarify_program","view":null,"columns":[],"filter":null}'
             result = explore_question(settings, self.caller, question)
             self.assertEqual(result["status"], "clarification")
             self.assertIn("Which program?", result["answer"])
             self.assertIsNone(result["evidence"])
             planner.assert_called_once_with(settings, question, None, {})
 
-        planner.return_value = '{"intent":"unsupported","view":null,"columns":[]}'
+        planner.return_value = '{"intent":"unsupported","view":null,"columns":[],"filter":null}'
         result = explore_question(settings, self.caller, "What is the average part cost?")
         self.assertEqual(result["status"], "unsupported")
         self.assertIsNone(result["evidence"])
@@ -258,8 +355,14 @@ class ExplorationTests(unittest.TestCase):
             {"intent": "clarify_program", "view": f"dbo.{VIEW}", "columns": []},
         ):
             with self.subTest(plan=invalid), self.assertRaises(ExplorationPlanError):
-                planner.return_value = json.dumps(invalid)
+                planner.return_value = json.dumps({**invalid, "filter": None})
                 explore_question(settings, self.caller, question)
+        planner.return_value = json.dumps({
+            "intent": "clarify_program", "view": None, "columns": [],
+            "filter": {"column": "SupplierId", "value": "DEMO-SUP-001"},
+        })
+        with self.assertRaises(ExplorationPlanError):
+            explore_question(settings, self.caller, question)
         open_cursor.assert_not_called()
 
     @patch("exploration_questions.model_plan")
@@ -271,12 +374,13 @@ class ExplorationTests(unittest.TestCase):
         for text, catalog, plan, outcome in (
             ("Compare Program 001 with Program 002", [], "", "unsupported"),
             (question, [self.catalog[1]], "", "unsupported"),
-            (question, self.catalog, '{"intent":"unsupported","view":null,"columns":[]}', "planner_unsupported"),
-            (question, self.catalog, '{"intent":"clarify_program","view":null,"columns":[]}', "error"),
-            (question, self.catalog, '{"intent":"table","view":"dbo.another_view","columns":["AsOfDate"]}', "error"),
-            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["SupplierId"]}), "error"),
-            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate", "AsOfDate"]}), "error"),
-            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate"], "program_id": "DEMO-PROG-002"}), "error"),
+            (question, self.catalog, '{"intent":"unsupported","view":null,"columns":[],"filter":null}', "planner_unsupported"),
+            (question, self.catalog, '{"intent":"clarify_program","view":null,"columns":[],"filter":null}', "error"),
+            (question, self.catalog, '{"intent":"table","view":"dbo.another_view","columns":["AsOfDate"],"filter":null}', "error"),
+            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["SupplierId"], "filter": None}), "error"),
+            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate", "AsOfDate"], "filter": None}), "error"),
+            (question, self.catalog, json.dumps({"intent": "table", "view": f"dbo.{VIEW}", "columns": ["AsOfDate"], "program_id": "DEMO-PROG-002", "filter": None}), "error"),
+            (question, self.catalog, '{"intent":"table","view":"dbo.qm_program_001","columns":["AsOfDate"]}', "error"),
         ):
             with self.subTest(text=text, plan=plan):
                 cursor.reset_mock()

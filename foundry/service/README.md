@@ -196,6 +196,40 @@ a result table. See the [scoped acceptance record](../../docs/fabric-permission-
 Only validation's image changed; permissions, consent, model configuration
 and other app settings were preserved. The original pilot remains unchanged.
 
+### Text-field equality filtering in Explore (local implementation)
+
+The local source extends recorded-field lookups and both count intents with
+one optional text-field equality condition in the same accessible view:
+
+- "Show parts for Program 001 supplied by DEMO-SUP-001."
+- "How many rows are recorded for Program 001 where SupplierId equals DEMO-SUP-001?"
+- "How many distinct parts are recorded for Program 001 where SupplierId equals DEMO-SUP-001?"
+
+The structured planner returns a nullable `filter` containing only a column
+and value, never SQL or an operator. Backend validation requires an exact
+authorized column name of type char, nchar, varchar or nvarchar and a nonempty
+value of at most 256 characters copied verbatim from the question. The
+explicit program remains a separate required parameter; ProgramId cannot
+be overridden by the additional filter.
+
+Backend-built SQL adds exactly one `AND [verified_column] = ?` condition.
+Both values are bound on the same delegated connection. Equality follows
+database comparison rules, including collation and trailing-space semantics;
+it does not guarantee case-sensitive or byte-for-byte matching. Percent and
+underscore characters are literal values, not SQL wildcard operators.
+Answers disclose the applied field and value for tables, empty results and
+counts, while the evidence shape and existing result/time limits are unchanged.
+
+Multiple additional conditions, OR/negation, ranges, substring/LIKE searches,
+null tests, non-text fields and unavailable fields remain unsupported.
+The raw `/exploration/query` contract is unchanged. Questions without an
+additional filter retain their prior behavior.
+
+This extension is local only and has not been deployed or evaluated against
+the live model/Fabric path. The validation deployment described above retains
+its previously accepted contract. No permissions, consent, cloud settings
+or dependency manifests changed.
+
 ### Real local application using the existing pilot
 
 `local_web.py` runs the real UI on your computer and forwards questions to the

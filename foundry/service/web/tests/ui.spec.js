@@ -383,6 +383,49 @@ test("exploration renders count evidence including zero and exact large counts",
   }
 });
 
+test("exploration displays filtered lookup and count scope as text and clears unsupported results", async ({ page }) => {
+  const value = '<img src=x onerror=alert(1)>';
+  const scope = `DEMO-PROG-001 where SupplierId equals "${value}"`;
+  const answers = [
+    { status: "answered", answer: `Recorded data for ${scope}.`, evidence: {
+      view: "dbo.qm_program_001", columns: ["PartId"], rows: [["DEMO-PART-001"]], truncated: false,
+    } },
+    { status: "answered", answer: `Recorded row count for ${scope}: 0.`, evidence: {
+      view: "dbo.qm_program_001", columns: ["RowCount"], rows: [[0]], truncated: false,
+    } },
+    { status: "unsupported", answer: "That request cannot be answered using the available fields.", evidence: null },
+  ];
+  const prompts = [
+    `Show parts for Program 001 where SupplierId equals '${value}'`,
+    `Count rows for Program 001 where SupplierId equals '${value}'`,
+    "Show parts for Program 001 where HiddenId equals HIDDEN-001",
+  ];
+  let calls = 0;
+  await page.route("**/exploration/ask", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ question: prompts[calls] });
+    expect(route.request().headers().authorization).toBe("Bearer synthetic-browser-test-token");
+    return route.fulfill({ json: answers[calls++] });
+  });
+  await prepare(page, { explorationQuestions: true });
+  await signIn(page);
+  const question = page.getByLabel("Exploration question");
+  const table = page.getByRole("table", { name: "Warehouse results" });
+  for (const [index, prompt] of prompts.entries()) {
+    await question.fill(prompt);
+    await page.getByRole("button", { name: "Explore warehouse" }).click();
+    await expect(page.locator("#exploration-status")).toHaveText(answers[index].answer);
+    if (index < 2) {
+      await expect(table.getByRole("cell")).toHaveText(String(answers[index].evidence.rows[0][0]));
+      await expect(page.locator("#exploration-source")).toHaveText("Source: dbo.qm_program_001.");
+    } else {
+      await expect(table).toBeHidden();
+      await expect(page.locator("#exploration-source")).toBeHidden();
+    }
+    await expect(page.locator("#exploration-status img")).toHaveCount(0);
+  }
+  expect(calls).toBe(3);
+});
+
 test("exploration asks for a missing program, clears evidence, and accepts an edited question", async ({ page }) => {
   const prompt = "Show the snapshot date";
   const complete = `${prompt} for Program 001`;

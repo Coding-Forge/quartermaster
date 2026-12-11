@@ -163,7 +163,19 @@ def discover(cursor, settings):
     return catalog
 
 
-def query_view(cursor, catalog, query, *, browser_integers=False):
+def text_filter_clause(available, text_filter):
+    if text_filter is None:
+        return "", ()
+    name, value = text_filter
+    if (
+        name == "programid" or available.get(name, {}).get("type") not in TEXT_TYPES
+        or not isinstance(value, str) or not 1 <= len(value) <= 256
+    ):
+        raise UnsupportedQuery()
+    return f" AND [{available[name]['name']}] = ?", (value,)
+
+
+def query_view(cursor, catalog, query, *, browser_integers=False, text_filter=None):
     requested_view, requested_columns, predicate = query
     candidates = [name for name in catalog if name.lower() == requested_view]
     if len(candidates) != 1:
@@ -172,6 +184,12 @@ def query_view(cursor, catalog, query, *, browser_integers=False):
     available = catalog[view]
     if any(column not in available for column in requested_columns) or predicate and predicate[0] not in available:
         raise UnsupportedQuery()
+    if text_filter is not None and (
+        predicate is None or predicate[0] != "programid"
+        or available.get("programid", {}).get("type") not in TEXT_TYPES
+    ):
+        raise UnsupportedQuery()
+    extra_sql, extra_parameters = text_filter_clause(available, text_filter)
 
     columns = [available[name]["name"] for name in requested_columns]
     projection = ", ".join(f"[{name}]" for name in columns)
@@ -182,7 +200,7 @@ def query_view(cursor, catalog, query, *, browser_integers=False):
         name, value = predicate
         sql += f" WHERE [{available[name]['name']}] = ?"
         parameters = (value,)
-    cursor.execute(sql, *parameters)
+    cursor.execute(sql + extra_sql, *parameters, *extra_parameters)
     result = {"view": f"dbo.{view}", "columns": columns, "rows": [], "truncated": False}
     budget = MAX_BYTES - len(json.dumps(result))
     for row in cursor.fetchmany(MAX_ROWS + 1):
@@ -199,7 +217,7 @@ def query_view(cursor, catalog, query, *, browser_integers=False):
     return result
 
 
-def count_view(cursor, catalog, requested_view, program_id, *, column=None):
+def count_view(cursor, catalog, requested_view, program_id, *, column=None, text_filter=None):
     candidates = [name for name in catalog if name.lower() == requested_view]
     if len(candidates) != 1:
         raise UnsupportedQuery()
@@ -210,13 +228,14 @@ def count_view(cursor, catalog, requested_view, program_id, *, column=None):
         or column is not None and column not in available
     ):
         raise UnsupportedQuery()
+    extra_sql, extra_parameters = text_filter_clause(available, text_filter)
 
     projection = "COUNT_BIG(*)" if column is None else f"COUNT_BIG(DISTINCT [{available[column]['name']}])"
     alias = "RowCount" if column is None else "DistinctCount"
     cursor.execute(
         f"SELECT {projection} AS [{alias}] FROM [dbo].[{view}] "
-        f"WHERE [{available['programid']['name']}] = ?",
-        program_id,
+        f"WHERE [{available['programid']['name']}] = ?{extra_sql}",
+        program_id, *extra_parameters,
     )
     rows = cursor.fetchmany(2)
     if len(rows) != 1 or len(rows[0]) != 1 or type(rows[0][0]) is not int or not 0 <= rows[0][0] < 2**63:

@@ -419,6 +419,27 @@ parts and four program/part relationships across one program, with supporting
 mappings and dependency-only limitations. No authorization or service error
 was displayed. This confirms that overview path, not all existing agent tools.
 
+### Available-data browser validation rollout - December 11, 2026
+
+With operator approval, source commit `96f8ace` from PR #14 was built using the
+runtime-only Government ACR helper (run `had`) and deployed only to validation.
+The image is pinned to
+`quartermaster-api@sha256:4ef61495e52e1bf7251a0a503341ff1995970b29b81e689ddc44d668acdedd69`.
+The app passed health and new HTML/bundled-client checks, and unsigned schema
+requests still returned HTTP 401. Configuration readback confirmed that only
+validation's image changed: both apps' settings, identities, ingress and
+sitecontainers configuration were preserved, and the original pilot's container
+configuration was unchanged.
+
+The new **Show available data** control reuses user-delegated schema discovery
+within the configured exploration database; no permissions, consent, model
+configuration or database scope changed. Signed-in display of the regular and
+restricted accounts' respective metadata is pending. This does not reopen the
+completed functional checkpoint or establish broader exploration acceptance.
+The PR remains unmerged. Private before/after snapshots, the prior rollback
+digest and release manifest are retained under
+`.azure/validation/available-data-20261211/`.
+
 ## Remaining MVP validation and documentation work
 
 The browser UI, three agent tools, material calculation, notebook loads,

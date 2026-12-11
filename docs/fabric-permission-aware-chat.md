@@ -307,14 +307,68 @@ generic table/source rendering; those edge cases are not additional live claims.
 checks are planned for this feature. Prior checkpoints remain closed, and
 broader production-readiness boundaries remain separate.
 
+### Local authentication and dependency-failure regression
+
+On December 11, the remaining non-concurrency failure checks were extended with
+two focused Explore HTTP fixture tests. All 49 tests in `test_hosted` and
+`test_exploration` passed. Five additional selected existing tests passed for
+version-pinned Key Vault access, vault failure before OBO/SQL, invalid/expired
+certificate rejection, delegation failure and query-resource cleanup.
+
+The new cases cover all three Explore routes with locally signed expired,
+not-yet-valid, wrong-audience, wrong-tenant, wrong-issuer, unapproved-client,
+wrong-scope and invalid-signature tokens, plus absent/malformed tokens and an
+unapproved user. Rejected callers never reach the exploration runner.
+Injected consent, credential, delegation, SQL-denial, SQL-timeout, network and
+unexpected failures return sanitized errors without the supply-chain fallback.
+Subsequent successful requests verify capacity recovery; an invalid question
+plan separately returns a sanitized HTTP 502 and permits a later request.
+
+These are local fixtures, not signed Government Entra tokens or live
+Key Vault/Fabric/Foundry outage tests. No live credentials, permissions, service
+availability or deployed image changed. They do not close the live failure
+acceptance boundaries below.
+
+### Validation previous-image rollback and restoration
+
+On December 11, with explicit operator approval, validation was temporarily
+switched from the accepted grouped-count image to the accepted text-filtering
+image, then restored:
+
+| Phase | Immutable image digest | Operator-reported signed-in result |
+|---|---|---|
+| Rollback to text filtering | `sha256:c519f4d633898c87edd9123d3973e71e715ad1c5a76b0e7924e82236e732c433` | Program 001 rows filtered by SupplierId `DEMO-SUP-999`: `RowCount` = `0`, correct filter and regular-view source confirmed |
+| Restore grouped counts | `sha256:518118d862f66ebbebed588cb150bc7195c7aaefdbee30b66ffa0ce4a39b16d6` | Program 001 distinct parts per supplier: `DEMO-SUP-001`, `DistinctCount` = `1`, citing `dbo.qm_exploration_program_001` |
+
+For each phase, automated checks verified health, the exact previously accepted
+HTML/JavaScript hashes, unchanged public configuration, and six missing/malformed
+token rejections. Private configuration comparisons confirmed that only
+validation's image changed temporarily; restoration returned both apps to their
+captured configuration baseline. The original pilot's image, settings, identity,
+ingress, sitecontainers and public responses remained unchanged throughout.
+No permissions, consent, credentials or other application settings were changed.
+
+**The scoped validation previous-image rollback/restoration checkpoint is
+complete**, including operator-run authenticated retrieval on both images.
+These browser reports are not independent SQL traces. This does not establish
+original-app rollout/rollback acceptance, a material-disabled fallback, live
+dependency-outage behavior or full production readiness. Private owner-only
+evidence is retained under `.azure/validation/rollback-rehearsal-20261211/`.
+
 ### Remaining acceptance boundaries
 
-- **Strict concurrent-request isolation is deferred, not failed.** The current
-  operator has deferred the coordinated live check while testing alone.
+- **Strict concurrent-request isolation is customer-owned acceptance, not
+  an operator task or a passed test.** On December 11, the operator permanently
+  tabled concurrency testing in this development environment because coordinated
+  testing is unavailable. Do not reopen it as an operator prerequisite or add
+  further concurrency-test work to this development backlog. Customers must
+  prove concurrent-user isolation in their own deployment before claiming
+  production readiness.
   Separate browser profiles returned the correct account-specific results, but
   screenshots do not establish overlapping server execution or prove all token,
   connection, result, and conversation isolation paths. This does not block the
-  other scoped validation checks or establish full acceptance.
+  other scoped validation checks or a separately approved demo-app promotion,
+  and does not establish full acceptance.
 - Broader live authentication/dependency failure checks remain open, including
   expired tokens, Conditional Access, unavailable Key Vault, expired certificate,
   and timeout handling. Successful sign-in and the repaired consent path do not
@@ -324,9 +378,12 @@ broader production-readiness boundaries remain separate.
   equality condition only. They do not establish joins, other aggregations,
   grouping dimensions or filters, arbitrary SQL, additional workspaces/databases,
   or general row/column-security-policy acceptance.
-- Production data-handling review and explicit rollout/rollback acceptance remain
-  required before promoting or broadening Explore. No additional accounts or
-  permission changes are needed merely to document these results.
+- The validation previous-image rollback/restoration checkpoint above is complete.
+  Original-app promotion still requires separate approval, a target-specific
+  configuration/rollback plan and short post-rollout acceptance. Production
+  data-handling review remains required before using customer data; the completed
+  synthetic-data checks do not replace it. No additional accounts or permission
+  changes are needed merely to document these results.
 
 ## Proposed architecture
 
@@ -765,7 +822,9 @@ place credentials, user mappings, or tokens in source control or images.
 - Missing, invalid, expired, wrong-audience, wrong-tenant, and unapproved-client
   API tokens remain rejected.
 - Delegation failures do not fall back to the service identity.
-- Concurrent users do not share tokens, connections, results, or conversations.
+- Concurrent users do not share tokens, connections, results, or conversations
+  (customer-owned deployment acceptance; permanently outside the current
+  operator's test backlog).
 
 ### Query and answer behavior
 

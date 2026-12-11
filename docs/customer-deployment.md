@@ -526,6 +526,51 @@ No further routine manual grouped-count checks are planned.
 Private owner-only before/after snapshots, build evidence, acceptance results
 and the rollback image are retained under `.azure/validation/grouped-counts-20261211/`.
 
+### Remaining checks and return to the original app
+
+The current operator's concurrency testing is permanently tabled. Concurrent-user
+isolation remains customer-owned deployment acceptance, not a passed check or a
+prerequisite to separately approved promotion of this synthetic-data demo.
+Do not ask the operator to repeat the closed Explore feature checkpoints.
+
+The [local authentication/dependency-failure regression](fabric-permission-aware-chat.md#local-authentication-and-dependency-failure-regression)
+passed, as did a separately approved
+[validation-site previous-image rollback and restoration](fabric-permission-aware-chat.md#validation-previous-image-rollback-and-restoration).
+The rollback returned validation to the accepted text-filtering digest; the
+operator confirmed a filtered row count of `0`. Restoration returned the
+accepted grouped-count digest and the operator confirmed a distinct part count
+of `1` for `DEMO-SUP-001`. Both phases passed exact asset, health, authentication
+and configuration checks, with the original pilot unchanged. Private evidence
+is retained under `.azure/validation/rollback-rehearsal-20261211/`.
+
+The local failure fixtures are not live Government Entra, Key Vault or Fabric
+failure acceptance. Deliberately expiring/revoking credentials or disrupting
+dependencies requires a separate plan and approval; do not make those changes to
+shared resources merely to finish a demo checklist.
+
+The next proposed step is original-app promotion preflight, not another feature
+or repetition of the closed validation checks. After reviewing these results
+and retained limitations, obtain separate approval to promote Explore to the
+original app. This is a controlled demo rollout, not a claim that the full
+customer/production backlog is complete. Before promotion:
+
+- Capture the original app's current digest and private configuration baseline,
+  and verify the accepted validation image is an appropriate release candidate.
+- Check the original site's browser redirect, API audience/client admission,
+  delegated credential access and isolated Explore SQL configuration; validation
+  acceptance does not prove these on another hostname or managed identity.
+- Preserve the original supply-chain mode's program policies, managed-identity
+  SQL path, identities and existing settings. Use its existing sitecontainers
+  deployment model, not validation's classic `linuxFxVersion` procedure.
+- Define rollback to the original app's captured baseline, then perform a short
+  original-site sign-in, supply-chain and Explore permission-boundary acceptance
+  after the approved rollout.
+
+No promotion or live fault injection is authorized merely by documenting this
+sequence. Broader live failure acceptance, governance and production-readiness
+requirements remain explicit limitations or customer acceptance work; they are
+not implied by returning the demo to the original app.
+
 ## Remaining MVP validation and documentation work
 
 The browser UI, three agent tools, material calculation, notebook loads,
@@ -538,7 +583,7 @@ The remaining MVP work is:
 | Assisted-mode edge-case acceptance | Live unsupported-request, absent-snapshot and date-override checks; core broad questions, clarification and original examples are operator-confirmed |
 | Validation-app access/unknown-supplier acceptance | Live unknown-supplier and explicit scope-expansion exclusion cases on this separate app; original-pilot results do not substitute for them |
 | Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |
-| Validation rollback acceptance | An authenticated material-disabled fallback and a previous-image rollback, not only flag changes and liveness |
+| Validation rollback acceptance | Authenticated material-disabled fallback remains; Explore previous-image rollback/restoration passed as recorded above, without implying original-app rollback acceptance |
 | Fresh-customer installation | Deploy using customer-owned configuration and backend resources; existing-tenant backend reuse is not that proof |
 | Hosted CI | Push/enable the prepared workflow and inspect a successful hosted run; local CI-equivalent checks are already complete |
 | Technical-summary wording | Scope the dependency summary's "inventory and schedule buffers are absent" sentence to that calculation so it does not contradict the separate material assessment |

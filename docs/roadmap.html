@@ -22,7 +22,7 @@
     <section class="hero" aria-labelledby="roadmap-title">
       <p class="eyebrow">Direction / Not a delivery commitment</p>
       <h1 id="roadmap-title">Broader questions.<br><span class="highlight">The user's permissions.</span></h1>
-      <p class="lead">Bounded read-only Explore is deployed on the original and validation apps, with Fabric authorizing reads as the person asking. Open-ended questions and broader discovery remain future work.</p>
+      <p class="lead">Supply-chain analysis and bounded read-only Explore both retrieve Fabric data as the person asking through certificate-backed on-behalf-of (OBO) delegation. One question box selects the workflow, not a different security identity. Open-ended questions and broader discovery remain future work.</p>
       <p class="metadata">Scoped demo progress / No future delivery dates committed / Updated December 11, 2026</p>
     </section>
 
@@ -36,11 +36,11 @@
         </li>
         <li>
           <div><span class="tag">Demo validated</span><p class="phase">01 / Identity</p></div>
-          <div><h3>Connect to Fabric as the signed-in user</h3><p>Government Entra certificate-backed OBO is required for supply-chain SQL, material enrichment and isolated-warehouse Explore. Managed identity remains the Foundry/Key Vault identity, never a Fabric retrieval fallback.</p><p><strong>Scoped checkpoint passed:</strong> Regular and restricted Explore accounts returned permitted results on the original app. The later supply-chain identity correction has its own acceptance gate in the deployment runbook; prior browser observations do not prove that migration, concurrent-user isolation or all live failure cases.</p></div>
+          <div><h3>Connect to Fabric as the signed-in user</h3><p>Government Entra certificate-backed OBO is required for supply-chain SQL, material enrichment and isolated-warehouse Explore. Managed identity remains the Foundry/Key Vault identity, never a Fabric retrieval fallback.</p><p><strong>Scoped checkpoints passed:</strong> Regular and restricted Explore accounts returned permitted results on the original app. After the supply-chain identity correction, the operator reported a fresh correct material-readiness answer. These are separate observations, not an independent SQL identity trace, concurrent-user isolation proof or completion of all live failure cases. See the <a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/testing-and-validation.md">test evidence and customer acceptance matrix</a>.</p></div>
         </li>
         <li>
           <div><span class="tag">View boundary validated</span><p class="phase">02 / Authorization</p></div>
-          <div><h3>Make Fabric the data-access authority</h3><p>Explore uses Fabric view permissions plus application admission and view allowlists. The restricted view exposes Program 001's date, not supplier/part columns. Existing supply-chain program mappings remain intact.</p><p><strong>Scoped checkpoint passed:</strong> Direct validation SQL checks established denied objects; original-site browser checks returned the restricted date without supplier/part results. General row/column-security policies and customer entitlement design remain separate work.</p></div>
+          <div><h3>Make Fabric the data-access authority</h3><p>Fabric enforces the caller's data permissions in both modes. Explore adds application admission and view allowlists; supply-chain program mappings also remain intact. The restricted Explore view exposes Program 001's date, not supplier/part columns.</p><p><strong>Scoped checkpoint passed:</strong> Direct validation SQL checks established denied objects; original-site browser checks returned the restricted date without supplier/part results. General row/column-security policies and customer entitlement design remain separate work.</p></div>
         </li>
         <li>
           <div><span class="tag">Bounded subset live</span><p class="phase">03 / Exploration</p></div>
@@ -60,7 +60,7 @@
       <div class="grid two">
         <article class="card">
           <h3>Fabric decides data access</h3>
-          <p>Explore queries use the user's delegated identity. SQL-endpoint permissions protect SQL access; semantic-model RLS does not automatically transfer to the underlying database.</p>
+          <p>Supply-chain tools, material enrichment and Explore queries all use the user's delegated identity. SQL-endpoint permissions protect SQL access; semantic-model RLS does not automatically transfer to the underlying database.</p>
         </article>
         <article class="card">
           <h3>The application still sets guardrails</h3>
@@ -73,6 +73,7 @@
       <p class="eyebrow">Separate workstream</p>
       <h2 id="production-title">A successful demo is the starting line.</h2>
       <p class="section-intro">Production readiness needs explicit customer ownership and approval. These items are not supplied automatically by the current MVP or bounded Explore mode. Concurrent-user isolation remains customer-owned acceptance, not a completed operator check.</p>
+      <p>Use the <a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/testing-and-validation.md">testing and validation guide</a> for reproducible checks, example questions, expected results, evidence labels and a customer execution-record template. Do not treat fixture tests or the earlier simulated walkthrough as live OBO acceptance.</p>
       <div class="grid">
         <article class="card"><h3>Identity and data governance</h3><p>Entitlement lifecycle, revocation testing, approved ingestion, data classification, delegated consent, credential rotation, and customer-specific processing/residency review.</p></article>
         <article class="card"><h3>Operations and resilience</h3><p>Private connectivity design, distributed rate protection, capacity/load testing, observability, retention, recovery, rollback, and a repeatable fresh-customer deployment.</p></article>

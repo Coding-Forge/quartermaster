@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Why Quartermaster uses Foundry prompt agents, App Service, bounded Python tools, and Fabric SQL in Azure Government instead of unavailable managed integrations.">
+  <meta name="description" content="Quartermaster's Azure Government architecture: certificate-backed user OBO for all Fabric reads, bounded application tools, and managed identities for supporting services.">
   <meta name="theme-color" content="#0c151c">
   <title>Architecture | Project Quartermaster</title>
   <link rel="stylesheet" href="assets/site.css">
@@ -24,6 +24,26 @@
       <h1 id="architecture-title">Use supported services.<br><span class="highlight">Own the missing layer.</span></h1>
       <p class="lead">Government-cloud availability is not commercial-cloud parity. Quartermaster keeps Fabric as the curated data foundation and Foundry as the language layer, with an explicit application-controlled bridge between them.</p>
       <p class="metadata">Availability reviewed December 9, 2026. Revalidate region, feature, and compliance support for each deployment.</p>
+    </section>
+
+    <section id="delegation" class="section" aria-labelledby="delegation-title">
+      <p class="eyebrow">Delegated Fabric access / Identity boundaries</p>
+      <h2 id="delegation-title">The application authenticates itself without replacing the user.</h2>
+      <p class="section-intro">On-behalf-of (OBO) is a server-side token exchange, not a browser-selected SQL identity. The browser obtains a delegated token for this API. After validating it, the API uses that caller assertion and its version-pinned certificate to request a Government Fabric SQL token for the same user. The SQL token and private credential do not go to the browser or model.</p>
+      <div class="table-wrap">
+        <table>
+          <caption class="metadata">All hosted Fabric retrieval follows the same user-identity rule.</caption>
+          <thead><tr><th scope="col">Boundary</th><th scope="col">Identity / credential</th><th scope="col">What is enforced</th></tr></thead>
+          <tbody>
+            <tr><td>Browser to API</td><td>Signed-in user's delegated API token</td><td>Token validation, approved client, application admission and server-controlled program policy.</td></tr>
+            <tr><td>API to Entra token endpoint</td><td>Validated caller assertion plus the application's pinned certificate</td><td>Configured delegated consent and certificate-backed OBO; the API token is exchanged, not reused as a SQL token.</td></tr>
+            <tr><td>API to Fabric SQL</td><td>OBO token representing the user</td><td>The user's Fabric item/SQL access plus narrower application filters, view allowlists and bounded read-only queries.</td></tr>
+            <tr><td>Supporting services</td><td>Managed identities</td><td>Foundry access, pinned credential retrieval from Key Vault and registry image pull, never fallback Fabric SQL access.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Different data targets, not different identity models.</strong> Analyze supply chain reads curated Lakehouse Gold evidence, including deterministic material enrichment. Explore data uses the isolated synthetic Warehouse's permitted views. The one-input mode selector chooses a workflow; a question does not need to query both targets. Missing OBO configuration fails closed, and failed delegation or denied SQL access cannot retry as the application's managed identity.</p>
+      <p><strong>What has been proved is scoped.</strong> Regular/restricted Explore observations and the subsequent operator-reported post-OBO supply-chain answer are separate checkpoints, not an independent end-to-end SQL identity trace. The <a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/testing-and-validation.md">testing and validation guide</a> records the 254-test automated baseline, live evidence, remaining gaps and a 21-case customer test plan. Customers must verify their own consent, admission, item/SQL grants and correlated identity evidence.</p>
     </section>
 
     <section class="section" aria-labelledby="gaps-title">
@@ -108,6 +128,7 @@
             <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/architecture/government-agent-replacement.md">Government-cloud replacement architecture</a></li>
             <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/service-availability.md">Availability evidence and verification boundaries</a></li>
             <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/fabric-permission-aware-chat.md">Permission-aware chat development plan</a></li>
+            <li><a href="https://github.com/Coding-Forge/quartermaster/blob/main/docs/testing-and-validation.md">Test evidence and customer validation guide</a></li>
           </ul>
         </article>
       </div>

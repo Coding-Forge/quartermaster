@@ -413,8 +413,8 @@ the orchestration or expanding across workspaces.
 
 ## 15. References and source material
 
-- Supplied design: [`FabricGCCH_Ontology.pdf`](../../FabricGCCH_Ontology.pdf) and
-  [companion architecture HTML](../../Fabric_GCCH_Interim_Ontology_Architecture.html).
+- Supplied design: [`FabricGCCH_Ontology.pdf`](FabricGCCH_Ontology.pdf) and
+  [companion architecture HTML](Fabric_GCCH_Interim_Ontology_Architecture.html).
   This proposal extends their semantic foundation with an explicit agent,
   discovery and governed execution plane.
 - [Current permission-aware chat plan](../fabric-permission-aware-chat.md).

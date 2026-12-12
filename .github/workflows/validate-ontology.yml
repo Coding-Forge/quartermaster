@@ -61,6 +61,31 @@ jobs:
       - name: Test management endpoints with in-process clients and no network
         run: uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
 
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: ontology/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: ontology/web/package-lock.json
+      - name: Install local UI and API dependencies
+        run: |
+          uv sync --project ontology --locked --extra api
+          npm --prefix ontology/web ci
+      - name: Install browser runtime on the disposable runner
+        working-directory: ontology/web
+        run: npx playwright install --with-deps chromium
+      - name: Typecheck, build and test the same-origin local UI
+        run: npm --prefix ontology/web test
+
   delegated-sql:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -10,6 +10,9 @@ venv/
 *.secrets.json
 .azure/
 ontology/.local/
+ontology/web/dist/
+ontology/web/test-results/
+ontology/web/playwright-report/
 
 # Generated data (keep small samples only in data/samples)
 data/output/

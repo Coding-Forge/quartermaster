@@ -120,6 +120,21 @@ real bearer tokens or expose actor/role/store configuration through requests.
 JSON Schema remains the catalog authority; Pydantic defines only HTTP
 envelopes. The API has no OBO/data-adapter wiring or hosted-app dependencies.
 
+`ontology/web/` is the isolated React/TypeScript/Vite and React Flow workspace.
+Use Node.js 24; `npm --prefix ontology/web ci`, `npm --prefix ontology/web run build`
+and `npm --prefix ontology/web test` install, typecheck/build and run browser
+tests. Install its Chromium browser first via
+`(cd ontology/web && npx playwright install chromium)`; coordinate any required
+system-library changes on shared hosts. Playwright owns loopback port 8772 and
+temporary API storage; never reuse an existing server.
+`npm --prefix ontology/web run serve` enables the built UI with `local_api.py
+--web` at the same loopback origin as the API on port 8771. No CORS/proxy or
+existing application changes are needed. Serve only its ignored `web/dist/`,
+never source/repository directories. The diagram is read-only and shows type
+definitions, not business instances. Lifecycle actions use exact revisions;
+mock-identity changes clear stale content and 409s reload without retrying.
+The test-identity selector is not authentication; do not deploy this workspace.
+
 The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep

@@ -248,6 +248,10 @@ zoom and Fit view. Node boxes can be dragged to rearrange the view, with
 connections following automatically. Positions and viewport are retained when
 expanding/collapsing but reset when the diagram reloads or navigation changes;
 they are never saved to the catalog and do not change its revision or approval.
+The workspace and both graph views use a consistent light color scheme, including
+when the browser prefers dark mode, so relationship labels and controls remain
+readable against their backgrounds. Form grids top-align mixed controls with
+consistent input/select text sizing while retaining the narrow-screen layout.
 Connections cannot be created, reconnected or deleted.
 Editor-role users can copy an existing catalog to a new draft version
 and edit definitions through forms, including adding entity types, mapped

@@ -45,7 +45,7 @@ export function Diagram({ catalog, select }: { catalog: Catalog; select: (value:
   const content = <div className="diagram-body">
     <p className="hint">Drag boxes to arrange the view. Pan, zoom or use Fit view to explore. Connections and definitions are protected.</p>
     <div className="canvas">
-      <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange}
+      <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} forceColorMode="light"
         fitView={!viewport.current} defaultViewport={viewport.current} minZoom={0.25} maxZoom={1.5}
         onMoveEnd={(_, value) => { viewport.current = value; }}
         nodesDraggable nodesConnectable={false} edgesReconnectable={false}

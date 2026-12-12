@@ -1,4 +1,4 @@
-"""Local semantic-context reader; fixture policies are not real authentication."""
+"""Local semantic-context reader; policy records do not authenticate callers."""
 
 from copy import deepcopy
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from contracts.validate import load_catalog
 
 
 @dataclass(frozen=True)
-class FixtureAccess:
+class CatalogAccess:
     metadata_policy_refs: frozenset
     source_ids: frozenset
     program_ids: frozenset
@@ -17,7 +17,10 @@ class FixtureAccess:
             if not isinstance(values, frozenset) or any(
                 not isinstance(value, str) or not value.strip() for value in values
             ):
-                raise ValueError("Fixture permissions must be immutable sets of nonempty identifiers.")
+                raise ValueError("Catalog permissions must be immutable sets of nonempty identifiers.")
+
+
+FixtureAccess = CatalogAccess
 
 
 class LocalCatalog:
@@ -28,8 +31,8 @@ class LocalCatalog:
         self._allow_draft = allow_draft
 
     def describe_source(self, access, source_id):
-        if not isinstance(access, FixtureAccess):
-            raise ValueError("Trusted fixture permissions are required.")
+        if not isinstance(access, CatalogAccess):
+            raise ValueError("Trusted catalog permissions are required.")
         catalog = self._catalog
         if (
             catalog["governance"]["metadata_policy_ref"] not in access.metadata_policy_refs
@@ -48,6 +51,7 @@ class LocalCatalog:
             "schema_version": catalog["schema_version"],
             "status": status,
             "development_draft": status == "draft",
+            "metadata_policy_ref": catalog["governance"]["metadata_policy_ref"],
             "source": source,
             "entity_types": [
                 item for item in catalog["entity_types"]

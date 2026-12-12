@@ -66,6 +66,10 @@ def dependency_plan(context):
         ):
             raise ValueError("Unsupported property type for this offline proof.")
         return {
+            "catalog": {key: context[key] for key in (
+                "catalog_id", "catalog_version", "schema_version", "status",
+                "development_draft", "metadata_policy_ref",
+            )},
             "source": context["source"],
             "object": requires["binding"],
             "columns": columns,

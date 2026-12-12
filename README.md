@@ -224,6 +224,8 @@ The [ontology component](ontology/README.md) contains a versioned JSON Schema,
 synthetic Supplier/Part/Program catalog, local validation tests and an offline
 dependency proof with mocked permissions. It uses its own uv-managed environment
 and does not change the hosted application or provision Fabric resources.
+An optional read-only SQL adapter reuses certificate-backed Government OBO;
+it is verified with mocked identity/SQL only and has no live entry point.
 
 ## Verified original-app state - December 11, 2026
 

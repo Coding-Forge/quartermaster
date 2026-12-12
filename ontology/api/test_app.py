@@ -295,6 +295,30 @@ class ManagementApiTests(unittest.TestCase):
             self.client.get(self.item, headers=self.headers()).json()["state"], "published",
         )
 
+    def test_web_opt_in_requires_build_and_serves_only_dist_without_hiding_api(self):
+        root = self.path.parent
+        arguments = [
+            "local_api.py", "--allow-test-identities", "--seed-fixture", "--web",
+            "--store", str(self.path),
+        ]
+        with patch("local_api.__file__", str(root / "local_api.py")), patch("sys.argv", arguments):
+            with patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+            web = root / "web/dist"
+            web.mkdir(parents=True)
+            (web / "index.html").write_text("<h1>Local ontology workspace</h1>")
+            (root / "outside.txt").write_text("Must not be served")
+            with patch("local_api.load_catalog", return_value=self.catalog), patch("uvicorn.run") as run:
+                main()
+        with self.client_for(run.call_args.args[0]) as client:
+            response = client.get("/")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Local ontology workspace", response.text)
+            self.assertEqual(response.headers["x-ontology-mode"], MODE)
+            self.assertEqual(client.get("/outside.txt").status_code, 404)
+            self.assertEqual(client.get(self.item, headers=self.headers()).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

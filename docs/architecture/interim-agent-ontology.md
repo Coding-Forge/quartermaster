@@ -184,6 +184,9 @@ A separate local-only FastAPI wrapper exposes the lifecycle for future UI
 development, using explicitly enabled test identities and loopback requests.
 It rechecks publication state for its active-release endpoint, but is not
 authenticated, deployed or connected to the delegated data adapter.
+The optional local React/TypeScript/Vite workspace now browses these catalog
+definitions through a read-only React Flow diagram and exposes test-identity
+lifecycle controls. It is not a visual authoring tool or a production UI.
 
 ### Minimum catalog contracts
 

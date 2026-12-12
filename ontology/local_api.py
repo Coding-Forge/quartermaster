@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-test-identities", action="store_true")
     parser.add_argument("--seed-fixture", action="store_true")
+    parser.add_argument("--web", action="store_true", help="Serve the built local ontology UI.")
     parser.add_argument("--store", type=Path, help="Existing parent directory; defaults to temporary storage.")
     parser.add_argument("--port", type=int, default=8771)
     args = parser.parse_args()
@@ -20,6 +21,9 @@ def main():
         parser.error("--allow-test-identities is required; this is not real authentication.")
     if not 1024 <= args.port <= 65535:
         parser.error("--port must be between 1024 and 65535.")
+    web_root = Path(__file__).parent / "web/dist"
+    if args.web and not (web_root / "index.html").is_file():
+        parser.error("Build the UI first: npm --prefix ontology/web run build")
 
     import uvicorn
 
@@ -38,6 +42,10 @@ def main():
             except CatalogVersionNotFound:
                 store.save_draft(editor, fixture)
         app = create_app(store, test_actors=actors, allow_test_identities=True)
+        if args.web:
+            from fastapi.staticfiles import StaticFiles
+
+            app.mount("/", StaticFiles(directory=web_root, html=True), name="ontology-ui")
         uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False, access_log=False)
 
 

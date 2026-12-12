@@ -231,8 +231,9 @@ roles, revision checks, immutable releases and audit history. Its temporary/loca
 SQLite store does not replace the planned Fabric SQL catalog or authenticate
 publication approvals.
 An optional, loopback-only FastAPI management API exposes the workflow with
-explicit test identities. It has no production authentication, browser UI,
-live data connection or deployment integration.
+explicit test identities. An optional React/TypeScript/Vite workspace adds
+catalog browsing, a read-only relationship map and lifecycle actions. There
+is no production authentication, live data connection or deployment integration.
 
 ## Verified original-app state - December 11, 2026
 

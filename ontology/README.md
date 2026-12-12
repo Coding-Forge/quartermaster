@@ -10,6 +10,8 @@ actors; it is not an authenticated publication service or the planned Fabric
 SQL catalog.
 An optional local FastAPI wrapper exposes that prototype using explicit test
 identities and loopback-only requests. It is separate from the deployed app.
+An optional React/TypeScript/Vite workspace now adds browsing, a read-only
+React Flow diagram and lifecycle controls over that same local API.
 
 ## Validate locally
 
@@ -199,11 +201,71 @@ path. Responses are marked `X-Ontology-Mode: local-test-identities` and
 `Cache-Control: no-store`; non-local Hosts and cross-origin requests are rejected.
 
 Raw OpenAPI is available at `/openapi.json`, without catalog contents. Hosted
-Swagger/ReDoc pages are disabled to avoid external UI assets. No browser UI,
-Entra authentication, OBO adapter integration, live SQL or deployment is included.
+Swagger/ReDoc pages are disabled to avoid external UI assets. The optional
+browser workspace below is bundled locally. No Entra authentication, OBO adapter
+integration, live SQL or deployment is included.
 The API tests use in-process clients, block sockets/CLI execution and exercise
 the lifecycle with a real temporary SQLite store. Real HTTP on loopback is
 still a development check, not live tenant or production acceptance.
+
+## Local ontology workspace
+
+The separate [`web/`](web/) project uses React, TypeScript, Vite and React Flow.
+From the repository root, with Node.js 24 and the optional API dependencies:
+
+```bash
+uv sync --project ontology --locked --extra api
+npm --prefix ontology/web ci
+npm --prefix ontology/web run build
+npm --prefix ontology/web run serve
+```
+
+Open `http://127.0.0.1:8771`. This serves the built UI and API from the **same
+loopback origin**, with the existing explicit test-identity opt-in, a temporary
+SQLite store and seeded synthetic draft. Stop any previous API session on that
+port first; do not proxy or tunnel the service. Ctrl+C stops it and removes the
+temporary store. No Vite development server or CORS exception is required.
+
+The equivalent Python launch command supports the existing store/port options:
+
+```bash
+uv run --project ontology --locked --extra api python ontology/local_api.py --allow-test-identities --seed-fixture --web
+```
+
+`--web` is opt-in and refuses to start without `web/dist/index.html`. Only the
+built `web/dist/` directory is mounted; API routes keep their normal behavior.
+No source files or repository directories are served. Build/test output is
+ignored and is not included in the existing Quartermaster runtime image.
+
+The workspace provides catalog/version selectors, entity/relationship lists,
+a pan/zoom diagram, property/key/cardinality/source-mapping details, governance,
+source-version context and audit history. The graph shows **types**, not actual
+suppliers, parts or programs. Nodes and connections cannot be dragged, connected
+or deleted. Guided editing, JSON editing, new-version creation and drag-and-drop
+authoring remain separate future slices; creation/editing is currently API-only.
+
+The identity selector is explicitly labeled as a **test identity, not sign-in**.
+Lifecycle buttons reflect role and state, but the backend remains authoritative.
+Publish and retire require confirmation. Requests carry the exact loaded
+revision. A conflict reloads current metadata without retrying the action.
+Identity/navigation changes and request failures hide old content; pending
+fetches are aborted. Actor selection is in memory only, and the UI has no SQL
+credentials, connection configuration or production authentication.
+
+Run the browser suite after installing its browser runtime:
+
+```bash
+(cd ontology/web && npx playwright install chromium)
+npm --prefix ontology/web test
+```
+
+`npm test` includes TypeScript checking and a production build. Playwright starts
+and stops its own same-origin server on loopback port 8772 with temporary storage.
+Tests exercise browsing, read-only positioning, role-specific lifecycle actions,
+confirmation/cancellation, stale revisions, identity/error clearing, empty
+states and narrow screens. No existing application server is reused. Chromium
+also requires Linux runtime libraries; coordinate system-package installation
+on shared machines. CI installs them only on its disposable runner.
 
 ## Delegated SQL adapter (mock-verified only)
 

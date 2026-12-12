@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   font-family: "Segoe UI", system-ui, sans-serif;
   color: #203748;
   background: #f1f5f8;
@@ -106,10 +107,10 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .editor label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
 .editor .form-field { margin-bottom: 12px; }
 .editor .form-field label { margin-bottom: 5px; }
-.editor input:not([type="checkbox"]), .editor textarea, .editor select { width: 100%; min-width: 0; border: 1px solid #acbac6; border-radius: 6px; padding: 9px 10px; color: #203748; background: #fff; }
+.editor input:not([type="checkbox"]), .editor textarea, .editor select { width: 100%; min-width: 0; min-height: calc(1.5em + 20px); border: 1px solid #acbac6; border-radius: 6px; padding: 9px 10px; color: #203748; background: #fff; font-size: 1rem; font-weight: 400; line-height: 1.5; }
 .editor textarea { resize: vertical; }
 .editor .checkbox { display: flex; align-items: center; gap: 8px; }
-.form-grid, .property-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 20px; }
+.form-grid, .property-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 20px; align-items: start; }
 .property-forms fieldset { margin: 0 0 16px; }
 footer { color: #526a7c; font-size: 11px; text-align: center; padding: 28px 10px; }
 @media (max-width: 1150px) {

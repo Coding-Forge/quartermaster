@@ -13,15 +13,17 @@ certificate-backed on-behalf-of (OBO) identity. This includes supply-chain tools
 supply overview, material enrichment and Explore. Managed identity accesses
 Foundry, Key Vault and the registry, never Fabric SQL. Application admission,
 program policies and Explore view allowlists remain additional restrictions.
-The browser has one question box with **Analyze supply chain / Explore data**
-selection; changing mode does not change the security identity.
+The browser has **one question box with automatic routing and no mode selector**.
+The API selects an admitted workflow; the security identity remains the user.
 
-**Next implementation, not a new live checkpoint:** automatic routing removes
-the selector in the updated source and adds `/questions`. It has passed 116
-service, 57 browser and six showcase tests locally; model classification,
-ambiguous-source follow-ups and signed-in retrieval on a new image still need
-deployment acceptance. The 254-test CI baseline and selector-rollout observations
-below remain historical evidence, not proof of this replacement. See
+**Routing release:** the 269-test CI suite passed before the new image was
+deployed to validation and original. Image/configuration, exact assets, ten
+negative-authentication checks per site and selector-free layout passed. Layout
+used only an auth-adapter stub. A separate operator-credential model call chose
+the expected supply route, not proof of application-MI/API/OBO execution. Fresh
+signed-in routed answers, ambiguous-source follow-ups and broader classification
+quality remain acceptance work. Earlier selector and OBO observations below
+remain historical, not proof that every scenario passed on this image. See
 [routing and extension guidance](../foundry/service/README.md#automatic-question-routing).
 The [13 focused routing cases](../foundry/service/test_question_routing.py)
 cover admitted catalogs, token/admission rejection, source clarification,
@@ -36,6 +38,7 @@ suite exercises both renderers through the unified endpoint, without a picker.
 | Automated, local or hosted CI | Repeatable behavior of code, fixture data and mocked cloud/identity clients; browser rendering and request contracts | Live Entra authentication, Fabric grants or dependency availability |
 | Live, automated deployment checks | Actual HTTP responses, image/configuration readback, assets and preserved deployment boundaries | A successful signed-in data query just because health is up |
 | Live, operator SQL checks | Reported SQL identity and permitted/denied access under the selected account | That a browser request used the same identity unless separately verified |
+| Live, direct operator model check | The configured model accepted the bounded routing request and selected the expected route for one question | Application managed identity, API authentication, OBO retrieval, other questions or broad routing quality |
 | Live, operator browser checks | Observed question/answer behavior for the reported site, account and release | An independent token/SQL trace or concurrent-request isolation |
 | Live assets with an auth adapter stub | Actual deployed UI/assets/configuration render correctly | Live sign-in or authenticated data retrieval |
 | Retained, proposed or customer-owned | A recovery baseline or a scenario still needing customer execution | A passed test |
@@ -51,14 +54,15 @@ before SQL.
 
 | Item | Recorded baseline |
 |---|---|
-| Latest complete CI baseline used here | Commit `e69c415`, [successful run 48908793169](https://github.com/Coding-Forge/quartermaster/actions/runs/48908793169) |
-| Hosted runtime source | `19716e0`, runtime-only Government ACR build `haj` |
-| Current shared-input image digest | `sha256:ad86e5a4109cd79886846c1af68cdf73359ebdedf8cf76ca8763f584e3dfda30` |
-| Immediately preceding mandatory-OBO image | `sha256:b4db09fbc3c1ac963af47e616c8c54584889d3e2c077be98ea3eb4f27fa691ac` |
+| Latest complete CI baseline used here | Merged commit `a0d68f4`, [successful run 48915939132](https://github.com/Coding-Forge/quartermaster/actions/runs/48915939132) |
+| Hosted runtime source | `a0d68f4`, runtime-only Government ACR build `hak` |
+| Current automatic-routing image digest | `sha256:fb4c3300f1fb3bff670ce2093dbf121da9a18e025159aa7169598180580e92cb` |
+| Previous selector image / retained rollback | `sha256:ad86e5a4109cd79886846c1af68cdf73359ebdedf8cf76ca8763f584e3dfda30` |
+| Earlier mandatory-OBO image | `sha256:b4db09fbc3c1ac963af47e616c8c54584889d3e2c077be98ea3eb4f27fa691ac` |
 | Environments | Original application and separate validation application, reusing existing synthetic backends |
 | Supply-chain data | Curated Gold evidence through the Lakehouse SQL analytics endpoint |
 | Explore data | Isolated synthetic `QuartermasterExplorationTest` Warehouse; regular and restricted Program 001 views |
-| Documentation/source change record | [PR #22](https://github.com/Coding-Forge/quartermaster/pull/22); deployment is separate from merging |
+| Documentation/source change record | [PR #22](https://github.com/Coding-Forge/quartermaster/pull/22) and [routing PR #24](https://github.com/Coding-Forge/quartermaster/pull/24); deployment was performed separately after merge |
 
 Older managed-identity SQL checks below are historical. The original Explore
 promotion initially preserved that supply-chain identity; it was **not**
@@ -69,7 +73,7 @@ and its separate acceptance supersede that assumption.
 
 ### Latest complete hosted run
 
-The linked CI baseline passed **254 tests: 193 Python tests and 61 Playwright
+The linked CI baseline passed **269 tests: 206 Python tests and 63 Playwright
 cases**. Bicep compilation, the browser build, whitespace checking and
 GitGuardian are additional checks, not included in that total.
 
@@ -78,11 +82,11 @@ GitGuardian are additional checks, not included in that total.
 | Fabric notebook/data contracts | 29 | Synthetic relationships, lineage, dates/versions, additive transforms, write guards, allocations and material calculations | [`fabric/notebooks`](../fabric/notebooks) |
 | SQL tools | 30 | Parameterized scoped reads, evidence validation, date/count semantics, bounds, cursor cleanup, unknown/missing data | [`foundry/tools`](../foundry/tools) |
 | Agent and assisted planner | 31 | Trusted policy, bounded tool dispatch, evidence/answer parity, clarification, no invented dates/scores, temporary conversation cleanup | [`foundry/agents`](../foundry/agents) |
-| Hosted API, delegation and clients | 103 | Authentication, admission, mandatory OBO, credential failures, SQL denial, query contracts, local/native clients and runtime-only builds | [`foundry/service`](../foundry/service) |
-| Application browser | 55 | Sign-in fixtures, real MSAL bundle initialization under CSP, rendering, errors, schema, counts/filter/grouping, one-input mode routing and local-client flow | [`ui.spec.js`](../foundry/service/web/tests/ui.spec.js), [`local.spec.js`](../foundry/service/web/tests/local.spec.js) |
+| Hosted API, delegation and clients | 116 | Authentication, admitted-catalog routing, source clarification, no alternate-source fallback, mandatory OBO, credential failures, SQL denial, query contracts, local/native clients and runtime-only builds | [`foundry/service`](../foundry/service) |
+| Application browser | 57 | Sign-in fixtures, real MSAL initialization under CSP, rendering, errors, schema, counts/filter/grouping, automatic routing without a selector and local-client flow | [`ui.spec.js`](../foundry/service/web/tests/ui.spec.js), [`local.spec.js`](../foundry/service/web/tests/local.spec.js) |
 | Static showcase | 6 | Project-prefix links/assets, desktop/mobile navigation/layout, walkthrough playback and fixture disclosure | [`site.spec.js`](../foundry/service/web/showcase/site.spec.js) |
 
-**Do not add historical run counts to 254.** Most earlier runs exercised subsets
+**Do not add historical run counts to 269.** Most earlier runs exercised subsets
 or earlier versions of these same tests. Fixture concurrency tests exist, but
 they do not establish live concurrent-user acceptance.
 
@@ -108,7 +112,8 @@ they do not establish live concurrent-user acceptance.
 | Counts/filter/grouping | Row versus distinct non-null counts; one text grouping and optional equality filter; null/empty groups, zero/large counts, quotes/injection-like values and literal wildcard text |
 | Failure recovery | Sanitized errors/correlation IDs, no unsafe automatic retry or fallback; resources close and later valid requests regain capacity after injected failures |
 | Browser data safety | Text-only rendering, no injected HTML execution, malformed/denied responses clear old evidence; application token-storage and local-token boundaries checked |
-| Shared question input | One actual textarea; explicit endpoint selection, mode-specific lengths/controls, no cross-mode evidence/context, draft preservation, session reset, in-flight mode lock and mobile fit |
+| Automatic question routing | Admitted-only catalog and validated structured route, no model tools/tokens/evidence, source ambiguity without SQL, original user literals, combined exploration length bound, unchanged legacy contracts and no alternate-source fallback after denial |
+| Shared question input | One actual textarea/no picker; validated workflow-specific renderers and source scope, bounded clarification, cross-source clearing, draft/session reset, duplicate-request lock and mobile fit |
 | Build/deployment contracts | Runtime-only upload excludes operator files, keys and tests; symlink/wrong-target safeguards; compatible Bicep and private-configuration boundaries |
 
 Unsupported SQL/write rejection is a **parser/fixture result** here. No malicious
@@ -132,7 +137,8 @@ See the linked operational records for exact releases and subset commands.
 | Grouped counts | 19 exploration backend tests and 23 selected browser regressions |
 | Authentication/dependency failures | 49 combined hosted/exploration tests plus five selected existing credential/delegation/resource-cleanup cases |
 | Mandatory-OBO correction | 103 service and 53 browser tests, plus build/Bicep/whitespace |
-| Shared-input release | 55 browser and six showcase tests; complete hosted baseline is the 254-test run above |
+| Shared-input selector release | 55 browser and six showcase tests; complete baseline was [254 tests at `e69c415`](https://github.com/Coding-Forge/quartermaster/actions/runs/48908793169) |
+| Automatic routing release | 116 service, 57 browser and six showcase tests; complete merged baseline is the 269-test run above |
 
 ## 3. Live functional and permission checks
 
@@ -196,7 +202,7 @@ row/column-security-policy certification.
 | DEP-04 | Promotion preflight/preparation | Account/resource baselines, image/rollback availability, roles, delegated consent, credential pin and vault network path checked; temporary secret-upload authority removed and verified absent |
 | DEP-05 | Immutable builds/imports | Runtime-only Government ACR builds, digest pinning, original-registry imports with matching digests and release asset hashes verified |
 | DEP-06 | Controlled rollout boundaries | Stop/update/start and readback preserved intended policies, identities, image-pull settings, container model/port/startup, ingress and unrelated settings |
-| DEP-07 | HTTP authentication | Latest original and validation rollouts each rejected missing and malformed bearer tokens on `/ask` and all three Explore routes: eight HTTP 401 results per site |
+| DEP-07 | Selector-release HTTP authentication | Original and validation each rejected missing and malformed bearer tokens on `/ask` and all three Explore routes: eight HTTP 401 results per site |
 | DEP-08 | Browser response protections | HTML/config/callback assets and no-store/CSP protections checked; callback bridge's required header behavior preserved |
 | REC-01 | Material feature disable/restore | Validation configuration and startup/health recovered after disable/restore; **authenticated material-disabled behavior was not established** |
 | REC-02 | Explore feature disable/restore | Disabled routes returned 404 and UI hid Explore; restoration recovered routes/config/health and authenticated restricted date retrieval; authenticated overview also passed afterward |
@@ -205,6 +211,9 @@ row/column-security-policy certification.
 | REC-05 | Original-app rollback | Baselines retained; original-app previous-image rollback was **not exercised** |
 | UI-01 | Shared-input release readback | Both sites' expected HTML and every browser asset hash matched the tested build; exact settings and mandatory OBO preserved; no permission/identity/network changes |
 | UI-02 | Actual deployed layout/modes | One textarea and expected mode-specific controls verified at desktop/mobile widths on both sites; switching modes issued no data queries; **only the sign-in adapter was stubbed** |
+| ROUTE-01 | Direct configured-model smoke | Approved operator credential selected `supply_chain` for "What can you tell me about our supplies?" using the admitted catalog; no SQL or data rows; not application-MI, API or OBO acceptance |
+| DEP-09 | Automatic-routing rollout | Validation first, identical imported digest on original; exact routing config/HTML/assets, ten negative-authentication checks per site and unchanged OBO, app settings, identity, container/pull and ingress checks passed; no recovery needed |
+| UI-03 | Selector-free deployed layout | Both sites render one textarea, no mode selector and automatic-routing controls at desktop/mobile widths; example/new-question actions issue no retrieval requests; **only the sign-in adapter was stubbed**; no fresh signed-in data answer claimed |
 
 The original dedicated probe remains absent; validation's existing approved
 probe remains authentication-gated. Do not assume both deployments have
@@ -214,21 +223,25 @@ REC-03 rehearsed older validation feature releases. It does not authorize
 restoring their old identity settings now. Every future rollback must retain
 mandatory user OBO, the approved credential and a compatible image.
 
-### Eight HTTP checks used in the latest rollouts
+### HTTP checks used in the recorded rollouts
 
 Send valid-shaped synthetic bodies to distinguish authentication rejection from
 input validation. Run each row once without Authorization and once with
 `Authorization: Bearer invalid`; expect **401 with no schema/data** in both cases.
+The selector release checked four routes/eight responses. The routing release
+also checks `/questions`, for **five routes/ten responses per site**.
 
 | Method and path | Example body |
 |---|---|
 | `POST /ask` | `{"question":"Show supplier exposure for Program 001"}` |
+| `POST /questions` | `{"question":"What can you tell me about our supplies?"}` |
 | `GET /exploration/schema` | None |
 | `POST /exploration/query` | `{"sql":"SELECT ProgramId FROM dbo.qm_exploration_program_001"}` |
 | `POST /exploration/ask` | `{"question":"Show the snapshot date for Program 001"}` |
 
 Explore must be enabled for its rows; intentionally disabled routes should be
-404 instead. These eight checks use no real token. They do not prove rejection
+404 instead; `/questions` is absent on older/non-routing images. These checks use
+no real token. They do not prove rejection
 of correctly signed expired, wrong-audience or otherwise unauthorized tokens.
 
 ## 5. Reproducing the automated checks
@@ -296,6 +309,7 @@ subcases. Follow source names and runner output after later changes.
 | [`test_exploration.py`](../foundry/service/test_exploration.py) | 19 | Metadata, bounded query plans, counts, filters and grouped results |
 | [`test_local_web.py`](../foundry/service/test_local_web.py) | 12 | Local native-session/CSRF boundaries, forwarding and identity switching |
 | [`test_pilot_client.py`](../foundry/service/test_pilot_client.py) | 18 | Interactive client scope, requests, errors, no token disclosure/retry |
+| [`test_question_routing.py`](../foundry/service/test_question_routing.py) | 13 | Admitted catalog, source clarification, structured route validation, bounds, no denial fallback and unchanged explicit clients |
 
 ## 6. Customer test plan
 
@@ -328,7 +342,7 @@ permissions, network and release.
 | CUST-01 | Run the automated suites on the intended source revision; all expected cases/builds/checks pass | Commit, runner/environment, logs, counts, CI URL and scan results |
 | CUST-02 | Verify deployment identity, immutable image/assets, expected settings, ingress and exact redirects; no unintended diff | Approved sanitized before/after comparison and digest |
 | CUST-03 | Sign in as an approved regular user through the intended Government authority; complete a real data question | Site/release, account alias, UTC time, request ID, question/answer and source |
-| CUST-04 | Run all eight no-token/malformed-token HTTP checks above; on an automatic-routing image also check `POST /questions` with both auth categories, for ten checks total; 401/no data for enabled routes | Method/path, auth category, status and sanitized body |
+| CUST-04 | Run all ten no-token/malformed-token HTTP checks above on the routed image; 401/no data for enabled routes; omit `/questions` only when intentionally testing an older/non-routing image | Method/path, auth category, status and sanitized body |
 | CUST-05 | In an approved test harness, exercise signed wrong/expired/not-yet-valid/invalid-client/scope/issuer tokens and app-only/unassigned callers; reject before data access | Token **category only**, expected layer/status, request ID and sanitized server evidence; never the token |
 | CUST-06 | Admit a test user to the app but deny its target Fabric item/SQL access; a data-requiring request must return no data and must not retry as managed identity | Separate app-admission and SQL-grant evidence, API result and protected identity trace where approved |
 | CUST-07 | Execute Gold supply questions and material enrichment as the caller; verify Fabric identity and permitted scope, not merely a model answer | Approved SQL/identity evidence correlated to the API request; a CLI-only query is not browser OBO proof |
@@ -355,19 +369,16 @@ isolation thresholds; this project has not established production SLAs.
 
 ### Example browser execution with the unchanged demo fixtures
 
-**For the recorded selector release:** refresh the intended website, clear its application session, sign in with the
-approved test account, and record the site/release and account alias. Start in
-**Analyze supply chain**, use snapshot `2026-12-01`, then explicitly switch to
-**Explore data** for its rows below. Do not mix the Lakehouse Gold overview's
-four-supplier scope with the isolated Explore view's one-supplier scope.
+Refresh the intended website, clear its application session, sign in with the
+approved test account, and record the site/release and account alias. Ask these
+questions **without selecting a mode**; the workflow column describes the
+expected result, not a UI control. For supply-chain questions use snapshot
+`2026-12-01`. Do not mix the Gold overview's four-supplier scope with the isolated
+Explore view's one-supplier scope. Also test an explicit dataset-qualified count
+and a bare "How many suppliers?" clarification. Start a new question to change
+topics during clarification. The old selector-release observations are separate.
 
-**For an automatic-routing release:** use the same question examples without
-selecting a mode. Check the returned workflow/source and use an explicit
-dataset-qualified count as well as a bare "How many suppliers?" clarification.
-Start a new question to change topics during clarification. Do not copy the
-selector-switch action below onto a UI without that selector.
-
-| Mode / account | Example question or action | Expected result for these fixtures |
+| Expected workflow / account | Example question or action | Expected result for these fixtures |
 |---|---|---|
 | Analyze / supply-chain-admitted regular user | `Which programs are exposed if DEMO-SUP-001 slips 60 days? Use the snapshot 2026-12-01.` | Authorized Program 001 only; material dates/quantities match SC-01, without a program-slip prediction |
 | Analyze / same user | `Which sole-source parts on DEMO-PROG-001 reach end of life within 18 months of 2026-12-01?` | Part 001, EOL `2027-06-01`; no material cards for this tool |
@@ -378,7 +389,7 @@ selector-switch action below onto a UI without that selector.
 | Explore / regular user | `Count rows for Program 001 where SupplierId equals 'DEMO-SUP-999'` | `RowCount` = `0`, exact filter and regular-view source disclosed |
 | Explore / restricted user | `Show the snapshot date for Program 001` | `2026-12-01`, restricted-view source |
 | Explore / restricted user | `Which supplier provides each part for Program 001?` | Unsupported guidance, no supplier/part values and no stale date table; do not mistake this for the separate direct-SQL denial test |
-| Explore / either appropriate test user | Switch back to **Analyze supply chain** | Same single input, prior Explore results cleared, supply controls restored and no data request just from switching |
+| Supply / admitted test user | Ask `What can you tell me about our supplies?` after a completed recorded-data question | Same single input; old Explore table cleared on submission, source scope updated and no completed-question context reused |
 
 Use each customer's own expected fixture answers if its data differs. A
 restricted Explore user is not automatically admitted to supply-chain mode.
@@ -420,6 +431,7 @@ test as passed.
 
 | Item | Recorded status |
 |---|---|
+| Routed-release signed-in answers and broader routing quality | Fresh supply/Explore, source-ambiguity/restricted matrix and latency/cost remain unestablished; deployment/layout checks and direct operator model smoke do not substitute |
 | Live signed-token/Conditional Access and broad dependency-failure matrix | Fixture coverage exists; full deployed acceptance not established |
 | Original-app previous-image rollback | Retained, not rehearsed |
 | Authenticated material-disabled fallback | Configuration/health recovery observed; authenticated fallback remains unverified |
@@ -440,7 +452,8 @@ test as passed.
 - [Synthetic data contracts and SQL verification](../fabric/notebooks/README.md).
 - [Hosted API, identity and configuration guide](../foundry/service/README.md).
 - [CI workflow](../.github/workflows/validate.yml).
-- [Latest complete baseline CI run](https://github.com/Coding-Forge/quartermaster/actions/runs/48908793169).
+- [Automatic-routing rollout](customer-deployment.md#automatic-question-routing---december-11-2026).
+- [Latest complete baseline CI run](https://github.com/Coding-Forge/quartermaster/actions/runs/48915939132).
 
 Owner-only operational receipts, private configuration, before/after snapshots
 and operator evidence remain outside Git under ignored `.azure/validation/`

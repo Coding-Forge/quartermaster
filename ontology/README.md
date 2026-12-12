@@ -250,8 +250,9 @@ expanding/collapsing but reset when the diagram reloads or navigation changes;
 they are never saved to the catalog and do not change its revision or approval.
 Connections cannot be created, reconnected or deleted.
 Editor-role users can copy an existing catalog to a new draft version
-and edit existing definitions through forms. Adding/removing types or properties,
-changing graph structure and raw JSON editing remain future slices.
+and edit definitions through forms, including adding entity types, mapped
+properties and relationships. Removing definitions, changing existing keys or
+bindings, direct graph authoring and raw JSON editing remain future slices.
 
 The identity selector is explicitly labeled as a **test identity, not sign-in**.
 Lifecycle buttons reflect role and state, but the backend remains authoritative.
@@ -275,7 +276,7 @@ Use **Edit draft** to modify an existing draft, validated or reviewed version.
 Published/retired versions cannot be edited in place. The forms support catalog
 name/description/change summary, existing entity/relationship name/description/
 grain, and existing property name/description/data type/nullability/unit/null
-semantics. IDs, aliases, keys, bindings, relationship endpoints/cardinality,
+semantics. Existing IDs, aliases, keys, mappings, relationship endpoints/cardinality,
 source settings and governance ownership/policy references stay unchanged.
 Key properties cannot be made nullable. Blank unit fields mean undeclared units,
 not inferred units. The map continues to show the last saved definitions.
@@ -298,6 +299,54 @@ actions are disabled. **Cancel editing** confirms discarding changed input;
 the browser also warns about leaving a dirty form. Unsaved input is held only
 in tab memory, not local storage. Saved work still follows the local API's
 temporary-versus-explicit-persistent-store behavior.
+
+### Adding entity types, properties and relationships
+
+Within **Edit draft** or **New draft version**, use **New entity type**,
+**New property** or **New relationship** under Existing definitions.
+New property applies to the selected entity or relationship.
+Published/retired versions must first be copied to an unused draft version.
+The separate **New ontology** operation remains a template copy; edit that new
+draft afterward to add domain-specific definitions.
+
+- New entity types require a stable ID, name, description, grain, existing
+  catalog source, mapped object schema/name, and at least one mapped property.
+  Select every property forming the key; composite keys are supported and key
+  properties cannot be nullable. Aliases start empty.
+- New properties require their own ID, meaning, data type, null semantics and
+  mapped column, with optional unit and nullability. They append to the selected
+  definition and its property-column map without changing existing keys or mappings.
+- New relationships require an ID, meaning, grain and explicit object mapping.
+  Both endpoints must use the same selected catalog source. Map every source
+  and target key, including every composite-key component, to columns in the
+  relationship object. Select both cardinalities. Relationship properties are
+  optional and use the same explicit property mapping fields.
+
+Property types, cardinalities, identifier patterns/lengths and the duplicate
+policy come from `/catalog-schema`. Identifier checks use the schema's
+ECMAScript regexes rather than HTML `pattern`'s different Unicode-set syntax.
+The backend's existing schema/semantic validation remains authoritative.
+Duplicate IDs are rejected within their definition-kind/property scopes.
+Changing an endpoint clears its key mappings; changing the source clears both
+endpoints and their mappings.
+
+**Add to draft** only stages an addition in tab memory. Other editor fields
+and saving are locked until the addition is finished or canceled.
+**Save draft** (or **Create draft** for a new version) then persists the full
+document using the existing revision-checked API, resets validation/review and
+reloads the graph. The diagram shows the last saved definitions, not unfinished
+or staged additions. Changed unfinished additions require confirmation to
+discard, and are included in dirty-form/unload protection. Save failures and
+stale revisions preserve staged additions with the existing conflict behavior.
+
+IDs, keys and mappings become read-only once added to the draft form; descriptive
+and property metadata can still be edited. Canceling the overall editor discards
+all unsaved changes if an addition needs to be rebuilt. Individual deletion,
+rebinding existing definitions and graph-driven creation are not included.
+Adding a mapped definition does not create physical objects, query sources,
+grant source access or verify that columns, units or declared types match reality.
+Only existing catalog source references are selectable; source settings and
+governance owner/policy references remain unchanged.
 
 ### Multiple ontologies
 
@@ -347,8 +396,9 @@ new-version creation and lifecycle actions then operate independently.
 Definitions, stable type/property IDs, source mappings and owner/policy
 references are inherited unchanged. Copying a supply-chain ontology under a
 maintenance ID **does not turn it into a maintenance domain model**, create
-physical sources, grant source access or verify those mappings. New domain
-types, properties and bindings remain a separate authoring slice.
+physical sources, grant source access or verify those mappings. Use the draft
+definition forms described above to add domain-specific types and relationships
+with explicit mappings afterward; existing bindings remain read-only.
 Creation inputs survive validation/conflict errors. If the destination already
 exists, choose another approved ID; if the source revision changed, cancel
 editing to reload it. There is no automatic overwrite or retry.
@@ -370,7 +420,10 @@ review reset, existing property edits, validation/conflict preservation,
 schema-loading failure and unsaved-change protection. Multi-ontology cases
 cover independent edits, versions and
 publication, stale source revisions, duplicate destination IDs, catalog-switch
-failures and narrow-screen creation. No existing application server is reused.
+failures and narrow-screen creation. Definition-creation cases cover composite
+keys, mapped entity/relationship properties, complete endpoint mappings, review
+reset, duplicate/invalid inputs, stale-save preservation, same-source endpoints
+and unfinished-addition protection. No existing application server is reused.
 Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
 

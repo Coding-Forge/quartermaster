@@ -41,8 +41,14 @@ export type CatalogRecord = { state: State; revision: number; catalog: Catalog }
 export type CatalogSchema = {
   properties: { catalog_version: { pattern: string } };
   $defs: {
+    id: { maxLength: number; pattern: string };
+    identifier: { maxLength: number; pattern: string };
     text: { maxLength: number };
     property: { properties: { data_type: { enum: string[] } } };
+    binding: { properties: { duplicate_policy: { const: string } } };
+    cardinality: { properties: {
+      targets_per_source: { enum: string[] }; sources_per_target: { enum: string[] };
+    } };
   };
 };
 export type Event = {

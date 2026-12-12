@@ -233,7 +233,8 @@ publication approvals.
 An optional, loopback-only FastAPI management API exposes the workflow with
 explicit test identities. An optional React/TypeScript/Vite workspace adds
 catalog browsing, an expandable relationship map with temporary node positioning,
-form-based draft creation/editing, copying into separate server-approved
+form-based draft creation/editing (including new entity types, mapped properties
+and relationships), copying into separate server-approved
 ontologies, and lifecycle actions. There is no production authentication, live
 data connection or deployment integration.
 

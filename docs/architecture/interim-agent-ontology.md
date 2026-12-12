@@ -194,8 +194,18 @@ definitions and mappings; it does not create a new domain model or implement
 automatic use-case/active-version selection.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
-IDs, mappings and graph structure remain read-only. This is not a drag-and-drop
-authoring tool or a production UI.
+Draft forms can append entity types, mapped properties and relationships,
+including composite keys and complete same-source endpoint mappings, using
+the existing revision-checked save and review reset. Existing IDs, keys and
+mappings remain protected; graph-driven creation, deletion and source
+provisioning are not implemented. This is not a drag-and-drop authoring tool
+or a production UI.
+
+**Deferred nice-to-have:** drag between entity handles to open the relationship
+form with endpoints preselected. Configuration remains authoritative: require
+meaning, cardinalities and complete object/key mappings before staging, then use
+the normal draft save and review workflow. Keep form-only creation available for
+keyboard access; existing edges must not be accidentally reconnected.
 
 ### Minimum catalog contracts
 

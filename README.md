@@ -221,9 +221,9 @@ a proxy/tunnel or use it as customer-facing multiuser hosting.
 ### Isolated ontology development
 
 The [ontology component](ontology/README.md) contains a versioned JSON Schema,
-synthetic Supplier/Part/Program catalog and local validation tests. It uses its
-own uv-managed environment and does not change the hosted application or
-provision Fabric resources.
+synthetic Supplier/Part/Program catalog, local validation tests and an offline
+dependency proof with mocked permissions. It uses its own uv-managed environment
+and does not change the hosted application or provision Fabric resources.
 
 ## Verified original-app state - December 11, 2026
 

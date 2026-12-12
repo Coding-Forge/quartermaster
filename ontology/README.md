@@ -1,8 +1,9 @@
 # Ontology catalog contracts
 
 This isolated component starts with a JSON contract and a synthetic draft
-catalog. It does not change the hosted Quartermaster API, connect to Fabric,
-create a database, execute queries or implement an editor/agent.
+catalog, plus a deterministic offline dependency proof. It does not change the
+hosted Quartermaster API, connect to Fabric, create a database, execute SQL,
+call a model or implement an ontology editor.
 
 ## Validate locally
 
@@ -17,6 +18,41 @@ uv run --project ontology --locked python -m unittest discover -s ontology/contr
 
 uv manages a separate `ontology/.venv` and committed `uv.lock`. It does not
 migrate the existing application's requirements files or root environment.
+
+## Offline dependency proof
+
+```bash
+uv run --project ontology --locked python ontology/offline_demo.py --allow-draft
+```
+
+This answers the fixed question "Which programs depend on DEMO-SUP-001?" from
+[`examples/supply-chain.evidence.json`](examples/supply-chain.evidence.json).
+The evidence is a small synthetic projection of the two relevant starter
+notebook Gold records. It includes Program 001 and Program 002; the example
+fixture caller is admitted only to Program 001, which is the only returned
+program. Results retain catalog/source versions, snapshot, part and BOM IDs.
+
+[`local_catalog.py`](local_catalog.py) supplies source-scoped semantic context
+after checking a `FixtureAccess` policy. This is the first local store
+interface, not live Fabric discovery. The proof resolves the logical
+`supplies`/`requires` path and physical column mappings from that context;
+unsupported paths, joins and incompatible bindings fail before evidence reads.
+The fixture adapter filters by program, supplier and exact snapshot, and the
+consumer rechecks its returned scope, versions, types, provenance identities
+and row bounds before rendering an answer. Missing evidence is not a claim
+of no global dependency or impact.
+
+The draft catalog remains unchanged. Without `--allow-draft`, consumption
+requires published metadata; retired catalogs are always rejected. The opt-in
+labels the response as a development draft and does not publish or approve it.
+This proof accepts a structured `--supplier-id`, not arbitrary natural-language
+questions. No model interprets the displayed question.
+
+`FixtureAccess` is trusted mock configuration, not token validation, an
+entitlement source or a deployment security boundary. The evidence file
+contains both programs and is locally readable. Real adapters must validate
+the caller, resolve protected configuration, preserve delegated Fabric access,
+enforce source permissions and repeat these checks against actual services.
 
 ## Contract and example
 

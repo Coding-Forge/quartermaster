@@ -5,12 +5,13 @@ import type { Catalog, CatalogRecord, CatalogSchema, Entity, Property } from "./
 import type { Selection } from "./Diagram";
 
 type Props = {
-  mode: "create" | "edit";
+  mode: "create" | "edit" | "catalog";
+  catalogIds: string[];
   record: CatalogRecord;
   actor: string;
   collection: string;
   selection: Selection | null;
-  onSaved: (version: string) => void;
+  onSaved: (catalogId: string, version: string) => void;
   onClose: () => void;
 };
 
@@ -25,12 +26,16 @@ function Field({ label, value, change, limit, multiline = false, required = true
   </div>;
 }
 
-export function Authoring({ mode, record, actor, collection, selection, onSaved, onClose }: Props) {
+export function Authoring({ mode, catalogIds, record, actor, collection, selection, onSaved, onClose }: Props) {
   const [draft, setDraft] = useState(() => {
     const catalog = structuredClone(record.catalog);
-    if (mode === "create") {
+    if (mode !== "edit") {
       catalog.catalog_version = "";
       catalog.governance.change_summary = "";
+    }
+    if (mode === "catalog") {
+      catalog.catalog_id = "";
+      catalog.name = "";
     }
     catalog.governance = {
       ...catalog.governance, status: "draft",
@@ -99,19 +104,27 @@ export function Authoring({ mode, record, actor, collection, selection, onSaved,
     setSaving(true);
     setError("");
     try {
-      if (mode === "create") {
+      if (mode === "catalog") {
+        await request(`/catalogs/${encodeURIComponent(draft.catalog_id)}`, actor, { body: {
+          source_catalog_id: record.catalog.catalog_id, source_version: record.catalog.catalog_version,
+          expected_revision: record.revision, catalog_version: draft.catalog_version,
+          name: draft.name, description: draft.description, change_summary: draft.governance.change_summary,
+        } });
+      } else if (mode === "create") {
         await request(collection, actor, { body: { catalog: draft } });
       } else {
         await request(`${collection}/${encodeURIComponent(record.catalog.catalog_version)}`, actor, {
           method: "PUT", body: { catalog: draft, expected_revision: record.revision },
         });
       }
-      onSaved(draft.catalog_version);
+      onSaved(draft.catalog_id, draft.catalog_version);
     } catch (error) {
       let message = error instanceof Error ? error.message : "The draft could not be saved.";
       if (error instanceof ApiError && error.status === 409 && mode === "edit") {
         setConflict(true);
         message += " Your edits are preserved here. No overwrite or automatic retry occurred. Reload the stored draft to discard these edits and inspect the current version.";
+      } else if (error instanceof ApiError && error.status === 409 && mode === "catalog") {
+        message += " Your input is preserved. Choose another destination if it already exists, or cancel editing to reload a changed source. No action was retried.";
       }
       setError(message);
       setSaving(false);
@@ -121,12 +134,17 @@ export function Authoring({ mode, record, actor, collection, selection, onSaved,
   const limit = schema.data?.$defs.text.maxLength ?? 0;
   return <section className="editor" aria-label="Draft authoring">
     <div className="panel-title"><h2 tabIndex={-1} ref={heading}>
-      {mode === "create" ? "Create a new draft version" : "Edit draft definitions"}
+      {mode === "catalog" ? "Create a separate ontology" : mode === "create" ? "Create a new draft version" : "Edit draft definitions"}
     </h2><span className="badge">{dirty ? "Unsaved changes" : "No changes yet"}</span></div>
     <p className="hint">The map shows the last saved definitions. Saving edits returns this version to draft and clears validation/review.
       Published and retired originals are never overwritten.</p>
     <p className="hint">IDs, keys, bindings, relationship endpoints/cardinality and source settings remain read only.
       Saving validates metadata, not physical source columns, data types or units.</p>
+    {mode === "catalog" && <p className="hint">
+      Copying {record.catalog.catalog_id} / {record.catalog.catalog_version}, revision {record.revision}.
+      The destination must be an unused, server-approved catalog ID. Definitions, mappings and owner/policy
+      references are inherited unchanged; this does not create a new domain model or grant source access.
+    </p>}
     {schema.loading && <p role="status">Loading catalog schema...</p>}
     {schema.error && <p className="error" role="alert">Cannot load the catalog schema. {schema.error}</p>}
     {error && <p className="error" role="alert">{error}</p>}
@@ -134,7 +152,12 @@ export function Authoring({ mode, record, actor, collection, selection, onSaved,
       <fieldset disabled={saving}>
         <legend>Catalog metadata</legend>
         <div className="form-grid">
-          {mode === "create" ? <label>New catalog version<input value={draft.catalog_version} required
+          {mode === "catalog" && <label>New ontology ID<select aria-label="New ontology ID"
+            required value={draft.catalog_id} onChange={event => update(catalog => { catalog.catalog_id = event.target.value; })}>
+            <option value="">Choose an approved catalog ID</option>
+            {catalogIds.filter(id => id !== record.catalog.catalog_id).map(id => <option key={id}>{id}</option>)}
+          </select></label>}
+          {mode !== "edit" ? <label>New catalog version<input value={draft.catalog_version} required
             pattern={schema.data.properties.catalog_version.pattern} placeholder="e.g. 0.2.0"
             title="Enter an unused major.minor.patch version without leading zeros."
             onChange={event => update(catalog => { catalog.catalog_version = event.target.value; })} /></label>
@@ -147,7 +170,7 @@ export function Authoring({ mode, record, actor, collection, selection, onSaved,
             change={value => update(catalog => { catalog.governance.change_summary = value; })} />
         </div>
       </fieldset>
-      <fieldset disabled={saving}>
+      {mode !== "catalog" && <fieldset disabled={saving}>
         <legend>Existing definitions</legend>
         <label>Definition to edit<select aria-label="Definition to edit" value={target} onChange={event => setTarget(event.target.value)}>
           <optgroup label="Entity types">{draft.entity_types.map(item =>
@@ -188,10 +211,10 @@ export function Authoring({ mode, record, actor, collection, selection, onSaved,
               <p className="hint">Mapped column: <code>{definition.binding.property_columns[property.id]}</code> (read only)</p>
             </fieldset>)}</div>
         </>}
-      </fieldset>
+      </fieldset>}
       <div className="actions">
         <button type="submit" disabled={saving || conflict || (mode === "edit" && !dirty)}>
-          {saving ? "Saving..." : mode === "create" ? "Create draft" : "Save draft"}
+          {saving ? "Saving..." : mode === "catalog" ? "Create ontology" : mode === "create" ? "Create draft" : "Save draft"}
         </button>
         <button type="button" className="secondary" disabled={saving} onClick={close}>Cancel editing</button>
         {conflict && <button type="button" className="secondary" onClick={close}>Reload stored draft</button>}

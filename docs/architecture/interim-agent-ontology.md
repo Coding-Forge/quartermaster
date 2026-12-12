@@ -188,6 +188,10 @@ The optional local React/TypeScript/Vite workspace now browses these catalog
 definitions through a read-only React Flow diagram and exposes test-identity
 lifecycle controls. It also supports copying an existing catalog into a new
 draft version and form-based edits to existing definition/property metadata.
+Existing versions can also be copied into separate, server-approved catalog IDs
+with independent versions, workflow and history. This preserves the source's
+definitions and mappings; it does not create a new domain model or implement
+automatic use-case/active-version selection.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 IDs, mappings and graph structure remain read-only. This is not a drag-and-drop

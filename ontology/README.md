@@ -11,8 +11,8 @@ SQL catalog.
 An optional local FastAPI wrapper exposes that prototype using explicit test
 identities and loopback-only requests. It is separate from the deployed app.
 An optional React/TypeScript/Vite workspace now adds browsing, a read-only
-React Flow diagram, form-based draft authoring and lifecycle controls over that
-same local API.
+React Flow diagram, form-based draft authoring, separate ontology creation and
+lifecycle controls over that same local API.
 
 ## Validate locally
 
@@ -182,6 +182,7 @@ positive integer revisions, not a competing catalog definition.
 | `GET /health` | Anonymous local status, explicit test mode and no Fabric connection |
 | `GET /identity` | Current configured test identity, roles and catalog IDs |
 | `GET /catalog-schema` | Existing JSON Schema, unchanged |
+| `POST /catalogs/{id}` | Create a separate ontology by copying an admitted source version into an unused, approved catalog ID |
 | `GET /catalogs/{id}/versions` | Admitted version summaries, ordered by version string, not an implicit latest selection |
 | `POST /catalogs/{id}/versions` | Create from `{"catalog": <draft object>}` |
 | `GET /catalogs/{id}/versions/{version}` | Current workflow state, revision and catalog |
@@ -298,6 +299,60 @@ the browser also warns about leaving a dirty form. Unsaved input is held only
 in tab memory, not local storage. Saved work still follows the local API's
 temporary-versus-explicit-persistent-store behavior.
 
+### Multiple ontologies
+
+The store separates catalogs by `catalog_id` and versions by
+`(catalog_id, catalog_version)`. Each ontology has independent definitions,
+versions, content revisions, workflow state and audit history. Multiple
+ontologies, and multiple versions of one ontology, can remain published.
+There is no active/default-version pointer or automatic use-case/agent routing.
+
+Approve additional destination IDs at **server startup**, for example:
+
+```bash
+npm --prefix ontology/web run serve -- --catalog-id synthetic-maintenance --catalog-id synthetic-procurement
+```
+
+Alternatively, append the repeatable `--catalog-id` option to the Python
+launcher command. The existing supply-chain fixture ID is always included.
+Additional IDs must match the JSON Schema ID format; they are admitted for all
+three configured demo roles but are not automatically seeded. Browser requests
+cannot add IDs, assign roles or change those grants. Existing stored catalogs
+omitted from a later launch's approved set are not listed or accessible through
+that launch; their stored content is not deleted.
+
+Restart the local API after changing its code or approved IDs. Restarting the
+default temporary server discards its test data; use the existing explicit
+`--store` option for persistent local experiments. A page refresh alone does not
+add the new endpoint or change the server's admission configuration.
+
+Select an existing catalog/version as a template, choose **New ontology**, and
+select an unused approved ID. Supply the initial version, name, description and
+change summary. This creates a separate draft at revision 1 with its own
+`copy-catalog` audit event. It does not merely create another version of the
+source. Use the **Catalog** selector to switch between ontologies, then the
+**Version** selector to choose an exact version. An approved ID without versions
+shows an empty state until created.
+
+The copy endpoint accepts `source_catalog_id`, `source_version`,
+`expected_revision`, `catalog_version`, `name`, `description` and
+`change_summary`. It checks source admission and destination editor permission,
+then verifies the source revision, destination nonexistence and full catalog
+schema inside one transaction. Any existing destination version, including a
+retired one, prevents reusing that catalog ID. A successful copy clears review
+and publication metadata and records only the copying actor as the new
+version's initial editor. Source content/history is unchanged. Normal editing,
+new-version creation and lifecycle actions then operate independently.
+
+Definitions, stable type/property IDs, source mappings and owner/policy
+references are inherited unchanged. Copying a supply-chain ontology under a
+maintenance ID **does not turn it into a maintenance domain model**, create
+physical sources, grant source access or verify those mappings. New domain
+types, properties and bindings remain a separate authoring slice.
+Creation inputs survive validation/conflict errors. If the destination already
+exists, choose another approved ID; if the source revision changed, cancel
+editing to reload it. There is no automatic overwrite or retry.
+
 Run the browser suite after installing its browser runtime:
 
 ```bash
@@ -312,9 +367,11 @@ temporary node dragging without catalog writes, role-specific lifecycle actions,
 confirmation/cancellation, stale revisions, identity/error clearing, empty
 states and narrow screens. Authoring cases cover immutable published copies,
 review reset, existing property edits, validation/conflict preservation,
-schema-loading failure and unsaved-change protection. No existing application
-server is reused. Chromium
-also requires Linux runtime libraries; coordinate system-package installation
+schema-loading failure and unsaved-change protection. Multi-ontology cases
+cover independent edits, versions and
+publication, stale source revisions, duplicate destination IDs, catalog-switch
+failures and narrow-screen creation. No existing application server is reused.
+Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
 
 ## Delegated SQL adapter (mock-verified only)

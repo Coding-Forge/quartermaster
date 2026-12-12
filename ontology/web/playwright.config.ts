@@ -6,7 +6,7 @@ export default defineConfig({
   fullyParallel: false,
   use: { baseURL: "http://127.0.0.1:8772", viewport: { width: 1440, height: 1100 } },
   webServer: {
-    command: "uv run --project .. --locked --extra api python ../local_api.py --allow-test-identities --seed-fixture --web --port 8772",
+    command: "uv run --project .. --locked --extra api python ../local_api.py --allow-test-identities --seed-fixture --web --port 8772 --catalog-id synthetic-maintenance --catalog-id synthetic-procurement",
     url: "http://127.0.0.1:8772/health",
     reuseExistingServer: false,
   },

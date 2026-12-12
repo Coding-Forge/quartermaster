@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from api.app import create_app
-from contracts.validate import load_catalog
+from contracts.validate import load_catalog, VALIDATOR
 from publication import CatalogVersionNotFound, LocalPublicationStore, WorkflowActor
 
 
@@ -16,11 +16,18 @@ def main():
     parser.add_argument("--web", action="store_true", help="Serve the built local ontology UI.")
     parser.add_argument("--store", type=Path, help="Existing parent directory; defaults to temporary storage.")
     parser.add_argument("--port", type=int, default=8771)
+    parser.add_argument(
+        "--catalog-id", action="append", default=[],
+        help="Additional approved catalog ID for all demo roles; repeat for multiple ontologies.",
+    )
     args = parser.parse_args()
     if not args.allow_test_identities:
         parser.error("--allow-test-identities is required; this is not real authentication.")
     if not 1024 <= args.port <= 65535:
         parser.error("--port must be between 1024 and 65535.")
+    identifier = VALIDATOR.evolve(schema={"$ref": "#/$defs/id"})
+    if any(not identifier.is_valid(value) for value in args.catalog_id):
+        parser.error("--catalog-id must match the catalog schema's ID format and length.")
     web_root = Path(__file__).parent / "web/dist"
     if args.web and not (web_root / "index.html").is_file():
         parser.error("Build the UI first: npm --prefix ontology/web run build")
@@ -29,8 +36,9 @@ def main():
 
     fixture = load_catalog(Path(__file__).parent / "contracts/fixtures/supply-chain.catalog.json")
     catalog_id = fixture["catalog_id"]
+    catalog_ids = frozenset({catalog_id, *args.catalog_id})
     actors = {
-        f"demo-{role}": WorkflowActor(f"demo-{role}", frozenset({role}), frozenset({catalog_id}))
+        f"demo-{role}": WorkflowActor(f"demo-{role}", frozenset({role}), catalog_ids)
         for role in ("editor", "reviewer", "publisher")
     }
     with TemporaryDirectory() as directory:

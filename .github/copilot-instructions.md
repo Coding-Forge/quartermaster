@@ -149,6 +149,16 @@ persists layout or allows connection creation, reconnection or deletion.
 Schema validation does not verify physical
 source column types, units or business meaning.
 
+Multiple ontology creation copies an admitted source version into an unused
+catalog ID approved by the launcher's repeatable `--catalog-id` option.
+Do not grant roles or catalog scope from requests. Copying requires source
+read admission and destination editor permission; check the source revision,
+destination nonexistence, catalog validation and audit insert transactionally.
+Preserve definitions, source mappings and owner/policy references; clear
+approvals and start a separate version history. It is not new-domain modeling,
+physical-source provisioning or automatic active-version/use-case routing.
+Restart the local API for endpoint/admission changes; temporary stores reset.
+
 The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep

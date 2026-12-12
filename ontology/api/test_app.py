@@ -295,6 +295,118 @@ class ManagementApiTests(unittest.TestCase):
             self.client.get(self.item, headers=self.headers()).json()["state"], "published",
         )
 
+    def copy_body(self, **changes):
+        return {
+            "source_catalog_id": self.catalog_id, "source_version": self.version,
+            "expected_revision": 1, "catalog_version": "1.0.0",
+            "name": "Separate synthetic ontology", "description": "Copied definitions for local development.",
+            "change_summary": "Copy a reviewed template into a separate catalog.", **changes,
+        }
+
+    def copy_client(self):
+        actors = {
+            key: WorkflowActor(actor.principal_id, actor.roles, frozenset({self.catalog_id, "other-catalog"}))
+            for key, actor in self.actors.items()
+        }
+        return self.client_for(create_app(self.store, test_actors=actors, allow_test_identities=True))
+
+    def test_copy_creates_independent_draft_and_release_history_without_changing_source(self):
+        self.publish()
+        before = self.client.get(self.item, headers=self.headers()).json()
+        history_before = self.client.get(f"{self.item}/history", headers=self.headers()).json()
+        with self.copy_client() as client:
+            response = client.post("/catalogs/other-catalog", json=self.copy_body(), headers=self.headers())
+            self.assertEqual(response.status_code, 201, response.text)
+            item = "/catalogs/other-catalog/versions/1.0.0"
+            copy = client.get(item, headers=self.headers()).json()
+            self.assertEqual((copy["state"], copy["revision"]), ("draft", 1))
+            self.assertEqual(copy["catalog"]["catalog_id"], "other-catalog")
+            for field in ("entity_types", "relationship_types", "sources"):
+                self.assertEqual(copy["catalog"][field], before["catalog"][field])
+            self.assertEqual(copy["catalog"]["governance"], {
+                **before["catalog"]["governance"], "status": "draft",
+                "change_summary": self.copy_body()["change_summary"],
+                "reviewed_by": None, "reviewed_at": None, "published_at": None,
+            })
+            for action, role in (("validate", "editor"), ("review", "reviewer"), ("publish", "publisher")):
+                response = client.post(
+                    f"{item}/{action}", json={"expected_revision": 1}, headers=self.headers(role),
+                )
+                self.assertEqual(response.status_code, 204, response.text)
+            self.assertEqual(client.get(f"{item}/published", headers=self.headers()).status_code, 200)
+            self.assertEqual(
+                [event["action"] for event in client.get(f"{item}/history", headers=self.headers()).json()["events"]],
+                ["copy-catalog", "validate", "review", "publish"],
+            )
+            self.assertEqual(client.get(self.item, headers=self.headers()).json(), before)
+            self.assertEqual(client.get(f"{self.item}/history", headers=self.headers()).json(), history_before)
+
+    def test_copy_requires_source_and_destination_scope_editor_role_and_strict_body(self):
+        self.create()
+        for role, destination, changes in (
+            ("editor", "other-catalog", {}),
+            ("other", "other-catalog", {}),
+            ("other", "other-catalog", {"source_catalog_id": "missing-catalog"}),
+        ):
+            response = self.client.post(
+                f"/catalogs/{destination}", json=self.copy_body(**changes), headers=self.headers(role),
+            )
+            self.assertEqual(response.status_code, 403, response.text)
+        with self.copy_client() as client:
+            for role in ("reviewer", "publisher"):
+                self.assertEqual(
+                    client.post("/catalogs/other-catalog", json=self.copy_body(), headers=self.headers(role)).status_code,
+                    403,
+                )
+            for changes in (
+                {"roles": ["publisher"]}, {"catalog_ids": ["new-catalog"]},
+                {"catalog": self.catalog}, {"name": " "}, {"catalog_version": "01.0.0"},
+                {"expected_revision": True},
+            ):
+                response = client.post("/catalogs/other-catalog", json=self.copy_body(**changes), headers=self.headers())
+                self.assertEqual(response.status_code, 422, response.text)
+            self.assertEqual(client.get("/catalogs/other-catalog/versions", headers=self.headers()).json(), {"versions": []})
+
+    def test_copy_rejects_stale_sources_and_existing_catalogs_atomically(self):
+        self.create()
+        self.catalog["description"] = "Source changed after the form loaded."
+        self.assertEqual(self.client.put(
+            self.item, json={"catalog": self.catalog, "expected_revision": 1}, headers=self.headers(),
+        ).status_code, 200)
+        with self.copy_client() as client:
+            response = client.post("/catalogs/other-catalog", json=self.copy_body(), headers=self.headers())
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(client.get("/catalogs/other-catalog/versions", headers=self.headers()).json(), {"versions": []})
+            self.assertEqual(client.post(
+                "/catalogs/other-catalog", json=self.copy_body(expected_revision=2), headers=self.headers(),
+            ).status_code, 201)
+            before = client.get("/catalogs/other-catalog/versions/1.0.0/history", headers=self.headers()).json()
+            response = client.post(
+                "/catalogs/other-catalog", json=self.copy_body(expected_revision=2, catalog_version="2.0.0"),
+                headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 409)
+            versions = client.get("/catalogs/other-catalog/versions", headers=self.headers()).json()["versions"]
+            self.assertEqual([item["catalog_version"] for item in versions], ["1.0.0"])
+            self.assertEqual(client.get("/catalogs/other-catalog/versions/1.0.0/history", headers=self.headers()).json(), before)
+
+    def test_launcher_configures_additional_ids_without_seeding_them_or_accepting_invalid_ids(self):
+        for identifier in ("../outside", "Uppercase", "x" * 129):
+            with patch("sys.argv", [
+                "local_api.py", "--allow-test-identities", "--catalog-id", identifier,
+            ]), patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+        with patch("sys.argv", [
+            "local_api.py", "--allow-test-identities", "--seed-fixture", "--store", str(self.path),
+            "--catalog-id", "other-catalog", "--catalog-id", "third-catalog",
+        ]), patch("uvicorn.run") as run:
+            main()
+        with self.client_for(run.call_args.args[0]) as client:
+            self.assertEqual(client.get("/identity", headers=self.headers()).json()["catalog_ids"],
+                             ["other-catalog", self.catalog_id, "third-catalog"])
+            self.assertEqual(client.get("/catalogs/other-catalog/versions", headers=self.headers()).json(), {"versions": []})
+
     def test_web_opt_in_requires_build_and_serves_only_dist_without_hiding_api(self):
         root = self.path.parent
         arguments = [

@@ -59,6 +59,18 @@ export type Assignment = {
   state: State | "unassigned";
 };
 export type AssignmentEvent = Event & { catalog_id: string; catalog_version: string };
+export type DependencyResult = {
+  mode: string; question: string; status: string; answer: string;
+  assignment: { use_case_id: string; revision: number; catalog_id: string; catalog_version: string };
+  catalog: { catalog_id: string; catalog_version: string; schema_version: string; development_draft: boolean };
+  source: {
+    source_id: string; object_schema: string; object_name: string;
+    snapshot: { column: string; value: string }; dataset_version: string; calculation_version: string;
+  };
+  authorized_program_scope: string[];
+  evidence: { bom_id: string; supplier_id: string; program_id: string; part_id: string }[];
+  limitations: string[];
+};
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

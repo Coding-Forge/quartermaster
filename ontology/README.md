@@ -12,7 +12,9 @@ An optional local FastAPI wrapper exposes that prototype using explicit test
 identities and loopback-only requests. It is separate from the deployed app.
 An optional React/TypeScript/Vite workspace now adds browsing, a read-only
 React Flow diagram, form-based draft authoring, separate ontology creation and
-lifecycle controls over that same local API.
+lifecycle controls over that same local API. Use-case pins can also drive the
+fixed synthetic dependency question in that workspace; this is not live agent
+routing or a live Fabric query.
 
 ## Validate locally
 
@@ -56,6 +58,10 @@ requires published metadata; retired catalogs are always rejected. The opt-in
 labels the response as a development draft and does not publish or approve it.
 This proof accepts a structured `--supplier-id`, not arbitrary natural-language
 questions. No model interprets the displayed question.
+
+The local workspace can run this same proof using a use-case pin instead of a
+file-selected catalog; see [Running the assigned synthetic question](#running-the-assigned-synthetic-question).
+The original CLI behavior and explicit draft opt-in remain unchanged.
 
 `FixtureAccess` is a compatibility name for the immutable `CatalogAccess`
 policy record. Neither class authenticates callers. The offline example uses
@@ -174,8 +180,9 @@ service through a tunnel, so the safeguards are not production authentication.
 
 [`api/app.py`](api/app.py) provides an opt-in application factory for tests.
 There is no global ASGI `app` for accidental deployment. The JSON catalog
-schema remains authoritative; Pydantic validates only HTTP envelopes and strict
-positive integer revisions, not a competing catalog definition.
+schema remains authoritative; Pydantic validates HTTP envelopes and strict
+revisions, not a competing catalog definition. Initial assignment creation uses
+revision 0; existing catalog/assignment mutations use their exact loaded revision.
 
 | Method and path | Purpose |
 |---|---|
@@ -195,11 +202,12 @@ positive integer revisions, not a competing catalog definition.
 | `POST /use-cases/{id}/unassign` | Publisher-only removal of the pin using `expected_revision`; retains revision and history |
 | `GET /use-cases/{id}/history` | Ordered assignment events, limited to admitted catalogs |
 | `GET /use-cases/{id}/published` | Resolve the exact pin, rechecking both scopes and current publication state |
+| `POST /use-cases/{id}/offline-dependencies` | Run the fixed synthetic dependency proof for `{"supplier_id":"DEMO-SUP-001"}` using the current pin and server-configured fixture access |
 
 All management routes require `X-Demo-Actor`. Mutation requests require
 `application/json`; duplicate keys, non-finite numbers, unknown envelope fields,
 forged review metadata and bodies larger than 1 MiB are rejected. Success is
-201 for create, 200 for reads/edits and 204 for transitions. Missing/unknown
+201 for create, 200 for reads/edits/fixture questions and 204 for transitions. Missing/unknown
 test identities return 401; denied role/catalog/use-case access 403; missing admitted
 versions 404; stale revisions/invalid lifecycle states 409; oversized bodies
 413; unsupported content types 415; invalid content 422; local storage failures
@@ -465,9 +473,61 @@ While the panel is open, workspace navigation and other mutations are locked.
 Changed assignment selections have cancel/unload guards. Save failures preserve
 selection; a 409 disables saving without retrying, and **Reload stored
 assignment** confirms discarding the selection before loading current state.
-The resolver is not wired to the existing hosted application, offline demo,
-delegated SQL adapter or a live agent. Pins are local configuration, not
-question classification, cross-ontology composition or data permissions.
+The resolver now supplies the exact release to the fixed synthetic dependency
+proof below. It is not wired to the existing hosted application, delegated SQL
+adapter or a live agent. Pins are local configuration, not question
+classification, cross-ontology composition or data permissions.
+
+### Running the assigned synthetic question
+
+After publishing and assigning a compatible supply-chain version, remain in
+**Use-case assignments** and find **Synthetic dependency question**. Enter
+`DEMO-SUP-001` (the default) and select **Run synthetic question**. Any of the
+three configured demo roles can run the question when admitted to the use case,
+its pinned catalog and the fixed fixture policy; publisher role is required
+only for changing assignments.
+
+This answers the existing fixed supplier-dependency question, not arbitrary
+natural language. Each request resolves the current pin through the publication
+store, validates a detached published catalog document, and reuses the existing
+dependency planner and evidence checks. It does not choose a catalog/version
+from the question, current browse selection or a file fallback. Draft,
+unassigned, retired, inaccessible or incompatible targets cannot bypass these
+checks. A newly published version does not affect the answer until a publisher
+explicitly reassigns the use case.
+
+The answer shows its use-case/assignment revision, catalog ID/version,
+source object, exact snapshot, dataset/calculation versions, mock program scope
+and checked supplier/part/program/BOM evidence. The fixture contains two
+programs, but launcher policies admit only `DEMO-PROG-001`. Try `DEMO-SUP-999`
+to see an empty authorized result; it is **not proof of no global impact**.
+No schedule impact is calculated. No model, SQL connection or cloud service is
+invoked, and running the proof does not change catalog or assignment history.
+
+`create_app(..., fixture_access={principal_id: CatalogAccess(...)})` supplies
+server-controlled mock metadata/source/program policy. This mapping is
+snapshotted at app creation and may only name configured test actors. Omitting
+an actor's policy denies the proof rather than inferring access from its
+workflow role. The local launcher configures the same bounded fixture policy
+for all three demo actors, independently of their editor/reviewer/publisher
+roles. The request accepts only the synthetic supplier identifier, never
+grants, a source, a version, an evidence path or a draft override.
+
+Answers are request-start snapshots, not continuing publication/permission
+authority. Every run resolves again; there is no cached-catalog shortcut or
+automatic retry. Starting a question, changing its supplier, reloading the
+panel, changing use case/identity or receiving an error clears/hides previous
+answers. In-flight requests lock panel navigation; request cleanup aborts
+detached browser work. Results appear only when the refreshed pin still matches
+their assignment revision/catalog/version and remains published.
+
+Build and **restart the local API** to load this backend addition, preserving
+any existing `--store`, `--catalog-id` and `--use-case-id` options. A page refresh
+alone cannot install the endpoint. **Temporary stores reset on restart**; no
+running preview is migrated or restarted automatically. Once the new server is
+running, questions use its current store without further restarts or exports.
+The CLI file-based proof, hosted application and delegated SQL adapter keep
+their existing behavior.
 
 Run the browser suite after installing its browser runtime:
 
@@ -492,7 +552,10 @@ reset, duplicate/invalid inputs, stale-save preservation, same-source endpoints
 and unfinished-addition protection. Assignment cases cover explicit published
 selection, role gates, audit, confirmation/cancellation, conflict preservation,
 retired-target resolution without fallback, API failure clearing and startup
-admission. No existing application server is reused.
+admission. Synthetic-question cases cover exact version/reassignment evidence,
+authorized empty results, retired/unassigned rejection, request locks, stale
+answer clearing, identity/use-case changes and narrow-screen presentation.
+No existing application server is reused.
 Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
 

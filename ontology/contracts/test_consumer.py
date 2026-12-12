@@ -69,6 +69,27 @@ class ConsumerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.answer()
 
+    def test_published_document_reader_validates_and_detaches_without_draft_opt_in(self):
+        with self.assertRaises(ValueError):
+            LocalCatalog.from_published_document(self.catalog)
+        self.catalog["governance"].update(
+            status="published", reviewed_by="demo-reviewers",
+            reviewed_at="2026-12-12T14:00:00Z", published_at="2026-12-12T14:01:00Z",
+        )
+        reader = LocalCatalog.from_published_document(self.catalog)
+        original_name = self.catalog["entity_types"][0]["name"]
+        self.catalog["entity_types"][0]["name"] = "Changed after loading"
+        context = reader.describe_source(self.access, "quartermaster-gold")
+        self.assertEqual(context["entity_types"][0]["name"], original_name)
+        self.assertFalse(context["development_draft"])
+        self.catalog["governance"]["status"] = "retired"
+        with self.assertRaises(ValueError):
+            LocalCatalog.from_published_document(self.catalog)
+        self.catalog["governance"]["status"] = "published"
+        self.catalog["entity_types"][0]["binding"]["property_columns"] = {}
+        with self.assertRaises(ValueError):
+            LocalCatalog.from_published_document(self.catalog)
+
     def test_metadata_source_and_program_admission_precede_evidence_reads(self):
         for access in (
             FixtureAccess(frozenset(), self.access.source_ids, self.access.program_ids),

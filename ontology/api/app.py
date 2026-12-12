@@ -14,6 +14,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from contracts.validate import SCHEMA, unique_json_keys, validate_catalog
+from local_catalog import CatalogAccess
+from offline_demo import assigned_supplier_dependencies, FixtureEvidence, ROOT as OFFLINE_ROOT
 from publication import CatalogVersionNotFound, WorkflowActor, WorkflowConflict
 
 
@@ -53,6 +55,11 @@ class AssignmentBody(BaseModel):
     expected_revision: Annotated[int, Field(strict=True, ge=0)]
     catalog_id: Annotated[str, Field(pattern=SCHEMA["$defs"]["id"]["pattern"], max_length=128)]
     catalog_version: Annotated[str, Field(pattern=SCHEMA["properties"]["catalog_version"]["pattern"])]
+
+
+class OfflineQuestionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    supplier_id: Annotated[str, Field(pattern=r"^DEMO-SUP-[0-9]{3,8}$")]
 
 
 def _reject_constant(value):
@@ -126,7 +133,7 @@ class LocalRequestsOnly:
         await self.app(scope, replay, send_local)
 
 
-def create_app(store, *, test_actors, allow_test_identities=False):
+def create_app(store, *, test_actors, allow_test_identities=False, fixture_access=None):
     if allow_test_identities is not True:
         raise ValueError("Explicit local test-identity opt-in is required.")
     actors = MappingProxyType(dict(test_actors))
@@ -135,6 +142,10 @@ def create_app(store, *, test_actors, allow_test_identities=False):
         for key, actor in actors.items()
     ):
         raise ValueError("Configure named WorkflowActor test policies before creating the API.")
+    evidence_policies = MappingProxyType(dict(fixture_access or {}))
+    if any(key not in actors or not isinstance(access, CatalogAccess) for key, access in evidence_policies.items()):
+        raise ValueError("Fixture access must map configured test actors to immutable CatalogAccess policies.")
+    evidence = FixtureEvidence(OFFLINE_ROOT / "examples/supply-chain.evidence.json") if evidence_policies else None
     app = FastAPI(
         title="Quartermaster ontology - local test prototype",
         description="Unauthenticated test identities only; not a deployable publication service.",
@@ -216,6 +227,15 @@ def create_app(store, *, test_actors, allow_test_identities=False):
     @app.get("/use-cases/{use_case_id}/published")
     def resolve_assignment(use_case_id: CatalogId, actor: Actor):
         return store.resolve_assignment(actor, use_case_id)
+
+    @app.post("/use-cases/{use_case_id}/offline-dependencies")
+    def offline_dependencies(use_case_id: CatalogId, body: OfflineQuestionBody, actor: Actor):
+        access = evidence_policies.get(actor.principal_id)
+        if access is None:
+            raise PermissionError("No offline evidence access is configured for this test actor.")
+        return assigned_supplier_dependencies(
+            store, actor, evidence, access, use_case_id=use_case_id, supplier_id=body.supplier_id,
+        )
 
     @app.get("/catalog-schema")
     def catalog_schema(actor: Actor):

@@ -677,6 +677,7 @@ the mandatory-OBO image/settings verification above, not an independent SQL
 identity trace or full live negative/failure assessment. Earlier screenshots
 remain evidence for the older release only. The identity correction did not
 change the UI: supply-chain and Explore still have separate question boxes.
+That observation predates the subsequent shared-input release below.
 
 The immediately previous image is the retained `518118d...` release recorded
 above. Any rollback must keep `QUARTERMASTER_DELEGATED_CHAT_ENABLED=true` and the
@@ -685,6 +686,38 @@ would reintroduce managed-identity SQL and violate the requirement. Owner-only
 baseline, readback and recovery evidence is retained under the ignored
 `.azure/validation/mandatory-obo-20261211/` directory. Credential renewal dates
 and customer-owned production/concurrent-isolation boundaries are unchanged.
+
+### Shared question interface - December 11, 2026
+
+The user selected **one question box with an explicit mode selector**. The
+shared-input runtime is built from `19716e0`, ACR run `haj`, with digest
+`quartermaster-api@sha256:ad86e5a4109cd79886846c1af68cdf73359ebdedf8cf76ca8763f584e3dfda30`.
+Analyze supply chain remains the default; Explore data appears only when the
+existing feature is enabled and the user is signed in. One textarea/form serves
+both modes, retaining `/ask` versus `/exploration/ask`, 4,000 versus 1,000
+character limits, supply snapshot/clarification behavior and Explore schema/table
+rendering. Switching modes clears prior results, metadata and clarification
+context without truncating drafts. The selector is locked during requests.
+
+All **55 browser tests** passed, including new shared-input routing, stale-state,
+draft/length, mode-lock and mobile checks. The release preserves mandatory OBO
+for every Fabric read, with no permission, consent, policy, identity, network,
+agent-pin or browser-configuration changes. Both sites passed immutable image
+and exact unchanged settings readback, expected HTML, every browser asset hash,
+preserved container/identity/ingress checks and eight missing/malformed-token
+rejections each. Both deployed interfaces rendered exactly one textarea and
+the expected selector/controls at desktop and mobile widths; changing modes
+issued no data queries.
+
+The live layout check used the real deployed assets/configuration with only
+the sign-in adapter stubbed. It is not additional live Entra or data-retrieval
+acceptance. The prior signed-in OBO supplier-delay acceptance remains separately
+recorded; this UI change did not alter the authentication adapter or backend.
+
+Private rollout and layout-check receipts are retained in the ignored
+`.azure/validation/shared-question-20261211/` directory. The previous
+mandatory-OBO image (`b4db09fb...`) is the compatible UI rollback baseline; keep
+OBO enabled and preserve all current credentials and access boundaries.
 
 ## Remaining MVP validation and documentation work
 

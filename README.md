@@ -62,6 +62,12 @@ before creating/selecting a new planner version or deploying an updated image.
 
 ### Explore warehouse
 
+The browser has **one question box**. When Explore is enabled, signed-in users
+choose **Analyze supply chain** or **Explore data** in the Question mode selector.
+The selection chooses a capability, never an identity or permission level.
+Switching modes clears previous results and clarification context, preserves
+draft text, and applies that mode's existing question limits.
+
 The original app and separate validation app now enable bounded, read-only
 Explore against the isolated synthetic test warehouse. Government Entra OBO
 exchanges the caller's API token for a user-delegated Fabric SQL token.

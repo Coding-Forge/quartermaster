@@ -82,6 +82,15 @@ scope/identities/extra fields are rejected. Asserted identity headers such as
 server-controlled mapping keyed by the validated token's tenant-local `oid`,
 not display name, email, model output or request body.
 
+The browser uses one shared question textarea and submit button. When Explore
+is configured, signed-in users choose **Analyze supply chain** (default) or
+**Explore data**. Analyze submits to `/ask` with its existing snapshot and
+clarification behavior; Explore submits only the question to `/exploration/ask`
+and exposes available-data/schema controls. Mode changes clear previous answers,
+tables, metadata and clarification context without truncating drafts. Limits
+remain 4,000 and 1,000 characters respectively; switching is disabled during a
+request. Both capabilities use user OBO and retain their server authorization.
+
 The API accepts **v2 delegated access tokens** with the correct API audience,
 Government issuer, approved `azp` client and `access_as_user` scope. App-only
 tokens and users without a configured program policy are denied. Only the
@@ -393,7 +402,7 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` | Enabled exploration only: JSON array of admitted Entra user object IDs; Fabric still determines what they may read |
 | `QUARTERMASTER_EXPLORATION_VIEWS` | Enabled exploration only: JSON array of unqualified `dbo` view names (up to 8), discoverable only with the caller's SQL permissions |
 | `QUARTERMASTER_EXPLORATION_CHECK_ENABLED` | Optional `true`/`false`; default `false`. With exploration enabled, shows the temporary check to signed-in validation users |
-| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment name supporting Responses structured output. With exploration enabled, adds `/exploration/ask` and its separate browser form |
+| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment name supporting Responses structured output. With exploration enabled, adds `/exploration/ask` and Explore data in the shared question form |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the

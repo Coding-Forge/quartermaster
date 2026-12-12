@@ -14,6 +14,11 @@ The detailed [permission-aware chat plan](fabric-permission-aware-chat.md) remai
 the implementation reference. The site distinguishes implemented features from
 proposals and links to repository design documents for deeper reading.
 
+The proposed [interim agent and ontology architecture](architecture/interim-agent-ontology.md)
+describes the thin application, agent-driven discovery, governed MCP tools,
+semantic catalog and eventual Fabric IQ transition. It is a discussion/build
+plan, not a claim that those capabilities are deployed.
+
 The [testing and validation record](testing-and-validation.md) compiles automated
 and live checks, distinguishes their evidence limits, and provides a customer
 acceptance matrix and execution-record template.

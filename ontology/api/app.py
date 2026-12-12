@@ -39,6 +39,15 @@ class TransitionBody(BaseModel):
     expected_revision: Revision
 
 
+class CopyCatalogBody(TransitionBody):
+    source_catalog_id: str
+    source_version: str
+    catalog_version: str
+    name: str
+    description: str
+    change_summary: str
+
+
 def _reject_constant(value):
     raise ValueError("Non-finite JSON numbers are not supported.")
 
@@ -179,6 +188,15 @@ def create_app(store, *, test_actors, allow_test_identities=False):
     @app.get("/catalog-schema")
     def catalog_schema(actor: Actor):
         return SCHEMA
+
+    @app.post("/catalogs/{catalog_id}", status_code=201)
+    def copy_catalog(catalog_id: CatalogId, body: CopyCatalogBody, actor: Actor):
+        revision = store.copy_catalog(
+            actor, body.source_catalog_id, body.source_version, catalog_id, body.catalog_version,
+            expected_revision=body.expected_revision, name=body.name,
+            description=body.description, change_summary=body.change_summary,
+        )
+        return {"state": "draft", "revision": revision}
 
     @app.get("/catalogs/{catalog_id}/versions")
     def list_versions(catalog_id: CatalogId, actor: Actor):

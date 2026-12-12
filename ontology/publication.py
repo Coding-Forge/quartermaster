@@ -167,6 +167,35 @@ class LocalPublicationStore:
             self._event(connection, catalog_id, version, revision, "save-draft", actor)
         return revision
 
+    def copy_catalog(
+        self, actor, source_catalog_id, source_version, catalog_id, version, *,
+        expected_revision, name, description, change_summary,
+    ):
+        self._require(actor, source_catalog_id)
+        self._require(actor, catalog_id, {"editor"})
+        with self._transaction() as connection:
+            source = self._find(connection, source_catalog_id, source_version)
+            self._check_revision(source, expected_revision)
+            if connection.execute(
+                "SELECT 1 FROM versions WHERE catalog_id = ? LIMIT 1", (catalog_id,),
+            ).fetchone() is not None:
+                raise WorkflowConflict("Catalog already exists; choose an unused approved catalog ID.")
+            document = json.loads(source["release"] or source["document"])
+            document.update(catalog_id=catalog_id, catalog_version=version, name=name, description=description)
+            document["governance"].update(
+                status="draft", change_summary=change_summary,
+                reviewed_by=None, reviewed_at=None, published_at=None,
+            )
+            validate_catalog(document)
+            connection.execute(
+                "INSERT INTO versions "
+                "(catalog_id, catalog_version, revision, state, document, editors) "
+                "VALUES (?, ?, 1, 'draft', ?, ?)",
+                (catalog_id, version, _encode(document), _encode([actor.principal_id])),
+            )
+            self._event(connection, catalog_id, version, 1, "copy-catalog", actor)
+        return 1
+
     def _transition(self, actor, catalog_id, version, expected_revision, action):
         role, required_state, next_state = {
             "validate": ("editor", "draft", "validated"),

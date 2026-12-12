@@ -54,7 +54,7 @@ export default function App() {
   const [pending, setPending] = useState<Action | null>(null);
   const [notice, setNotice] = useState("");
   const [noticeError, setNoticeError] = useState(false);
-  const [editor, setEditor] = useState<"create" | "edit" | null>(null);
+  const [editor, setEditor] = useState<"create" | "edit" | "catalog" | null>(null);
   const locked = pending !== null || editor !== null;
   const identity = useApi<Identity>("/identity", actor, refresh);
   const catalogIds = identity.data?.catalog_ids ?? [];
@@ -138,7 +138,7 @@ export default function App() {
     {error && <div className="error" role="alert"><strong>Unable to load the workspace.</strong> {error} No previous catalog is shown.</div>}
     {loading && <p className="empty" role="status" aria-label="Loading workspace">Loading admitted catalog metadata&hellip;</p>}
     {!loading && !error && !current && <section className="empty"><h2>{available.length > 0 ? "Choose a version" : "No catalog versions available"}</h2>
-      <p>{available.length > 0 ? "Select an exact catalog version to inspect it." : "Seed the synthetic fixture when starting the local API, or create an initial catalog through the API. The forms can edit or copy an existing catalog."}</p></section>}
+      <p>{available.length > 0 ? "Select an exact catalog version to inspect it." : "This approved catalog ID has no versions. Select an existing catalog and version, then use New ontology to copy it here. Seed the synthetic fixture if no catalogs exist."}</p></section>}
     {catalog && current && <>
       <section className="summary">
         <div><span className="eyebrow">VERSION {catalog.catalog_version} / REVISION {current.revision}</span>
@@ -148,6 +148,9 @@ export default function App() {
       </section>
       <div className="authoring-actions">
         <div className="actions">
+          <button className="secondary"
+            disabled={locked || catalogIds.length < 2 || !identity.data?.roles.includes("editor")}
+            onClick={() => { setNotice(""); setEditor("catalog"); }}>New ontology</button>
           <button disabled={locked || !identity.data?.roles.includes("editor")}
             onClick={() => { setNotice(""); setEditor("create"); }}>New draft version</button>
           <button className="secondary"
@@ -155,11 +158,13 @@ export default function App() {
             onClick={() => { setNotice(""); setEditor("edit"); }}>Edit draft</button>
         </div>
         <p className="hint">Editor role required. Released versions must be copied to an unused version; cancel editing before changing identity or navigating.</p>
+        <p className="hint">New ontology copies this version to an unused approved catalog ID. Configure additional IDs with the launcher's repeatable --catalog-id option; browser requests cannot grant access.</p>
       </div>
-      {editor && collection && <Authoring mode={editor} record={current} actor={actor}
+      {editor && collection && <Authoring mode={editor} catalogIds={catalogIds} record={current} actor={actor}
         collection={collection} selection={selection}
-        onSaved={savedVersion => {
-          setEditor(null); setVersionChoice(savedVersion); setNoticeError(false);
+        onSaved={(savedCatalogId, savedVersion) => {
+          setEditor(null); setCatalogChoice(savedCatalogId); setVersionChoice(savedVersion); setNoticeError(false);
+          if (savedCatalogId !== catalogId) setSelection(null);
           setNotice(`Draft ${savedVersion} saved. Validation and review are required before publication.`);
           setRefresh(value => value + 1);
         }}

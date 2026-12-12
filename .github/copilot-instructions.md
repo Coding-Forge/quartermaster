@@ -118,7 +118,7 @@ non-local Hosts/cross-origin requests too. `X-Demo-Actor` selects a configured
 mock actor; it is not authentication. Never deploy or tunnel this API, accept
 real bearer tokens or expose actor/role/store configuration through requests.
 JSON Schema remains the catalog authority; Pydantic defines only HTTP
-envelopes. The API has no OBO/data-adapter wiring or hosted-app dependencies.
+envelopes. The API has no OBO/live data-adapter wiring or hosted-app dependencies.
 
 `ontology/web/` is the isolated React/TypeScript/Vite and React Flow workspace.
 Use Node.js 24; `npm --prefix ontology/web ci`, `npm --prefix ontology/web run build`
@@ -181,6 +181,15 @@ The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep
 mock program scope outside questions and recheck evidence returned by adapters.
+The local workspace's `POST /use-cases/{id}/offline-dependencies` reuses this
+fixed proof against server-owned fixture rows, resolving the exact current pin
+before constructing a detached validated published-document reader. Never use
+the browsed version, draft opt-in, latest/default selection or fixture catalog
+as a fallback. Configure `fixture_access` policies independently of workflow
+roles; requests may supply only a synthetic supplier ID. Retain assignment and
+catalog/source provenance plus scope caveats; clear old UI answers across
+requests, failures and context changes. This endpoint never calls the delegated
+SQL adapter, a model or live services; the original CLI remains file-based.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

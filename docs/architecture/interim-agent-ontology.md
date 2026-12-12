@@ -199,6 +199,14 @@ unassignment or retirement blocks resolution without selecting a latest/default
 or fallback version. Several use cases can share a release. This is local mock
 configuration, not live agent routing, source permissions or a global active
 ontology pointer; the hosted question workflow and delegated adapter are unchanged.
+The local workspace can also run the existing fixed supplier-dependency proof
+against synthetic fixture evidence using that exact pin. Each request rechecks
+assignment/publication state and the independent mock metadata/source/program
+policy; answers retain the assignment revision, catalog/source versions,
+snapshot and BOM evidence. Unsupported models, inaccessible/unassigned/retired
+targets and invalid evidence fail without fallback. This is a deterministic
+local proof, not natural-language interpretation, live data access or agent
+orchestration.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,

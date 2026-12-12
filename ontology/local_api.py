@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 from api.app import create_app
 from contracts.validate import load_catalog, VALIDATOR
+from local_catalog import CatalogAccess
 from publication import CatalogVersionNotFound, LocalPublicationStore, WorkflowActor
 
 
@@ -57,7 +58,14 @@ def main():
                 store.get_version(editor, catalog_id, fixture["catalog_version"])
             except CatalogVersionNotFound:
                 store.save_draft(editor, fixture)
-        app = create_app(store, test_actors=actors, allow_test_identities=True)
+        fixture_access = CatalogAccess(
+            frozenset({"demo-catalog-readers"}), frozenset({"quartermaster-gold"}),
+            frozenset({"DEMO-PROG-001"}),
+        )
+        app = create_app(
+            store, test_actors=actors, allow_test_identities=True,
+            fixture_access={key: fixture_access for key in actors},
+        )
         if args.web:
             from fastapi.staticfiles import StaticFiles
 

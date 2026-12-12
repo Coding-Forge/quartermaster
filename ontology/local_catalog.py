@@ -3,7 +3,7 @@
 from copy import deepcopy
 from dataclasses import dataclass
 
-from contracts.validate import load_catalog
+from contracts.validate import load_catalog, validate_catalog
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,16 @@ class LocalCatalog:
             raise ValueError("Draft consumption must be explicitly enabled or disabled.")
         self._catalog = load_catalog(path)
         self._allow_draft = allow_draft
+
+    @classmethod
+    def from_published_document(cls, document):
+        catalog = validate_catalog(deepcopy(document))
+        if catalog["governance"]["status"] != "published":
+            raise ValueError("A published catalog document is required.")
+        reader = cls.__new__(cls)
+        reader._catalog = catalog
+        reader._allow_draft = False
+        return reader
 
     def describe_source(self, access, source_id):
         if not isinstance(access, CatalogAccess):

@@ -201,6 +201,22 @@ def supplier_dependencies(catalog, evidence_source, access, *, source_id, suppli
     }
 
 
+def assigned_supplier_dependencies(store, actor, evidence_source, access, *, use_case_id, supplier_id):
+    resolved = store.resolve_assignment(actor, use_case_id)
+    document = resolved["catalog"]
+    result = supplier_dependencies(
+        LocalCatalog.from_published_document(document), evidence_source, access,
+        source_id="quartermaster-gold", supplier_id=supplier_id,
+    )
+    return {
+        **result,
+        "assignment": {
+            "use_case_id": resolved["use_case_id"], "revision": resolved["assignment_revision"],
+            "catalog_id": document["catalog_id"], "catalog_version": document["catalog_version"],
+        },
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, default=ROOT / "contracts/fixtures/supply-chain.catalog.json")

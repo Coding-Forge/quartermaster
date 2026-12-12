@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { ApiError, request, useApi } from "./api";
 import type { Assignment, AssignmentEvent, Catalog, Identity, Version } from "./api";
 import { Choice } from "./FormFields";
+import { OfflineQuestion } from "./OfflineQuestion";
 
 function AssignmentEditor({ actor, identity, assignment, path, onSaved, onClose }: {
   actor: string; identity: Identity; assignment: Assignment; path: string;
@@ -95,6 +96,7 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
+  const [proofReset, setProofReset] = useState(0);
   const assignment = useApi<Assignment>(path ? `${path}/assignment` : null, actor, refresh);
   const history = useApi<{ events: AssignmentEvent[] }>(path ? `${path}/history` : null, actor, refresh);
   const error = assignment.error || history.error;
@@ -110,6 +112,7 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
     setEditing(false);
     setNotice("");
     setRefresh(value => value + 1);
+    setProofReset(value => value + 1);
     heading.current?.focus();
   }
 
@@ -117,6 +120,7 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
     if (!path || !current || locked) return;
     if (!window.confirm(`Unassign ${useCaseId}? New resolutions will fail until a publisher explicitly assigns another published version.`)) return;
     setPending(true);
+    setProofReset(value => value + 1);
     setNotice("");
     try {
       await request(`${path}/unassign`, actor, { body: { expected_revision: current.revision } });
@@ -133,6 +137,7 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
   async function checkRelease() {
     if (!path || !current || locked) return;
     setPending(true);
+    setProofReset(value => value + 1);
     setNotice("");
     try {
       const result = await request<{ assignment_revision: number; catalog: Catalog }>(`${path}/published`, actor);
@@ -182,6 +187,10 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
             <time dateTime={event.occurred_at}>{event.occurred_at}</time></li>)}</ol>
         </div>
       </>}
+      {!editing && path && <OfflineQuestion key={`${useCaseId}:${actor}:${proofReset}`} actor={actor}
+        path={path} assignment={current} disabled={pending || !current}
+        onBusy={busy => { setPending(busy); if (busy) setNotice(""); }}
+        onRefresh={() => setRefresh(value => value + 1)} />}
       <button className="secondary" disabled={locked || loading} onClick={reload}>Reload assignment</button>
     </>}
   </section>;

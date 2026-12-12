@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app, MAX_REQUEST_BYTES, MODE
 from contracts.validate import load_catalog, SCHEMA
 from local_api import main
+from local_catalog import CatalogAccess
 from publication import LocalPublicationStore, WorkflowActor
 
 
@@ -528,6 +529,128 @@ class ManagementApiTests(unittest.TestCase):
             self.assertEqual(client.get(
                 "/use-cases/supply-chain-impact/assignment", headers=self.headers(),
             ).json()["revision"], 0)
+
+    def fixture_client(self, access=None):
+        access = access if access is not None else CatalogAccess(
+            frozenset({"demo-catalog-readers"}), frozenset({"quartermaster-gold"}),
+            frozenset({"DEMO-PROG-001"}),
+        )
+        return self.client_for(create_app(
+            self.store, test_actors=self.actors, allow_test_identities=True,
+            fixture_access={key: access for key in self.actors},
+        ))
+
+    def test_assigned_fixture_question_returns_only_authorized_evidence_and_pin_provenance(self):
+        self.publish()
+        self.store.assign(
+            self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+            expected_revision=0,
+        )
+        history_before = self.store.assignment_history(self.actors["demo-editor"], "supply-chain-impact")
+        path = "/use-cases/supply-chain-impact/offline-dependencies"
+        with self.fixture_client() as client:
+            result = client.post(path, headers=self.headers("reviewer"), json={"supplier_id": "DEMO-SUP-001"})
+            self.assertEqual(result.status_code, 200, result.text)
+            body = result.json()
+            self.assertEqual(body["assignment"], {
+                "use_case_id": "supply-chain-impact", "revision": 1,
+                "catalog_id": self.catalog_id, "catalog_version": self.version,
+            })
+            self.assertEqual(body["catalog"]["catalog_version"], self.version)
+            self.assertEqual(body["evidence"][0]["bom_id"], "DEMO-BOM-001")
+            self.assertEqual(body["source"]["snapshot"]["value"], "2026-12-01")
+            self.assertNotIn("DEMO-PROG-002", result.text)
+            self.assertFalse(body["catalog"]["development_draft"])
+            empty = client.post(path, headers=self.headers(), json={"supplier_id": "DEMO-SUP-999"}).json()
+            self.assertEqual(empty["status"], "no_matching_authorized_evidence")
+            self.assertIn("not proof of no global impact", empty["answer"])
+        self.assertEqual(
+            self.store.assignment_history(self.actors["demo-editor"], "supply-chain-impact"), history_before,
+        )
+
+    def test_fixture_endpoint_rechecks_publication_and_both_scopes_before_reading_evidence(self):
+        path = "/use-cases/supply-chain-impact/offline-dependencies"
+        with self.fixture_client() as client, patch(
+            "api.app.FixtureEvidence.read", side_effect=AssertionError("Evidence must not be read"),
+        ):
+            self.assertEqual(client.post(
+                path, headers=self.headers(), json={"supplier_id": "DEMO-SUP-001"},
+            ).status_code, 409)
+            self.publish()
+            self.store.assign(
+                self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+                expected_revision=0,
+            )
+            for endpoint, role in (
+                (path, "other"),
+                ("/use-cases/not-admitted/offline-dependencies", "reviewer"),
+            ):
+                self.assertEqual(client.post(
+                    endpoint, headers=self.headers(role), json={"supplier_id": "DEMO-SUP-001"},
+                ).status_code, 403)
+            self.assertEqual(self.transition("retire", "publisher").status_code, 204)
+            self.assertEqual(client.post(
+                path, headers=self.headers(), json={"supplier_id": "DEMO-SUP-001"},
+            ).status_code, 409)
+
+    def test_fixture_endpoint_cannot_accept_request_grants_and_requires_configured_data_policy(self):
+        self.publish()
+        self.store.assign(
+            self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+            expected_revision=0,
+        )
+        path = "/use-cases/supply-chain-impact/offline-dependencies"
+        self.assertEqual(self.client.post(
+            path, headers=self.headers(), json={"supplier_id": "DEMO-SUP-001"},
+        ).status_code, 403)
+        with self.fixture_client() as client:
+            for body in (
+                {"supplier_id": "real-supplier"}, {"supplier_id": 1}, {},
+                {"supplier_id": "DEMO-SUP-001", "program_ids": ["DEMO-PROG-002"]},
+                {"supplier_id": "DEMO-SUP-001", "source_id": "other-source"},
+                {"supplier_id": "DEMO-SUP-001", "catalog_version": "latest"},
+                {"supplier_id": "DEMO-SUP-001", "evidence_path": "private.json"},
+                {"supplier_id": "DEMO-SUP-001", "allow_draft": True},
+            ):
+                response = client.post(path, headers=self.headers(), json=body)
+                self.assertEqual(response.status_code, 422, response.text)
+        denied = CatalogAccess(frozenset(), frozenset({"quartermaster-gold"}), frozenset({"DEMO-PROG-001"}))
+        with self.fixture_client(denied) as client, patch(
+            "api.app.FixtureEvidence.read", side_effect=AssertionError("Evidence must not be read"),
+        ):
+            self.assertEqual(client.post(
+                path, headers=self.headers(), json={"supplier_id": "DEMO-SUP-001"},
+            ).status_code, 403)
+
+    def test_fixture_policy_configuration_is_snapshotted_independently_of_workflow_roles(self):
+        self.publish()
+        self.store.assign(
+            self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+            expected_revision=0,
+        )
+        access = CatalogAccess(
+            frozenset({"demo-catalog-readers"}), frozenset({"quartermaster-gold"}),
+            frozenset({"DEMO-PROG-001"}),
+        )
+        policies = {"demo-reviewer": access}
+        app = create_app(self.store, test_actors=self.actors, allow_test_identities=True, fixture_access=policies)
+        policies["demo-reviewer"] = CatalogAccess(
+            access.metadata_policy_refs, access.source_ids, frozenset({"DEMO-PROG-001", "DEMO-PROG-002"}),
+        )
+        policies["demo-editor"] = access
+        path = "/use-cases/supply-chain-impact/offline-dependencies"
+        with self.client_for(app) as client:
+            response = client.post(path, headers=self.headers("reviewer"), json={"supplier_id": "DEMO-SUP-001"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertNotIn("DEMO-PROG-002", response.text)
+            self.assertEqual(client.post(
+                path, headers=self.headers("editor"), json={"supplier_id": "DEMO-SUP-001"},
+            ).status_code, 403)
+        for invalid in ({"not-configured": access}, {"demo-reviewer": {"program_ids": ["DEMO-PROG-001"]}}):
+            with self.assertRaises(ValueError):
+                create_app(
+                    self.store, test_actors=self.actors, allow_test_identities=True, fixture_access=invalid,
+                )
 
 
 if __name__ == "__main__":

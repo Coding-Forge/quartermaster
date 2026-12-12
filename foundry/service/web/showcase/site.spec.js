@@ -55,6 +55,8 @@ test("walkthrough plays and distinguishes confirmed deployed sign-in from record
   await page.goto("index.html#walkthrough");
   await expect(page.locator("#walkthrough")).toContainText("simulated sign-in");
   await expect(page.locator("#walkthrough")).toContainText("Microsoft Entra ID Government sign-in has been confirmed in the deployed application.");
+  await expect(page.locator("#walkthrough")).toContainText("predates the shared question box and mode selector");
+  await expect(page.locator("#video-description")).toContainText("not live delegated Fabric access");
   const video = page.locator("video");
   await expect(video).toHaveAttribute("controls", "");
   const playback = await video.evaluate(async (element) => {

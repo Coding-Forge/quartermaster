@@ -38,6 +38,13 @@ export type Catalog = {
   }[];
 };
 export type CatalogRecord = { state: State; revision: number; catalog: Catalog };
+export type CatalogSchema = {
+  properties: { catalog_version: { pattern: string } };
+  $defs: {
+    text: { maxLength: number };
+    property: { properties: { data_type: { enum: string[] } } };
+  };
+};
 export type Event = {
   sequence: number; revision: number; action: string; actor_id: string; occurred_at: string;
 };
@@ -47,11 +54,11 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(
-  path: string, actor: string, options: { signal?: AbortSignal; body?: unknown } = {},
+  path: string, actor: string, options: { signal?: AbortSignal; body?: unknown; method?: "PUT" } = {},
 ): Promise<T> {
   const response = await fetch(path, {
     signal: options.signal,
-    method: options.body === undefined ? "GET" : "POST",
+    method: options.method ?? (options.body === undefined ? "GET" : "POST"),
     headers: {
       "X-Demo-Actor": actor,
       ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),

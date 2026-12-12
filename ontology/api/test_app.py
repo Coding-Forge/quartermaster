@@ -30,7 +30,10 @@ class ManagementApiTests(unittest.TestCase):
         self.catalog = load_catalog(ROOT / "contracts/fixtures/supply-chain.catalog.json")
         self.catalog_id, self.version = self.catalog["catalog_id"], self.catalog["catalog_version"]
         self.actors = {
-            f"demo-{role}": WorkflowActor(f"demo-{role}", frozenset({role}), frozenset({self.catalog_id}))
+            f"demo-{role}": WorkflowActor(
+                f"demo-{role}", frozenset({role}), frozenset({self.catalog_id}),
+                frozenset({"supply-chain-impact"}),
+            )
             for role in ("editor", "reviewer", "publisher")
         }
         self.actors["demo-other"] = WorkflowActor(
@@ -430,6 +433,101 @@ class ManagementApiTests(unittest.TestCase):
             self.assertEqual(response.headers["x-ontology-mode"], MODE)
             self.assertEqual(client.get("/outside.txt").status_code, 404)
             self.assertEqual(client.get(self.item, headers=self.headers()).status_code, 200)
+
+    def test_assignment_http_lifecycle_resolution_conflicts_and_retirement(self):
+        path = "/use-cases/supply-chain-impact"
+        body = {"expected_revision": 0, "catalog_id": self.catalog_id, "catalog_version": self.version}
+        self.assertEqual(
+            self.client.get(f"{path}/assignment", headers=self.headers()).json()["state"], "unassigned",
+        )
+        self.assertEqual(self.client.get(f"{path}/published", headers=self.headers()).status_code, 409)
+        self.create()
+        self.assertEqual(self.client.put(
+            f"{path}/assignment", json=body, headers=self.headers("publisher"),
+        ).status_code, 409)
+        for action, role in (("validate", "editor"), ("review", "reviewer"), ("publish", "publisher")):
+            self.assertEqual(self.transition(action, role).status_code, 204)
+        response = self.client.put(f"{path}/assignment", json=body, headers=self.headers("publisher"))
+        self.assertEqual(response.json(), {"revision": 1})
+        resolved = self.client.get(f"{path}/published", headers=self.headers("reviewer")).json()
+        self.assertEqual(resolved["assignment_revision"], 1)
+        self.assertEqual(resolved["catalog"]["catalog_version"], self.version)
+        self.assertEqual(self.client.put(
+            f"{path}/assignment", json=body, headers=self.headers("publisher"),
+        ).status_code, 409)
+        self.assertEqual(self.transition("retire", "publisher").status_code, 204)
+        self.assertEqual(self.client.get(f"{path}/published", headers=self.headers()).status_code, 409)
+        self.assertEqual(
+            self.client.get(f"{path}/assignment", headers=self.headers()).json()["state"], "retired",
+        )
+        response = self.client.post(
+            f"{path}/unassign", json={"expected_revision": 1}, headers=self.headers("publisher"),
+        )
+        self.assertEqual(response.json(), {"revision": 2})
+        self.assertEqual(self.client.put(
+            f"{path}/assignment", json=body, headers=self.headers("publisher"),
+        ).status_code, 409)
+        restart = create_app(
+            LocalPublicationStore(self.path), test_actors=self.actors, allow_test_identities=True,
+        )
+        with self.client_for(restart) as client:
+            self.assertEqual(client.get(f"{path}/assignment", headers=self.headers()).json()["revision"], 2)
+            events = client.get(f"{path}/history", headers=self.headers()).json()["events"]
+            self.assertEqual([event["action"] for event in events], ["assign", "unassign"])
+
+    def test_assignment_permissions_and_request_envelopes_cannot_grant_scope(self):
+        self.publish()
+        path = "/use-cases/supply-chain-impact"
+        body = {"expected_revision": 0, "catalog_id": self.catalog_id, "catalog_version": self.version}
+        for role in ("editor", "reviewer", "other"):
+            self.assertEqual(self.client.put(
+                f"{path}/assignment", json=body,
+                headers={**self.headers(role), "X-Demo-Roles": "publisher"},
+            ).status_code, 403)
+        for changes in (
+            {"expected_revision": True}, {"expected_revision": "0"}, {"expected_revision": -1},
+            {"use_case_ids": ["new-use-case"]}, {"catalog_ids": ["other-catalog"]},
+            {"roles": ["publisher"]}, {"catalog_version": "latest"},
+            {"catalog_id": "../outside"},
+        ):
+            response = self.client.put(
+                f"{path}/assignment", json={**body, **changes}, headers=self.headers("publisher"),
+            )
+            self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(self.client.put(
+            "/use-cases/not-admitted/assignment", json=body, headers=self.headers("publisher"),
+        ).status_code, 403)
+        self.assertEqual(self.client.put(
+            f"{path}/assignment", json={**body, "catalog_id": "other-catalog"},
+            headers=self.headers("publisher"),
+        ).status_code, 403)
+        for suffix in ("assignment", "published", "history"):
+            self.assertEqual(self.client.get(
+                f"{path}/{suffix}", headers=self.headers("other"),
+            ).status_code, 403)
+        self.assertEqual(self.client.post(
+            f"{path}/unassign", json={"expected_revision": 1}, headers=self.headers("editor"),
+        ).status_code, 403)
+        self.assertEqual(self.client.get(f"{path}/history", headers=self.headers()).json(), {"events": []})
+
+    def test_launcher_admits_use_cases_without_assigning_or_accepting_invalid_ids(self):
+        for identifier in ("../outside", "Uppercase", "x" * 129):
+            with patch("sys.argv", [
+                "local_api.py", "--allow-test-identities", "--use-case-id", identifier,
+            ]), patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+        with patch("sys.argv", [
+            "local_api.py", "--allow-test-identities", "--seed-fixture", "--store", str(self.path),
+            "--use-case-id", "supply-chain-impact", "--use-case-id", "procurement-planning",
+        ]), patch("uvicorn.run") as run:
+            main()
+        with self.client_for(run.call_args.args[0]) as client:
+            self.assertEqual(client.get("/identity", headers=self.headers()).json()["use_case_ids"],
+                             ["procurement-planning", "supply-chain-impact"])
+            self.assertEqual(client.get(
+                "/use-cases/supply-chain-impact/assignment", headers=self.headers(),
+            ).json()["revision"], 0)
 
 
 if __name__ == "__main__":

@@ -17,13 +17,13 @@ export function Field({ label, value, change, limit, pattern, multiline = false,
   </div>;
 }
 
-export function Choice({ label, value, change, options, placeholder }: {
+export function Choice({ label, value, change, options, placeholder, disabled = false }: {
   label: string; value: string; change: (value: string) => void;
-  options: { value: string; label: string }[]; placeholder?: string;
+  options: { value: string; label: string }[]; placeholder?: string; disabled?: boolean;
 }) {
   const id = useId();
   return <div className="form-field"><label htmlFor={id}>{label}</label>
-    <select id={id} required value={value} onChange={event => change(event.target.value)}>
+    <select id={id} required disabled={disabled} value={value} onChange={event => change(event.target.value)}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>

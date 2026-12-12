@@ -61,7 +61,8 @@ test("expands the map and rearranges view-only nodes without catalog writes", as
   expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
   await dialog.getByRole("button", { name: "Fit View", exact: true }).click();
   const node = dialog.locator(".react-flow__node").first();
-  await expect(node).toBeVisible();
+  // Wait for fit/resize to settle before capturing drag coordinates.
+  await node.click({ trial: true });
   const position = await node.evaluate(element => (element as HTMLElement).style.transform);
   const paths = await dialog.locator(".react-flow__edge-path").evaluateAll(elements => elements.map(element => element.getAttribute("d")));
   const box = await node.boundingBox();

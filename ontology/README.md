@@ -180,7 +180,7 @@ positive integer revisions, not a competing catalog definition.
 | Method and path | Purpose |
 |---|---|
 | `GET /health` | Anonymous local status, explicit test mode and no Fabric connection |
-| `GET /identity` | Current configured test identity, roles and catalog IDs |
+| `GET /identity` | Current configured test identity, roles, catalog IDs and use-case IDs |
 | `GET /catalog-schema` | Existing JSON Schema, unchanged |
 | `POST /catalogs/{id}` | Create a separate ontology by copying an admitted source version into an unused, approved catalog ID |
 | `GET /catalogs/{id}/versions` | Admitted version summaries, ordered by version string, not an implicit latest selection |
@@ -190,12 +190,17 @@ positive integer revisions, not a competing catalog definition.
 | `POST /catalogs/{id}/versions/{version}/{action}` | `validate`, `review`, `publish` or `retire`, using `{"expected_revision": n}` |
 | `GET /catalogs/{id}/versions/{version}/published` | Read only an actively published catalog, checking current store state |
 | `GET /catalogs/{id}/versions/{version}/history` | Ordered workflow events |
+| `GET /use-cases/{id}/assignment` | Current explicit pin and its assignment revision, or unassigned |
+| `PUT /use-cases/{id}/assignment` | Publisher-only pin to an exact active published version using `catalog_id`, `catalog_version` and `expected_revision` |
+| `POST /use-cases/{id}/unassign` | Publisher-only removal of the pin using `expected_revision`; retains revision and history |
+| `GET /use-cases/{id}/history` | Ordered assignment events, limited to admitted catalogs |
+| `GET /use-cases/{id}/published` | Resolve the exact pin, rechecking both scopes and current publication state |
 
 All management routes require `X-Demo-Actor`. Mutation requests require
 `application/json`; duplicate keys, non-finite numbers, unknown envelope fields,
 forged review metadata and bodies larger than 1 MiB are rejected. Success is
 201 for create, 200 for reads/edits and 204 for transitions. Missing/unknown
-test identities return 401; denied role/catalog access 403; missing admitted
+test identities return 401; denied role/catalog/use-case access 403; missing admitted
 versions 404; stale revisions/invalid lifecycle states 409; oversized bodies
 413; unsupported content types 415; invalid content 422; local storage failures
 a sanitized 503. Requests cannot supply roles, grants, SQL settings or a database
@@ -358,7 +363,8 @@ The store separates catalogs by `catalog_id` and versions by
 `(catalog_id, catalog_version)`. Each ontology has independent definitions,
 versions, content revisions, workflow state and audit history. Multiple
 ontologies, and multiple versions of one ontology, can remain published.
-There is no active/default-version pointer or automatic use-case/agent routing.
+There is no global active/default-version pointer or automatic agent routing.
+Use cases may explicitly pin one published version as described below.
 
 Approve additional destination IDs at **server startup**, for example:
 
@@ -407,6 +413,62 @@ Creation inputs survive validation/conflict errors. If the destination already
 exists, choose another approved ID; if the source revision changed, cancel
 editing to reload it. There is no automatic overwrite or retry.
 
+### Published-version assignments to use cases
+
+Approve use-case IDs at **server startup**, independently of catalog IDs:
+
+```bash
+npm --prefix ontology/web run serve -- --use-case-id supply-chain-impact --use-case-id procurement-planning
+```
+
+These repeatable options also work with the Python launcher and can be combined
+with `--catalog-id` and an explicit persistent `--store`. IDs follow the catalog
+schema's stable-ID format. All three demo actors receive the configured use-case
+scope; none is admitted by default. Admission does **not** create an assignment,
+publish a draft, grant source access or connect an agent. Existing assignments
+outside a later launch's scope remain stored but are inaccessible through it.
+Restart the local API to load these changes/options; a refresh alone is
+insufficient. Restarting a temporary server discards its local data.
+
+Open **Use-case assignments** independently of the catalog/version being browsed.
+Choose an admitted use case. **Demo publisher** can use **Assign ontology** or
+**Change assignment**, explicitly select an admitted catalog and an exact
+published version, and confirm **Save assignment**. Draft, validated, reviewed
+and retired versions are not selectable; the server checks again when saving.
+There is no preselected latest version. Several use cases may pin the same
+release, and different use cases may pin different catalogs or versions.
+
+Assignment changes require publisher role, use-case scope and catalog scope.
+Changing/removing a current pin also requires access to its current catalog.
+Assign, reassign and unassign increment a separate **assignment revision** and
+atomically record the actor, time, action and target. The target recorded for
+unassignment is the removed pin. An initially unassigned use case has revision
+0; unassignment retains the incremented revision to reject stale creation
+requests. Published catalog bytes, catalog revisions and publication history
+are unchanged. These are mock policies and local audit records, not production
+authentication or a new approval authority.
+
+**Check pinned release** calls the local resolver, returning the exact release
+and assignment revision without executing a data query. Resolution checks
+current use-case/catalog admission, the current assignment and publication
+state in one store transaction. Missing/unassigned or retired targets fail
+closed: no default, semantically latest or alternative version is selected.
+Retirement preserves the pin/history but makes resolution unavailable.
+**Unassign ontology** explicitly disables new resolutions until reassigned.
+Neither action revokes already exported/cached metadata; a future consumer
+must resolve again rather than treating an old snapshot as continuing authority.
+
+Assignment history is separate from catalog publication history and never
+reveals events for catalogs outside the actor's current scope. Non-publishers
+can inspect admitted pins/history and check releases, but cannot change them.
+While the panel is open, workspace navigation and other mutations are locked.
+Changed assignment selections have cancel/unload guards. Save failures preserve
+selection; a 409 disables saving without retrying, and **Reload stored
+assignment** confirms discarding the selection before loading current state.
+The resolver is not wired to the existing hosted application, offline demo,
+delegated SQL adapter or a live agent. Pins are local configuration, not
+question classification, cross-ontology composition or data permissions.
+
 Run the browser suite after installing its browser runtime:
 
 ```bash
@@ -427,7 +489,10 @@ publication, stale source revisions, duplicate destination IDs, catalog-switch
 failures and narrow-screen creation. Definition-creation cases cover composite
 keys, mapped entity/relationship properties, complete endpoint mappings, review
 reset, duplicate/invalid inputs, stale-save preservation, same-source endpoints
-and unfinished-addition protection. No existing application server is reused.
+and unfinished-addition protection. Assignment cases cover explicit published
+selection, role gates, audit, confirmation/cancellation, conflict preservation,
+retired-target resolution without fallback, API failure clearing and startup
+admission. No existing application server is reused.
 Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
 

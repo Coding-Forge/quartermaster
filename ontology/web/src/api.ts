@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 export type State = "draft" | "validated" | "reviewed" | "published" | "retired";
 export type Action = "validate" | "review" | "publish" | "retire";
-export type Identity = { principal_id: string; roles: string[]; catalog_ids: string[] };
+export type Identity = { principal_id: string; roles: string[]; catalog_ids: string[]; use_case_ids: string[] };
 export type Version = { catalog_id: string; catalog_version: string; revision: number; state: State };
 export type Property = {
   id: string; name: string; description: string; data_type: string;
@@ -54,6 +54,11 @@ export type CatalogSchema = {
 export type Event = {
   sequence: number; revision: number; action: string; actor_id: string; occurred_at: string;
 };
+export type Assignment = {
+  use_case_id: string; revision: number; catalog_id: string | null; catalog_version: string | null;
+  state: State | "unassigned";
+};
+export type AssignmentEvent = Event & { catalog_id: string; catalog_version: string };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from contracts.validate import SCHEMA, unique_json_keys, validate_catalog
 from local_catalog import CatalogAccess
+from local_tools import call_tool, tool_definitions
 from offline_demo import assigned_supplier_dependencies, FixtureEvidence, ROOT as OFFLINE_ROOT
 from publication import CatalogVersionNotFound, WorkflowActor, WorkflowConflict
 
@@ -235,6 +236,17 @@ def create_app(store, *, test_actors, allow_test_identities=False, fixture_acces
             raise PermissionError("No offline evidence access is configured for this test actor.")
         return assigned_supplier_dependencies(
             store, actor, evidence, access, use_case_id=use_case_id, supplier_id=body.supplier_id,
+        )
+
+    @app.get("/local-tools")
+    def local_tool_definitions(actor: Actor):
+        return tool_definitions()
+
+    @app.post("/use-cases/{use_case_id}/tools/{tool_name}")
+    def local_tool(use_case_id: CatalogId, tool_name: str, body: dict[str, Any], actor: Actor):
+        return call_tool(
+            store, actor, evidence, evidence_policies.get(actor.principal_id),
+            use_case_id=use_case_id, name=tool_name, arguments=body,
         )
 
     @app.get("/catalog-schema")

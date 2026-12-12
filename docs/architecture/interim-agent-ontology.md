@@ -207,6 +207,13 @@ snapshot and BOM evidence. Unsupported models, inaccessible/unassigned/retired
 targets and invalid evidence fail without fallback. This is a deterministic
 local proof, not natural-language interpretation, live data access or agent
 orchestration.
+An additional fixture-only Python/HTTP tool boundary now exposes pinned source
+discovery, source-scoped semantic context and validated dependency-plan execution.
+Discovery lists admitted catalog sources, not live Fabric inventory. Execution
+requires the exact assignment reviewed by the planner, rechecks publication and
+independent mock policies, and uses only the registered fixture evidence object.
+These contracts prepare the tool boundary; they are not MCP transport, model
+integration or a replacement for the existing hosted workflow.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,

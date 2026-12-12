@@ -190,6 +190,14 @@ roles; requests may supply only a synthetic supplier ID. Retain assignment and
 catalog/source provenance plus scope caveats; clear old UI answers across
 requests, failures and context changes. This endpoint never calls the delegated
 SQL adapter, a model or live services; the original CLI remains file-based.
+`local_tools.py` adds fixture-only discovery, source-scoped semantic context and
+strict structured dependency-plan execution via `/local-tools` and
+`/use-cases/{id}/tools/{name}`. These are Python/HTTP contracts, not MCP or live
+inventory. Resolve the current pin on every call; filter metadata before returning
+it. Execution must match the complete expected assignment and registered fixture
+object, with no request-supplied SQL, mappings or grants, no fallback and no retry.
+Metadata admission is not program/data admission. Preserve existing evidence
+bounds and checks; do not connect models or live adapters without approval.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

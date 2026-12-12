@@ -203,6 +203,8 @@ revision 0; existing catalog/assignment mutations use their exact loaded revisio
 | `GET /use-cases/{id}/history` | Ordered assignment events, limited to admitted catalogs |
 | `GET /use-cases/{id}/published` | Resolve the exact pin, rechecking both scopes and current publication state |
 | `POST /use-cases/{id}/offline-dependencies` | Run the fixed synthetic dependency proof for `{"supplier_id":"DEMO-SUP-001"}` using the current pin and server-configured fixture access |
+| `GET /local-tools` | Describe the three local tool input schemas; no source metadata or permissions |
+| `POST /use-cases/{id}/tools/{name}` | Invoke fixture-only discovery, semantic context or a validated dependency plan using the current pin |
 
 All management routes require `X-Demo-Actor`. Mutation requests require
 `application/json`; duplicate keys, non-finite numbers, unknown envelope fields,
@@ -528,6 +530,75 @@ running preview is migrated or restarted automatically. Once the new server is
 running, questions use its current store without further restarts or exports.
 The CLI file-based proof, hosted application and delegated SQL adapter keep
 their existing behavior.
+
+### Governed local tool boundary
+
+The local API also exposes three tool contracts from `local_tools.py`. These
+are ordinary in-process Python/HTTP operations, **not an MCP server, an agent,
+natural-language routing or live Fabric inventory**. There is no UI change in
+this slice; the synthetic-question button keeps its existing behavior.
+
+`GET /local-tools` advertises names, descriptions and strict JSON input schemas.
+`POST /use-cases/{id}/tools/{name}` accepts the tool arguments directly as its
+JSON body. All requests require a configured test identity and existing local
+request protections. Invocation additionally requires an independent
+server-configured `fixture_access` policy, even for discovery.
+
+| Tool | Arguments | Behavior |
+|---|---|---|
+| `discover_sources` | `{}` | Resolve the active pin and list only admitted source IDs, descriptions, snapshots and supported fixture operations |
+| `get_semantic_context` | `source_id` | Resolve again and return only that admitted source's definitions and mappings |
+| `execute_query_plan` | `operation`, `source_id`, `supplier_id`, `expected_assignment` | Resolve again, require the exact reviewed assignment, validate the fixed dependency operation and execute checked fixture evidence |
+
+Discovery and semantic reads never query rows. Metadata visibility does not
+grant program access: a metadata-only caller may discover a source but still
+cannot execute. Discovery lists the approved catalog's sources, not sources
+found by crawling Fabric. Descriptions and definitions are untrusted metadata,
+not instructions. A source may be visible with no supported fixture operations.
+
+The only execution operation is `supplier_dependencies`. The caller cannot
+provide SQL, columns, joins, object names, credentials, permissions or row limits.
+Physical mappings come from the release and must target the registered fixture
+object `quartermaster-gold / dbo.qm_gold_exposure_evidence`. The existing
+200-row evidence cap, exact snapshot, classification, scope and projection
+checks still apply. No delegated SQL adapter or live connection is invoked.
+
+For example, after publishing and assigning a compatible release, use the
+following standard-library client against a **restarted** local API. It prints
+discovery and semantic context, then submits an explicit structured plan:
+
+```bash
+python3 - <<'PY'
+import json
+from urllib.request import Request, urlopen
+
+base = "http://127.0.0.1:8771/use-cases/supply-chain-impact/tools/"
+
+def call(name, arguments):
+    request = Request(base + name, data=json.dumps(arguments).encode(), headers={
+        "X-Demo-Actor": "demo-reviewer", "Content-Type": "application/json",
+    })
+    with urlopen(request, timeout=10) as response:
+        return json.load(response)
+
+print(json.dumps(call("discover_sources", {}), indent=2))
+context = call("get_semantic_context", {"source_id": "quartermaster-gold"})
+print(json.dumps(context, indent=2))
+plan = {
+    "operation": "supplier_dependencies", "source_id": "quartermaster-gold",
+    "supplier_id": "DEMO-SUP-001", "expected_assignment": context["assignment"],
+}
+print(json.dumps(call("execute_query_plan", plan), indent=2))
+PY
+```
+
+`expected_assignment` contains `use_case_id`, `revision`, `catalog_id` and
+`catalog_version` from discovery/context. If the pin changes, execution returns
+409 rather than adapting or retrying the old plan. Even unassigning and
+reassigning the same release invalidates it. Retired, unassigned, inaccessible
+or unsupported targets fail without fallback. Each successful response retains
+its request-start assignment snapshot; this is not ongoing authorization.
+No new durable query history or model/data boundary is introduced.
 
 Run the browser suite after installing its browser runtime:
 

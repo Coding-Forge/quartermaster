@@ -1,0 +1,182 @@
+# Quartermaster repository instructions
+
+Quartermaster is a synthetic supply-chain demonstration targeting Azure
+Government and Fabric GCC High, not a production-certified or commercial-Azure
+application. Keep data, questions, screenshots and fixtures synthetic; do not
+introduce CUI, real supplier/program information or customer credentials.
+
+## Build, test and validation
+
+Run commands from the repository root unless noted. CI uses Python 3.13,
+Node.js 24 and a root `.venv`; the Playwright server commands depend on that
+virtual-environment location.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r foundry/service/requirements-test.txt
+npm --prefix foundry/service/web ci
+npm --prefix foundry/service/web run build
+```
+
+Python tests use standard-library `unittest`, fixtures and mocked cloud/identity
+clients. Run the affected layer:
+
+```bash
+.venv/bin/python -m unittest discover -s fabric/notebooks -p 'test_*.py'
+.venv/bin/python -m unittest discover -s foundry/tools -p 'test_*.py'
+.venv/bin/python -m unittest discover -s foundry/agents -p 'test_*.py'
+.venv/bin/python -m unittest discover -s foundry/service -p 'test_*.py'
+```
+
+Select one file or one test method through discovery so sibling-module imports
+continue to work:
+
+```bash
+.venv/bin/python -m unittest discover -s foundry/service -p 'test_question_routing.py'
+.venv/bin/python -m unittest discover -s foundry/service -p 'test_question_routing.py' -k test_denial_of_either_selected_workflow_never_tries_the_other
+```
+
+Install the Playwright browser once, then run browser tests:
+
+```bash
+(cd foundry/service/web && npx playwright install chromium)
+npm --prefix foundry/service/web test
+npm --prefix foundry/service/web test -- tests/ui.spec.js -g "one question box automatically renders either workflow"
+npm --prefix foundry/service/web run test:pages
+```
+
+`npm test` builds the UI before testing. `test:pages` tests the static showcase
+under its `/quartermaster/` project prefix; build the UI first because its
+configuration also starts the application fixture server. Playwright owns
+loopback servers on ports 8765/8767 for application tests and 8765/8768 for Pages
+tests; do not run the two suites simultaneously. Chromium needs platform runtime
+libraries; coordinate system-package changes on shared machines.
+
+Other CI checks in `.github/workflows/validate.yml`:
+
+```bash
+az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+git diff --check
+```
+
+For manual UI inspection against fixtures:
+`npm --prefix foundry/service/web run build`, then
+`npm --prefix foundry/service/web run preview` (port 8765).
+This is different from `foundry/service/local_web.py`, the single-operator
+loopback client that forwards real questions to the hosted API and requires an
+approved native-client identity.
+
+The repository's `.github/mcp.json` configures Playwright MCP through `npx` with
+a headless, in-memory isolated browser profile. Use it for interactive inspection
+of the local fixture UI; the existing Playwright suites remain the automated
+validation commands. Live-site sign-in and cloud operations still require
+separate approval.
+
+## Architecture
+
+- **Data preparation:** Fabric notebooks create synthetic Bronze Delta tables,
+  validated Silver records and versioned Gold evidence tables in the same
+  default Lakehouse. Runtime supply-chain tools read persisted Gold evidence,
+  not unrestricted Bronze/Silver data. Calculation contracts and notebook order
+  are documented in `fabric/notebooks/README.md`.
+- **Same-origin application:** `foundry/service/hosted.py` creates the FastAPI
+  API and serves the vanilla JavaScript UI. `web/build.mjs` bundles ES modules
+  and pinned MSAL with esbuild into ignored `web/dist/`; edit `web/src/`, not
+  generated assets. Browser result rendering is split between `answer.js`,
+  `material.js` and exploration modules.
+- **Question routing:** `/questions` uses `question_routing.py` to classify
+  against only the caller's admitted capabilities. It selects supply-chain
+  analysis or recorded-data Explore, or requests clarification. These use
+  different datasets; never silently substitute one after denial/failure of
+  the other. `/ask` remains the supply-chain endpoint.
+- **Supply-chain orchestration:** `agents/program_exposure.py` runs a
+  version-pinned Foundry prompt agent with application-side dispatch to
+  `tools/`. The legacy flow permits at most two model requests and one recognized
+  function call; final structured facts are checked against tool evidence and
+  rendered deterministically. `agents/assisted_questions.py` instead validates
+  a strict intent/parameter plan and executes an approved tool or asks for
+  clarification. `tools/material_readiness.py` is deterministic enrichment
+  after exposure, not another agent tool.
+- **Explore:** `service/exploration_questions.py` plans bounded lookups/counts
+  against caller-readable metadata. `service/exploration.py` owns delegated
+  connections, view discovery and restricted T-SQL validation with `sqlglot`.
+  Natural-language counts use backend-built SQL; the raw query endpoint has a
+  separate, narrower contract. Explore is not arbitrary SQL or cross-source
+  querying.
+- **Deployment:** the Docker image hosts UI, API and local tool dispatch on App
+  Service. Bicep provisions supporting ACR/App Service infrastructure, not
+  Fabric, Foundry projects or Entra registrations. CI validates without cloud
+  credentials and does not deploy.
+
+The existing two-capability router is transitional. The target in
+`docs/architecture/interim-agent-ontology.md` is a thin UI/API with agent-driven,
+permission-aware source discovery and a versioned semantic/ontology catalog.
+Keep that proposed design distinct from implemented behavior; do not describe
+MCP, native Fabric IQ ontology or broad workspace discovery as deployed features.
+
+## Identity, evidence and extension conventions
+
+- **All hosted Fabric reads require per-user certificate-backed OBO**, including
+  supply-chain tools, material enrichment and Explore. `delegated_identity.py`,
+  `delegated_chat.py` and `delegated_probe.py` implement the shared identity and
+  certificate mechanisms. Managed identity is for Foundry, Key Vault and image
+  pull only, never a Fabric SQL fallback. Missing configuration or denied
+  delegation fails closed. Local operator CLIs use Azure CLI identity and do
+  not prove hosted-user authorization.
+- Preserve Government endpoints/audiences: Entra
+  `login.microsoftonline.us`, Foundry `https://ai.azure.us/.default`, Fabric SQL
+  `*.high-datawarehouse.fabric.microsoft.us`, Key Vault
+  `*.vault.usgovcloudapi.net` and ACR `*.azurecr.us`. SDK commercial defaults
+  must not replace explicit Government configuration.
+- Authenticate delegated API tokens before admission or data access. Program
+  policies are server-controlled mappings keyed by validated tenant-local
+  `oid`; `AccessPolicy` is immutable. Model/browser arguments cannot provide
+  identity, grants, program allowlists or connection settings. Apply program
+  scope in parameterized SQL and recheck returned evidence. Explore additionally
+  requires its admission list, configured views and the user's SQL permissions.
+- Tool contracts pair strict schemas with runtime validation. Validate exact
+  snapshots, synthetic classification, calculation/dataset versions, lineage,
+  identifiers and row bounds. Overflow, inconsistent evidence and invented
+  model facts are failures, not partial answers. Distinguish clarification,
+  unsupported requests, missing evidence, access denial and backend failure.
+- Preserve the fixed `2026-12-01` fixture snapshot unless explicitly changing
+  the dataset contract; never silently select the latest date. Material
+  readiness is not program delivery slip; insufficient allocation means unknown
+  completion. Contextual PO quantities repeat across programs and cannot be
+  summed as allocations. EOL windows use inclusive calendar-month arithmetic.
+  Supplier indicators are scoped evidence, not a composite risk score.
+- Questions are independent after completion; only bounded clarification turns
+  carry context. MSAL tokens remain in memory and go to same-origin APIs via
+  bearer headers. Preserve the MSAL redirect bridge's distinct CSP/framing
+  headers and clear stale evidence/schema on errors or session changes.
+- Notebooks separate inspection, pure definitions and guarded writes. Tests
+  execute definition cells directly without Spark, so preserve that separation
+  and the cell positions consumed by tests. Writes require `CONFIRM_TARGET`,
+  refuse existing targets and use `errorifexists`; multi-table writes are not
+  transactional. Do not rerun loaders over the existing demo.
+- Python modules are script-oriented with sibling imports and explicit
+  `sys.path` setup, not an installed package. Follow the existing import and
+  dependency-injection patterns (`create_app` accepts test clients/handlers).
+- When adding runtime Python modules or prompts, update both Dockerfile `COPY`
+  entries and the explicit `FILES` upload allowlist in
+  `foundry/service/build_image.py`. Web source files are included recursively.
+  The approved image builder uploads only this runtime context.
+- Prompt/schema changes do not mutate a persistent Foundry agent. Creating a
+  version and selecting its explicit numeric pin are separate approved steps;
+  retain compatible legacy contracts. Do not recreate the existing demo agent
+  or assume a newly returned version number.
+
+## Documentation and operational authority
+
+Use the root README for the current overview,
+`foundry/service/README.md` for runtime configuration/contracts,
+`docs/customer-deployment.md` for deployment approvals, acceptance and rollback,
+and `docs/testing-and-validation.md` for what checks actually establish.
+Older deployment notes retain historical identity/feature descriptions; the
+current mandatory-OBO contract takes precedence.
+
+Live cloud changes, grants, consent, agent creation and publishing require
+separate approval. Keep customer-specific parameters in ignored `*.local.json`
+files. `docs/` is also the plain HTML/CSS GitHub Pages publishing source; review
+the whole folder before publishing. Changes to recorded demonstration scenes
+must keep the transcript and calculation contracts consistent.

@@ -88,7 +88,7 @@ the proposed discovery, MCP, authorization and phased implementation design.
 ## Building the interim ontology with existing Fabric Gov capabilities
 
 This second diagram follows the supplied
-[Fabric Gov ontology PDF](../../FabricGCCH_Ontology.pdf): build the semantic and
+[Fabric Gov ontology PDF](FabricGCCH_Ontology.pdf): build the semantic and
 data foundation using available Government services, then transition to native
 Fabric IQ when it becomes available and is approved. These are proposed build
 steps, not a claim that the components are already deployed.

@@ -226,6 +226,10 @@ dependency proof with mocked permissions. It uses its own uv-managed environment
 and does not change the hosted application or provision Fabric resources.
 An optional read-only SQL adapter reuses certificate-backed Government OBO;
 it is verified with mocked identity/SQL only and has no live entry point.
+The component also includes a local publication lifecycle prototype with mock
+roles, revision checks, immutable releases and audit history. Its temporary/local
+SQLite store does not replace the planned Fabric SQL catalog or authenticate
+publication approvals.
 
 ## Verified original-app state - December 11, 2026
 

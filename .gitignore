@@ -9,6 +9,7 @@ venv/
 *.local.json
 *.secrets.json
 .azure/
+ontology/.local/
 
 # Generated data (keep small samples only in data/samples)
 data/output/

@@ -83,14 +83,25 @@ uv run --project ontology --locked python ontology/contracts/validate.py
 uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
 uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_catalog.py' -k test_composite_keys_require_all_endpoint_columns
 uv run --project ontology --locked python ontology/offline_demo.py --allow-draft
+uv run --project ontology --locked python ontology/publication_demo.py
 ```
 
 Its JSON Schema defines the catalog format; validation also checks references
 and key mappings. Fixtures contain definitions, not operational records or
 permission grants. Schema/catalog versions are separate. Publication fields
-are metadata, not an implemented approval service. The standalone
+are metadata, not an authenticated approval service. The standalone
 `validate-ontology.yml` workflow tests this component without cloud access;
 it is not included in the existing runtime image.
+
+`publication.py` is a local-only SQLite lifecycle prototype. Its
+`WorkflowActor` records are mock trusted policies, not authenticated users.
+Catalog-scoped editor/reviewer/publisher roles and expected revisions gate
+transitions; editing clears approval and any editor of a version cannot review
+or publish it. Released versions cannot be overwritten; retirement preserves
+release bytes and blocks active store reads. File exports/cached catalogs do
+not acquire retirement checks. The demo uses temporary storage; persistent
+local experiments belong in ignored `ontology/.local/`. Do not describe this
+as the planned Fabric SQL store, an approval authority or a live API.
 
 The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption

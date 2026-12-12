@@ -2,9 +2,12 @@
 
 This isolated component starts with a JSON contract and a synthetic draft
 catalog, plus a deterministic offline dependency proof. It does not change the
-hosted Quartermaster API, create a database, call a model or implement an
+hosted Quartermaster API, create a Fabric database, call a model or implement an
 ontology editor. The default commands remain fixture-only. An optional SQL
 adapter is implemented and tested with mocks, but has no live entry point.
+A local SQLite-backed publication prototype exercises the lifecycle using mock
+actors; it is not an authenticated publication service or the planned Fabric
+SQL catalog.
 
 ## Validate locally
 
@@ -56,6 +59,65 @@ entitlement source or a deployment security boundary. The evidence file
 contains both programs and is locally readable. Real adapters must validate
 the caller, resolve protected configuration, preserve delegated Fabric access,
 enforce source permissions and repeat these checks against actual services.
+
+## Local publication workflow (mock actors only)
+
+From the repository root:
+
+```bash
+uv run --project ontology --locked python ontology/publication_demo.py
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_publication.py'
+```
+
+The demo creates a temporary SQLite file, uses three synthetic actors, exercises
+`draft -> validated -> reviewed -> published -> retired`, prints the audit
+history, then deletes the temporary store. It never changes the draft fixture
+or calls a cloud service. The full contract test command also runs these tests.
+
+[`publication.py`](publication.py) exposes `LocalPublicationStore` and an
+immutable `WorkflowActor` policy record. The API is intentionally local Python,
+not an HTTP service or an operator command for publishing live catalogs.
+
+| Action | Required role | Rule |
+|---|---|---|
+| `save_draft(actor, catalog)` | editor | Creates an unused catalog ID/version at revision 1; input must pass the existing validator and have no supplied review/publication metadata |
+| `save_draft(actor, catalog, expected_revision=n)` | editor | Edits an unreleased version, increments revision and clears validation/review |
+| `validate(..., expected_revision=n)` | editor | Revalidates the draft and marks that exact revision validated |
+| `review(..., expected_revision=n)` | reviewer | Requires validation; records the mock reviewer and UTC timestamp |
+| `publish(..., expected_revision=n)` | publisher | Requires review; creates an immutable published JSON snapshot |
+| `retire(..., expected_revision=n)` | publisher | Disables active reads while preserving the original published snapshot |
+
+Transition methods take `(actor, catalog_id, catalog_version)` before the keyword
+revision. Every operation requires the catalog ID in the actor's explicit
+`catalog_ids` set. Anyone who edited a version is barred from reviewing or
+publishing it, even with multiple roles. A non-editor may hold both reviewer
+and publisher roles; distinct people for those two actions are not required.
+Edits, transitions and audit entries commit together. Stale revisions, skipped
+states, repeated transitions and reuse of a released version are rejected.
+New semantic content must use a new `catalog_version`; the schema is unchanged.
+
+`get_version(actor, catalog_id, version)` returns workflow state, revision and
+a detached catalog document. A reviewed draft includes generated review fields;
+clear those fields before submitting it as a new draft edit.
+`read_published(...)` returns only active published content; drafts and retired
+versions fail. `history(...)` returns the ordered revision/action/actor/time
+records. Readers must hold at least one workflow role for that catalog.
+Retirement changes effective status, not the original release bytes.
+
+**Trust boundary:** callers construct `WorkflowActor` themselves in this
+prototype. Roles are mocked trusted configuration, not token validation, actual
+human approval or Fabric permissions. The local database and history are not
+tamper-proof against filesystem owners. Keep any persistent experimentation in
+an explicitly created, ignored `ontology/.local/` directory or outside the
+repository; SQLite is a transactional test store, not a change to the planned
+SQL database in Fabric. There is no authenticated API, live adapter wiring,
+migration/backup service or production publication authority.
+
+Published documents remain compatible with the JSON contract and local reader.
+An exported JSON copy does not receive later retirement/revocation updates, and
+an already loaded `LocalCatalog` is a snapshot. A future live consumer must check
+the authoritative publication state on each request; this prototype does not
+upgrade existing file-based consumption into such a service.
 
 ## Delegated SQL adapter (mock-verified only)
 
@@ -139,7 +201,8 @@ reviewable draft, not a published catalog or proof of source access.
   content independently. Published/retired metadata requires review/publication
   timestamps, but this validator does not authenticate reviewers, authorize
   publication, enforce stored-version immutability or implement workflow
-  transitions. Those belong to the future publication service.
+  transitions. The separate local prototype exercises those workflow rules,
+  but authenticated publication remains a future service.
 
 See the [interim architecture](../docs/architecture/interim-agent-ontology.md)
 for the broader catalog, delegated-access and agent design. Later slices can

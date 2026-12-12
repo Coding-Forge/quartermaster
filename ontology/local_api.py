@@ -20,6 +20,10 @@ def main():
         "--catalog-id", action="append", default=[],
         help="Additional approved catalog ID for all demo roles; repeat for multiple ontologies.",
     )
+    parser.add_argument(
+        "--use-case-id", action="append", default=[],
+        help="Approved use-case ID for all demo roles; repeat for multiple use cases. Does not assign a version.",
+    )
     args = parser.parse_args()
     if not args.allow_test_identities:
         parser.error("--allow-test-identities is required; this is not real authentication.")
@@ -28,6 +32,8 @@ def main():
     identifier = VALIDATOR.evolve(schema={"$ref": "#/$defs/id"})
     if any(not identifier.is_valid(value) for value in args.catalog_id):
         parser.error("--catalog-id must match the catalog schema's ID format and length.")
+    if any(not identifier.is_valid(value) for value in args.use_case_id):
+        parser.error("--use-case-id must match the catalog schema's ID format and length.")
     web_root = Path(__file__).parent / "web/dist"
     if args.web and not (web_root / "index.html").is_file():
         parser.error("Build the UI first: npm --prefix ontology/web run build")
@@ -38,7 +44,9 @@ def main():
     catalog_id = fixture["catalog_id"]
     catalog_ids = frozenset({catalog_id, *args.catalog_id})
     actors = {
-        f"demo-{role}": WorkflowActor(f"demo-{role}", frozenset({role}), catalog_ids)
+        f"demo-{role}": WorkflowActor(
+            f"demo-{role}", frozenset({role}), catalog_ids, frozenset(args.use_case_id),
+        )
         for role in ("editor", "reviewer", "publisher")
     }
     with TemporaryDirectory() as directory:

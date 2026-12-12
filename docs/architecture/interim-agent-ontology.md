@@ -190,8 +190,15 @@ lifecycle controls. It also supports copying an existing catalog into a new
 draft version and form-based edits to existing definition/property metadata.
 Existing versions can also be copied into separate, server-approved catalog IDs
 with independent versions, workflow and history. This preserves the source's
-definitions and mappings; it does not create a new domain model or implement
-automatic use-case/active-version selection.
+definitions and mappings; it does not create a new domain model.
+Local use-case assignments now pin one explicitly selected active published
+catalog/version per server-admitted use case. Publisher-only changes use separate
+assignment revisions and transactional history, with both use-case and catalog
+scope checks. A local resolver rechecks the exact pin and publication state;
+unassignment or retirement blocks resolution without selecting a latest/default
+or fallback version. Several use cases can share a release. This is local mock
+configuration, not live agent routing, source permissions or a global active
+ontology pointer; the hosted question workflow and delegated adapter are unchanged.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,

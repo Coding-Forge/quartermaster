@@ -165,6 +165,18 @@ approvals and start a separate version history. Copying alone is not new-domain 
 physical-source provisioning or automatic active-version/use-case routing.
 Restart the local API for endpoint/admission changes; temporary stores reset.
 
+Local use-case assignments pin one explicit active published catalog/version.
+The launcher's repeatable `--use-case-id` admits scope but never assigns a target.
+Publisher role plus server-controlled use-case/catalog scope gates changes;
+current-target scope also gates reads, reassignment and unassignment. Assignment
+revisions are separate from catalog revisions: unassigned starts at 0 and
+unassignment retains its incremented revision. Persist changes and target-bearing
+audit events atomically. Resolve the exact pin and current publication state in
+one transaction; retirement/unassignment fails closed without latest/default
+fallback. Filter historical targets by current catalog scope. Save conflicts
+preserve input until confirmed discard/reload. This does not wire live agents,
+change data permissions or modify published catalog bytes.
+
 The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep

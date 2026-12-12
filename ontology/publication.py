@@ -19,6 +19,7 @@ class WorkflowActor:
     principal_id: str
     roles: frozenset
     catalog_ids: frozenset
+    use_case_ids: frozenset = frozenset()
 
     def __post_init__(self):
         identifier = VALIDATOR.evolve(schema={"$ref": "#/$defs/id"})
@@ -28,8 +29,10 @@ class WorkflowActor:
             or not self.roles <= ROLES
             or not isinstance(self.catalog_ids, frozenset)
             or any(not identifier.is_valid(value) for value in self.catalog_ids)
+            or not isinstance(self.use_case_ids, frozenset)
+            or any(not identifier.is_valid(value) for value in self.use_case_ids)
         ):
-            raise ValueError("Workflow actors require an ID and immutable, known role/catalog sets.")
+            raise ValueError("Workflow actors require an ID and immutable, known role/catalog/use-case sets.")
 
 
 class WorkflowConflict(ValueError):
@@ -71,6 +74,27 @@ class LocalPublicationStore:
                     catalog_version TEXT NOT NULL,
                     revision INTEGER NOT NULL,
                     action TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS assignments (
+                    use_case_id TEXT PRIMARY KEY,
+                    revision INTEGER NOT NULL,
+                    catalog_id TEXT,
+                    catalog_version TEXT,
+                    CHECK ((catalog_id IS NULL) = (catalog_version IS NULL))
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS assignment_events (
+                    sequence INTEGER PRIMARY KEY,
+                    use_case_id TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    action TEXT NOT NULL,
+                    catalog_id TEXT NOT NULL,
+                    catalog_version TEXT NOT NULL,
                     actor_id TEXT NOT NULL,
                     occurred_at TEXT NOT NULL
                 )
@@ -290,3 +314,105 @@ class LocalPublicationStore:
                     (catalog_id,),
                 )
             ]
+
+    @staticmethod
+    def _require_use_case(actor, use_case_id, roles=ROLES):
+        if (
+            not isinstance(actor, WorkflowActor)
+            or use_case_id not in actor.use_case_ids
+            or not actor.roles.intersection(roles)
+        ):
+            raise PermissionError("Workflow action or use case is not admitted for this actor.")
+
+    def _assignment(self, connection, actor, use_case_id):
+        row = connection.execute(
+            "SELECT * FROM assignments WHERE use_case_id = ?", (use_case_id,),
+        ).fetchone()
+        record = dict(row) if row else {
+            "use_case_id": use_case_id, "revision": 0, "catalog_id": None, "catalog_version": None,
+        }
+        record["state"] = "unassigned"
+        if record["catalog_id"] is not None:
+            self._require(actor, record["catalog_id"])
+            target = self._find(connection, record["catalog_id"], record["catalog_version"])
+            record["state"] = target["state"]
+        return record
+
+    @staticmethod
+    def _assignment_event(connection, use_case_id, revision, action, actor, catalog_id, version):
+        connection.execute(
+            "INSERT INTO assignment_events "
+            "(use_case_id, revision, action, catalog_id, catalog_version, actor_id, occurred_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (use_case_id, revision, action, catalog_id, version, actor.principal_id,
+             datetime.now(timezone.utc).isoformat()),
+        )
+
+    def get_assignment(self, actor, use_case_id):
+        self._require_use_case(actor, use_case_id)
+        with self._transaction() as connection:
+            return self._assignment(connection, actor, use_case_id)
+
+    def assign(self, actor, use_case_id, catalog_id, version, *, expected_revision):
+        self._require_use_case(actor, use_case_id, {"publisher"})
+        self._require(actor, catalog_id, {"publisher"})
+        with self._transaction() as connection:
+            current = self._assignment(connection, actor, use_case_id)
+            self._check_revision(current, expected_revision)
+            target = self._find(connection, catalog_id, version)
+            if target["state"] != "published":
+                raise WorkflowConflict("An active published version is required for assignment.")
+            revision = current["revision"] + 1
+            connection.execute(
+                "INSERT INTO assignments (use_case_id, revision, catalog_id, catalog_version) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(use_case_id) DO UPDATE SET "
+                "revision = excluded.revision, catalog_id = excluded.catalog_id, "
+                "catalog_version = excluded.catalog_version",
+                (use_case_id, revision, catalog_id, version),
+            )
+            self._assignment_event(
+                connection, use_case_id, revision, "assign", actor, catalog_id, version,
+            )
+        return revision
+
+    def unassign(self, actor, use_case_id, *, expected_revision):
+        self._require_use_case(actor, use_case_id, {"publisher"})
+        with self._transaction() as connection:
+            current = self._assignment(connection, actor, use_case_id)
+            self._check_revision(current, expected_revision)
+            if current["catalog_id"] is None:
+                raise WorkflowConflict("The use case is already unassigned.")
+            revision = current["revision"] + 1
+            connection.execute(
+                "UPDATE assignments SET revision = ?, catalog_id = NULL, catalog_version = NULL "
+                "WHERE use_case_id = ?", (revision, use_case_id),
+            )
+            self._assignment_event(
+                connection, use_case_id, revision, "unassign", actor,
+                current["catalog_id"], current["catalog_version"],
+            )
+        return revision
+
+    def assignment_history(self, actor, use_case_id):
+        self._require_use_case(actor, use_case_id)
+        with self._transaction() as connection:
+            self._assignment(connection, actor, use_case_id)
+            return [
+                dict(row) for row in connection.execute(
+                    "SELECT sequence, revision, action, catalog_id, catalog_version, actor_id, "
+                    "occurred_at FROM assignment_events WHERE use_case_id = ? ORDER BY sequence",
+                    (use_case_id,),
+                ) if row["catalog_id"] in actor.catalog_ids
+            ]
+
+    def resolve_assignment(self, actor, use_case_id):
+        self._require_use_case(actor, use_case_id)
+        with self._transaction() as connection:
+            assignment = self._assignment(connection, actor, use_case_id)
+            if assignment["state"] != "published":
+                raise WorkflowConflict("The use case requires an assigned, active published version.")
+            target = self._find(connection, assignment["catalog_id"], assignment["catalog_version"])
+            return {
+                "use_case_id": use_case_id, "assignment_revision": assignment["revision"],
+                "catalog": json.loads(target["release"]),
+            }

@@ -48,6 +48,13 @@ class CopyCatalogBody(TransitionBody):
     change_summary: str
 
 
+class AssignmentBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_revision: Annotated[int, Field(strict=True, ge=0)]
+    catalog_id: Annotated[str, Field(pattern=SCHEMA["$defs"]["id"]["pattern"], max_length=128)]
+    catalog_version: Annotated[str, Field(pattern=SCHEMA["properties"]["catalog_version"]["pattern"])]
+
+
 def _reject_constant(value):
     raise ValueError("Non-finite JSON numbers are not supported.")
 
@@ -183,7 +190,32 @@ def create_app(store, *, test_actors, allow_test_identities=False):
         return {
             "mode": MODE, "principal_id": actor.principal_id,
             "roles": sorted(actor.roles), "catalog_ids": sorted(actor.catalog_ids),
+            "use_case_ids": sorted(actor.use_case_ids),
         }
+
+    @app.get("/use-cases/{use_case_id}/assignment")
+    def get_assignment(use_case_id: CatalogId, actor: Actor):
+        return store.get_assignment(actor, use_case_id)
+
+    @app.put("/use-cases/{use_case_id}/assignment")
+    def assign(use_case_id: CatalogId, body: AssignmentBody, actor: Actor):
+        revision = store.assign(
+            actor, use_case_id, body.catalog_id, body.catalog_version,
+            expected_revision=body.expected_revision,
+        )
+        return {"revision": revision}
+
+    @app.post("/use-cases/{use_case_id}/unassign")
+    def unassign(use_case_id: CatalogId, body: TransitionBody, actor: Actor):
+        return {"revision": store.unassign(actor, use_case_id, expected_revision=body.expected_revision)}
+
+    @app.get("/use-cases/{use_case_id}/history")
+    def assignment_history(use_case_id: CatalogId, actor: Actor):
+        return {"events": store.assignment_history(actor, use_case_id)}
+
+    @app.get("/use-cases/{use_case_id}/published")
+    def resolve_assignment(use_case_id: CatalogId, actor: Actor):
+        return store.resolve_assignment(actor, use_case_id)
 
     @app.get("/catalog-schema")
     def catalog_schema(actor: Actor):

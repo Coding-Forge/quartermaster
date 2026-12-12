@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, request, useApi } from "./api";
 import type { Action, CatalogRecord, Definition, Entity, Event, Identity, Relationship, Version } from "./api";
 import { Diagram } from "./Diagram";
 import type { Selection } from "./Diagram";
 import { Authoring } from "./Authoring";
+import { UseCaseAssignments } from "./UseCaseAssignments";
 
 const actions: { id: Action; label: string; role: string; state: string }[] = [
   { id: "validate", label: "Validate", role: "editor", state: "draft" },
@@ -55,7 +56,10 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [noticeError, setNoticeError] = useState(false);
   const [editor, setEditor] = useState<"create" | "edit" | "catalog" | null>(null);
-  const locked = pending !== null || editor !== null;
+  const [assignmentsOpen, setAssignmentsOpen] = useState(false);
+  const assignmentLauncher = useRef<HTMLButtonElement>(null);
+  const assignmentsWereOpen = useRef(false);
+  const locked = pending !== null || editor !== null || assignmentsOpen;
   const identity = useApi<Identity>("/identity", actor, refresh);
   const catalogIds = identity.data?.catalog_ids ?? [];
   const catalogId = catalogIds.includes(catalogChoice) ? catalogChoice : catalogIds[0] ?? "";
@@ -74,6 +78,11 @@ export default function App() {
   const definition = catalog && (selection?.kind === "relationship"
     ? catalog.relationship_types.find(item => item.id === selection.id)
     : catalog.entity_types.find(item => item.id === selection?.id) ?? catalog.entity_types[0]);
+
+  useEffect(() => {
+    if (!assignmentsOpen && assignmentsWereOpen.current) assignmentLauncher.current?.focus();
+    assignmentsWereOpen.current = assignmentsOpen;
+  }, [assignmentsOpen]);
 
   async function act(action: Action) {
     if (!current || !path || locked) return;
@@ -134,6 +143,13 @@ export default function App() {
       <button className="secondary refresh" disabled={locked || loading}
         onClick={() => { setNotice(""); setRefresh(value => value + 1); }}>Refresh</button>
     </section>
+    <div className="actions"><button className="secondary" ref={assignmentLauncher}
+      disabled={locked || !identity.data || !!identity.error} onClick={() => setAssignmentsOpen(true)}>
+      Use-case assignments
+    </button></div>
+    {assignmentsOpen && identity.data && <UseCaseAssignments actor={actor} identity={identity.data} onClose={() => {
+      setAssignmentsOpen(false);
+    }} />}
     {notice && <p className={`notice${noticeError ? " notice-error" : ""}`} role="status" aria-label="Action result">{notice}</p>}
     {error && <div className="error" role="alert"><strong>Unable to load the workspace.</strong> {error} No previous catalog is shown.</div>}
     {loading && <p className="empty" role="status" aria-label="Loading workspace">Loading admitted catalog metadata&hellip;</p>}

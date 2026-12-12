@@ -12,12 +12,15 @@ The current pilot's hosted browser and authenticated backend work. The
 infrastructure reference has provisioned a separate validation deployment in
 the existing Government tenant, reusing its synthetic Fabric/Foundry backends.
 It **has not been deployed into a fresh customer environment**. The validation
-app's browser sign-in, managed-identity SQL connection and authenticated
-supplier-delay/material-readiness answer are verified. Its other live acceptance
+app's browser sign-in, user-delegated SQL connection and authenticated
+supplier-delay/material-readiness answer are verified. Both sites now run the
+mandatory user-delegation correction described under the
+[current sharing gate](#mandatory-user-delegation-correction---december-11-2026).
+Its other live acceptance
 cases are listed under
 [remaining work](#remaining-mvp-validation-and-documentation-work). The local
-CI-equivalent suites pass; a hosted CI run requires pushing/enabling the
-workflow. Infrastructure examples below require explicit operator approval and
+CI-equivalent suites pass and hosted CI is active.
+Infrastructure examples below require explicit operator approval and
 may create billable resources.
 
 ## Local validation - December 9, 2026
@@ -53,7 +56,10 @@ Install Azure CLI with Bicep, Python 3.13, Node.js 24, and local test dependenci
 Confirm `az account show` matches the approved **AzureUSGovernment** tenant and
 subscription before any mutation. Stop on mismatch. Never copy the pilot's
 application secrets, user object IDs, SQL endpoint or project into a customer
-installation. Workload authentication uses managed identity, not CLI/API keys.
+installation. Workload access to Foundry, Key Vault and the registry uses managed
+identity, not CLI/API keys. Every hosted Fabric query instead uses the signed-in
+user's certificate-backed OBO token; delegation failures cannot select managed
+identity for SQL.
 
 Agree on host/registry names, region, approved caller CIDR, initial users and
 their program entitlements. Initial data uses `DEMO-*` identifiers and
@@ -81,7 +87,14 @@ Set `QUARTERMASTER_WEB_CLIENT_ID` to the SPA ID and include it in
 tenant-local user object ID to an explicit synthetic program-ID array.
 Keep that deployment parameter private; never commit actual user mappings.
 Unlisted users get 403. No self-service program selection or cross-tenant
-customer access is implemented.
+customer access is implemented. Application admission does not grant Fabric
+access: each user also needs the appropriate Fabric item and SQL permissions.
+Register the API's public OBO certificate, grant the approved downstream SQL
+delegated permission/consent, and provision a version-pinned Government Key Vault
+secret containing the matching credential. Grant the app identity read access
+only to that secret and approve its vault network path. The template does not
+perform these operations or rotate the credential. Never place private key
+material in parameters, app settings, images or the repository.
 
 ## Ordered deployment for a new environment
 
@@ -105,7 +118,8 @@ customer access is implemented.
    Prepare this ARM parameter file for `infra/bicep/main.bicep`. Required
    inputs are registry/app names, API/SPA IDs, allowed client IDs, private
    `programPolicies`, SQL server/database, Foundry project endpoint,
-   compatible agent version, approved caller CIDR and `imageReference`
+   compatible agent version, approved caller CIDR, `delegatedCertificateSecretUrl`
+   and `imageReference`
    (`quartermaster-api@sha256:<digest>`). A first bootstrap can use a planned
    digest while `startApp=false`; it must be replaced with a real built digest
    before start. Do not use a mutable tag for the running release.
@@ -124,7 +138,8 @@ customer access is implemented.
    ACR, a Linux B1 plan, and a disabled app with managed identity, registry-scoped
    AcrPull, HTTPS-only, disabled basic publishing and an approved-CIDR allow rule
    with default deny. Role assignment requires suitably approved deployment
-   privileges. It does not grant Foundry, Fabric or user access.
+   privileges. It does not grant Foundry, Key Vault, Fabric or user access.
+   `delegatedChatEnabled` must remain `true`; explicit `false` is rejected.
    `restrictWebsiteToClientCidr` defaults to `true`. If browser egress changes,
    an operator may explicitly approve `false` to make the website/sign-in page
    publicly reachable while retaining Entra API authentication and per-user
@@ -153,22 +168,26 @@ customer access is implemented.
 6. Approve minimal backend access for the app's runtime principal. Validate
    project-scoped Foundry conversation/Responses access; the pilot uses Foundry
    User at project scope, which allows more than invocation and needs customer
-   least-privilege review. Grant the Fabric item connection permission and
-   SQL SELECT on only the four Gold evidence tables:
+   least-privilege review. The runtime also needs secret-scoped read access to
+   the configured OBO credential. Grant approved users or their approved Fabric
+   groups the item connection permission and SQL SELECT on only the four Gold
+   evidence tables, subject to the customer's required row/column controls:
 
    ```sql
-   GRANT SELECT ON OBJECT::dbo.qm_gold_exposure_evidence TO [<runtime-principal>];
-   GRANT SELECT ON OBJECT::dbo.qm_gold_obsolescence_evidence TO [<runtime-principal>];
-   GRANT SELECT ON OBJECT::dbo.qm_gold_supplier_risk_evidence TO [<runtime-principal>];
-   GRANT SELECT ON OBJECT::dbo.qm_gold_material_readiness_evidence TO [<runtime-principal>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_exposure_evidence TO [<approved-user-or-group>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_obsolescence_evidence TO [<approved-user-or-group>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_supplier_risk_evidence TO [<approved-user-or-group>];
+   GRANT SELECT ON OBJECT::dbo.qm_gold_material_readiness_evidence TO [<approved-user-or-group>];
    ```
 
    Use the actual SQL schema and verified external identity. Fabric item
    connection permissions and SQL grants are separate. Share the intended
-   Lakehouse with the runtime managed identity using basic **Read**, leaving
+   Lakehouse with the approved user or group using basic **Read**, leaving
    additional SQL-data, Spark-data and Spark-execution permissions unchecked.
-   Do not send an email notification to a managed identity. Follow Fabric's
-   supported principal resolution; do not blindly copy Azure SQL `CREATE USER` recipes.
+   Follow Fabric's supported principal resolution; do not blindly copy Azure SQL
+   `CREATE USER` recipes. The hosted app's managed identity does not require
+   Fabric SELECT for retrieval. Existing application program filters remain an
+   additional restriction, not a replacement for the user's Fabric permissions.
    No Bronze/Silver SELECT, database-wide read role, workspace administration or
    global Foundry role is required by this runtime.
 7. Complete SPA consent/approved user mappings. Update the private parameters
@@ -189,6 +208,11 @@ Infrastructure compilation is not a successful installation. Keep a customer
 deployment classified as unverified until the following live checks pass.
 
 ## Demo acceptance
+
+Use the [consolidated testing and validation record](testing-and-validation.md)
+for completed test evidence, reproducible suite commands and a reusable customer
+acceptance matrix. Its evidence classes distinguish fixture coverage from live
+operator checks and customer-owned production acceptance.
 
 Use only authorized synthetic users and data. A real request can incur model
 charges. Unit/browser mocks do not replace these checks.
@@ -211,7 +235,7 @@ charges. Unit/browser mocks do not replace these checks.
 
 The last user-specific/failed-backend scenarios are covered locally but require
 approved test identities/fault exercises for each deployed customer environment.
-Also check image provenance, actual managed-identity Gold/model access,
+Also check image provenance, actual user-delegated Gold access and managed-identity model access,
 out-of-scope table denial, cold start and acceptable concurrency/latency.
 
 ## Current pilot release and verified results
@@ -526,7 +550,7 @@ No further routine manual grouped-count checks are planned.
 Private owner-only before/after snapshots, build evidence, acceptance results
 and the rollback image are retained under `.azure/validation/grouped-counts-20261211/`.
 
-### Remaining checks and return to the original app
+### Recovery and return to the original app
 
 The current operator's concurrency testing is permanently tabled. Concurrent-user
 isolation remains customer-owned deployment acceptance, not a passed check or a
@@ -548,34 +572,167 @@ failure acceptance. Deliberately expiring/revoking credentials or disrupting
 dependencies requires a separate plan and approval; do not make those changes to
 shared resources merely to finish a demo checklist.
 
-The next proposed step is original-app promotion preflight, not another feature
-or repetition of the closed validation checks. After reviewing these results
-and retained limitations, obtain separate approval to promote Explore to the
-original app. This is a controlled demo rollout, not a claim that the full
-customer/production backlog is complete. Before promotion:
+### Original-app promotion and acceptance - December 11, 2026
 
-- Capture the original app's current digest and private configuration baseline,
-  and verify the accepted validation image is an appropriate release candidate.
-- Check the original site's browser redirect, API audience/client admission,
-  delegated credential access and isolated Explore SQL configuration; validation
-  acceptance does not prove these on another hostname or managed identity.
-- Preserve the original supply-chain mode's program policies, managed-identity
-  SQL path, identities and existing settings. Use its existing sitecontainers
-  deployment model, not validation's classic `linuxFxVersion` procedure.
-- Define rollback to the original app's captured baseline, then perform a short
-  original-site sign-in, supply-chain and Explore permission-boundary acceptance
-  after the approved rollout.
+This is the historical Explore promotion checkpoint. It did not migrate the
+original supply-chain identity; the subsequent correction below supersedes its
+SQL-identity and rollback-setting assumptions.
 
-No promotion or live fault injection is authorized merely by documenting this
-sequence. Broader live failure acceptance, governance and production-readiness
-requirements remain explicit limitations or customer acceptance work; they are
-not implied by returning the demo to the original app.
+The separately approved preflight, preparation and promotion are complete.
+The accepted grouped-count image was imported by digest into the original
+registry and deployed through the existing main sitecontainer, pinned to
+`quartermaster-api@sha256:518118d862f66ebbebed588cb150bc7195c7aaefdbee30b66ffa0ce4a39b16d6`.
+The original main container's prior image remains the rollback baseline:
+`quartermaster-api@sha256:370f4a11bdca235a7208361dc32ec9a4467a901a1626271fa8de7169fb613e48`.
+
+Preparation configured a dedicated original-API OBO certificate, a
+version-pinned secret with secret-scoped runtime read access, additive approved
+vault egress rules and SQL delegated consent for only the two approved
+principals. No tenant-wide SQL consent or Fabric grants were added. Temporary
+operator upload access was explicitly approved, then removed and verified
+absent. The vault's default-deny policy, existing rules and validation
+credential were preserved.
+
+Only the original app's image and seven reviewed Explore/credential settings
+changed during deployment. Its existing supply-chain program policies,
+managed-identity SQL path, agent pins, managed identities, image-pull identity,
+port, startup, ingress and other settings were preserved. The separate
+validation deployment was unchanged.
+
+Health, exact accepted HTML/callback/client assets, original browser/API
+configuration, response protections and eight missing/malformed-token HTTP 401
+checks passed. The dedicated probe remained disabled. Operator-supplied
+screenshots then confirmed the original-site supplier-delay/material-readiness
+answer, the regular account's grouped count, and the restricted account's
+permitted date plus unsupported supplier/part request with no stale table.
+See the [detailed observations and limits](fabric-permission-aware-chat.md#original-app-promotion-acceptance).
+These are scoped browser observations, not independent SQL tracing or
+production certification. Its supplier-delay result used the earlier identity
+path and does not substitute for the new delegated supply-chain sharing gate.
+
+The original digest and settings are retained for rollback; no rollback was
+needed or exercised during this promotion. For a future approved rollback,
+stop the original app, restore its captured main sitecontainer image and
+pre-promotion settings **except keep delegated chat enabled with its credential**,
+then start and verify it. Preserve its sitecontainers
+deployment model and pull identity; do not use validation's classic
+`linuxFxVersion` update procedure.
+
+**Renew the original app's dedicated demo certificate before January 10, 2027
+at 21:11 UTC**, including a verified, approved version-pin update. This is a
+30-day credential, not automatic rotation. Private owner-only preparation,
+baseline, rollback and acceptance records are retained under the ignored
+`.azure/validation/original-app-preparation-20261211/` and
+`.azure/validation/original-app-promotion-20261211/` directories.
+
+Broader live failure acceptance, governance and production-readiness work
+remain separate. This rollout does not authorize future deployment, permission
+changes or live fault injection.
+
+### Mandatory user-delegation correction - December 11, 2026
+
+The user clarified that **all** Fabric retrieval must use the authenticated
+user's identity, regardless of Lakehouse or Warehouse. Live readback found the
+validation site's supply-chain delegation already enabled, but the original
+site's switch was unset. The earlier Explore-only promotion was therefore not
+completion of that requirement.
+
+Both apps now run the runtime built from `6e64535`, ACR run `hah`, pinned to
+`quartermaster-api@sha256:b4db09fbc3c1ac963af47e616c8c54584889d3e2c077be98ea3eb4f27fa691ac`.
+The validation build was imported into the original registry with an identical
+digest. Supply-chain tools, supply overview and deterministic material
+enrichment use request-scoped user OBO SQL connections. Explore retains its
+delegated implementation. The managed-identity SQL branch and userless startup
+SQL diagnostic are removed. Missing required configuration or explicit
+delegation disablement fails startup; failed OBO or user SQL permission fails
+the request without service-identity fallback. Managed identity remains for
+Foundry, Key Vault and image pull.
+
+The original site now explicitly sets
+`QUARTERMASTER_DELEGATED_CHAT_ENABLED=true`; validation retains `true`.
+No Fabric grants, consent, vault/network rules, program policies, identities,
+agent pins, UI, browser configuration or ingress were changed. Historical
+runtime Fabric grants were not expanded and are not used by the new runtime.
+The existing application user/program admission and Explore allowlists still
+apply; this is not automatic access for all colleagues or customers.
+
+Verification completed:
+
+- All **103 service tests**, **53 browser tests**, Bicep compilation and
+  whitespace checks passed locally.
+- Read-only SQL checks using the approved operator's delegated CLI token
+  successfully exercised every supply-chain tool and material enrichment with
+  existing grants. This verifies user access, not browser-to-API OBO acceptance.
+- Both deployed sites passed health, exact unchanged browser HTML/configuration,
+  immutable image/settings readback, preserved identity/ingress/container
+  properties and eight missing/malformed-token rejections each. The original
+  probe stays absent; validation's existing probe remains authentication-gated.
+
+Validation deployment recovered to its previous image twice before the final
+pass: once after a verification incorrectly assumed its approved probe was
+disabled, and once after a transient public read timeout. The verification was
+corrected to preserve the actual probe baseline and use bounded transient-read
+retries. Recovery kept OBO enabled. The original deployment passed without
+recovery.
+
+**Scoped sharing gate passed:** after the migration, the operator reported a
+fresh original-site supplier-delay answer with the correct delayed material
+date, **March 1, 2027**. This is operator-reported browser acceptance paired with
+the mandatory-OBO image/settings verification above, not an independent SQL
+identity trace or full live negative/failure assessment. Earlier screenshots
+remain evidence for the older release only. The identity correction did not
+change the UI: supply-chain and Explore still have separate question boxes.
+That observation predates the subsequent shared-input release below.
+
+The immediately previous image is the retained `518118d...` release recorded
+above. Any rollback must keep `QUARTERMASTER_DELEGATED_CHAT_ENABLED=true` and the
+approved pinned credential; restoring an unset/false switch on the older image
+would reintroduce managed-identity SQL and violate the requirement. Owner-only
+baseline, readback and recovery evidence is retained under the ignored
+`.azure/validation/mandatory-obo-20261211/` directory. Credential renewal dates
+and customer-owned production/concurrent-isolation boundaries are unchanged.
+
+### Shared question interface - December 11, 2026
+
+The user selected **one question box with an explicit mode selector**. The
+shared-input runtime is built from `19716e0`, ACR run `haj`, with digest
+`quartermaster-api@sha256:ad86e5a4109cd79886846c1af68cdf73359ebdedf8cf76ca8763f584e3dfda30`.
+Analyze supply chain remains the default; Explore data appears only when the
+existing feature is enabled and the user is signed in. One textarea/form serves
+both modes, retaining `/ask` versus `/exploration/ask`, 4,000 versus 1,000
+character limits, supply snapshot/clarification behavior and Explore schema/table
+rendering. Switching modes clears prior results, metadata and clarification
+context without truncating drafts. The selector is locked during requests.
+
+All **55 browser tests** passed, including new shared-input routing, stale-state,
+draft/length, mode-lock and mobile checks. The release preserves mandatory OBO
+for every Fabric read, with no permission, consent, policy, identity, network,
+agent-pin or browser-configuration changes. Both sites passed immutable image
+and exact unchanged settings readback, expected HTML, every browser asset hash,
+preserved container/identity/ingress checks and eight missing/malformed-token
+rejections each. Both deployed interfaces rendered exactly one textarea and
+the expected selector/controls at desktop and mobile widths; changing modes
+issued no data queries.
+
+The live layout check used the real deployed assets/configuration with only
+the sign-in adapter stubbed. It is not additional live Entra or data-retrieval
+acceptance. The prior signed-in OBO supplier-delay acceptance remains separately
+recorded; this UI change did not alter the authentication adapter or backend.
+
+Private rollout and layout-check receipts are retained in the ignored
+`.azure/validation/shared-question-20261211/` directory. The previous
+mandatory-OBO image (`b4db09fb...`) is the compatible UI rollback baseline; keep
+OBO enabled and preserve all current credentials and access boundaries.
 
 ## Remaining MVP validation and documentation work
 
 The browser UI, three agent tools, material calculation, notebook loads,
-managed-identity SQL/Foundry access and caller-program policy are implemented.
+user-delegated SQL, managed-identity Foundry access and caller-program policy are implemented.
 Do not treat their completed rollout procedures as open implementation tasks.
+Hosted CI is active: the readiness regression/documentation change in
+[#21](https://github.com/Coding-Forge/quartermaster/pull/21) passed the hosted
+test/build/Bicep workflow and secret scanning before merge. The original-app
+promotion and scoped browser checkpoints above are also complete.
 The remaining MVP work is:
 
 | Open item | What is still needed |
@@ -585,7 +742,6 @@ The remaining MVP work is:
 | Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |
 | Validation rollback acceptance | Authenticated material-disabled fallback remains; Explore previous-image rollback/restoration passed as recorded above, without implying original-app rollback acceptance |
 | Fresh-customer installation | Deploy using customer-owned configuration and backend resources; existing-tenant backend reuse is not that proof |
-| Hosted CI | Push/enable the prepared workflow and inspect a successful hosted run; local CI-equivalent checks are already complete |
 | Technical-summary wording | Scope the dependency summary's "inventory and schedule buffers are absent" sentence to that calculation so it does not contradict the separate material assessment |
 | Repeatable quality evaluation | Populate versioned evaluation assets and broader answer-quality/latency/cost benchmarks; automated regression tests and individual live checks already exist |
 
@@ -605,14 +761,14 @@ disable every platform log.
 The diagnostic validation image logs backend exception class, validated SQLSTATE,
 numeric native codes and fixed diagnostic indicators alongside the correlation ID;
 raw database exception messages are not logged or returned to the browser.
-For an approved SQL-connectivity investigation,
-`QUARTERMASTER_SQL_DIAGNOSTICS=true` runs a connection-only managed-identity
-probe at startup without SQL queries or Foundry calls. Remove this temporary
-setting after capturing its result; it was removed after the validation probe.
-`/healthz` remains liveness-only even if that diagnostic fails.
+The old `QUARTERMASTER_SQL_DIAGNOSTICS` startup probe is retired; it cannot query
+Fabric without a user. Investigate SQL through an approved authenticated
+request using that user's delegated identity, never an application-identity
+fallback. `/healthz` remains liveness-only.
 
 For new customers/users, approve tenant membership/guest access (if applicable),
-allowed network and explicit user/program policy **separately**. A SPA client
+allowed network, explicit user/program policy and Fabric item/SQL grants
+**separately**. A SPA client
 allowlist or tenant-wide delegated consent does not grant API program access.
 For another tenant, prefer its own deployment and registrations; this code is
 single tenant. Changes to program identifiers/data contracts require validation,
@@ -630,10 +786,11 @@ Do not mix those deployment models or change the proven image-pull identity.
 For a material-only incident, set
 `QUARTERMASTER_MATERIAL_READINESS_ENABLED=false` and restart using the controlled
 sequence. This disables enrichment while preserving browser Q&A and original
-agent behavior. For full rollback, stop/update/start the prior **digest**, keep
-agent version 3, remove `QUARTERMASTER_WEB_CLIENT_ID`, and restore the previous
-approved client allowlist from the private baseline if the old image lacks the
-browser UI. Verify existing native access and original scope again.
+agent behavior. For full rollback, preserve mandatory user OBO and the pinned
+credential while restoring a compatible prior **digest**. Preserve the approved
+browser/client settings, program policies and agent pins. Do not use a
+pre-delegation image or restore settings that select managed-identity SQL.
+Verify authenticated access and scope again.
 Do not delete additive data tables, registrations or the shared `Fabric-RG`.
 
 ## Production backlog, not MVP claims

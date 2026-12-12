@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Quartermaster's proposed roadmap: delegated Fabric user permissions, general read-only data questions, broader discovery, and production readiness.">
+  <meta name="description" content="Quartermaster's progress and roadmap: deployed bounded exploration with delegated Fabric permissions, future broader discovery, and separate production readiness.">
   <meta name="theme-color" content="#0c151c">
   <title>Roadmap | Project Quartermaster</title>
   <link rel="stylesheet" href="assets/site.css">
@@ -22,8 +22,8 @@
     <section class="hero" aria-labelledby="roadmap-title">
       <p class="eyebrow">Direction / Not a delivery commitment</p>
       <h1 id="roadmap-title">Broader questions.<br><span class="highlight">The user's permissions.</span></h1>
-      <p class="lead">The next goal is an open-ended, read-only exploration experience where Fabric authorizes each query as the person asking, while the application keeps execution bounded and answers grounded.</p>
-      <p class="metadata">Proposed development sequence / No delivery dates committed / Updated December 9, 2026</p>
+      <p class="lead">Bounded read-only Explore is deployed on the original and validation apps, with Fabric authorizing reads as the person asking. Open-ended questions and broader discovery remain future work.</p>
+      <p class="metadata">Scoped demo progress / No future delivery dates committed / Updated December 11, 2026</p>
     </section>
 
     <section class="section" aria-labelledby="sequence-title">
@@ -32,19 +32,19 @@
       <ol class="roadmap">
         <li>
           <div><span class="tag">Working MVP</span><p class="phase">Foundation</p></div>
-          <div><h3>Keep the evidence-based domain assistant</h3><p>Preserve the deployed supply-chain tools, program policies, deterministic calculations, and readable evidence. Add exploration as a separate feature-gated mode, not a silent change to the existing demo.</p></div>
+          <div><h3>Keep the evidence-based domain assistant</h3><p>The supply-chain tools, program policies, deterministic calculations and readable evidence are preserved. All hosted Fabric retrieval now requires the signed-in user's delegated identity; the former managed-identity SQL path is removed. Explore remains a separate feature-gated capability.</p></div>
         </li>
         <li>
-          <div><span class="tag planned">Proposed</span><p class="phase">01 / Identity</p></div>
-          <div><h3>Connect to Fabric as the signed-in user</h3><p>Validate Government Entra on-behalf-of token exchange and a delegated SQL connection against the actual GCC High endpoint. Keep managed identity for Foundry. Never fall back to service-identity SQL if user delegation fails.</p><p><strong>Acceptance gate:</strong> Two differently permissioned users receive only their respective authorized results.</p></div>
+          <div><span class="tag">Demo validated</span><p class="phase">01 / Identity</p></div>
+          <div><h3>Connect to Fabric as the signed-in user</h3><p>Government Entra certificate-backed OBO is required for supply-chain SQL, material enrichment and isolated-warehouse Explore. Managed identity remains the Foundry/Key Vault identity, never a Fabric retrieval fallback.</p><p><strong>Scoped checkpoint passed:</strong> Regular and restricted Explore accounts returned permitted results on the original app. The later supply-chain identity correction has its own acceptance gate in the deployment runbook; prior browser observations do not prove that migration, concurrent-user isolation or all live failure cases.</p></div>
         </li>
         <li>
-          <div><span class="tag planned">Proposed</span><p class="phase">02 / Authorization</p></div>
-          <div><h3>Make Fabric the data-access authority</h3><p>Establish the needed item, SQL object, row, and column permissions. Migrate program restrictions before removing application-level program mappings from exploration. Preserve tenant/client admission controls.</p><p><strong>Acceptance gate:</strong> Denied data stays inaccessible and access changes are verified through the real delegated query path.</p></div>
+          <div><span class="tag">View boundary validated</span><p class="phase">02 / Authorization</p></div>
+          <div><h3>Make Fabric the data-access authority</h3><p>Explore uses Fabric view permissions plus application admission and view allowlists. The restricted view exposes Program 001's date, not supplier/part columns. Existing supply-chain program mappings remain intact.</p><p><strong>Scoped checkpoint passed:</strong> Direct validation SQL checks established denied objects; original-site browser checks returned the restricted date without supplier/part results. General row/column-security policies and customer entitlement design remain separate work.</p></div>
         </li>
         <li>
-          <div><span class="tag planned">Proposed</span><p class="phase">03 / Exploration</p></div>
-          <div><h3>Discover schema and ask general read-only questions</h3><p>Start with one database. Add authorized metadata discovery, business definitions, validated SQL reads, a bounded multi-tool loop, and generic narrative/table responses with source references.</p><p><strong>Acceptance gate:</strong> Questions beyond the three fixed intents work; writes, unsupported SQL, unbounded results, and cross-user leakage do not.</p></div>
+          <div><span class="tag">Bounded subset live</span><p class="phase">03 / Exploration</p></div>
+          <div><h3>Discover schema and ask bounded read-only questions</h3><p>Authorized metadata discovery, recorded-field lookups, row/distinct counts, one text grouping field, one optional text equality filter, and generic tables with sources are implemented for one configured warehouse.</p><p><strong>Still proposed:</strong> Broader question classes, business definitions, joins and a general multi-tool loop. Existing demo acceptance does not establish unrestricted SQL support or production isolation.</p></div>
         </li>
         <li>
           <div><span class="tag planned">Later / Evaluate</span><p class="phase">04 / Reach</p></div>
@@ -60,7 +60,7 @@
       <div class="grid two">
         <article class="card">
           <h3>Fabric decides data access</h3>
-          <p>Queries should use the user's delegated identity. SQL-endpoint permissions must protect SQL access; semantic-model RLS does not automatically transfer to the underlying database.</p>
+          <p>Explore queries use the user's delegated identity. SQL-endpoint permissions protect SQL access; semantic-model RLS does not automatically transfer to the underlying database.</p>
         </article>
         <article class="card">
           <h3>The application still sets guardrails</h3>
@@ -72,7 +72,7 @@
     <section id="production" class="section" aria-labelledby="production-title">
       <p class="eyebrow">Separate workstream</p>
       <h2 id="production-title">A successful demo is the starting line.</h2>
-      <p class="section-intro">Production readiness needs explicit customer ownership and approval. These items are not supplied automatically by the current MVP or the proposed exploration mode.</p>
+      <p class="section-intro">Production readiness needs explicit customer ownership and approval. These items are not supplied automatically by the current MVP or bounded Explore mode. Concurrent-user isolation remains customer-owned acceptance, not a completed operator check.</p>
       <div class="grid">
         <article class="card"><h3>Identity and data governance</h3><p>Entitlement lifecycle, revocation testing, approved ingestion, data classification, delegated consent, credential rotation, and customer-specific processing/residency review.</p></article>
         <article class="card"><h3>Operations and resilience</h3><p>Private connectivity design, distributed rate protection, capacity/load testing, observability, retention, recovery, rollback, and a repeatable fresh-customer deployment.</p></article>

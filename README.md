@@ -19,7 +19,8 @@ before enabling Pages; creating the site does not publish it.
 
 The pilot and separate validation deployment serve a browser application and authenticated
 FastAPI API from the same App Service. Government Entra sign-in is single
-tenant. The server, not the browser or model, controls program access.
+tenant. The server controls supply-chain program access; in the separate
+Explore mode, Fabric SQL permissions govern the signed-in user's data access.
 
 | Capability | Implemented behavior |
 |---|---|
@@ -28,7 +29,8 @@ tenant. The server, not the browser or model, controls program access.
 | Sole-source EOL | Known synthetic EOL dates within an inclusive calendar-month window; unknown dates remain explicit |
 | Supplier indicators | Scoped sole-source, current-EOL, and overdue-open-PO shares, not a composite risk score |
 | Readable answers | Plain-language conclusions, material cards, calculation limits, expandable source evidence and request IDs |
-| Authorization | Validated Government delegated tokens, approved clients and immutable server-controlled user/program policies |
+| Bounded warehouse exploration | Authorized schema discovery, recorded-field lookups, row/distinct counts, one text grouping field and one optional text equality filter |
+| Authorization | Validated Government delegated tokens and approved clients; server-controlled supply-chain policies and user-delegated Fabric permissions for Explore |
 
 Completed questions are independent, not conversational memory. Calculations use the
 fixed **2026-12-01** synthetic snapshot, not current operational data.
@@ -36,7 +38,7 @@ Material readiness is **not a program delivery-slip forecast**: there is no
 critical path, working calendar, approved-alternate selection or downstream
 schedule model. Underallocated demand means unknown completion, not zero delay.
 
-### Assisted questions (validation deployment)
+### Assisted supply-chain questions
 
 An opt-in assisted mode adds broad supply-dependency overviews, a visible
 snapshot selector defaulting to **2026-12-01**, and bounded clarification replies.
@@ -45,19 +47,41 @@ policies; it does not add arbitrary SQL or delegated user-to-Fabric access.
 The overview counts distinct suppliers, parts, dependencies, and contextual
 open POs, not inventory balances or material coverage.
 
-This mode is enabled on the separate validation website using planner version
-**4**. The original pilot remains on its unchanged version-3 deployment.
-Live planner/SQL and signed-out browser checks passed. The operator also
-confirmed signed-in broad questions, clarification follow-ups, and the original
-supplier-delay, EOL, and supplier-indicator examples on this validation release.
+This mode is enabled on the original and validation websites using assisted
+planner version **4**, alongside the preserved version-3 base agent.
+Earlier validation checks covered live planner/SQL, signed-out access, signed-in
+broad questions, clarification follow-ups and the original examples. The
+December 11 original-site rollout rechecked the supplier-delay/material answer.
 
-The new source also returns helpful guidance when the legacy agent selects no
+The API also returns helpful guidance when the legacy agent selects no
 tool, rather than reporting an outage. Evidence-verification failures remain
-fail-closed and distinct from genuine backend outages. Existing deployed images
-do not receive these changes automatically.
+fail-closed and distinct from genuine backend outages.
 
 See [assisted-mode activation and acceptance](foundry/service/README.md#assisted-questions-validation-deployment-opt-in)
 before creating/selecting a new planner version or deploying an updated image.
+
+### Explore warehouse
+
+The browser has **one question box**. When Explore is enabled, signed-in users
+choose **Analyze supply chain** or **Explore data** in the Question mode selector.
+The selection chooses a capability, never an identity or permission level.
+Switching modes clears previous results and clarification context, preserves
+draft text, and applies that mode's existing question limits.
+
+The original app and separate validation app now enable bounded, read-only
+Explore against the isolated synthetic test warehouse. Government Entra OBO
+exchanges the caller's API token for a user-delegated Fabric SQL token.
+Fabric view permissions, not the supply-chain service identity, determine
+accessible metadata and results; there is no service-identity SQL fallback.
+Server-side admission, view allowlists, query validation and result limits
+remain enforced.
+
+The original-site rollout passed scoped operator browser checks for a regular
+account's grouped count and a restricted account's permitted date and
+unsupported supplier/part request. This is not arbitrary SQL chat, joins,
+cross-workspace discovery or production/concurrent-isolation acceptance.
+The UI's "validation warehouse" label refers to the test data source, including
+when using the original website. See [promotion and acceptance](docs/fabric-permission-aware-chat.md#original-app-promotion-acceptance).
 
 **Not implemented:** predictive supplier scoring, multi-tier supplier graphs,
 multi-level BOM scheduling, Power BI dashboards/semantic models, maintenance
@@ -91,16 +115,23 @@ gaps. Customer access and ingress changes require approval; do not share credent
 Government Entra browser sign-in (authorization code / PKCE)
     -> same-origin browser UI and bearer-authenticated /ask
     -> server-controlled caller program policy
-    -> App Service managed identity
-    -> Foundry prompt agent + bounded local tool dispatcher
+    -> Foundry prompt agent (application managed identity)
+    -> bounded local tool dispatcher
+    -> Government Entra OBO -> signed-in user's Fabric SQL permissions
     -> parameterized, authorized Fabric Gold SQL reads
     -> checked structured evidence + deterministic material calculations
     -> readable answer with source evidence and limitations
 ```
 
-The API identity reads only the required Gold tables. It does not get
-Bronze/Silver SELECT, broad database roles, workspace administration, or
-browser-selected scope. Global reservation-capacity validation happens in the
+Both supply-chain analysis and Explore retrieve Fabric data using the signed-in
+user's certificate-backed OBO identity. Supply-chain tools retain their program
+filters; Explore retains its admission/view allowlists and bounded queries.
+Managed identity accesses Foundry, Key Vault and the registry, never Fabric SQL.
+Missing configuration, delegation failure or denied SQL access fails closed.
+
+Approved supply-chain users need Fabric item access and SELECT on the required
+Gold tables, not Bronze/Silver SELECT, broad database roles or workspace
+administration. Browser input cannot expand scope. Global reservation-capacity validation happens in the
 Gold notebook before consumers receive scoped evidence.
 
 No Fabric Data Agent, Fabric IQ, native Foundry Fabric tool, or Foundry Hosted
@@ -117,6 +148,8 @@ tested commercial-Azure or multitenant SaaS deployment.
 
 - [Deployment/runbook](docs/customer-deployment.md): required existing Fabric,
   model/project, Entra registrations and approvals; ordered setup and rollback.
+- [Testing and validation record](docs/testing-and-validation.md): automated and
+  live test results, evidence limits and a reusable customer acceptance plan.
 - [Bicep reference](infra/bicep/main.bicep): new Basic ACR, Linux B1 App Service,
   managed-identity image pull, restricted-by-default ingress and parameterized runtime.
   Bootstrap is disabled by default. It does not provision Fabric, Foundry or Entra.
@@ -133,10 +166,12 @@ tested commercial-Azure or multitenant SaaS deployment.
 
 The Bicep reference has provisioned a **separate validation app, plan and
 registry in the existing Government tenant**, reusing the synthetic Fabric and
-Foundry backends. Its browser sign-in, managed-identity SQL connection and
+Foundry backends. Its browser sign-in, delegated-user SQL connection and
 authenticated supplier-delay/material-readiness answer pass. Its remaining
 live acceptance cases are listed in the [runbook](docs/customer-deployment.md#remaining-mvp-validation-and-documentation-work).
-CI is prepared in source; it runs after the workflow is pushed/enabled.
+Hosted CI is active and has passed data/tool/agent/API/browser/showcase tests
+and Bicep compilation, including the readiness checks in
+[#21](https://github.com/Coding-Forge/quartermaster/pull/21).
 Neither this validation deployment nor the existing pilot proves a fresh
 customer installation.
 
@@ -176,21 +211,35 @@ Open `http://127.0.0.1:8766`. This mode forwards real questions to the existing
 hosted API; tokens remain in the local Python process. Do not expose it through
 a proxy/tunnel or use it as customer-facing multiuser hosting.
 
-## Verified pilot state - December 9, 2026
+## Verified original-app state - December 11, 2026
 
-Agent version 3 remains unchanged. The new Gold table has six verified rows,
-the existing API identity has table-only SELECT, and material enrichment is
-enabled. The hosted SPA has its exact HTTPS redirect and only the existing
-delegated `access_as_user` permission. Real hosted browser sign-in and the
-inventory answer were confirmed by the operator.
+The initial accepted grouped-count release was imported by digest into the original
+registry and promoted using the existing main sitecontainer. Only its image
+and seven reviewed Explore/credential settings changed. Existing supply-chain
+policies, managed-identity SQL access, agent pins, image-pull identity, port,
+startup and ingress were preserved; validation remained unchanged. That was
+the Explore promotion checkpoint, not completion of the all-path OBO migration.
 
-Authenticated API checks passed for material readiness, EOL, supplier
-indicators, unknown suppliers and Program 002 exclusion. Missing/invalid bearer
-tokens return 401. Original user/program policies, image-pull identity, port,
-startup configuration were preserved. The later browser-ingress repair made both
-websites reachable without the unstable single-IP filter while keeping SCM
-restricted and API authorization unchanged.
-See the deployment guide for the immutable image and rollback reference.
+Health, exact release assets, browser configuration and missing/malformed-token
+rejections passed. Operator-supplied screenshots completed the original-site
+supplier-delay, regular Explore count and restricted Explore permission-boundary
+checkpoints. These are scoped browser observations, not independent SQL tracing
+or production certification. Earlier pilot checks also covered EOL, supplier
+indicators, unknown suppliers and Program 002 exclusion; they were not all
+repeated during this rollout.
+
+The original image/settings rollback is retained but was not exercised during
+that promotion. The subsequent mandatory-OBO correction removes the
+managed-identity SQL path and requires delegation for supply-chain tools and
+material enrichment as well as Explore. See the
+[migration and sharing gate](docs/customer-deployment.md#mandatory-user-delegation-correction---december-11-2026)
+for current deployment and signed-in acceptance status. Never restore an unset
+or false delegation switch when rolling back an older image.
+
+The dedicated OBO demo certificate expires **January 10, 2027**;
+renewal and a verified version-pin update require operational ownership before
+expiry. See the [deployment record](docs/customer-deployment.md#original-app-promotion-and-acceptance---december-11-2026)
+for the release and remaining limitations.
 
 ## Before production or customer distribution
 

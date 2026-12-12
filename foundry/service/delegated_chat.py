@@ -1,4 +1,4 @@
-"""Default-off delegated SQL identity path for /ask using a pinned Government Key Vault certificate."""
+"""Required delegated SQL identity for /ask using a pinned Government Key Vault certificate."""
 
 from dataclasses import dataclass, field
 import os
@@ -37,11 +37,9 @@ class HostedChatSettings:
 
 
 def settings_from_environment(tenant_id, api_client_id):
-    enabled = os.environ.get("QUARTERMASTER_DELEGATED_CHAT_ENABLED", "false")
-    if enabled not in ("true", "false"):
-        raise ValueError("QUARTERMASTER_DELEGATED_CHAT_ENABLED must be true or false.")
-    if enabled == "false":
-        return None
+    enabled = os.environ.get("QUARTERMASTER_DELEGATED_CHAT_ENABLED", "true")
+    if enabled != "true":
+        raise ValueError("QUARTERMASTER_DELEGATED_CHAT_ENABLED must be true; Fabric SQL requires user delegation.")
     return HostedChatSettings(
         tenant_id=tenant_id,
         api_client_id=os.environ.get("QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID", api_client_id),

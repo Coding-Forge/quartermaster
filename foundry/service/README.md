@@ -1,6 +1,14 @@
 # Authenticated hosted Quartermaster API and browser UI
 
-**Current state - December 9, 2026:** the browser UI, Government Entra sign-in,
+**Current identity contract - December 11, 2026:** all hosted Fabric reads,
+including supply-chain tools, material enrichment and Explore, require the
+signed-in user's certificate-backed OBO identity. Managed identity is retained
+for Foundry, Key Vault and image pull only. Missing delegated configuration or
+failed user access cannot select a service-identity SQL path. See the
+[migration sharing gate](../../docs/customer-deployment.md#mandatory-user-delegation-correction---december-11-2026)
+for live acceptance status; older results below are historical.
+
+**Earlier deployment baseline - December 9, 2026:** the browser UI, Government Entra sign-in,
 three agent tools and material-readiness enrichment are deployed. The original
 pilot's agent version **3** and deployment are unchanged. It passed hosted material/EOL/indicator,
 unknown-supplier and Program 002 exclusion checks. The separate validation app
@@ -24,13 +32,15 @@ Its Linux B1 plan `quartermaster-api-forge` and Basic registry
 `quartermaster-api-app_group`; do not delete the shared `Fabric-RG` as cleanup.
 The main container targets port `8000`. User-assigned identity `ua-id-af77`
 handles registry-scoped AcrPull, while the system-assigned identity accesses
-Foundry and Fabric. Registry admin credentials are disabled.
+Foundry and its pinned Key Vault credential. Fabric reads use delegated user
+tokens. Registry admin credentials are disabled.
 
 The Bicep reference provisioned a separate validation app, B1 plan and Basic
 registry. Validation compute is in US Gov Arizona; its registry remains in
 Virginia. It uses its own system-assigned identity and dedicated API/SPA
-registrations. Both runtimes have Fabric item access and SELECT on the four
+registrations. Approved users need Fabric item access and SELECT on the four
 required Gold evidence tables, not source-table or database-wide read roles.
+Historical runtime SQL grants are not used by the hosted retrieval code.
 
 Both websites have operator-approved public HTTPS access. Entra token checks and
 per-user program policies remain enforced; SCM/deployment endpoints have their
@@ -47,14 +57,13 @@ A private-only design requires separate networking, SKU and cost validation.
 ## Request and identity flow
 
 The separate [delegated SQL identity probe](../../docs/fabric-permission-aware-chat.md#isolated-local-identity-probe)
-tests certificate-backed Government OBO locally. It is not part of this hosted
-request path and does not change the demo's managed-identity SQL authorization.
+tests certificate-backed Government OBO locally. It is not part of the hosted
+request path and does not substitute for hosted user-delegated acceptance.
 The [default-off hosted probe](../../docs/fabric-permission-aware-chat.md#default-off-hosted-identity-probe)
 adds a separate native-client test endpoint with a Key Vault-backed certificate.
-With `QUARTERMASTER_DELEGATED_CHAT_ENABLED=true`, `/ask` can also use
-certificate-backed OBO per request (same API audience) instead of managed-
-identity SQL. This remains default-off and requires separate operational
-approval and acceptance.
+`/ask` requires certificate-backed OBO per request using the hosted API audience.
+`QUARTERMASTER_DELEGATED_CHAT_ENABLED` defaults to `true`; explicit `false` or
+missing required SQL/certificate configuration prevents startup, not delegation.
 
 ```text
 Government Entra browser/native delegated API token
@@ -62,7 +71,7 @@ Government Entra browser/native delegated API token
     -> signature, tenant, issuer, audience, lifetime, scope and client checks
     -> server-controlled per-user program policy
     -> managed identity -> Foundry prompt agent
-    -> in-container function dispatcher -> scoped Fabric Gold SQL SELECT
+    -> in-container function dispatcher -> user OBO token -> scoped Fabric Gold SQL SELECT
     -> checked facts + optional deterministic material enrichment
     -> readable answer, source evidence and request ID
 ```
@@ -73,6 +82,15 @@ scope/identities/extra fields are rejected. Asserted identity headers such as
 server-controlled mapping keyed by the validated token's tenant-local `oid`,
 not display name, email, model output or request body.
 
+The browser uses one shared question textarea and submit button. When Explore
+is configured, signed-in users choose **Analyze supply chain** (default) or
+**Explore data**. Analyze submits to `/ask` with its existing snapshot and
+clarification behavior; Explore submits only the question to `/exploration/ask`
+and exposes available-data/schema controls. Mode changes clear previous answers,
+tables, metadata and clarification context without truncating drafts. Limits
+remain 4,000 and 1,000 characters respectively; switching is disabled during a
+request. Both capabilities use user OBO and retain their server authorization.
+
 The API accepts **v2 delegated access tokens** with the correct API audience,
 Government issuer, approved `azp` client and `access_as_user` scope. App-only
 tokens and users without a configured program policy are denied. Only the
@@ -80,8 +98,7 @@ configured Government JWKS URL is used; token-supplied URLs cannot redirect
 key discovery. The initial selected user is restricted to `DEMO-PROG-001`.
 
 Foundry authentication always uses `ManagedIdentityCredential` and Government
-scopes only. SQL uses managed identity by default. When delegated chat is
-enabled, SQL uses user-delegated certificate-backed OBO per request, with no
+scopes only. SQL uses user-delegated certificate-backed OBO per request, with no
 service-identity SQL fallback. There is no hosted CLI, client-secret or
 API-key fallback. The API separately enforces each user's narrower policy in
 SQL parameters and returned evidence.
@@ -372,20 +389,20 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_MATERIAL_READINESS_ENABLED` | `true` enables material enrichment; current deployments use `true`, default is `false` |
 | `QUARTERMASTER_ASSISTED_AGENT_VERSION` | Optional separately created question-planner version; unset preserves the legacy tool-selection flow |
 | `QUARTERMASTER_DEFAULT_SNAPSHOT` | Visible assisted-mode snapshot default; defaults to `2026-12-01`, not today's date |
-| `QUARTERMASTER_SQL_DIAGNOSTICS` | Diagnostic image only: temporary `true` enables a connection-only startup probe; currently unset |
+| `QUARTERMASTER_SQL_DIAGNOSTICS` | Retired; cannot trigger a startup SQL connection without a user |
 | `QUARTERMASTER_DELEGATED_PROBE_ENABLED` | Optional `true`/`false`; default `false` leaves `/delegated-probe` absent |
 | `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Required only when enabled: separate approved OBO API audience in the same tenant |
 | `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | Enabled probe only: nonempty JSON array of dedicated caller IDs; existing browser sign-in is unchanged |
 | `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Enabled probe only: private nonempty JSON array of admitted test-user IDs, separate from demo program policies |
-| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | Optional `true`/`false`; default `false` keeps `/ask` on managed-identity SQL |
-| `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | Enabled chat only: API client ID for OBO; defaults to `QUARTERMASTER_API_CLIENT_ID` |
-| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Enabled probe/chat/exploration only: version-pinned Government Key Vault secret URL; never certificate/key material |
+| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | Defaults to `true`; only `true` accepted. Explicit disablement fails startup; no managed-identity SQL mode |
+| `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | API client ID for OBO; defaults to and must match `QUARTERMASTER_API_CLIENT_ID` |
+| `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | Required: version-pinned Government Key Vault secret URL; never certificate/key material |
 | `QUARTERMASTER_EXPLORATION_ENABLED` | Optional `true`/`false`; default `false` leaves exploration routes unregistered |
 | `QUARTERMASTER_EXPLORATION_SQL_SERVER`, `QUARTERMASTER_EXPLORATION_SQL_DATABASE` | Enabled exploration only: separate GCC High Fabric SQL target for validation; never the `/ask` database |
 | `QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` | Enabled exploration only: JSON array of admitted Entra user object IDs; Fabric still determines what they may read |
 | `QUARTERMASTER_EXPLORATION_VIEWS` | Enabled exploration only: JSON array of unqualified `dbo` view names (up to 8), discoverable only with the caller's SQL permissions |
 | `QUARTERMASTER_EXPLORATION_CHECK_ENABLED` | Optional `true`/`false`; default `false`. With exploration enabled, shows the temporary check to signed-in validation users |
-| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment name supporting Responses structured output. With exploration enabled, adds `/exploration/ask` and its separate browser form |
+| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment name supporting Responses structured output. With exploration enabled, adds `/exploration/ask` and Explore data in the shared question form |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the
@@ -393,15 +410,16 @@ hosted runtime.
 
 ### Assisted questions (validation deployment, opt-in)
 
-This feature is enabled only on the separate validation website. A real
+This feature is enabled on both websites. The initial validation checkpoint
+below predates original-site promotion and mandatory SQL delegation. A real
 Government Foundry/SQL overview passed using the operator identity. The deployed
 website passed health, assisted configuration, signed-out browser controls, and
 missing/invalid-token rejection checks. The operator subsequently confirmed
 signed-in broad questions, missing-input clarification/follow-ups, and the
 supplier-delay, EOL, and supplier-indicator examples on the new image. These are
 operator-reported manual checks, not a complete negative/failure acceptance suite.
-It does not change Microsoft Entra sign-in, user/program policies, or the SQL
-managed identity. It is not the delegated-Fabric-permissions roadmap.
+Assisted planning does not itself change Microsoft Entra sign-in or user/program
+policies. Its SQL tools now use the same mandatory OBO path as legacy questions.
 
 With the updated image and compatible planner version explicitly enabled:
 
@@ -485,7 +503,7 @@ single-turn.
 Supplier-delay questions can include deterministic `material_readiness`
 alongside the original `answer` and `tool_result`. After validating the exposure
 result, the API queries matching supplier/snapshot/authorized-program rows from
-`qm_gold_material_readiness_evidence` using the **same managed-identity SQL
+`qm_gold_material_readiness_evidence` using the **same user-delegated SQL
 connection** and trusted policy. The agent version/schema/request count is
 unchanged. EOL and supplier indicators receive no material enrichment.
 

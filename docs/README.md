@@ -8,11 +8,15 @@ application backend.
 |---|---|
 | [Overview](index.html) | Working capabilities, synthetic material scenario, embedded walkthrough, and current limits |
 | [Architecture](architecture.html) | Government-cloud feature gaps, component choices, request flow, and identity boundaries |
-| [Roadmap](roadmap.html) | Proposed permission-aware exploration and separate production-readiness work |
+| [Roadmap](roadmap.html) | Deployed bounded Explore, proposed broader discovery and separate production-readiness work |
 
 The detailed [permission-aware chat plan](fabric-permission-aware-chat.md) remains
 the implementation reference. The site distinguishes implemented features from
 proposals and links to repository design documents for deeper reading.
+
+The [testing and validation record](testing-and-validation.md) compiles automated
+and live checks, distinguishes their evidence limits, and provides a customer
+acceptance matrix and execution-record template.
 
 ## Publishing on GitHub Pages
 
@@ -104,7 +108,9 @@ depicted results still match the documented calculation contracts.
 ## Content maintenance
 
 Revalidate Microsoft availability references before changing Government-cloud
-claims. Keep current service-identity access separate from proposed delegated
-user-to-Fabric access. Do not imply that custom hosting is Foundry Hosted
+claims. Both supply-chain and Explore must use signed-in-user OBO for Fabric;
+managed identity is only for supporting services. Distinguish bounded demo
+acceptance from proposed broader discovery or production readiness.
+Do not imply that custom hosting is Foundry Hosted
 Agents, that material timing predicts program delivery, or that this sample
 provides a compliance certification.

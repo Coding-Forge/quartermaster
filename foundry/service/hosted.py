@@ -46,7 +46,6 @@ from exploration_questions import ExplorationPlanError, explore_question
 
 
 LOGGER = logging.getLogger("quartermaster")
-SQL_SCOPE = "https://database.usgovcloudapi.net/.default"
 
 
 def backend_diagnostics(error):
@@ -271,6 +270,10 @@ def authorize(authorization, settings, signing_keys, *, include_caller=False):
 
 
 def managed_answer(settings, policy, question, *, caller=None, snapshot_date=None, clarification_context=()):
+    if settings.delegated_chat is None:
+        raise ValueError("Fabric SQL requires delegated chat configuration.")
+    if not isinstance(caller, Caller):
+        raise ValueError("Delegated chat requires the validated caller assertion.")
     from azure.ai.projects import AIProjectClient
     from azure.identity import ManagedIdentityCredential, get_bearer_token_provider
 
@@ -284,18 +287,12 @@ def managed_answer(settings, policy, question, *, caller=None, snapshot_date=Non
         def sql_connection():
             nonlocal connection
             if connection is None:
-                if settings.delegated_chat is None:
-                    token = credential.get_token(SQL_SCOPE).token
-                    connection = connect_with_token(token)
-                else:
-                    if not isinstance(caller, Caller):
-                        raise ValueError("Delegated chat requires the validated caller assertion.")
-                    chat = settings.delegated_chat
-                    secret = vault_certificate_credential(chat)
-                    token = exchange_token(caller, chat, secret)
-                    connection = connect_with_token(
-                        token, server=chat.sql_server, database=chat.sql_database,
-                    )
+                chat = settings.delegated_chat
+                secret = vault_certificate_credential(chat)
+                token = exchange_token(caller, chat, secret)
+                connection = connect_with_token(
+                    token, server=chat.sql_server, database=chat.sql_database,
+                )
             return connection
 
         try:
@@ -400,8 +397,7 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
         )
     answer_question = answer_question or managed_answer
     capacity = BoundedSemaphore(2)
-    if settings.delegated_probe is not None or settings.delegated_chat is not None or settings.exploration is not None:
-        pyodbc.pooling = False
+    pyodbc.pooling = False
 
     if settings.delegated_probe is not None:
         delegated_runner = delegated_runner or run_hosted_probe
@@ -501,14 +497,7 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
 
     @app.post("/ask")
     def ask(body: Question, authorization: str | None = Header(default=None)):
-        auth = authorize(
-            authorization, settings, signing_keys,
-            include_caller=settings.delegated_chat is not None,
-        )
-        if settings.delegated_chat is None:
-            policy, caller = auth, None
-        else:
-            policy, caller = auth
+        policy, caller = authorize(authorization, settings, signing_keys, include_caller=True)
         if not body.question.strip():
             raise HTTPException(422, "Question must not be blank.")
         if settings.assisted_agent_version is None and (body.snapshot_date is not None or body.clarification_context):
@@ -517,9 +506,7 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
             raise HTTPException(429, "Pilot concurrency limit reached.")
         request_id = str(uuid4())
         try:
-            answer_kwargs = {}
-            if settings.delegated_chat is not None:
-                answer_kwargs["caller"] = caller
+            answer_kwargs = {"caller": caller}
             if settings.assisted_agent_version is not None:
                 result = answer_question(
                     settings, policy, body.question,
@@ -537,14 +524,11 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
         except (CredentialUnavailable, DelegationUnavailable):
             raise HTTPException(503, f"Delegated identity service unavailable. Request ID: {request_id}") from None
         except pyodbc.Error as error:
-            if settings.delegated_chat is None:
-                LOGGER.warning(
-                    "Request %s failed (%s): %s.",
-                    request_id, type(error).__name__, backend_diagnostics(error),
-                )
-                raise HTTPException(503, f"Evidence service unavailable. Request ID: {request_id}") from None
             state, codes = sql_error_codes(error)
-            LOGGER.warning("Request %s failed: %s.", request_id, backend_diagnostics(error))
+            LOGGER.warning(
+                "Request %s failed (%s): %s.",
+                request_id, type(error).__name__, backend_diagnostics(error),
+            )
             if (
                 (state == "28000" and "18456" in codes)
                 or (state == "42000" and {"229", "373"}.intersection(codes))
@@ -569,19 +553,4 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
 
 def create_app_from_environment():
     settings = Settings.from_environment()
-    if settings.delegated_probe is not None or settings.delegated_chat is not None or settings.exploration is not None:
-        pyodbc.pooling = False
-    if os.environ.get("QUARTERMASTER_SQL_DIAGNOSTICS") == "true":
-        from azure.identity import ManagedIdentityCredential
-
-        try:
-            with ManagedIdentityCredential() as credential:
-                connection = connect_with_token(credential.get_token(SQL_SCOPE).token)
-                connection.close()
-            LOGGER.warning("Startup SQL connection diagnostic succeeded.")
-        except Exception as error:
-            LOGGER.warning(
-                "Startup SQL connection diagnostic failed (%s): %s.",
-                type(error).__name__, backend_diagnostics(error),
-            )
     return create_app(settings)

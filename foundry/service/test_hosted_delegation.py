@@ -296,16 +296,20 @@ class HostedDelegationTests(unittest.TestCase):
 
     def test_chat_enablement_requires_pinned_government_configuration_and_demo_audience(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertIsNone(chat_settings_from_environment(TENANT, DEMO_API))
-            os.environ["QUARTERMASTER_DELEGATED_CHAT_ENABLED"] = "1"
-            with self.assertRaises(ValueError):
+            with self.assertRaises(KeyError):
                 chat_settings_from_environment(TENANT, DEMO_API)
+            for value in ("false", "1", ""):
+                os.environ["QUARTERMASTER_DELEGATED_CHAT_ENABLED"] = value
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    chat_settings_from_environment(TENANT, DEMO_API)
             os.environ.update({
                 "QUARTERMASTER_DELEGATED_CHAT_ENABLED": "true",
                 "QUARTERMASTER_SQL_SERVER": self.chat.sql_server,
                 "QUARTERMASTER_SQL_DATABASE": self.chat.sql_database,
                 "QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL": SECRET_URL,
             })
+            self.assertEqual(chat_settings_from_environment(TENANT, DEMO_API).api_client_id, DEMO_API)
+            del os.environ["QUARTERMASTER_DELEGATED_CHAT_ENABLED"]
             self.assertEqual(chat_settings_from_environment(TENANT, DEMO_API).api_client_id, DEMO_API)
             os.environ["QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID"] = PROBE_API
             self.assertEqual(chat_settings_from_environment(TENANT, DEMO_API).api_client_id, PROBE_API)

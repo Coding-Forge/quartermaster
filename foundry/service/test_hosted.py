@@ -17,7 +17,7 @@ from delegated_identity import Caller, CredentialUnavailable, DelegationUnavaila
 from exploration import ExplorationSettings
 from exploration_questions import ExplorationPlanError
 from hosted import (
-    GOVERNMENT_SCOPE, SQL_SCOPE, AccessPolicy, ExposureError, Settings, backend_diagnostics, create_app,
+    GOVERNMENT_SCOPE, AccessPolicy, ExposureError, Settings, backend_diagnostics, create_app,
     create_app_from_environment, managed_answer,
 )
 from assisted_questions import QuestionAccessError, run_assisted_question
@@ -39,6 +39,14 @@ class HostedTests(unittest.TestCase):
     def setUp(self):
         self.settings = Settings(
             TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
+        )
+        self.chat = HostedChatSettings(
+            TENANT, AUDIENCE, "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic",
+            "https://synthetic-vault.vault.usgovcloudapi.net/secrets/obo-certificate/" + ("a" * 32),
+        )
+        self.caller = Caller(USER, "synthetic-assertion")
+        self.delegated_settings = Settings(
+            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]}, delegated_chat=self.chat,
         )
         self.keys = Mock()
         self.keys.get_signing_key_from_jwt.return_value.key = self.key.public_key()
@@ -347,9 +355,9 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.json()["tool_result"])
         self.assertEqual(self.runner.call_args.args[1].allowed_program_ids, ("DEMO-PROG-001",))
-        self.assertEqual(self.runner.call_args.kwargs, {
-            "snapshot_date": "2026-12-01", "clarification_context": context,
-        })
+        self.assertEqual(self.runner.call_args.kwargs["snapshot_date"], "2026-12-01")
+        self.assertEqual(self.runner.call_args.kwargs["clarification_context"], context)
+        self.assertEqual(self.runner.call_args.kwargs["caller"].object_id, USER)
         self.runner.reset_mock()
         for invalid in (
             {"snapshot_date": "2026-02-30"}, {"snapshot_date": "20261201"},
@@ -375,6 +383,7 @@ class HostedTests(unittest.TestCase):
         planner, connection = Mock(), Mock()
 
         def answer(settings, policy, question, **kwargs):
+            kwargs.pop("caller")
             return run_assisted_question(
                 planner, connection, policy, agent_name=settings.agent_name,
                 agent_version=settings.assisted_agent_version, question=question, **kwargs,
@@ -452,7 +461,7 @@ class HostedTests(unittest.TestCase):
         )
         with self.assertLogs("quartermaster", level="WARNING") as logs:
             response = self.post(headers=self.headers())
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 403)
         request_id = response.json()["detail"].split("Request ID: ")[1]
         self.assertIn(request_id, logs.output[0])
         self.assertIn("InterfaceError", logs.output[0])
@@ -481,30 +490,17 @@ class HostedTests(unittest.TestCase):
     @patch("hosted.Settings.from_environment")
     @patch("hosted.connect_with_token")
     @patch("azure.identity.ManagedIdentityCredential")
-    def test_startup_sql_diagnostic_is_opt_in_redacted_and_does_not_prevent_startup(
+    def test_startup_never_queries_sql_even_with_legacy_diagnostic_flag(
         self, identity_type, sql_connect, from_environment,
     ):
         from_environment.return_value = self.settings
-        credential = identity_type.return_value.__enter__.return_value
-        credential.get_token.return_value = SimpleNamespace(token="private-token")
-        with patch.dict("os.environ", {}, clear=True):
-            create_app_from_environment()
-        identity_type.assert_not_called()
-        with patch.dict("os.environ", {"QUARTERMASTER_SQL_DIAGNOSTICS": "true"}, clear=True):
-            with self.assertLogs("quartermaster", level="WARNING") as logs:
-                create_app_from_environment()
-            self.assertIn("succeeded", logs.output[0])
-            credential.get_token.assert_called_once_with(SQL_SCOPE)
-            sql_connect.assert_called_once_with("private-token")
-            sql_connect.return_value.close.assert_called_once()
-            sql_connect.side_effect = pyodbc.InterfaceError(
-                "28000", "Login failed for user private-user (18456) private-token",
-            )
-            with self.assertLogs("quartermaster", level="WARNING") as logs:
+        for environment in ({}, {"QUARTERMASTER_SQL_DIAGNOSTICS": "true"}):
+            with self.subTest(environment=environment), patch.dict("os.environ", environment, clear=True):
                 app = create_app_from_environment()
-            self.assertEqual(TestClient(app).get("/healthz").status_code, 200)
-            self.assertIn("sqlstate=28000 native_codes=18456", logs.output[0])
-            self.assertNotIn("private", logs.output[0])
+                self.assertEqual(TestClient(app).get("/healthz").status_code, 200)
+        identity_type.assert_not_called()
+        sql_connect.assert_not_called()
+        self.assertFalse(pyodbc.pooling)
 
     def test_health_is_liveness_only_and_docs_disabled(self):
         self.assertEqual(self.client.get("/healthz").json(), {"status": "up"})
@@ -530,6 +526,9 @@ class HostedTests(unittest.TestCase):
             "QUARTERMASTER_ALLOWED_CLIENT_IDS": json.dumps([CLIENT]),
             "QUARTERMASTER_PROGRAM_POLICIES": json.dumps({USER: ["DEMO-PROG-001"]}),
             "QUARTERMASTER_AGENT_VERSION": "1",
+            "QUARTERMASTER_SQL_SERVER": self.chat.sql_server,
+            "QUARTERMASTER_SQL_DATABASE": self.chat.sql_database,
+            "QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL": self.chat.certificate_secret_url,
         }
         with patch.dict("os.environ", environment, clear=True):
             self.assertEqual(Settings.from_environment().allowed_client_ids, (CLIENT,))
@@ -612,7 +611,7 @@ class HostedTests(unittest.TestCase):
     @patch("hosted.vault_certificate_credential", return_value={"private_key": "synthetic"})
     @patch("azure.ai.projects.AIProjectClient")
     @patch("azure.identity.ManagedIdentityCredential")
-    def test_hosted_path_uses_only_managed_identity_and_government_scopes(
+    def test_hosted_path_uses_user_for_sql_and_managed_identity_only_for_foundry(
         self, identity_type, project_type, cert, exchange, sql_connect, run, bearer_provider,
     ):
         credential = identity_type.return_value.__enter__.return_value
@@ -621,96 +620,111 @@ class HostedTests(unittest.TestCase):
         sql_connect.return_value = Mock()
         run.return_value = {"answer": "Verified synthetic answer", "tool_result": {}}
         policy = self.settings.program_policies[USER]
-        managed_answer(self.settings, policy, "Synthetic question")
-        credential.get_token.assert_called_once_with(SQL_SCOPE)
-        sql_connect.assert_called_once_with("synthetic-placeholder")
-        cert.assert_not_called()
-        exchange.assert_not_called()
+        managed_answer(self.delegated_settings, policy, "Synthetic question", caller=self.caller)
+        credential.get_token.assert_not_called()
+        sql_connect.assert_called_once_with(
+            "delegated-sql-token", server=self.chat.sql_server, database=self.chat.sql_database,
+        )
+        cert.assert_called_once_with(self.chat)
+        exchange.assert_called_once_with(self.caller, self.chat, {"private_key": "synthetic"})
         bearer_provider.assert_called_once_with(credential, GOVERNMENT_SCOPE)
         self.assertEqual(project_type.call_args.kwargs["credential_scopes"], [GOVERNMENT_SCOPE])
         self.assertEqual(run.call_args.kwargs["agent_version"], "1")
         sql_connect.return_value.close.assert_called_once()
 
-        delegated = Settings(
-            TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
-            delegated_chat=HostedChatSettings(
-                TENANT, AUDIENCE,
-                "synthetic.high-datawarehouse.fabric.microsoft.us", "synthetic",
-                "https://synthetic-vault.vault.usgovcloudapi.net/secrets/obo-certificate/" + ("a" * 32),
-            ),
-        )
         sql_connect.reset_mock()
         run.reset_mock()
-        managed_answer(delegated, policy, "Synthetic question", caller=Caller(USER, "synthetic-assertion"))
-        cert.assert_called_once_with(delegated.delegated_chat)
-        exchange.assert_called_once_with(
-            Caller(USER, "synthetic-assertion"), delegated.delegated_chat, {"private_key": "synthetic"},
-        )
-        sql_connect.assert_called_once_with(
-            "delegated-sql-token",
-            server=delegated.delegated_chat.sql_server,
-            database=delegated.delegated_chat.sql_database,
-        )
         with self.assertRaisesRegex(ValueError, "validated caller assertion"):
-            managed_answer(delegated, policy, "Synthetic question")
+            managed_answer(self.delegated_settings, policy, "Synthetic question")
+        with self.assertRaisesRegex(ValueError, "delegated chat configuration"):
+            managed_answer(self.settings, policy, "Synthetic question", caller=self.caller)
+        sql_connect.assert_not_called()
+        run.assert_not_called()
+
+        for stage, error in (
+            (cert, CredentialUnavailable("private vault failure")),
+            (exchange, DelegationUnavailable("private OBO failure")),
+            (sql_connect, pyodbc.Error("42000", "private SQL denial (229)")),
+        ):
+            for mock in (cert, exchange, sql_connect, run):
+                mock.reset_mock(side_effect=True)
+            stage.side_effect = error
+            with self.subTest(stage=stage), self.assertRaises(type(error)):
+                managed_answer(self.delegated_settings, policy, "Synthetic question", caller=self.caller)
+            credential.get_token.assert_not_called()
+            run.assert_not_called()
+            self.assertLessEqual(sql_connect.call_count, 1)
+            if stage is cert:
+                exchange.assert_not_called()
+                sql_connect.assert_not_called()
+            elif stage is exchange:
+                sql_connect.assert_not_called()
 
     @patch("azure.identity.get_bearer_token_provider")
     @patch("hosted.get_material_readiness")
     @patch("hosted.run_question")
     @patch("hosted.connect_with_token")
+    @patch("hosted.exchange_token", return_value="delegated-sql-token")
+    @patch("hosted.vault_certificate_credential", return_value={"private_key": "synthetic"})
     @patch("azure.ai.projects.AIProjectClient")
     @patch("azure.identity.ManagedIdentityCredential")
     def test_material_enrichment_is_opt_in_authorized_and_uses_same_connection(
-        self, identity_type, project_type, sql_connect, run, readiness, bearer_provider,
+        self, identity_type, project_type, cert, exchange, sql_connect, run, readiness, bearer_provider,
     ):
         credential = identity_type.return_value.__enter__.return_value
         credential.get_token.return_value = SimpleNamespace(token="synthetic-placeholder")
         policy = self.settings.program_policies[USER]
         base = {"answer": "Dependency evidence", "tool_result": {"programs": []}}
         run.return_value = base
-        self.assertEqual(managed_answer(self.settings, policy, "Synthetic question"), base)
+        self.assertEqual(managed_answer(self.delegated_settings, policy, "Synthetic question", caller=self.caller), base)
         readiness.assert_not_called()
         settings = Settings(
             TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
             material_readiness_enabled=True,
+            delegated_chat=self.chat,
         )
         readiness.return_value = {"status": "no_planning_data"}
-        result = managed_answer(settings, policy, "Synthetic question")
+        result = managed_answer(settings, policy, "Synthetic question", caller=self.caller)
         readiness.assert_called_once_with(sql_connect.return_value, policy, exposure=base["tool_result"])
         self.assertEqual(result["material_readiness"], readiness.return_value)
         self.assertNotIn("material_readiness", base)
         self.assertEqual(result["tool_result"], base["tool_result"])
         readiness.reset_mock()
         run.return_value = {"answer": "EOL evidence", "tool_result": {"parts": []}}
-        self.assertNotIn("material_readiness", managed_answer(settings, policy, "Synthetic EOL question"))
+        self.assertNotIn("material_readiness", managed_answer(settings, policy, "Synthetic EOL question", caller=self.caller))
         readiness.assert_not_called()
         run.return_value = base
         readiness.side_effect = ValueError("Invalid planning data")
         with self.assertRaises(ValueError):
-            managed_answer(settings, policy, "Synthetic question")
+            managed_answer(settings, policy, "Synthetic question", caller=self.caller)
         readiness.side_effect = None
         readiness.return_value = {"oversized": "x" * 120001}
         with self.assertRaisesRegex(ValueError, "response limit"):
-            managed_answer(settings, policy, "Synthetic question")
+            managed_answer(settings, policy, "Synthetic question", caller=self.caller)
         self.assertEqual(sql_connect.return_value.close.call_count, 5)
 
     @patch("azure.identity.get_bearer_token_provider")
     @patch("hosted.run_assisted_question")
     @patch("hosted.connect_with_token")
+    @patch("hosted.exchange_token", return_value="delegated-sql-token")
+    @patch("hosted.vault_certificate_credential", return_value={"private_key": "synthetic"})
     @patch("azure.ai.projects.AIProjectClient")
     @patch("azure.identity.ManagedIdentityCredential")
     def test_assisted_clarifications_do_not_open_sql_and_queries_reuse_one_connection(
-        self, identity_type, project_type, sql_connect, run, bearer_provider,
+        self, identity_type, project_type, cert, exchange, sql_connect, run, bearer_provider,
     ):
         settings = Settings(
             TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001"]},
             assisted_agent_version="4",
+            delegated_chat=self.chat,
         )
         policy = settings.program_policies[USER]
         guidance = {"status": "clarification", "answer": "Which supplier?", "tool_result": None}
         run.return_value = guidance
-        self.assertEqual(managed_answer(settings, policy, "What about suppliers?"), guidance)
+        self.assertEqual(managed_answer(settings, policy, "What about suppliers?", caller=self.caller), guidance)
         sql_connect.assert_not_called()
+        cert.assert_not_called()
+        exchange.assert_not_called()
         identity_type.return_value.__enter__.return_value.get_token.assert_not_called()
 
         def execute(client, connection_factory, policy, **kwargs):
@@ -719,22 +733,27 @@ class HostedTests(unittest.TestCase):
 
         run.side_effect = execute
         with self.assertRaises(RuntimeError):
-            managed_answer(settings, policy, "Show supplies")
-        sql_connect.assert_called_once()
+            managed_answer(settings, policy, "Show supplies", caller=self.caller)
+        sql_connect.assert_called_once_with(
+            "delegated-sql-token", server=self.chat.sql_server, database=self.chat.sql_database,
+        )
         sql_connect.return_value.close.assert_called_once()
 
     @patch("azure.identity.get_bearer_token_provider")
     @patch("hosted.get_material_readiness")
     @patch("hosted.run_assisted_question")
     @patch("hosted.connect_with_token")
+    @patch("hosted.exchange_token", return_value="delegated-sql-token")
+    @patch("hosted.vault_certificate_credential", return_value={"private_key": "synthetic"})
     @patch("azure.ai.projects.AIProjectClient")
     @patch("azure.identity.ManagedIdentityCredential")
     def test_assisted_enrichment_preserves_narrowed_program_scope(
-        self, identity_type, project_type, sql_connect, run, readiness, bearer_provider,
+        self, identity_type, project_type, cert, exchange, sql_connect, run, readiness, bearer_provider,
     ):
         settings = Settings(
             TENANT, AUDIENCE, (CLIENT,), {USER: ["DEMO-PROG-001", "DEMO-PROG-002"]},
             assisted_agent_version="4", material_readiness_enabled=True,
+            delegated_chat=self.chat,
         )
         policy = settings.program_policies[USER]
         evidence = {"programs": [], "authorized_program_scope": ["DEMO-PROG-001"]}
@@ -745,7 +764,7 @@ class HostedTests(unittest.TestCase):
 
         run.side_effect = execute
         readiness.return_value = {"status": "no_planning_data"}
-        managed_answer(settings, policy, "Show DEMO-PROG-001 supplier exposure")
+        managed_answer(settings, policy, "Show DEMO-PROG-001 supplier exposure", caller=self.caller)
         readiness.assert_called_once_with(
             sql_connect.return_value, AccessPolicy(("DEMO-PROG-001",), policy.sql_schema),
             exposure=evidence,
@@ -755,7 +774,7 @@ class HostedTests(unittest.TestCase):
         readiness.reset_mock()
         evidence["authorized_program_scope"] = ["DEMO-PROG-003"]
         with self.assertRaises(ExposureError):
-            managed_answer(settings, policy, "Invalid widened evidence")
+            managed_answer(settings, policy, "Invalid widened evidence", caller=self.caller)
         readiness.assert_not_called()
 
 

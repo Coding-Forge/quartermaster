@@ -8,24 +8,25 @@ identity of the user authenticated to the application, rather than the
 application's managed identity.
 
 Target Azure Government / Fabric GCC High without depending on Fabric Data
-Agents. Bounded hosted exploration is enabled on the separate validation
-website against a synthetic test warehouse. The December 11 live checks below
-establish specific permission boundaries, not full acceptance or general-purpose
-query support. The original pilot remains unchanged.
+Agents. Bounded hosted exploration is enabled on the original and separate
+validation websites against an isolated synthetic test warehouse. The
+December 11 checks below establish specific permission boundaries, not
+production acceptance or general-purpose query support. See the completed
+[original-app promotion checkpoint](#original-app-promotion-acceptance).
 
 ## Current application
 
 The application already provides Government Entra browser sign-in, a
 bearer-authenticated FastAPI API, Foundry integration, and Fabric SQL access.
-Its existing bounded supply-chain workflow has the following constraints;
-the separate validation Explore mode is described below:
+Its bounded supply-chain workflow has the following constraints;
+the separate user-delegated Explore mode is described below:
 
 | Area | Current behavior |
 |---|---|
 | Browser authentication | Government Entra authorization code / PKCE through MSAL |
 | API authentication | Validates delegated tokens, tenant, audience, issuer, scope, and approved clients |
 | User authorization | `QUARTERMASTER_PROGRAM_POLICIES` maps user object IDs to allowed program IDs |
-| SQL identity | App Service managed identity, not the signed-in user |
+| SQL identity | Signed-in user's certificate-backed OBO identity; required for tools and material enrichment, without managed-identity SQL fallback |
 | Data scope | One configured Fabric SQL endpoint/database and specific Gold evidence tables |
 | Agent tools | Supplier exposure, obsolescence exposure, and supplier risk drivers |
 | Agent execution | Exactly one supported tool call followed by a checked answer |
@@ -50,16 +51,17 @@ and the direct HTTP authentication checks described below on
 `https://quartermaster-validation-c1cf2c.azurewebsites.us/`, using only synthetic
 data in `QuartermasterExplorationTest`. The SSMS/browser checks are manual,
 not an automated live acceptance suite.
-The original pilot and its bounded supply-chain workflow were not changed.
+The original pilot was not changed during this validation checkpoint; its
+later, separately approved promotion is recorded below.
 
 **Checkpoint status: scoped functional validation complete.** The observed
 permission boundaries, revoke/restore behavior, session clearing,
 unsupported/no-evidence responses, Explore disable/restore, and post-restore
 supply overview are sufficient to close this manual validation checkpoint.
-No further routine manual checks are planned for this checkpoint. Continue
-validation-environment development without treating the remaining boundaries
-below as failed tests or completed production-readiness acceptance; promotion
-remains a separate decision.
+No further routine manual checks are planned for this checkpoint. The remaining
+boundaries below are neither failed tests nor completed production-readiness
+acceptance. These validation checks did not themselves authorize the later
+original-app promotion.
 
 ### Permission and admission setup
 
@@ -77,7 +79,7 @@ SELECT. Workspace Viewer or broad item permissions must not be added merely to
 make the Fabric query editor available. Direct SQL diagnostics can instead use
 SSMS under the test account's Entra identity; the website is the end-to-end test.
 
-Both accounts are admitted through the validation-only
+Both accounts were admitted through the validation app's
 `QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` setting, and
 `QUARTERMASTER_EXPLORATION_VIEWS` includes both views. Adding the restricted
 account preserved the regular account's admission. API-to-SQL delegated
@@ -355,7 +357,65 @@ original-app rollout/rollback acceptance, a material-disabled fallback, live
 dependency-outage behavior or full production readiness. Private owner-only
 evidence is retained under `.azure/validation/rollback-rehearsal-20261211/`.
 
-### Remaining acceptance boundaries
+## Original-app promotion acceptance
+
+This is the historical Explore-only promotion. The later
+[mandatory user-delegation correction](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026)
+supersedes its supply-chain identity and rollback assumptions and has a separate
+signed-in acceptance gate.
+
+On December 11, 2026, preparation and deployment received separate operator
+approvals. The accepted grouped-count image was imported into the original
+registry without rebuilding and promoted to
+`https://quartermaster-api-app.azurewebsites.us/`, pinned to
+`quartermaster-api@sha256:518118d862f66ebbebed588cb150bc7195c7aaefdbee30b66ffa0ce4a39b16d6`.
+
+Preparation added a dedicated original-API certificate in a version-pinned
+secret, secret-scoped runtime read access, additive original-app outbound
+firewall rules and principal-specific SQL consent for the two approved Explore
+users. Existing vault rules/default-deny policy and the validation credential
+were preserved. Explicitly approved temporary operator upload access was
+removed and verified absent. No tenant-wide SQL consent, Fabric grants,
+program-policy changes or service-identity SQL fallback were added.
+
+The original app was stopped, its existing main sitecontainer image and exactly
+seven reviewed Explore/credential settings were updated, and it was restarted.
+Its image-pull identity, port, startup, other container properties, managed
+identities, ingress, slot flags, pre-existing settings and supply-chain
+managed-identity SQL path were preserved. The validation app and both apps'
+registration/consent metadata were unchanged during deployment.
+
+Automated checks passed for health, exact accepted HTML/callback/client asset
+hashes, the original browser/API configuration and response protections.
+Each Explore route and `/ask` returned HTTP 401 for missing and malformed
+bearer tokens, for eight rejections total; the dedicated probe remained disabled
+with HTTP 404. Private comparisons verified that only the approved image and
+seven setting additions changed on the original app.
+
+The operator then supplied screenshots following these original-site checks:
+
+| Account and mode | Observed outcome |
+|---|---|
+| Regular, supply-chain supplier delay | Program 001 / Part 001 used 20 EA reserved stock plus 60 EA allocated PO supply; readiness changed from 2026-12-31 to 2027-03-01, 45 days after need-by and 30 days beyond the 15-day material buffer; no program-slip forecast |
+| Regular, Explore distinct parts per supplier | `DEMO-SUP-001`, `DistinctCount` = `1`, citing `dbo.qm_exploration_program_001` |
+| Restricted, Explore snapshot date | `2026-12-01`, citing `dbo.qm_exploration_program_001_restricted` |
+| Restricted, Explore supplier/part lookup | Unsupported guidance, no supplier/part results, and the previous date table cleared |
+
+**The scoped original-app rollout checkpoint is complete.** No further routine
+operator checks are planned. The screenshots follow the requested account/site
+sequence; their crops do not independently show hostname or signed-in identity.
+They are browser observations, not independent token/SQL traces, concurrency
+acceptance, live fault injection or production certification.
+
+The original digest/settings rollback is retained; no rollback was needed or
+exercised during this promotion. The original app's dedicated demo certificate
+expires **January 10, 2027 at 21:11 UTC**. Renew it and verify an approved
+version-pin update before expiry; automatic rotation is not configured.
+Private owner-only preparation, baseline, rollout and acceptance evidence is
+retained in the ignored `.azure/validation/original-app-preparation-20261211/`
+and `.azure/validation/original-app-promotion-20261211/` directories.
+
+## Remaining acceptance boundaries
 
 - **Strict concurrent-request isolation is customer-owned acceptance, not
   an operator task or a passed test.** On December 11, the operator permanently
@@ -378,12 +438,13 @@ evidence is retained under `.azure/validation/rollback-rehearsal-20261211/`.
   equality condition only. They do not establish joins, other aggregations,
   grouping dimensions or filters, arbitrary SQL, additional workspaces/databases,
   or general row/column-security-policy acceptance.
-- The validation previous-image rollback/restoration checkpoint above is complete.
-  Original-app promotion still requires separate approval, a target-specific
-  configuration/rollback plan and short post-rollout acceptance. Production
-  data-handling review remains required before using customer data; the completed
-  synthetic-data checks do not replace it. No additional accounts or permission
-  changes are needed merely to document these results.
+- The validation previous-image rollback/restoration and original-app promotion
+  checkpoints above are complete. Original-app previous-image rollback was
+  retained, not exercised. Production data-handling review remains required
+  before using customer data; completed synthetic-data checks do not replace it.
+  Future deployment, permission or live fault changes require their own approval;
+  no additional accounts or permission changes are needed merely to document
+  these results.
 
 ## Proposed architecture
 
@@ -606,10 +667,9 @@ Each request independently validates the caller, retrieves a pinned certificate
 secret through the app's managed identity, performs OBO with a fresh in-memory
 MSAL cache, and opens/closes its own SQL connection. SQL receives only the
 user-delegated token. Managed identity is used for **Key Vault**, never as a data
-fallback for this endpoint. Demo `/ask` retains its existing identities unless
-`QUARTERMASTER_DELEGATED_CHAT_ENABLED=true`, which switches `/ask` SQL access
-to certificate-backed OBO for the same hosted API audience. Enabling either
-probe or delegated chat disables ODBC pooling at startup before any SQL
+fallback for this endpoint. Hosted `/ask` now requires certificate-backed OBO
+for the same API audience. `QUARTERMASTER_DELEGATED_CHAT_ENABLED` defaults to
+`true`; explicit disablement fails startup. ODBC pooling is disabled before any SQL
 connection; both routes share the existing two-request per-process concurrency
 bound. This is not a distributed limiter.
 The identity/evidence query timeout is 15 seconds; endpoint/model discovery,
@@ -644,7 +704,7 @@ Configure privately, using placeholders only in source:
 | `QUARTERMASTER_DELEGATED_API_CLIENT_ID` | Dedicated OBO API client ID, different from the demo API |
 | `QUARTERMASTER_DELEGATED_ALLOWED_CLIENT_IDS` | JSON array containing the approved dedicated native client ID |
 | `QUARTERMASTER_DELEGATED_ALLOWED_USER_IDS` | Private JSON array of approved test-user object IDs |
-| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | `true` enables delegated SQL identity for `/ask` (default `false`) |
+| `QUARTERMASTER_DELEGATED_CHAT_ENABLED` | Required behavior for `/ask`: defaults to `true`; `false` is rejected |
 | `QUARTERMASTER_DELEGATED_CHAT_API_CLIENT_ID` | Optional `/ask` OBO API client ID; defaults to `QUARTERMASTER_API_CLIENT_ID` and should match browser audience |
 | `QUARTERMASTER_DELEGATED_CERTIFICATE_SECRET_URL` | `https://<vault>.vault.usgovcloudapi.net/secrets/<name>/<32-hex-version>` |
 
@@ -654,7 +714,8 @@ explicit version are accepted; latest/versionless URLs, commercial vaults,
 query strings and alternate hosts are rejected. The PEM is retrieved and
 validated per request, not stored in app settings, images or the repository.
 There is no filesystem, CLI, client-secret or other credential fallback.
-The reference Bicep adds default-off settings only; it does **not** create a
+The reference Bicep keeps the probe default-off but requires delegated `/ask`
+and a pinned certificate URL. It does **not** create a
 vault, upload credentials, grant secret access or configure Entra consent.
 Its private `delegatedProbeAccess` parameter is an object containing the
 `allowedUserIds` array.
@@ -786,12 +847,14 @@ Conversation history is not required for the initial release. If added later:
 Introduce a separately gated **Explore data** mode while retaining the existing
 bounded supply-chain workflow.
 
-The existing demo should retain its program policies, managed-identity data
-path, deterministic calculations, and checked evidence behavior until an
-explicit migration is approved.
+The existing demo retains its program policies, deterministic calculations and
+checked evidence behavior. The user approved migration of all hosted Fabric
+retrieval on December 11; the former managed-identity SQL path is now removed.
+See the [migration and acceptance gate](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026).
 
-Exploration must never route through the demo's managed-identity SQL path when
-delegated access fails. Keep the two execution paths explicit.
+Neither supply-chain nor exploration may route through managed-identity SQL
+when delegation fails. Keep the capability-specific limits explicit without
+changing the shared user-delegated identity rule.
 
 Update configuration documentation, infrastructure parameters, runtime image
 inputs, and dependency manifests as required by the implementation. Do not

@@ -1,0 +1,45 @@
+"""Start the isolated ontology API on loopback with explicitly enabled test identities."""
+
+import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from api.app import create_app
+from contracts.validate import load_catalog
+from publication import CatalogVersionNotFound, LocalPublicationStore, WorkflowActor
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--allow-test-identities", action="store_true")
+    parser.add_argument("--seed-fixture", action="store_true")
+    parser.add_argument("--store", type=Path, help="Existing parent directory; defaults to temporary storage.")
+    parser.add_argument("--port", type=int, default=8771)
+    args = parser.parse_args()
+    if not args.allow_test_identities:
+        parser.error("--allow-test-identities is required; this is not real authentication.")
+    if not 1024 <= args.port <= 65535:
+        parser.error("--port must be between 1024 and 65535.")
+
+    import uvicorn
+
+    fixture = load_catalog(Path(__file__).parent / "contracts/fixtures/supply-chain.catalog.json")
+    catalog_id = fixture["catalog_id"]
+    actors = {
+        f"demo-{role}": WorkflowActor(f"demo-{role}", frozenset({role}), frozenset({catalog_id}))
+        for role in ("editor", "reviewer", "publisher")
+    }
+    with TemporaryDirectory() as directory:
+        store = LocalPublicationStore(args.store or Path(directory) / "publication.sqlite")
+        if args.seed_fixture:
+            editor = actors["demo-editor"]
+            try:
+                store.get_version(editor, catalog_id, fixture["catalog_version"])
+            except CatalogVersionNotFound:
+                store.save_draft(editor, fixture)
+        app = create_app(store, test_actors=actors, allow_test_identities=True)
+        uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

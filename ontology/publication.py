@@ -36,6 +36,10 @@ class WorkflowConflict(ValueError):
     """The version, revision or lifecycle state no longer permits an action."""
 
 
+class CatalogVersionNotFound(WorkflowConflict):
+    """An admitted catalog version does not exist."""
+
+
 def _encode(document):
     return json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
@@ -102,7 +106,7 @@ class LocalPublicationStore:
             (catalog_id, version),
         ).fetchone()
         if row is None:
-            raise WorkflowConflict("Catalog version does not exist.")
+            raise CatalogVersionNotFound("Catalog version does not exist.")
         return row
 
     @staticmethod
@@ -244,5 +248,16 @@ class LocalPublicationStore:
                     "SELECT sequence, revision, action, actor_id, occurred_at FROM events "
                     "WHERE catalog_id = ? AND catalog_version = ? ORDER BY sequence",
                     (catalog_id, version),
+                )
+            ]
+
+    def list_versions(self, actor, catalog_id):
+        self._require(actor, catalog_id)
+        with self._transaction() as connection:
+            return [
+                dict(row) for row in connection.execute(
+                    "SELECT catalog_id, catalog_version, revision, state FROM versions "
+                    "WHERE catalog_id = ? ORDER BY catalog_version",
+                    (catalog_id,),
                 )
             ]

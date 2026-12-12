@@ -103,6 +103,23 @@ not acquire retirement checks. The demo uses temporary storage; persistent
 local experiments belong in ignored `ontology/.local/`. Do not describe this
 as the planned Fabric SQL store, an approval authority or a live API.
 
+The optional management API reuses that store without changing the existing
+hosted application. Its separate test root and dependency group are:
+
+```bash
+uv sync --project ontology --locked --extra api --group api-test
+uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+uv run --project ontology --locked --extra api python ontology/local_api.py --allow-test-identities --seed-fixture
+```
+
+`local_api.py` binds only loopback, disables proxy-header trust and requires
+explicit test-identity opt-in. The application rejects non-loopback peers and
+non-local Hosts/cross-origin requests too. `X-Demo-Actor` selects a configured
+mock actor; it is not authentication. Never deploy or tunnel this API, accept
+real bearer tokens or expose actor/role/store configuration through requests.
+JSON Schema remains the catalog authority; Pydantic defines only HTTP
+envelopes. The API has no OBO/data-adapter wiring or hosted-app dependencies.
+
 The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep

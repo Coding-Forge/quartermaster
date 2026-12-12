@@ -8,6 +8,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+api = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+]
 delegated-sql = [
     "azure-identity>=1.25,<2",
     "azure-keyvault-secrets>=4.10,<5",
@@ -15,6 +19,11 @@ delegated-sql = [
     "msal>=1.39,<2",
     "PyJWT[crypto]>=2.10,<3",
     "pyodbc>=5.2,<6",
+]
+
+[dependency-groups]
+api-test = [
+    "httpx>=0.28,<1",
 ]
 
 [tool.uv]

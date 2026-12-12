@@ -1,0 +1,300 @@
+from copy import deepcopy
+from pathlib import Path
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fastapi.testclient import TestClient
+
+from api.app import create_app, MAX_REQUEST_BYTES, MODE
+from contracts.validate import load_catalog, SCHEMA
+from local_api import main
+from publication import LocalPublicationStore, WorkflowActor
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ManagementApiTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("socket.create_connection", side_effect=AssertionError("Network is forbidden")))
+        self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("Network is forbidden")))
+        self.enterContext(patch("subprocess.run", side_effect=AssertionError("CLI is forbidden")))
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "publication.sqlite"
+        self.store = LocalPublicationStore(self.path)
+        self.catalog = load_catalog(ROOT / "contracts/fixtures/supply-chain.catalog.json")
+        self.catalog_id, self.version = self.catalog["catalog_id"], self.catalog["catalog_version"]
+        self.actors = {
+            f"demo-{role}": WorkflowActor(f"demo-{role}", frozenset({role}), frozenset({self.catalog_id}))
+            for role in ("editor", "reviewer", "publisher")
+        }
+        self.actors["demo-other"] = WorkflowActor(
+            "demo-other", frozenset({"editor", "reviewer", "publisher"}), frozenset({"other-catalog"}),
+        )
+        self.app = create_app(self.store, test_actors=self.actors, allow_test_identities=True)
+        self.client = self.enterContext(self.client_for(self.app))
+        self.collection = f"/catalogs/{self.catalog_id}/versions"
+        self.item = f"{self.collection}/{self.version}"
+
+    def client_for(self, app, *, peer="127.0.0.1"):
+        return TestClient(app, base_url="http://127.0.0.1", client=(peer, 50000))
+
+    def headers(self, role="editor"):
+        return {"X-Demo-Actor": f"demo-{role}"}
+
+    def create(self):
+        response = self.client.post(
+            self.collection, json={"catalog": self.catalog}, headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+
+    def transition(self, action, role, revision=1):
+        return self.client.post(
+            f"{self.item}/{action}", json={"expected_revision": revision}, headers=self.headers(role),
+        )
+
+    def publish(self):
+        self.create()
+        for action, role in (("validate", "editor"), ("review", "reviewer"), ("publish", "publisher")):
+            response = self.transition(action, role)
+            self.assertEqual(response.status_code, 204, response.text)
+
+    def test_http_lifecycle_preserves_release_and_blocks_retired_reads(self):
+        self.publish()
+        response = self.client.get(f"{self.item}/published", headers=self.headers("reviewer"))
+        self.assertEqual(response.status_code, 200, response.text)
+        published = response.json()
+        self.assertEqual(published["governance"]["status"], "published")
+        self.assertEqual(published["governance"]["reviewed_by"], "demo-reviewer")
+        self.assertEqual(self.transition("retire", "publisher").status_code, 204)
+        self.assertEqual(
+            self.client.get(f"{self.item}/published", headers=self.headers()).status_code, 409,
+        )
+        record = self.client.get(self.item, headers=self.headers()).json()
+        self.assertEqual(record["catalog"]["governance"]["status"], "retired")
+        self.assertEqual(record["catalog"]["governance"]["published_at"], published["governance"]["published_at"])
+        events = self.client.get(f"{self.item}/history", headers=self.headers()).json()["events"]
+        self.assertEqual(
+            [event["action"] for event in events],
+            ["save-draft", "validate", "review", "publish", "retire"],
+        )
+        restart = create_app(
+            LocalPublicationStore(self.path), test_actors=self.actors, allow_test_identities=True,
+        )
+        with self.client_for(restart) as client:
+            self.assertEqual(client.get(self.item, headers=self.headers()).json()["state"], "retired")
+
+    def test_edit_invalidates_review_and_requires_new_revision(self):
+        self.create()
+        self.assertEqual(self.transition("validate", "editor").status_code, 204)
+        self.assertEqual(self.transition("review", "reviewer").status_code, 204)
+        self.catalog["description"] = "Updated synthetic API example."
+        edit = {"catalog": self.catalog, "expected_revision": 1}
+        response = self.client.put(self.item, json=edit, headers=self.headers())
+        self.assertEqual(response.json(), {"state": "draft", "revision": 2})
+        self.assertEqual(self.client.put(self.item, json=edit, headers=self.headers()).status_code, 409)
+        self.assertEqual(self.transition("publish", "publisher").status_code, 409)
+        self.assertEqual(self.transition("publish", "publisher", 2).status_code, 409)
+        self.assertEqual(self.transition("review", "reviewer", 2).status_code, 409)
+        for action, role in (("validate", "editor"), ("review", "reviewer"), ("publish", "publisher")):
+            self.assertEqual(self.transition(action, role, 2).status_code, 204)
+        edit["expected_revision"] = 2
+        self.assertEqual(self.client.put(self.item, json=edit, headers=self.headers()).status_code, 409)
+
+    def test_missing_unknown_and_real_token_identities_are_rejected(self):
+        self.create()
+        for headers in (
+            {}, {"X-Demo-Actor": "not-configured"},
+            {"Authorization": "Bearer synthetic-not-an-entra-token"},
+            {**self.headers(), "Authorization": "Bearer synthetic-not-an-entra-token"},
+        ):
+            with self.subTest(headers=headers):
+                self.assertEqual(self.client.get(self.item, headers=headers).status_code, 401)
+                self.assertEqual(self.client.get("/identity", headers=headers).status_code, 401)
+        identity = self.client.get("/identity", headers=self.headers()).json()
+        self.assertEqual(identity["roles"], ["editor"])
+        self.assertEqual(identity["catalog_ids"], [self.catalog_id])
+        self.assertEqual(identity["mode"], MODE)
+
+    def test_role_scope_and_self_approval_checks_survive_http_boundary(self):
+        self.create()
+        for suffix in ("", "/published", "/history"):
+            self.assertEqual(
+                self.client.get(f"{self.item}{suffix}", headers=self.headers("other")).status_code, 403,
+            )
+        self.assertEqual(
+            self.client.get(self.collection, headers=self.headers("other")).status_code, 403,
+        )
+        self.assertEqual(
+            self.client.post(
+                self.collection, json={"catalog": self.catalog}, headers=self.headers("other"),
+            ).status_code, 403,
+        )
+        self.assertEqual(self.transition("validate", "reviewer").status_code, 403)
+        self.assertEqual(self.transition("validate", "editor").status_code, 204)
+        self.assertEqual(self.transition("review", "editor").status_code, 403)
+        broad_editor = WorkflowActor(
+            "demo-editor", frozenset({"editor", "reviewer", "publisher"}), frozenset({self.catalog_id}),
+        )
+        app = create_app(self.store, test_actors={"demo-editor": broad_editor}, allow_test_identities=True)
+        with self.client_for(app) as client:
+            response = client.post(
+                f"{self.item}/review", json={"expected_revision": 1}, headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.transition("review", "reviewer").status_code, 204)
+        self.assertEqual(
+            self.client.post(
+                f"{self.item}/publish", json={"expected_revision": 1},
+                headers={**self.headers(), "X-Demo-Roles": "publisher"},
+            ).status_code, 403,
+        )
+        self.assertEqual(self.transition("publish", "publisher").status_code, 204)
+
+    def test_catalog_schema_is_authoritative_and_versions_are_scoped(self):
+        response = self.client.get("/openapi.json")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("/catalogs/{catalog_id}/versions", response.json()["paths"])
+        self.assertEqual(
+            self.client.get("/catalog-schema", headers=self.headers()).json(), SCHEMA,
+        )
+        self.assertEqual(self.client.get(self.collection, headers=self.headers()).json(), {"versions": []})
+        self.create()
+        self.assertEqual(
+            self.client.get(self.collection, headers=self.headers()).json()["versions"],
+            [{"catalog_id": self.catalog_id, "catalog_version": self.version, "revision": 1, "state": "draft"}],
+        )
+        self.assertEqual(
+            self.client.get("/catalogs/other-catalog/versions", headers=self.headers("other")).json(),
+            {"versions": []},
+        )
+        self.assertEqual(
+            self.client.get(f"{self.collection}/99.0.0", headers=self.headers()).status_code, 404,
+        )
+        self.assertEqual(
+            self.client.get(
+                "/catalogs/other-catalog/versions/99.0.0", headers=self.headers(),
+            ).status_code, 403,
+        )
+
+    def test_bad_catalogs_path_mismatches_and_forged_approvals_are_rejected(self):
+        for mutate in (
+            lambda c: c.pop("schema_version"),
+            lambda c: c.update(catalog_id="other-catalog"),
+            lambda c: c.update(is_synthetic=False),
+            lambda c: c["governance"].update(
+                reviewed_by="forged-reviewer", reviewed_at="2026-12-12T14:00:00Z",
+            ),
+            lambda c: c["relationship_types"][0]["source"].update(entity_type_id="missing"),
+        ):
+            catalog = deepcopy(self.catalog)
+            mutate(catalog)
+            with self.subTest(catalog=catalog):
+                response = self.client.post(
+                    self.collection, json={"catalog": catalog}, headers=self.headers(),
+                )
+                self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(self.client.get(self.collection, headers=self.headers()).json(), {"versions": []})
+        self.create()
+        response = self.client.put(
+            f"{self.collection}/0.2.0", json={"catalog": self.catalog, "expected_revision": 1},
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_revision_and_outer_request_fields_are_strict(self):
+        self.create()
+        for body in (
+            {}, {"expected_revision": True}, {"expected_revision": "1"},
+            {"expected_revision": 0}, {"expected_revision": 1, "roles": ["publisher"]},
+            {"expected_revision": 1, "actor": "demo-publisher"},
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(
+                    f"{self.item}/validate", json=body, headers=self.headers(),
+                )
+                self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(self.client.get(self.item, headers=self.headers()).json()["state"], "draft")
+        self.assertEqual(
+            self.client.post(f"{self.item}/delete", json={"expected_revision": 1}, headers=self.headers()).status_code,
+            422,
+        )
+
+    def test_raw_json_rejects_duplicate_keys_nonfinite_numbers_and_oversized_requests(self):
+        for body in (
+            '{"catalog":{},"catalog":{}}',
+            '{"catalog":{"schema_version":"1.0.0","schema_version":"2.0.0"}}',
+            '{"catalog":{"is_synthetic":NaN}}', '{"catalog":{"is_synthetic":Infinity}}', '{"catalog":',
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(
+                    self.collection, content=body,
+                    headers={**self.headers(), "Content-Type": "application/json"},
+                )
+                self.assertEqual(response.status_code, 422, response.text)
+        response = self.client.post(
+            self.collection, content=iter([b" " * (MAX_REQUEST_BYTES + 1)]),
+            headers={**self.headers(), "Content-Type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(
+            self.client.post(self.collection, content="{}", headers=self.headers()).status_code, 415,
+        )
+        self.assertEqual(self.client.get(self.collection, headers=self.headers()).json(), {"versions": []})
+
+    def test_remote_peers_hosts_and_cross_origin_requests_are_rejected(self):
+        with self.client_for(self.app, peer="192.0.2.10") as client:
+            response = client.get("/health", headers={"X-Forwarded-For": "127.0.0.1"})
+            self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            self.client.get("/health", headers={"Host": "untrusted.example"}).status_code, 400,
+        )
+        self.assertEqual(
+            self.client.get("/health", headers={"Origin": "https://untrusted.example"}).status_code, 403,
+        )
+        response = self.client.get("/health", headers={"Origin": "http://127.0.0.1"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["fabric_connected"])
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(response.headers["x-ontology-mode"], MODE)
+        self.assertEqual(self.client.get("/docs").status_code, 404)
+
+    def test_storage_errors_are_sanitized_and_policy_configuration_is_snapshotted(self):
+        with patch.object(self.store, "list_versions", side_effect=sqlite3.OperationalError("private-path secret")):
+            response = self.client.get(self.collection, headers=self.headers())
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private-path", response.text)
+        self.assertNotIn("secret", response.text)
+        self.actors["new-actor"] = WorkflowActor(
+            "new-actor", frozenset({"publisher"}), frozenset({self.catalog_id}),
+        )
+        self.assertEqual(
+            self.client.get("/identity", headers={"X-Demo-Actor": "new-actor"}).status_code, 401,
+        )
+        with self.assertRaises(ValueError):
+            create_app(self.store, test_actors=self.actors)
+
+    def test_launcher_requires_opt_in_and_seeding_never_overwrites_existing_versions(self):
+        with patch("sys.argv", ["local_api.py"]), patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+        self.publish()
+        with patch("sys.argv", [
+            "local_api.py", "--allow-test-identities", "--seed-fixture", "--store", str(self.path),
+        ]), patch("uvicorn.run") as run:
+            main()
+        self.assertEqual(run.call_args.kwargs["host"], "127.0.0.1")
+        self.assertFalse(run.call_args.kwargs["proxy_headers"])
+        self.assertEqual(
+            self.client.get(self.item, headers=self.headers()).json()["state"], "published",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

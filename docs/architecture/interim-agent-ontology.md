@@ -180,6 +180,10 @@ A separate local publication prototype now exercises validation, review,
 immutable release and retirement using mock roles and transactional SQLite
 storage. It does not authenticate approvals, change the planned Fabric SQL
 catalog store or add live publication enforcement to exported JSON files.
+A separate local-only FastAPI wrapper exposes the lifecycle for future UI
+development, using explicitly enabled test identities and loopback requests.
+It rechecks publication state for its active-release endpoint, but is not
+authenticated, deployed or connected to the delegated data adapter.
 
 ### Minimum catalog contracts
 

@@ -218,6 +218,13 @@ Open `http://127.0.0.1:8766`. This mode forwards real questions to the existing
 hosted API; tokens remain in the local Python process. Do not expose it through
 a proxy/tunnel or use it as customer-facing multiuser hosting.
 
+### Isolated ontology development
+
+The [ontology component](ontology/README.md) contains a versioned JSON Schema,
+synthetic Supplier/Part/Program catalog and local validation tests. It uses its
+own uv-managed environment and does not change the hosted application or
+provision Fabric resources.
+
 ## Verified original-app state - December 11, 2026
 
 The initial accepted grouped-count release was imported by digest into the original

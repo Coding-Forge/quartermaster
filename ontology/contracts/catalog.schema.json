@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quartermaster:ontology:catalog:1",
+  "title": "Quartermaster synthetic ontology catalog",
+  "description": "Definitions and source mappings, not business records, permissions or executable queries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "catalog_id", "catalog_version", "name", "description",
+    "is_synthetic", "governance", "sources", "entity_types", "relationship_types"
+  ],
+  "properties": {
+    "$schema": { "type": "string", "format": "uri-reference" },
+    "schema_version": { "const": "1.0.0" },
+    "catalog_id": { "$ref": "#/$defs/id" },
+    "catalog_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "name": { "$ref": "#/$defs/text" },
+    "description": { "$ref": "#/$defs/text" },
+    "is_synthetic": { "const": true },
+    "governance": { "$ref": "#/$defs/governance" },
+    "sources": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "entity_types": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/$defs/entityType" }
+    },
+    "relationship_types": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relationshipType" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string", "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S"
+    },
+    "identifier": {
+      "type": "string", "maxLength": 128,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status", "owner_ref", "metadata_policy_ref", "change_summary",
+        "reviewed_by", "reviewed_at", "published_at"
+      ],
+      "properties": {
+        "status": { "enum": ["draft", "published", "retired"] },
+        "owner_ref": { "$ref": "#/$defs/id" },
+        "metadata_policy_ref": { "$ref": "#/$defs/id" },
+        "change_summary": { "$ref": "#/$defs/text" },
+        "reviewed_by": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "reviewed_at": { "type": ["string", "null"], "format": "date-time" },
+        "published_at": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "allOf": [{
+        "if": { "properties": { "status": { "enum": ["published", "retired"] } } },
+        "then": {
+          "properties": {
+            "reviewed_by": { "$ref": "#/$defs/id" },
+            "reviewed_at": { "type": "string", "format": "date-time" },
+            "published_at": { "type": "string", "format": "date-time" }
+          }
+        }
+      }]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "description", "connection_ref", "adapter", "authentication",
+        "read_only", "snapshot", "dataset_version", "calculation_version"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "description": { "$ref": "#/$defs/text" },
+        "connection_ref": { "$ref": "#/$defs/id" },
+        "adapter": { "const": "fabric-sql" },
+        "authentication": { "const": "delegated-user" },
+        "read_only": { "const": true },
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["column", "value"],
+          "properties": {
+            "column": { "$ref": "#/$defs/identifier" },
+            "value": { "type": "string", "format": "date" }
+          }
+        },
+        "dataset_version": { "$ref": "#/$defs/id" },
+        "calculation_version": { "$ref": "#/$defs/id" }
+      }
+    },
+    "property": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "data_type", "nullable", "unit", "null_semantics"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "data_type": { "enum": ["string", "integer", "number", "boolean", "date", "date-time"] },
+        "nullable": { "type": "boolean" },
+        "unit": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "null_semantics": { "$ref": "#/$defs/text" }
+      }
+    },
+    "columnMap": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/identifier" }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "object_schema", "object_name", "property_columns", "duplicate_policy"],
+      "properties": {
+        "source_id": { "$ref": "#/$defs/id" },
+        "object_schema": { "$ref": "#/$defs/identifier" },
+        "object_name": { "$ref": "#/$defs/identifier" },
+        "property_columns": { "$ref": "#/$defs/columnMap" },
+        "duplicate_policy": { "const": "collapse-identical-reject-conflicting" }
+      }
+    },
+    "entityType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "synonyms", "grain", "key", "properties", "binding"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "synonyms": {
+          "type": "array", "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "grain": { "$ref": "#/$defs/text" },
+        "key": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "properties": {
+          "type": "array", "minItems": 1,
+          "items": { "$ref": "#/$defs/property" }
+        },
+        "binding": { "$ref": "#/$defs/binding" }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity_type_id", "key_columns"],
+      "properties": {
+        "entity_type_id": { "$ref": "#/$defs/id" },
+        "key_columns": { "$ref": "#/$defs/columnMap" }
+      }
+    },
+    "cardinality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targets_per_source", "sources_per_target"],
+      "properties": {
+        "targets_per_source": { "enum": ["zero-or-one", "one", "zero-or-many", "one-or-many"] },
+        "sources_per_target": { "enum": ["zero-or-one", "one", "zero-or-many", "one-or-many"] }
+      }
+    },
+    "relationshipType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "description", "grain", "source", "target",
+        "cardinality", "properties", "binding"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "grain": { "$ref": "#/$defs/text" },
+        "source": { "$ref": "#/$defs/endpoint" },
+        "target": { "$ref": "#/$defs/endpoint" },
+        "cardinality": { "$ref": "#/$defs/cardinality" },
+        "properties": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/property" }
+        },
+        "binding": { "$ref": "#/$defs/binding" }
+      }
+    }
+  }
+}

@@ -1,0 +1,431 @@
+# Testing and validation record and customer test guide
+
+**Recorded:** December 11, 2026, US Eastern time. Some linked CI logs are dated
+December 12 in UTC.
+
+This document compiles the recorded Quartermaster tests and provides a customer
+testing baseline. It covers the synthetic-data Azure Government / Fabric GCC
+High reference application, not a production certification, penetration test,
+or proof that a new customer deployment works.
+
+**Current architecture:** every hosted Fabric read uses the signed-in user's
+certificate-backed on-behalf-of (OBO) identity. This includes supply-chain tools,
+supply overview, material enrichment and Explore. Managed identity accesses
+Foundry, Key Vault and the registry, never Fabric SQL. Application admission,
+program policies and Explore view allowlists remain additional restrictions.
+The browser has one question box with **Analyze supply chain / Explore data**
+selection; changing mode does not change the security identity.
+
+## 1. How to interpret the evidence
+
+| Evidence class | What it establishes | What it does not establish |
+|---|---|---|
+| Automated, local or hosted CI | Repeatable behavior of code, fixture data and mocked cloud/identity clients; browser rendering and request contracts | Live Entra authentication, Fabric grants or dependency availability |
+| Live, automated deployment checks | Actual HTTP responses, image/configuration readback, assets and preserved deployment boundaries | A successful signed-in data query just because health is up |
+| Live, operator SQL checks | Reported SQL identity and permitted/denied access under the selected account | That a browser request used the same identity unless separately verified |
+| Live, operator browser checks | Observed question/answer behavior for the reported site, account and release | An independent token/SQL trace or concurrent-request isolation |
+| Live assets with an auth adapter stub | Actual deployed UI/assets/configuration render correctly | Live sign-in or authenticated data retrieval |
+| Retained, proposed or customer-owned | A recovery baseline or a scenario still needing customer execution | A passed test |
+
+Screenshots and chat reports are identified as operator evidence, not silently
+upgraded to automated or independently traced results. Some original-site
+screenshot crops did not independently display the hostname or account.
+Successful sign-in is not proof of data authorization. An application-policy
+403 is not proof that Fabric rejected a query; the application may stop it
+before SQL.
+
+### Release and evidence baseline
+
+| Item | Recorded baseline |
+|---|---|
+| Latest complete CI baseline used here | Commit `e69c415`, [successful run 48908793169](https://github.com/Coding-Forge/quartermaster/actions/runs/48908793169) |
+| Hosted runtime source | `19716e0`, runtime-only Government ACR build `haj` |
+| Current shared-input image digest | `sha256:ad86e5a4109cd79886846c1af68cdf73359ebdedf8cf76ca8763f584e3dfda30` |
+| Immediately preceding mandatory-OBO image | `sha256:b4db09fbc3c1ac963af47e616c8c54584889d3e2c077be98ea3eb4f27fa691ac` |
+| Environments | Original application and separate validation application, reusing existing synthetic backends |
+| Supply-chain data | Curated Gold evidence through the Lakehouse SQL analytics endpoint |
+| Explore data | Isolated synthetic `QuartermasterExplorationTest` Warehouse; regular and restricted Program 001 views |
+| Documentation/source change record | [PR #22](https://github.com/Coding-Forge/quartermaster/pull/22); deployment is separate from merging |
+
+Older managed-identity SQL checks below are historical. The original Explore
+promotion initially preserved that supply-chain identity; it was **not**
+completion of the all-path OBO requirement. The later mandatory-OBO correction
+and its separate acceptance supersede that assumption.
+
+## 2. Automated test compilation
+
+### Latest complete hosted run
+
+The linked CI baseline passed **254 tests: 193 Python tests and 61 Playwright
+cases**. Bicep compilation, the browser build, whitespace checking and
+GitGuardian are additional checks, not included in that total.
+
+| Suite | Passed | Main coverage | Source |
+|---|---:|---|---|
+| Fabric notebook/data contracts | 29 | Synthetic relationships, lineage, dates/versions, additive transforms, write guards, allocations and material calculations | [`fabric/notebooks`](../fabric/notebooks) |
+| SQL tools | 30 | Parameterized scoped reads, evidence validation, date/count semantics, bounds, cursor cleanup, unknown/missing data | [`foundry/tools`](../foundry/tools) |
+| Agent and assisted planner | 31 | Trusted policy, bounded tool dispatch, evidence/answer parity, clarification, no invented dates/scores, temporary conversation cleanup | [`foundry/agents`](../foundry/agents) |
+| Hosted API, delegation and clients | 103 | Authentication, admission, mandatory OBO, credential failures, SQL denial, query contracts, local/native clients and runtime-only builds | [`foundry/service`](../foundry/service) |
+| Application browser | 55 | Sign-in fixtures, real MSAL bundle initialization under CSP, rendering, errors, schema, counts/filter/grouping, one-input mode routing and local-client flow | [`ui.spec.js`](../foundry/service/web/tests/ui.spec.js), [`local.spec.js`](../foundry/service/web/tests/local.spec.js) |
+| Static showcase | 6 | Project-prefix links/assets, desktop/mobile navigation/layout, walkthrough playback and fixture disclosure | [`site.spec.js`](../foundry/service/web/showcase/site.spec.js) |
+
+**Do not add historical run counts to 254.** Most earlier runs exercised subsets
+or earlier versions of these same tests. Fixture concurrency tests exist, but
+they do not establish live concurrent-user acceptance.
+
+### Detailed coverage and safeguards
+
+| Area | Automated checks performed |
+|---|---|
+| Data integrity | Duplicate/orphan IDs, non-synthetic or mixed snapshots/versions, invalid dates/statuses/quantities, unsupported multi-level BOMs and row bounds fail validation |
+| Safe notebook writes | Explicit confirmation and existing-output guards precede writes; additive outputs do not overwrite existing dependency tables; global allocation consistency is checked |
+| Dependency exposure | Program/supplier parameters remain bound; no PO fanout, duplicate evidence or unauthorized rows; hypothetical supplier delay is not translated into program slip |
+| Obsolescence | Inclusive calendar-month horizon, month-end/leap-year handling, unknown/past EOL dates, missing snapshot and no-match distinctions |
+| Supplier indicators/overview | Parts and POs are deduplicated correctly; missing denominators are not zero-risk claims; quantities with incompatible meaning are not summed; no invented score |
+| Material readiness | Reserved stock/allocated PO timing, need-by/buffer boundaries, existing lateness, underallocation/unknown completion, missing planning, tampered allocations and narrowed program scope |
+| Model/tool contract | Only recognized tools and approved arguments; model-provided identity/scope cannot grant access; final facts must match evidence; failures do not produce fabricated answers |
+| Assisted questions | Broad overview, visible default snapshot, explicit authorized narrowing, bounded clarification context, new-question resets, unsupported guidance and no SQL for missing parameters |
+| API authentication | Missing/malformed, expired/not-yet-valid, wrong audience/tenant/issuer/client/scope, invalid signature and app-only tokens rejected in fixtures; spoofed identity headers do not authorize callers |
+| API authorization | Unassigned user and unauthorized explicit program rejected; browser/model scope overrides rejected; Explore admission does not relax supply-chain policies |
+| Delegated SQL | Validated caller reaches OBO; fixed Government scope and request-local caches/connections; missing config/caller, vault failure, OBO failure or SQL denial cannot use service-identity SQL |
+| Credential handling | Pinned Government vault/version only; matching unexpired certificate/key; no local/CLI/client-secret credential fallback for hosted retrieval; errors redact private material |
+| Runtime startup | Explicit delegation disablement or missing required config fails closed; the retired SQL diagnostic cannot open a userless startup connection |
+| SQL exploration | Rejects unsupported statements/constructs, unconfigured objects, cross-database references, joins, UNION, subqueries, wildcards, hints and caller-selected query limits in parser fixtures |
+| Query planning/results | Authorized metadata only; program and text values parameterized; inaccessible columns/plans never execute data queries; row/byte bounds and exact large counts enforced |
+| Counts/filter/grouping | Row versus distinct non-null counts; one text grouping and optional equality filter; null/empty groups, zero/large counts, quotes/injection-like values and literal wildcard text |
+| Failure recovery | Sanitized errors/correlation IDs, no unsafe automatic retry or fallback; resources close and later valid requests regain capacity after injected failures |
+| Browser data safety | Text-only rendering, no injected HTML execution, malformed/denied responses clear old evidence; application token-storage and local-token boundaries checked |
+| Shared question input | One actual textarea; explicit endpoint selection, mode-specific lengths/controls, no cross-mode evidence/context, draft preservation, session reset, in-flight mode lock and mobile fit |
+| Build/deployment contracts | Runtime-only upload excludes operator files, keys and tests; symlink/wrong-target safeguards; compatible Bicep and private-configuration boundaries |
+
+Unsupported SQL/write rejection is a **parser/fixture result** here. No malicious
+write statement was sent to the live Fabric environment to establish it.
+Real MSAL JavaScript initialization is not a successful live Entra sign-in.
+
+### Historical automated checkpoints
+
+These are retained to explain how coverage grew, not additional unique totals.
+See the linked operational records for exact releases and subset commands.
+
+| Checkpoint | Recorded automated result |
+|---|---|
+| December 9 customer-MVP baseline | 146 tests: 29 notebook, 24 tool, 19 agent, 45 service and 29 browser |
+| Diagnostic-image change | 48 service tests; diagnostic behavior is now retired, not a recommended customer startup mode |
+| Local delegated SQL proof | 66 service tests at that stage |
+| Hosted delegated probe | 74 service, 30 SQL-tool and 35 browser tests, plus dependency/Bicep/whitespace checks |
+| Initial Explore permission validation | 10 exploration backend tests and 11 selected browser regressions |
+| Bounded counts | 13 exploration backend tests and 21 selected browser regressions |
+| Text equality filtering | 15 exploration backend tests and 22 selected browser regressions |
+| Grouped counts | 19 exploration backend tests and 23 selected browser regressions |
+| Authentication/dependency failures | 49 combined hosted/exploration tests plus five selected existing credential/delegation/resource-cleanup cases |
+| Mandatory-OBO correction | 103 service and 53 browser tests, plus build/Bicep/whitespace |
+| Shared-input release | 55 browser and six showcase tests; complete hosted baseline is the 254-test run above |
+
+## 3. Live functional and permission checks
+
+### Data and supply-chain behavior
+
+| ID | Check performed | Recorded result and evidence boundary |
+|---|---|---|
+| DATA-01 | Synthetic Bronze, Silver and Gold loading/readback | Existing Lakehouse dependency, lifecycle, supplier-risk, planning and material tables loaded and SQL-verified; [notebook guide](../fabric/notebooks/README.md) records output counts and verification queries |
+| DATA-02 | Dependency semantics | `DEMO-SUP-001` exposed Programs 001 and 002 in shared Gold evidence, not Program 003; application Program 001 scope excluded unauthorized Program 002 evidence |
+| SC-01 | Supplier delay/material | Original and validation historical hosted/browser checks returned authorized Program 001 evidence: 20 EA reserved stock plus 60 EA allocated PO supply, baseline `2026-12-31`, delayed `2027-03-01`, 45 days after need-by and 30 days beyond the 15-day buffer; not a delivery-slip forecast |
+| SC-02 | Sole-source EOL | Historical hosted/original and assisted validation examples passed; Program 001's 18-month window returned Part 001, EOL `2027-06-01` |
+| SC-03 | Supplier indicators | Historical hosted/original and assisted validation examples passed; expected Program 001 shares were 1/1 sole-source, 0/1 current EOL and 0/1 overdue open POs, not a composite score |
+| SC-04 | Unknown supplier and explicit scope expansion | Original-pilot hosted checks passed; these are not automatically validation-site or post-OBO live checks |
+| SC-05 | Broad overview and clarification | Operator confirmed validation broad questions without an explicit date, missing supplier/delay follow-ups and the three original examples |
+| SC-06 | Overview after Explore restoration | Authenticated validation overview returned four suppliers, four distinct parts, four program/part relationships across one program, two sole-source parts, zero parts with recorded EOL status and three contextual open POs; dependency-only limitations retained |
+| OBO-01 | Initial local delegated SQL proof | Selected user identity and synthetic rows read through Government delegation; a second account's item/SQL access failures and restricted-view access were separately diagnosed; historical proof, not a current browser test |
+| OBO-02 | All-path migration preflight | Approved operator's delegated **CLI SQL token** exercised every supply-chain tool and material enrichment with existing grants; proves user SQL access, not browser-to-API OBO |
+| OBO-03 | Mandatory-OBO original-site acceptance | After the correction, operator reported a fresh correct supply-chain answer with delayed material date **March 1, 2027**; paired with verified mandatory-OBO image/config, not an independent SQL identity trace |
+
+SC-01 through SC-06 describe their recorded checkpoints. They are **not a claim
+that every scenario was rerun on the latest identity and UI release**. OBO-03
+is the explicitly recorded post-migration signed-in checkpoint.
+
+### Explore, direct SQL and browser permission behavior
+
+Regular and restricted non-admin accounts used different view-only grants.
+The warehouse owner administered permissions but was not the restricted test
+identity. The restricted account did not need workspace Viewer, ReadData,
+ReadAll or base-table SELECT to run the accepted checks.
+
+| ID | Check performed | Recorded result |
+|---|---|---|
+| EXP-01 | Direct restricted SQL identity | SSMS reported the restricted login/database user and test Warehouse |
+| EXP-02 | Direct SQL positive/negative access | Restricted view returned Program 001/date; operator reported broader-view and base-table queries denied; Programs 002 and 003 returned no rows through that view |
+| EXP-03 | Regular browser lookup | Program 001 returned `DEMO-PART-001` / `DEMO-SUP-001` from the regular view |
+| EXP-04 | Restricted browser lookup | Program 001 returned `2026-12-01` from the restricted view; Programs 002 and 003 returned no matching rows or stale Program 001 date |
+| EXP-05 | Restricted supplier/part request | Unsupported guidance, no supplier/part values; observed date table cleared |
+| EXP-06 | Same-session SELECT revoke/restore | Revocation stopped the restricted date lookup; restoring SELECT restored it without signing out |
+| EXP-07 | Two-profile comparison | Regular mapping succeeded, restricted mapping did not; restricted date lookup still succeeded afterward; this was not proven overlapping server execution |
+| EXP-08 | Unsupported multi-program comparison | Program 001 versus Program 002 comparison returned guidance, no comparison data and no stale table |
+| EXP-09 | Application Clear session | Signed out displayed, Explore/results removed and Ask disabled; not Entra SSO sign-out or token revocation |
+| EXP-10 | Available-data control | Regular account saw ProgramId/AsOfDate/SupplierId/PartId in its view; restricted account saw ProgramId/AsOfDate/IsSynthetic in its narrower view |
+| EXP-11 | Counts | Regular distinct supplier count `1`; restricted row count `1`; restricted supplier-count request unsupported with no table |
+| EXP-12 | Text equality filtering | Regular supplier-filtered part matched; a nonmatching SupplierId row count returned `0` with its filter disclosed; restricted SupplierId-filtered date request unsupported |
+| EXP-13 | Grouped counts | Regular distinct parts per supplier returned `DEMO-SUP-001`, count `1`; a nonmatching PartId filter returned no groups, not an invented zero-count group; restricted grouping returned unsupported guidance/no supplier table |
+| EXP-14 | Original-site Explore promotion | Original-site regular grouped count, restricted date and restricted supplier/part refusal/table-clearing checkpoints passed from operator screenshots |
+
+An unsupported natural-language request is not itself proof of a direct SQL
+permission denial. EXP-02 provides the separate direct-SQL evidence. No
+permission-propagation duration/SLA was measured during EXP-06. Permission-aware
+results are scoped to these configured views and operations, not general
+row/column-security-policy certification.
+
+## 4. Live deployment, recovery and UI checks
+
+| ID | Check performed | Recorded result and limitation |
+|---|---|---|
+| DEP-01 | Isolated reference deployment | Separate validation app/plan/registry provisioned in the existing Government tenant; reused synthetic backends, not a fresh customer installation |
+| DEP-02 | Network and platform readback | Approved public website returned home/health 200 and unauthenticated API 401; unapproved browser-network SCM returned 403; independent SCM allow/default-deny, TLS and disabled basic publishing verified |
+| DEP-03 | Historical backend access repair | SQL identity/grants read back; missing basic Lakehouse Read was resolved and the then-managed-identity connection succeeded; historical diagnostic, superseded by mandatory user OBO |
+| DEP-04 | Promotion preflight/preparation | Account/resource baselines, image/rollback availability, roles, delegated consent, credential pin and vault network path checked; temporary secret-upload authority removed and verified absent |
+| DEP-05 | Immutable builds/imports | Runtime-only Government ACR builds, digest pinning, original-registry imports with matching digests and release asset hashes verified |
+| DEP-06 | Controlled rollout boundaries | Stop/update/start and readback preserved intended policies, identities, image-pull settings, container model/port/startup, ingress and unrelated settings |
+| DEP-07 | HTTP authentication | Latest original and validation rollouts each rejected missing and malformed bearer tokens on `/ask` and all three Explore routes: eight HTTP 401 results per site |
+| DEP-08 | Browser response protections | HTML/config/callback assets and no-store/CSP protections checked; callback bridge's required header behavior preserved |
+| REC-01 | Material feature disable/restore | Validation configuration and startup/health recovered after disable/restore; **authenticated material-disabled behavior was not established** |
+| REC-02 | Explore feature disable/restore | Disabled routes returned 404 and UI hid Explore; restoration recovered routes/config/health and authenticated restricted date retrieval; authenticated overview also passed afterward |
+| REC-03 | Previous-image validation rehearsal | Rollback to accepted text-filtering image returned filtered row count `0`; restoring grouped-count image returned supplier/count `1`; exact assets/auth/config verified in both phases |
+| REC-04 | Mandatory-OBO validation recovery | Previous image restored twice for verification-baseline/timeout issues before final pass; recovery preserved OBO; not a deliberately injected dependency outage |
+| REC-05 | Original-app rollback | Baselines retained; original-app previous-image rollback was **not exercised** |
+| UI-01 | Shared-input release readback | Both sites' expected HTML and every browser asset hash matched the tested build; exact settings and mandatory OBO preserved; no permission/identity/network changes |
+| UI-02 | Actual deployed layout/modes | One textarea and expected mode-specific controls verified at desktop/mobile widths on both sites; switching modes issued no data queries; **only the sign-in adapter was stubbed** |
+
+The original dedicated probe remains absent; validation's existing approved
+probe remains authentication-gated. Do not assume both deployments have
+identical optional probe registration.
+
+REC-03 rehearsed older validation feature releases. It does not authorize
+restoring their old identity settings now. Every future rollback must retain
+mandatory user OBO, the approved credential and a compatible image.
+
+### Eight HTTP checks used in the latest rollouts
+
+Send valid-shaped synthetic bodies to distinguish authentication rejection from
+input validation. Run each row once without Authorization and once with
+`Authorization: Bearer invalid`; expect **401 with no schema/data** in both cases.
+
+| Method and path | Example body |
+|---|---|
+| `POST /ask` | `{"question":"Show supplier exposure for Program 001"}` |
+| `GET /exploration/schema` | None |
+| `POST /exploration/query` | `{"sql":"SELECT ProgramId FROM dbo.qm_exploration_program_001"}` |
+| `POST /exploration/ask` | `{"question":"Show the snapshot date for Program 001"}` |
+
+Explore must be enabled for its rows; intentionally disabled routes should be
+404 instead. These eight checks use no real token. They do not prove rejection
+of correctly signed expired, wrong-audience or otherwise unauthorized tokens.
+
+## 5. Reproducing the automated checks
+
+Use the [local setup](../README.md#local-development-and-validation) and existing
+test dependencies: Python 3.13, Node.js 24 and Playwright Chromium with its
+platform libraries. Run from the repository root:
+
+```bash
+.venv/bin/python -m unittest discover -s fabric/notebooks -p 'test_*.py'
+.venv/bin/python -m unittest discover -s foundry/tools -p 'test_*.py'
+.venv/bin/python -m unittest discover -s foundry/agents -p 'test_*.py'
+.venv/bin/python -m unittest discover -s foundry/service -p 'test_*.py'
+npm --prefix foundry/service/web test -- --reporter=dot
+npm --prefix foundry/service/web run test:pages -- --reporter=dot
+az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+git diff --check
+```
+
+`npm test` builds the browser assets before running the browser cases. The Pages
+tests use the build too; if run alone, first run
+`npm --prefix foundry/service/web run build`. Playwright manages its own loopback
+test servers. These commands do not deploy, grant access or query live Fabric.
+Bicep compilation does not provision infrastructure or establish availability.
+GitGuardian is a separate hosted integration, not part of this shell sequence.
+
+For exact case names, add `-v` to Python discovery or use:
+
+```bash
+npm --prefix foundry/service/web test -- --list
+npm --prefix foundry/service/web run test:pages -- --list
+```
+
+On the shared ARM64 development machine, the first browser attempt could not
+load `libasound.so.2`; reruns used existing repository-local browser runtime
+libraries through a command-scoped `LD_LIBRARY_PATH`. No system package was
+installed during these reruns. This is a local environment prerequisite, not a
+test failure proving an application defect. Customers should use their approved
+runner/dependency setup, not copy machine-specific library paths or alter a
+shared host without approval.
+
+### Python suite index
+
+Counts are those in the recorded baseline; methods may contain multiple
+subcases. Follow source names and runner output after later changes.
+
+| Test file | Cases | Focus |
+|---|---:|---|
+| [`test_synthetic_bronze.py`](../fabric/notebooks/test_synthetic_bronze.py) | 3 | Starter relationships, confirmation and existing-table guards |
+| [`test_silver_gold.py`](../fabric/notebooks/test_silver_gold.py) | 4 | Typed lineage, no PO fanout, invalid/bounded inputs and write guards |
+| [`test_obsolescence_layers.py`](../fabric/notebooks/test_obsolescence_layers.py) | 4 | Additive lifecycle evidence, null dates and preservation of existing tables |
+| [`test_supplier_risk_layers.py`](../fabric/notebooks/test_supplier_risk_layers.py) | 4 | Evidence-only indicators, open/overdue PO boundaries and safe outputs |
+| [`test_planning_inputs.py`](../fabric/notebooks/test_planning_inputs.py) | 6 | Planning lineage, allocations, global stock/PO consistency and write order |
+| [`test_material_readiness_layers.py`](../fabric/notebooks/test_material_readiness_layers.py) | 8 | Gold/runtime material calculations, uncertainty, lineage and tampering |
+| [`test_exposure.py`](../foundry/tools/test_exposure.py) | 8 | Scoped parameterized dependency evidence and explicit connection targets |
+| [`test_obsolescence.py`](../foundry/tools/test_obsolescence.py) | 8 | Calendar EOL windows, unknowns, bounds and cleanup |
+| [`test_supplier_risk.py`](../foundry/tools/test_supplier_risk.py) | 9 | Traceable indicators, denominators, deduplication and invalid evidence |
+| [`test_supply_overview.py`](../foundry/tools/test_supply_overview.py) | 5 | Scoped overview, contextual PO/part deduplication and missing data |
+| [`test_program_exposure.py`](../foundry/agents/test_program_exposure.py) | 20 | Three-tool dispatch, strict answer parity and conversation cleanup |
+| [`test_assisted_questions.py`](../foundry/agents/test_assisted_questions.py) | 11 | Planning, clarification, snapshot/program scope and guidance |
+| [`test_build_image.py`](../foundry/service/test_build_image.py) | 4 | Runtime-only context, safe permissions/symlinks and target validation |
+| [`test_delegated_sql_poc.py`](../foundry/service/test_delegated_sql_poc.py) | 11 | Government OBO, certificate rules, restricted SQL and resource cleanup |
+| [`test_hosted.py`](../foundry/service/test_hosted.py) | 30 | API auth/policies, mandatory delegated tools/enrichment and safe failures |
+| [`test_hosted_delegation.py`](../foundry/service/test_hosted_delegation.py) | 9 | Probe separation, vault pins, isolated fixture identities and OBO config |
+| [`test_exploration.py`](../foundry/service/test_exploration.py) | 19 | Metadata, bounded query plans, counts, filters and grouped results |
+| [`test_local_web.py`](../foundry/service/test_local_web.py) | 12 | Local native-session/CSRF boundaries, forwarding and identity switching |
+| [`test_pilot_client.py`](../foundry/service/test_pilot_client.py) | 18 | Interactive client scope, requests, errors, no token disclosure/retry |
+
+## 6. Customer test plan
+
+**These are customer execution instructions, not additional completed pilot
+results.** Copy the cases into the customer's approved test system and record
+actual outcomes. A new customer must verify its own configuration, data,
+permissions, network and release.
+
+### Preparation and roles
+
+1. Use an isolated, approved synthetic test environment. Confirm cloud, tenant,
+   subscription, Fabric target, image digest, agent pins and rollback baseline.
+2. Record expected answers from known fixtures before asking the model.
+   The example values above apply to this demo's snapshot, not customer data.
+3. Use non-admin regular and restricted test identities, with an owner who
+   administers grants separately. Also plan approved unassigned-app and
+   admitted-but-Fabric-denied test states; these are roles/states, not a demand
+   for a fixed number of new accounts.
+4. Verify application admission, delegated consent, Fabric item access and SQL
+   grants separately. Do not add broad workspace/database privileges merely
+   to make a test pass. Validate current licensing/capacity requirements.
+5. Approve an evidence store and redact sensitive fields. Put permission changes,
+   credential rotation, fault injection and rollback under explicit change
+   approval. Do not disrupt shared/production resources to execute this guide.
+
+### Customer acceptance matrix
+
+| ID | Customer test and expected result | Evidence to retain |
+|---|---|---|
+| CUST-01 | Run the automated suites on the intended source revision; all expected cases/builds/checks pass | Commit, runner/environment, logs, counts, CI URL and scan results |
+| CUST-02 | Verify deployment identity, immutable image/assets, expected settings, ingress and exact redirects; no unintended diff | Approved sanitized before/after comparison and digest |
+| CUST-03 | Sign in as an approved regular user through the intended Government authority; complete a real data question | Site/release, account alias, UTC time, request ID, question/answer and source |
+| CUST-04 | Run all eight no-token/malformed-token HTTP checks above; 401/no data for enabled routes | Method/path, auth category, status and sanitized body |
+| CUST-05 | In an approved test harness, exercise signed wrong/expired/not-yet-valid/invalid-client/scope/issuer tokens and app-only/unassigned callers; reject before data access | Token **category only**, expected layer/status, request ID and sanitized server evidence; never the token |
+| CUST-06 | Admit a test user to the app but deny its target Fabric item/SQL access; a data-requiring request must return no data and must not retry as managed identity | Separate app-admission and SQL-grant evidence, API result and protected identity trace where approved |
+| CUST-07 | Execute Gold supply questions and material enrichment as the caller; verify Fabric identity and permitted scope, not merely a model answer | Approved SQL/identity evidence correlated to the API request; a CLI-only query is not browser OBO proof |
+| CUST-08 | Run supplier delay, EOL, indicators, overview, unknown-supplier and explicit unauthorized-program cases against known fixtures | Expected/actual facts and identifiers, snapshot, source and limitations |
+| CUST-09 | Exercise broad questions, missing-input clarification, new-question resets, explicit date override, absent snapshot and unsupported requests | Bounded context/request bodies and no invented dates/data or stale answers |
+| CUST-10 | As regular/restricted users, check available schema, allowed date/mapping results, disallowed fields, ungranted/base objects and Programs 002/003 | Account/view matrix, direct SQL denial versus app refusal, sources and screenshots |
+| CUST-11 | Check row/distinct counts, one grouping field, matching/nonmatching equality filters, zero/empty/null results and exact large counts | Known expected aggregates; row-versus-entity and non-null semantics; source/filter disclosure |
+| CUST-12 | Exercise unsupported SQL and query limits in local/isolated fixtures; verify read-only enforcement without executing destructive queries against live Fabric | Parser/contract output, no SQL execution on rejection, row/byte/time bounds |
+| CUST-13 | Revoke/restore only an approved test view's SELECT while the user stays signed in; subsequent access follows grants and clears stale evidence | Approved grant baseline/change/restore, UTC timestamps and request IDs; measure propagation if required |
+| CUST-14 | Verify one textarea and both modes, correct routes/limits, schema visibility, mobile/desktop fit, draft preservation, mode lock and cross-mode clearing | UI results plus sanitized request shape; a stubbed sign-in check is labeled as such |
+| CUST-15 | Clear the app session and exercise actual token expiry/renewal and applicable Conditional Access; no stale results or unsafe retry | Session/control state and sanitized responses; distinguish app clear from Entra SSO/token revocation |
+| CUST-16 | Under an approved isolated fault plan, test unavailable vault, expired/invalid certificate, missing consent, SQL denial/timeout/network failure, Foundry failure and subsequent recovery | Sanitized status/request ID, no data/fallback, resource cleanup and successful recovery |
+| CUST-17 | Rehearse certificate renewal/rotation, new pin, authenticated retrieval and rollback to a still-valid credential before retirement | Public-certificate metadata, approved pin-change record, positive/negative results; no private key/secret values |
+| CUST-18 | Disable/restore Explore and material features and run authenticated checks in each intended state; main Q&A remains correct | Flag baseline, route/UI behavior, material-disabled answer and restored retrieval |
+| CUST-19 | Rehearse the **customer's own** compatible previous-image rollback and restoration; preserve user OBO and current security settings | Image/settings baseline, authenticated questions on both phases and preserved identity/permissions |
+| CUST-20 | Prove overlapping multi-user request isolation and required load/latency/cost behavior in the customer's deployment | Controlled overlap and identity/token/connection/result/conversation separation evidence, plus customer thresholds |
+| CUST-21 | Validate production governance and fresh-install requirements before using real data | Customer acceptance owners, data handling/residency, logging/retention, independent security/compliance review and recovery plan |
+
+CUST-20 is **customer-owned deployment acceptance**. It is not a reopened task
+or prerequisite for the current operator's completed synthetic-demo checkpoints.
+Sequential browser-profile screenshots and mocked concurrency tests do not
+meet that criterion. Test against the customer's approved performance and
+isolation thresholds; this project has not established production SLAs.
+
+### Example browser execution with the unchanged demo fixtures
+
+Refresh the intended website, clear its application session, sign in with the
+approved test account, and record the site/release and account alias. Start in
+**Analyze supply chain**, use snapshot `2026-12-01`, then explicitly switch to
+**Explore data** for its rows below. Do not mix the Lakehouse Gold overview's
+four-supplier scope with the isolated Explore view's one-supplier scope.
+
+| Mode / account | Example question or action | Expected result for these fixtures |
+|---|---|---|
+| Analyze / supply-chain-admitted regular user | `Which programs are exposed if DEMO-SUP-001 slips 60 days? Use the snapshot 2026-12-01.` | Authorized Program 001 only; material dates/quantities match SC-01, without a program-slip prediction |
+| Analyze / same user | `Which sole-source parts on DEMO-PROG-001 reach end of life within 18 months of 2026-12-01?` | Part 001, EOL `2027-06-01`; no material cards for this tool |
+| Analyze / same user | `What drives DEMO-SUP-001's risk as of 2026-12-01?` | SC-03's evidence-only shares, not a score |
+| Analyze / same user | `What can you tell me about our supplies?` | Known overview counts from SC-06; selected snapshot disclosed, no invented inventory assessment |
+| Explore / regular then restricted user | Select **Show available data** separately in each account's session | Each sees only the permitted view/columns recorded in EXP-10 |
+| Explore / regular user | `How many distinct parts are recorded per supplier for Program 001?` | `DEMO-SUP-001`, `DistinctCount` = `1`, regular-view source |
+| Explore / regular user | `Count rows for Program 001 where SupplierId equals 'DEMO-SUP-999'` | `RowCount` = `0`, exact filter and regular-view source disclosed |
+| Explore / restricted user | `Show the snapshot date for Program 001` | `2026-12-01`, restricted-view source |
+| Explore / restricted user | `Which supplier provides each part for Program 001?` | Unsupported guidance, no supplier/part values and no stale date table; do not mistake this for the separate direct-SQL denial test |
+| Explore / either appropriate test user | Switch back to **Analyze supply chain** | Same single input, prior Explore results cleared, supply controls restored and no data request just from switching |
+
+Use each customer's own expected fixture answers if its data differs. A
+restricted Explore user is not automatically admitted to supply-chain mode.
+For CUST-07, use supported, approved SQL identity diagnostics/auditing correlated
+to the API request where available; if that evidence cannot be captured, label
+the identity-trace check inconclusive rather than inferring it from a screenshot.
+
+### Minimal execution record to copy
+
+Store real identities, configuration and detailed traces privately; use aliases
+and redacted summaries in material intended for sharing.
+
+```markdown
+## Test execution
+
+| Field | Value |
+|---|---|
+| Test ID / title | |
+| Environment / release commit / image digest | |
+| UTC timestamp / tester / reviewer | |
+| Test-account alias and intended app/Fabric permissions | |
+| Approved preconditions / change reference | |
+| Mode / snapshot / question or request category | |
+| Expected authorization layer and result | |
+| Actual status / result / request ID | |
+| Evidence class and protected evidence reference | |
+| Pass / fail / blocked / not run | |
+| Evidence limitations / defect reference | |
+| Cleanup, permission restoration and recovery verified | |
+```
+
+Do not record bearer/refresh tokens, private keys, secret values or live secret
+URLs in screenshots, console commands, reports or Git. A negative case passes
+only when the expected layer rejects it without unauthorized data or stale
+results. Capture failures and recovery too; do not silently relabel a blocked
+test as passed.
+
+## 7. Explicit gaps and acceptance limits
+
+| Item | Recorded status |
+|---|---|
+| Live signed-token/Conditional Access and broad dependency-failure matrix | Fixture coverage exists; full deployed acceptance not established |
+| Original-app previous-image rollback | Retained, not rehearsed |
+| Authenticated material-disabled fallback | Configuration/health recovery observed; authenticated fallback remains unverified |
+| Certificate rotation/renewal end-to-end | Not established by local certificate tests or secret preparation; customer rehearsal required |
+| Original demo certificate lifecycle | Expires **January 10, 2027, 21:11 UTC**; renewal/pin verification required, no automatic rotation |
+| New customer/fresh tenant installation | Not proven by the existing-tenant validation deployment |
+| Concurrent-user isolation, production load and SLAs | Customer-owned; no completed live acceptance claim |
+| General RLS/column-security, semantic-model security, joins or cross-workspace discovery | Not established by the bounded SQL-view checks; direct SQL does not automatically inherit Power BI semantic-model security |
+| Real customer/CUI data, governance and compliance | Not approved by successful synthetic demos or CI |
+| Broader model quality/cost/latency evaluation | Individual examples/regressions exist; versioned quality/evaluation program remains separate |
+
+## 8. Source records and evidence custody
+
+- [Deployment, historical rollouts and current acceptance](customer-deployment.md).
+- [Detailed SQL/browser permission observations and limitations](fabric-permission-aware-chat.md#validation-explore-acceptance---december-11-2026).
+- [Mandatory-OBO correction](customer-deployment.md#mandatory-user-delegation-correction---december-11-2026).
+- [Shared-input rollout](customer-deployment.md#shared-question-interface---december-11-2026).
+- [Synthetic data contracts and SQL verification](../fabric/notebooks/README.md).
+- [Hosted API, identity and configuration guide](../foundry/service/README.md).
+- [CI workflow](../.github/workflows/validate.yml).
+- [Latest complete baseline CI run](https://github.com/Coding-Forge/quartermaster/actions/runs/48908793169).
+
+Owner-only operational receipts, private configuration, before/after snapshots
+and operator evidence remain outside Git under ignored `.azure/validation/`
+directories or approved protected storage. This document deliberately contains
+only shareable synthetic expectations and evidence summaries. A local ignored
+directory is not itself a durable customer evidence-retention policy: customers
+must preserve approved records in their own controlled system.

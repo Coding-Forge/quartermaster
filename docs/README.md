@@ -14,6 +14,10 @@ The detailed [permission-aware chat plan](fabric-permission-aware-chat.md) remai
 the implementation reference. The site distinguishes implemented features from
 proposals and links to repository design documents for deeper reading.
 
+The [testing and validation record](testing-and-validation.md) compiles automated
+and live checks, distinguishes their evidence limits, and provides a customer
+acceptance matrix and execution-record template.
+
 ## Publishing on GitHub Pages
 
 Creating these files does not enable Pages or publish the repository.

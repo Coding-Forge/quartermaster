@@ -148,6 +148,8 @@ tested commercial-Azure or multitenant SaaS deployment.
 
 - [Deployment/runbook](docs/customer-deployment.md): required existing Fabric,
   model/project, Entra registrations and approvals; ordered setup and rollback.
+- [Testing and validation record](docs/testing-and-validation.md): automated and
+  live test results, evidence limits and a reusable customer acceptance plan.
 - [Bicep reference](infra/bicep/main.bicep): new Basic ACR, Linux B1 App Service,
   managed-identity image pull, restricted-by-default ingress and parameterized runtime.
   Bootstrap is disabled by default. It does not provision Fabric, Foundry or Entra.

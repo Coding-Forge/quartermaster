@@ -209,6 +209,11 @@ deployment classified as unverified until the following live checks pass.
 
 ## Demo acceptance
 
+Use the [consolidated testing and validation record](testing-and-validation.md)
+for completed test evidence, reproducible suite commands and a reusable customer
+acceptance matrix. Its evidence classes distinguish fixture coverage from live
+operator checks and customer-owned production acceptance.
+
 Use only authorized synthetic users and data. A real request can incur model
 charges. Unit/browser mocks do not replace these checks.
 

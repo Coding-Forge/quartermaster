@@ -62,11 +62,17 @@ before creating/selecting a new planner version or deploying an updated image.
 
 ### Explore warehouse
 
-The browser has **one question box**. When Explore is enabled, signed-in users
-choose **Analyze supply chain** or **Explore data** in the Question mode selector.
-The selection chooses a capability, never an identity or permission level.
-Switching modes clears previous results and clarification context, preserves
-draft text, and applies that mode's existing question limits.
+The updated browser has **one question box with automatic routing**, not a mode
+selector. When Explore and its model deployment are configured, `/questions`
+chooses from the caller's admitted supply-chain and recorded-data capabilities.
+Ambiguous dataset scope triggers a clarification rather than silently querying
+the wrong data. Responses disclose the selected workflow and source scope;
+completed questions do not carry context into the next question.
+
+**Release distinction:** this routing implementation requires a new application
+image rollout. The recorded deployed release still has the explicit selector;
+its earlier acceptance does not prove automatic-routing behavior. See
+[routing, extension and acceptance](foundry/service/README.md#automatic-question-routing).
 
 The original app and separate validation app now enable bounded, read-only
 Explore against the isolated synthetic test warehouse. Government Entra OBO
@@ -113,12 +119,13 @@ gaps. Customer access and ingress changes require approval; do not share credent
 
 ```text
 Government Entra browser sign-in (authorization code / PKCE)
-    -> same-origin browser UI and bearer-authenticated /ask
-    -> server-controlled caller program policy
-    -> Foundry prompt agent (application managed identity)
-    -> bounded local tool dispatcher
+    -> same-origin browser UI and bearer-authenticated /questions
+    -> admitted capability catalog -> bounded Foundry routing plan
+    -> selected supply-chain or recorded-data workflow
+    -> workflow-specific program policy / admission / allowed views
+    -> bounded planner and local tool/query execution
     -> Government Entra OBO -> signed-in user's Fabric SQL permissions
-    -> parameterized, authorized Fabric Gold SQL reads
+    -> parameterized reads from the selected Gold or exploration dataset
     -> checked structured evidence + deterministic material calculations
     -> readable answer with source evidence and limitations
 ```

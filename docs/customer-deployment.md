@@ -724,6 +724,30 @@ Private rollout and layout-check receipts are retained in the ignored
 mandatory-OBO image (`b4db09fb...`) is the compatible UI rollback baseline; keep
 OBO enabled and preserve all current credentials and access boundaries.
 
+### Automatic question routing - implementation awaiting rollout
+
+The next implementation removes the question-mode selector and adds a
+feature-gated `/questions` entry point inside the existing API. It classifies
+against the caller's admitted capability catalog, invokes one existing
+supply-chain or Explore handler, discloses workflow/source scope and clarifies
+ambiguous dataset requests. It never uses an access denial to search a different
+source. `/ask` and `/exploration/ask` remain compatible explicit APIs; all
+retrieval remains user OBO.
+
+The routing implementation passed **116 service tests, 57 browser tests and six
+showcase tests** locally. These are fixture/code/UI results, not live routing
+quality or new signed-in acceptance. The recorded `19716e0` shared-input image
+above still describes the deployed selector release until an approved
+replacement-image rollout is performed. No new permissions, consent, agent
+versions or cloud resources were changed to implement routing.
+
+Before sharing the routed release, verify actual model choices for known
+questions, a source-ambiguous count and its follow-up, restricted/admitted-only
+users, denial without alternate-source fallback, actual source evidence, and
+the added latency/cost. Use validation first, retain a compatible OBO-only
+rollback image and record signed-in original-site acceptance separately.
+See [implementation and adding data](../foundry/service/README.md#automatic-question-routing).
+
 ## Remaining MVP validation and documentation work
 
 The browser UI, three agent tools, material calculation, notebook loads,

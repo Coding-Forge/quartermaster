@@ -2,7 +2,7 @@ import { createAuth } from "./auth.js";
 import { presentAnswer } from "./answer.js";
 import { presentMaterial } from "./material.js";
 import { checkExploration, ExplorationCheckError } from "./exploration-check.js";
-import { askExploration, ExplorationQuestionError, renderExplorationTable } from "./exploration-questions.js";
+import { ExplorationQuestionError, renderExplorationTable, validateExplorationResult } from "./exploration-questions.js";
 import { getExplorationSchema, ExplorationSchemaError, renderExplorationSchema } from "./exploration-schema.js";
 
 const examples = {
@@ -16,49 +16,41 @@ let auth;
 let signedIn = false;
 let busy = false;
 let assisted = false;
+let routing = false;
 let explorationCheckEnabled = false;
 let explorationQuestionsEnabled = false;
 let clarificationContext = [];
 
 class DisplayError extends Error {}
 
-function exploring() {
-  return explorationQuestionsEnabled && element("question-mode").value === "explore";
-}
-
 function controls() {
-  if (!signedIn || !explorationQuestionsEnabled) element("question-mode").value = "supply";
-  const explore = exploring();
   element("signin").hidden = signedIn;
   element("signin").disabled = busy || !auth;
   element("signout").hidden = !signedIn;
   element("signout").disabled = busy;
   element("submit").disabled = busy || !signedIn;
   element("question").disabled = busy;
-  element("snapshot").disabled = busy || !assisted || explore;
+  element("snapshot").disabled = busy || !assisted;
+  element("snapshot").required = assisted && !routing;
   element("new-question").disabled = busy;
-  element("question-mode-controls").hidden = !explorationQuestionsEnabled || !signedIn;
-  element("question-mode").disabled = busy || !signedIn;
-  element("question-examples").hidden = explore;
-  element("assisted-controls").hidden = !assisted || explore;
-  element("question").maxLength = explore ? 1000 : 4000;
-  element("question").placeholder = explore
-    ? "Which supplier provides each part for Program 001?"
+  element("assisted-controls").hidden = !assisted && !routing;
+  element("snapshot-controls").hidden = !assisted;
+  element("question").placeholder = routing
+    ? "Ask about supply dependencies, material readiness, or recorded data."
     : "Include the snapshot date and identifiers needed for your question.";
-  element("question-intro").textContent = explore
-    ? "Ask for recorded fields or counts in the configured validation warehouse."
+  element("question-intro").textContent = routing
+    ? "Ask your question. Quartermaster selects an available workflow and asks a follow-up when the intended data scope is unclear. Fabric reads use your permissions."
     : assisted
       ? "Ask a broad supply question or choose an example. If details are missing, Quartermaster will ask a follow-up."
       : "Start with an example or enter a complete, independent question.";
-  element("question-help").textContent = explore
-    ? "1,000 characters maximum. Ask for recorded fields or counts for one program. Counts can be grouped by one text field; requests can also match one text field to an explicit value."
+  element("question-help").textContent = routing
+    ? "4,000 characters maximum; recorded-data requests, including clarification replies, are limited to 1,000. Only clarification replies carry context. Use Start a new question to change topics."
     : assisted
       ? "4,000 characters maximum. Only clarification replies carry context; completed questions stand alone."
       : "4,000 characters maximum. Each question stands alone.";
-  element("submit").textContent = explore ? "Explore warehouse" : "Ask question";
   element("exploration-check").hidden = !explorationCheckEnabled || !signedIn;
   element("run-exploration-check").disabled = busy || !explorationCheckEnabled || !signedIn;
-  element("exploration-panel").hidden = !explore || !signedIn;
+  element("exploration-panel").hidden = !explorationQuestionsEnabled || !signedIn;
   element("show-exploration-schema").disabled = busy || !explorationQuestionsEnabled || !signedIn;
   element("exploration-panel").setAttribute("aria-busy", String(busy));
   element("identity").textContent = signedIn ? "Signed in with Government Entra" : "Signed out";
@@ -66,6 +58,9 @@ function controls() {
 }
 
 function clearResult() {
+  clearExplorationResult();
+  element("routing-context").hidden = true;
+  element("routing-context").textContent = "";
   element("result").hidden = true;
   for (const id of ["answer", "answer-context", "answer-limitations", "technical-answer", "request-id", "evidence", "material-summary", "material-limitations"]) element(id).textContent = "";
   element("answer-facts").replaceChildren();
@@ -95,11 +90,12 @@ function clearExplorationResult() {
   element("exploration-table").replaceChildren();
   element("exploration-source").textContent = "";
   element("exploration-status").textContent = "";
-  for (const id of ["exploration-results", "exploration-source", "exploration-status"]) element(id).hidden = true;
+  element("exploration-request").textContent = "";
+  for (const id of ["exploration-results", "exploration-source", "exploration-status", "exploration-request"]) element(id).hidden = true;
 }
 
 function readyStatus() {
-  if (exploring()) return "Ready. Ask about recorded data or show available data.";
+  if (routing) return "Ready. Ask a question; Quartermaster will select the supported workflow.";
   return assisted ? "Ready. Ask about your supplies or choose an example." : "Ready. Submit a complete synthetic question.";
 }
 
@@ -113,7 +109,6 @@ async function clearSession() {
   resetClarification();
   clearExplorationSchema();
   clearExplorationResult();
-  element("question-mode").value = "supply";
   await auth.clear().catch(() => {});
 }
 
@@ -204,55 +199,6 @@ element("show-exploration-schema").addEventListener("click", async () => {
   }
 });
 
-async function submitExploration() {
-  if (busy || !explorationQuestionsEnabled || !signedIn) return;
-  clearExplorationSchema();
-  clearExplorationResult();
-  const question = element("question").value.trim();
-  if (!question || question.length > 1000) {
-    error("Enter an exploration question of 1 to 1,000 characters.");
-    return;
-  }
-  const status = element("exploration-status");
-  const results = element("exploration-results");
-  const table = element("exploration-table");
-  const source = element("exploration-source");
-  status.hidden = false;
-  status.textContent = "Checking the validation warehouse...";
-  busy = true;
-  controls();
-  try {
-    const token = await auth.token().catch(() => null);
-    if (!token) throw new ExplorationQuestionError("Sign in again before exploring.");
-    const result = await askExploration(token, question);
-    status.textContent = result.answer;
-    if (result.evidence) {
-      if (result.evidence.rows.length) {
-        renderExplorationTable(table, result.evidence);
-        results.hidden = false;
-      }
-      source.textContent = `Source: ${result.evidence.view}.${result.evidence.truncated ? " Results were truncated." : ""}`;
-      source.hidden = false;
-    }
-  } catch (failure) {
-    status.textContent = failure instanceof ExplorationQuestionError
-      ? failure.message : "The exploration request could not complete. Try again later.";
-  } finally {
-    busy = false;
-    controls();
-  }
-}
-
-element("question-mode").addEventListener("change", () => {
-  if (busy) return;
-  resetClarification();
-  clearResult();
-  clearExplorationSchema();
-  clearExplorationResult();
-  controls();
-  element("status").textContent = signedIn ? readyStatus() : "Sign in with your approved Government Entra account.";
-});
-
 for (const button of document.querySelectorAll("[data-example]")) {
   button.addEventListener("click", () => {
     if (busy) return;
@@ -285,10 +231,7 @@ element("question-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (busy || !signedIn) return;
   clearResult();
-  if (exploring()) {
-    await submitExploration();
-    return;
-  }
+  clearExplorationSchema();
   const question = element("question").value.trim();
   if (!question || question.length > 4000) {
     clearResult();
@@ -312,7 +255,7 @@ element("question-form").addEventListener("submit", async (event) => {
       await clearSession();
       throw new DisplayError("Your session needs sign-in. Sign in again, then resubmit the question.");
     }
-    const response = await fetch("/ask", {
+    const response = await fetch(routing ? "/questions" : "/ask", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -321,12 +264,13 @@ element("question-form").addEventListener("submit", async (event) => {
       },
       body: JSON.stringify({
         question,
-        ...(assisted ? { snapshot_date: element("snapshot").value, clarification_context: context } : {}),
+        ...(assisted && element("snapshot").value ? { snapshot_date: element("snapshot").value } : {}),
+        ...(assisted || routing ? { clarification_context: context } : {}),
       }),
       credentials: auth.requestOptions?.credentials || "omit",
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(180000),
+      signal: AbortSignal.timeout(routing ? 210000 : 180000),
     });
     if (!response.ok) {
       const messages = {
@@ -352,9 +296,23 @@ element("question-form").addEventListener("submit", async (event) => {
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.request_id)) {
       throw new DisplayError("The service returned an unexpected response.");
     }
+    if (routing) {
+      const selected = result.routing;
+      if (!selected || !["supply_chain", "exploration", "clarify_source", "clarify_question", "unsupported"].includes(selected.workflow)
+        || (["supply_chain", "exploration"].includes(selected.workflow)
+          ? typeof selected.source_scope !== "string" || !selected.source_scope.trim() || selected.source_scope.length > 256
+          : selected.source_scope !== null || !["clarification", "unsupported"].includes(result.status))) {
+        throw new DisplayError("The service returned an unexpected route.");
+      }
+      if (selected.workflow === "exploration") validateExplorationResult(result);
+      if (selected.source_scope) {
+        element("routing-context").textContent = `Selected workflow: ${selected.workflow === "supply_chain" ? "Supply-chain analysis" : "Recorded-data exploration"}. Source scope: ${selected.source_scope}.`;
+        element("routing-context").hidden = false;
+      }
+    }
     if (["clarification", "unsupported"].includes(result.status)) {
       if (result.tool_result !== null) throw new DisplayError("The service returned an unexpected response.");
-      const continuing = assisted && result.status === "clarification";
+      const continuing = (assisted || routing) && result.status === "clarification";
       if (continuing && context.length >= 6) {
         resetClarification();
         throw new DisplayError("Please start a new question with the details collected so far; the clarification limit was reached.");
@@ -372,6 +330,23 @@ element("question-form").addEventListener("submit", async (event) => {
       element("status").textContent = continuing ? "Waiting for your clarification." : "Question guidance ready.";
       if (assisted && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(result.snapshot_date)) element("snapshot").value = result.snapshot_date;
       element("question").focus();
+      return;
+    }
+    if (routing && result.routing.workflow === "exploration") {
+      if (result.tool_result !== null) throw new DisplayError("The service returned an unexpected response.");
+      const evidence = result.evidence;
+      if (evidence.rows.length) {
+        renderExplorationTable(element("exploration-table"), evidence);
+        element("exploration-results").hidden = false;
+      }
+      element("exploration-status").textContent = result.answer;
+      element("exploration-status").hidden = false;
+      element("exploration-source").textContent = `Source: ${evidence.view}.${evidence.truncated ? " Results were truncated." : ""}`;
+      element("exploration-source").hidden = false;
+      element("exploration-request").textContent = `Request ID: ${result.request_id}`;
+      element("exploration-request").hidden = false;
+      resetClarification();
+      element("status").textContent = "Answer ready. A new question will not use this question as context.";
       return;
     }
     if (!result.tool_result || typeof result.tool_result !== "object"
@@ -429,10 +404,12 @@ element("question-form").addEventListener("submit", async (event) => {
     if (assisted && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(result.snapshot_date)) element("snapshot").value = result.snapshot_date;
     element("status").textContent = "Answer ready. A new question will not use this question as context.";
   } catch (failure) {
+    element("routing-context").hidden = true;
+    element("routing-context").textContent = "";
     element("status").textContent = "No answer returned.";
     error(failure instanceof TypeError || failure.name === "TimeoutError"
       ? "The request could not complete. Check connectivity before submitting again; it may still be running on the server."
-      : failure instanceof DisplayError ? failure.message : "The service returned an unexpected response.");
+      : failure instanceof DisplayError || failure instanceof ExplorationQuestionError ? failure.message : "The service returned an unexpected response.");
   } finally {
     busy = false;
     controls();
@@ -449,13 +426,17 @@ async function initialize() {
       return;
     }
     assisted = config.assisted_questions === true;
+    routing = config.question_routing === true;
     explorationCheckEnabled = config.exploration_check === true;
-    explorationQuestionsEnabled = config.exploration_questions === true;
+    explorationQuestionsEnabled = routing && config.exploration_questions === true;
     if (assisted) {
       if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(config.default_snapshot)) throw new Error("Invalid snapshot configuration.");
       element("overview-example").hidden = false;
       element("snapshot").value = config.default_snapshot;
       element("scope-notice").textContent = "Synthetic demonstration only. No CUI or real supplier data. Program access remains server-controlled. The selected snapshot is not live data. No delivery forecasts or composite risk scores. Clarification context stays in this tab and is sent only to interpret follow-up replies.";
+    }
+    if (routing) {
+      element("scope-notice").textContent = "Synthetic demonstration only. No CUI or real supplier data. Fabric reads use your permissions with additional application restrictions. The supply-chain snapshot and separate exploration Warehouse have different data scopes; neither is live operational data. No delivery forecasts or composite risk scores. Only unresolved clarification turns are carried forward in this tab.";
     }
     auth = await createAuth(config);
     signedIn = auth.signedIn === true;

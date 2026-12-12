@@ -82,18 +82,17 @@ scope/identities/extra fields are rejected. Asserted identity headers such as
 server-controlled mapping keyed by the validated token's tenant-local `oid`,
 not display name, email, model output or request body.
 
-The browser uses one shared question textarea and submit button. When Explore
-is configured, signed-in users choose **Analyze supply chain** (default) or
-**Explore data**. Analyze submits to `/ask` with its existing snapshot and
-clarification behavior; Explore submits only the question to `/exploration/ask`
-and exposes available-data/schema controls. Mode changes clear previous answers,
-tables, metadata and clarification context without truncating drafts. Limits
-remain 4,000 and 1,000 characters respectively; switching is disabled during a
-request. Both capabilities use user OBO and retain their server authorization.
+The updated browser uses one shared question textarea and automatic
+`POST /questions` routing when Explore and its model deployment are configured.
+Without that feature, it retains supply-chain `/ask`. There is no mode selector.
+See [automatic question routing](#automatic-question-routing) for scope
+clarification, limits and extending the capability catalog. This implementation
+is not a claim that the recorded selector-release deployments have been updated.
 
 The API accepts **v2 delegated access tokens** with the correct API audience,
 Government issuer, approved `azp` client and `access_as_user` scope. App-only
-tokens and users without a configured program policy are denied. Only the
+tokens are denied. `/ask` requires a program policy; `/questions` requires at
+least one admitted capability and cannot confer access to the other. Only the
 configured Government JWKS URL is used; token-supplied URLs cannot redirect
 key discovery. The initial selected user is restricted to `DEMO-PROG-001`.
 
@@ -103,9 +102,12 @@ service-identity SQL fallback. There is no hosted CLI, client-secret or
 API-key fallback. The API separately enforces each user's narrower policy in
 SQL parameters and returned evidence.
 
-Two concurrent questions are allowed per process; excess work receives 429.
-This is not distributed rate limiting. Existing query/model timeouts, row limits
-and the two-model-request/one-tool bound apply. Backend failures return 503 with
+Supply-chain execution, exploration execution and automatic classification each
+have a separate two-request per-process capacity limit; excess work receives
+429. Classification capacity is released before invoking a selected executor.
+This is not distributed rate limiting or live concurrent-user acceptance.
+The router adds one bounded model request before the chosen workflow's existing
+model/tool bounds. Existing query limits remain. Backend failures return 503 with
 a correlation ID, not raw exceptions. The diagnostic validation image also logs
 validated SQLSTATE, numeric native codes and fixed indicators without raw SQL
 messages or tokens. See the [diagnostic procedure](../../docs/customer-deployment.md#operations-onboarding-and-rollback).
@@ -402,7 +404,7 @@ Store configuration in App Service/approved storage, not source or images:
 | `QUARTERMASTER_EXPLORATION_ALLOWED_USER_IDS` | Enabled exploration only: JSON array of admitted Entra user object IDs; Fabric still determines what they may read |
 | `QUARTERMASTER_EXPLORATION_VIEWS` | Enabled exploration only: JSON array of unqualified `dbo` view names (up to 8), discoverable only with the caller's SQL permissions |
 | `QUARTERMASTER_EXPLORATION_CHECK_ENABLED` | Optional `true`/`false`; default `false`. With exploration enabled, shows the temporary check to signed-in validation users |
-| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment name supporting Responses structured output. With exploration enabled, adds `/exploration/ask` and Explore data in the shared question form |
+| `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT` | Optional explicit Government Foundry deployment supporting Responses structured output. With exploration enabled, adds `/exploration/ask`, automatic `/questions` routing and the browser's available-data controls; both planners reuse this deployment |
 
 A policy shape is `{"<user-object-guid>":["DEMO-PROG-001"]}`. Keep actual user
 mappings private. Do not copy application secrets or Foundry API keys into the
@@ -529,12 +531,76 @@ and customer runbook rather than rerunning the demo's completed notebooks.
 Rollback disables the material flag and, if needed, restores the prior digest;
 do not delete data tables.
 
-## Read-only exploration backend (validation only)
+## Automatic question routing
 
-Exploration does not change `/ask` or the existing program policies. The
-validation API must have a registered OBO certificate and delegated
-SQL consent for each admitted test user. Set the exploration settings only in
-validation. Give admitted Fabric users basic warehouse Read and SQL `SELECT`
+**Implementation, not a deployed-acceptance claim.** Deploy a compatible new
+image before expecting this behavior. No new Foundry agent version, model
+deployment, infrastructure resource or permission grant is required when the
+existing Explore/model configuration is already present.
+
+`POST /questions` accepts the same bounded `Question` shape as `/ask`: `question`,
+optional `snapshot_date`, and at most six `clarification_context` turns. It does
+not accept a caller-selected route, identity, connection, SQL or capability
+catalog. `/web-config` advertises `question_routing: true` only when the new
+endpoint is registered. Legacy `/ask` and `/exploration/ask` remain explicit,
+unchanged entry points for native/local/API clients.
+
+The server constructs a capability catalog from the validated caller's existing
+program policy and separate exploration admission. A no-tools structured-output
+model selects exactly one admitted capability, source/question clarification,
+or unsupported guidance. It receives question/context and capability
+descriptions, never a user bearer token, private certificate, SQL connection or
+data rows. The route and output shape are checked before any executor runs.
+Model, invalid-plan and authorization failures never trigger another source.
+
+The selected existing handler rechecks its own admission/policy and performs
+all Fabric reads through user OBO. Supply-chain snapshot/program restrictions,
+deterministic enrichment and Explore's caller-visible metadata/query validation
+remain intact. Both workflows return `routing.workflow` and a human-readable
+`routing.source_scope`; evidence still identifies the actual program/snapshot
+or selected SQL view/filter. Broad supply summaries route to supply-chain tools;
+recorded-field lookups/grouped counts route to Explore when supported.
+
+The Gold dataset and isolated exploration Warehouse have different scopes.
+A bare question such as "How many suppliers?" must clarify the intended dataset
+rather than silently choose one. Clarification is not a permanent mode
+selection: only unresolved-question turns carry forward, and a completed answer
+or **Start a new question** clears them. Explore receives the original user
+question/replies joined verbatim, not model-rewritten filters or assistant
+instructions. Their combined length must fit its existing 1,000-character
+limit; overlong requests get guidance without execution or truncation. Supply
+questions retain the 4,000-character input bound. The optional snapshot control
+applies only to supply-chain analysis; a blank value uses its configured default.
+
+### Adding more data
+
+| Change | Routing maintenance |
+|---|---|
+| More rows or newer snapshots in an existing supported dataset | No routing-code change; load/validate data and select the intended snapshot |
+| Supported columns in an already approved Explore view | Existing caller-scoped metadata discovery picks them up; verify meaning, supported types, budgets and grants; add semantic guidance when names are ambiguous |
+| Another approved view in the configured Explore database | Update the server view allowlist and appropriate grants; verify its scope and semantics so the planner does not guess among overlapping sources |
+| A new database, domain or analysis capability | Add an approved connector/executor or tool as needed, catalog descriptions, configuration, admission/permissions and acceptance tests; do not make every Fabric item automatically discoverable |
+
+`question_routing.py` holds the bounded capability descriptions and admission
+selection; existing settings hold the actual approved SQL targets/views. This
+is catalog-driven orchestration, not a growing keyword-dispatch list, but it
+does not learn new business definitions or calculations merely because a table
+exists. Extending an executor requires its own validation. An extra classification
+call also has latency and model-usage cost that customer acceptance must measure.
+
+Local regression checks cover route validation, admitted catalogs, source
+clarification, caller/context preservation, query bounds, no denial fallback,
+legacy clients, source disclosure and stale-state clearing. Real model routing
+quality, signed-in OBO on the new image, supported examples, ambiguous questions,
+restricted-user cases and latency/cost remain deployment acceptance, not proof
+supplied by mocked tests or the older video.
+
+## Read-only exploration backend (feature-gated)
+
+Exploration does not change `/ask` or the existing program policies. It is
+enabled on both recorded demo hosts; use an isolated approved target when
+validating a new deployment. The API requires a registered OBO certificate and
+delegated SQL consent for admitted users. Give them basic warehouse Read and SQL `SELECT`
 on the intended views, not ReadData or base-table access. Disable the flag to
 remove both routes.
 
@@ -555,8 +621,8 @@ unordered, time-limited, and return at most 100 rows and 32 KB of result data
 with a `truncated` flag. Joins, subqueries, expressions, writes, and
 cross-database references are not supported. There is no model-generated SQL.
 
-With an explicit model deployment configured, **Explore the validation
-warehouse** accepts natural-language questions about recorded fields in a
+With an explicit model deployment configured, the exploration workflow
+accepts natural-language questions about recorded fields in a
 single explicit program. Examples: “Which supplier provides each part for
 Program 001?” or “Show the snapshot date for Program 001.” The planner
 receives the question, program identifier, and
@@ -564,12 +630,15 @@ eligible view and column metadata, with no tools or conversation history. The
 backend checks the selected fields against the caller-visible view and binds
 the program itself. The browser renders the bounded results as a table with
 its source and any truncation notice; SQL rows are never sent to the model.
-Additional filters, comparisons, sorting, and aggregates are not supported.
+Bounded row/distinct counts, one text grouping and one optional text equality
+filter are also supported; joins, general comparisons, sorting and unrestricted
+aggregates are not.
 If a lookup is missing the program, the planner can request clarification
 without opening a Fabric connection or receiving catalog metadata. The user
-adds one program to the question and resubmits; this form does not retain
-conversation history.
-The existing **Ask Quartermaster** form still uses `/ask`.
+adds one program to the question and resubmits to the explicit API; automatic
+routing can instead carry a bounded clarification reply. Neither retains
+completed-question history. The updated browser's **Ask Quartermaster** form
+uses `/questions`; available-data inspection still uses `/exploration/schema`.
 
 For the isolated Program 001 fixture, the optional **Run exploration check**
 button runs the fixed schema, allowed-row, and denied-source checks using the

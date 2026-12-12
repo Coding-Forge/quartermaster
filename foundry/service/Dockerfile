@@ -45,6 +45,7 @@ COPY foundry/service/delegated_probe.py foundry/service/delegated_probe.py
 COPY foundry/service/delegated_chat.py foundry/service/delegated_chat.py
 COPY foundry/service/exploration.py foundry/service/exploration.py
 COPY foundry/service/exploration_questions.py foundry/service/exploration_questions.py
+COPY foundry/service/question_routing.py foundry/service/question_routing.py
 COPY --from=web-build /web/dist foundry/service/web/dist
 
 USER appuser

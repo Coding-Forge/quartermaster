@@ -43,6 +43,7 @@ from exploration import (
     settings_from_environment as exploration_settings_from_environment,
 )
 from exploration_questions import ExplorationPlanError, explore_question
+from question_routing import GUIDANCE, RoutingPlanError, available_capabilities, route_question
 
 
 LOGGER = logging.getLogger("quartermaster")
@@ -388,6 +389,7 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
             config["exploration_check"] = True
         if settings.exploration is not None and settings.exploration_model_deployment is not None:
             config["exploration_questions"] = True
+            config["question_routing"] = True
         return config
 
     if signing_keys is None:
@@ -547,6 +549,67 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
             raise HTTPException(503, f"Evidence service unavailable. Request ID: {request_id}") from None
         finally:
             capacity.release()
+
+    if settings.exploration is not None and settings.exploration_model_deployment is not None:
+        routing_capacity = BoundedSemaphore(2)
+
+        @app.post("/questions")
+        def routed_question(body: Question, authorization: str | None = Header(default=None)):
+            caller = authenticate(authorization, settings, signing_keys)
+            capabilities = available_capabilities(settings, caller.object_id)
+            if not capabilities:
+                raise HTTPException(403, "No question capabilities are configured for this caller.")
+            if not body.question.strip():
+                raise HTTPException(422, "Question must not be blank.")
+            if not routing_capacity.acquire(blocking=False):
+                raise HTTPException(429, "Question routing is busy.")
+            request_id = str(uuid4())
+            context = [turn.model_dump() for turn in body.clarification_context]
+            try:
+                route = route_question(settings, body.question, context, capabilities)
+                permitted = {capability.route: capability for capability in capabilities}
+                if route not in permitted and route not in GUIDANCE:
+                    raise RoutingPlanError()
+                if route == "clarify_source" and len(permitted) < 2:
+                    raise RoutingPlanError()
+            except RoutingPlanError:
+                LOGGER.warning("Routing request %s did not produce a verified route.", request_id)
+                raise HTTPException(502, f"The service could not verify a route. Request ID: {request_id}") from None
+            except Exception:
+                LOGGER.warning("Routing request %s failed.", request_id)
+                raise HTTPException(503, f"Question routing is unavailable. Request ID: {request_id}") from None
+            finally:
+                routing_capacity.release()
+            if route in GUIDANCE:
+                answer = GUIDANCE[route]
+                if route == "unsupported":
+                    answer += ", ".join(capability.title for capability in capabilities) + "."
+                return {
+                    "request_id": request_id, "tool_result": None,
+                    "status": "unsupported" if route == "unsupported" else "clarification",
+                    "answer": answer,
+                    "routing": {"workflow": route, "source_scope": None},
+                }
+            capability = permitted[route]
+            routing = {"workflow": route, "source_scope": capability.source_scope}
+            user_question = "\n".join(
+                turn["content"] for turn in context if turn["role"] == "user"
+            )
+            user_question = "\n".join(filter(None, (user_question, body.question)))
+            if route == "exploration":
+                if len(user_question) > 1000:
+                    return {
+                        "request_id": request_id, "status": "unsupported", "tool_result": None,
+                        "answer": "Please start a new question with the complete recorded-data request in at most 1,000 characters.",
+                        "evidence": None, "routing": routing,
+                    }
+                result = run_exploration(authorization, question=user_question)
+                return {**result, "tool_result": None, "routing": routing}
+            if settings.assisted_agent_version is None:
+                if len(user_question) > 4000:
+                    raise HTTPException(422, "Please start a new question in at most 4,000 characters.")
+                body = body.model_copy(update={"question": user_question, "clarification_context": []})
+            return {**ask(body, authorization), "routing": routing}
 
     return app
 

@@ -540,6 +540,61 @@ class ManagementApiTests(unittest.TestCase):
             fixture_access={key: access for key in self.actors},
         ))
 
+    def test_local_tool_http_roundtrip_and_strict_argument_contracts(self):
+        self.publish()
+        self.store.assign(
+            self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+            expected_revision=0,
+        )
+        path = "/use-cases/supply-chain-impact/tools"
+        with self.fixture_client() as client:
+            definitions = client.get("/local-tools", headers=self.headers())
+            self.assertEqual(definitions.status_code, 200)
+            self.assertEqual(len(definitions.json()["tools"]), 3)
+            discovered = client.post(f"{path}/discover_sources", headers=self.headers(), json={})
+            self.assertEqual(discovered.status_code, 200, discovered.text)
+            context = client.post(
+                f"{path}/get_semantic_context", headers=self.headers(),
+                json={"source_id": discovered.json()["sources"][0]["source_id"]},
+            )
+            self.assertEqual(context.status_code, 200, context.text)
+            plan = {
+                "operation": "supplier_dependencies", "source_id": "quartermaster-gold",
+                "supplier_id": "DEMO-SUP-001", "expected_assignment": context.json()["assignment"],
+            }
+            answer = client.post(f"{path}/execute_query_plan", headers=self.headers("reviewer"), json=plan)
+            self.assertEqual(answer.status_code, 200, answer.text)
+            self.assertEqual(answer.json()["evidence"][0]["bom_id"], "DEMO-BOM-001")
+            self.assertNotIn("DEMO-PROG-002", answer.text)
+            for name, arguments in (
+                ("discover_sources", {"roles": ["publisher"]}),
+                ("get_semantic_context", {"source_id": "quartermaster-gold", "connection": "elsewhere"}),
+                ("execute_query_plan", {**plan, "sql": "SELECT 1"}),
+                ("execute_query_plan", {**plan, "expected_assignment": {**plan["expected_assignment"], "revision": 0}}),
+                ("not-a-tool", {}),
+            ):
+                response = client.post(f"{path}/{name}", headers=self.headers(), json=arguments)
+                self.assertEqual(response.status_code, 422, response.text)
+            self.store.unassign(self.actors["demo-publisher"], "supply-chain-impact", expected_revision=1)
+            self.store.assign(
+                self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+                expected_revision=2,
+            )
+            self.assertEqual(client.post(
+                f"{path}/execute_query_plan", headers=self.headers(), json=plan,
+            ).status_code, 409)
+
+    def test_local_tools_require_identity_and_independent_fixture_policy(self):
+        self.assertEqual(self.client.get("/local-tools").status_code, 401)
+        path = "/use-cases/supply-chain-impact/tools/discover_sources"
+        self.assertEqual(self.client.post(path, headers=self.headers(), json={}).status_code, 403)
+        with self.fixture_client() as client:
+            self.assertEqual(client.post(path, json={}).status_code, 401)
+            self.assertEqual(client.post(
+                "/use-cases/not-admitted/tools/discover_sources", headers=self.headers(), json={},
+            ).status_code, 403)
+            self.assertEqual(client.post(path, headers=self.headers(), json={}).status_code, 409)
+
     def test_assigned_fixture_question_returns_only_authorized_evidence_and_pin_provenance(self):
         self.publish()
         self.store.assign(

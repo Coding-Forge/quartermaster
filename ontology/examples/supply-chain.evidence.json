@@ -1,0 +1,33 @@
+{
+  "source_id": "quartermaster-gold",
+  "object_schema": "dbo",
+  "object_name": "qm_gold_exposure_evidence",
+  "rows": [
+    {
+      "SupplierId": "DEMO-SUP-001",
+      "PartNumber": "DEMO-PART-001",
+      "ProgramId": "DEMO-PROG-001",
+      "BOMId": "DEMO-BOM-001",
+      "BOMQuantity": 2,
+      "SoleSource": true,
+      "AsOfDate": "2026-12-01",
+      "DatasetVersion": "quartermaster-starter-v1",
+      "CalculationVersion": "direct-dependency-v1",
+      "IsSynthetic": true,
+      "ScheduleImpactCalculated": false
+    },
+    {
+      "SupplierId": "DEMO-SUP-001",
+      "PartNumber": "DEMO-PART-002",
+      "ProgramId": "DEMO-PROG-002",
+      "BOMId": "DEMO-BOM-005",
+      "BOMQuantity": 1,
+      "SoleSource": true,
+      "AsOfDate": "2026-12-01",
+      "DatasetVersion": "quartermaster-starter-v1",
+      "CalculationVersion": "direct-dependency-v1",
+      "IsSynthetic": true,
+      "ScheduleImpactCalculated": false
+    }
+  ]
+}

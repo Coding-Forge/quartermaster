@@ -72,6 +72,31 @@ of the local fixture UI; the existing Playwright suites remain the automated
 validation commands. Live-site sign-in and cloud operations still require
 separate approval.
 
+### Isolated ontology contracts
+
+`ontology/` is a separate uv-managed project; do not migrate the hosted
+application's requirements or root `.venv` when working on it. From the root:
+
+```bash
+uv sync --project ontology --locked
+uv run --project ontology --locked python ontology/contracts/validate.py
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_catalog.py' -k test_composite_keys_require_all_endpoint_columns
+uv run --project ontology --locked python ontology/offline_demo.py --allow-draft
+```
+
+Its JSON Schema defines the catalog format; validation also checks references
+and key mappings. Fixtures contain definitions, not operational records or
+permission grants. Schema/catalog versions are separate. Publication fields
+are metadata, not an implemented approval service. The standalone
+`validate-ontology.yml` workflow tests this component without cloud access;
+it is not included in the existing runtime image.
+
+The offline consumer uses trusted mock policies and separate synthetic evidence
+examples; it is not a live agent or authorization boundary. Draft consumption
+requires explicit development opt-in and never publishes the catalog. Keep
+mock program scope outside questions and recheck evidence returned by adapters.
+
 ## Architecture
 
 - **Data preparation:** Fabric notebooks create synthetic Bronze Delta tables,

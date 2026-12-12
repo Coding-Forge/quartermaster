@@ -1,0 +1,202 @@
+{
+  "$schema": "../catalog.schema.json",
+  "schema_version": "1.0.0",
+  "catalog_id": "quartermaster-supply-chain",
+  "catalog_version": "0.1.0",
+  "name": "Synthetic supply-chain ontology",
+  "description": "Draft definitions for direct supplier, part and program dependencies in the existing synthetic Gold evidence contract. This file contains no business-instance records or permission grants.",
+  "is_synthetic": true,
+  "governance": {
+    "status": "draft",
+    "owner_ref": "demo-ontology-stewards",
+    "metadata_policy_ref": "demo-catalog-readers",
+    "change_summary": "Initial Supplier supplies Part and Program requires Part definitions.",
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "published_at": null
+  },
+  "sources": [
+    {
+      "id": "quartermaster-gold",
+      "description": "Logical reference to caller-authorized synthetic Gold evidence. Connection and metadata-policy references must be resolved from protected configuration by a future consumer.",
+      "connection_ref": "quartermaster-gold",
+      "adapter": "fabric-sql",
+      "authentication": "delegated-user",
+      "read_only": true,
+      "snapshot": {
+        "column": "AsOfDate",
+        "value": "2026-12-01"
+      },
+      "dataset_version": "quartermaster-starter-v1",
+      "calculation_version": "direct-dependency-v1"
+    }
+  ],
+  "entity_types": [
+    {
+      "id": "supplier",
+      "name": "Supplier",
+      "description": "Primary supplier recorded for a BOM part in the caller's authorized program evidence. Not a complete supplier directory.",
+      "synonyms": ["vendor"],
+      "grain": "One source-qualified SupplierId within an authorized snapshot; repeated identical projections collapse, conflicting facts fail.",
+      "key": ["supplier-id"],
+      "properties": [
+        {
+          "id": "supplier-id",
+          "name": "Supplier identifier",
+          "description": "Recorded synthetic supplier identifier, qualified by logical source and entity type.",
+          "data_type": "string",
+          "nullable": false,
+          "unit": null,
+          "null_semantics": "Missing identifiers invalidate the record."
+        }
+      ],
+      "binding": {
+        "source_id": "quartermaster-gold",
+        "object_schema": "dbo",
+        "object_name": "qm_gold_exposure_evidence",
+        "property_columns": { "supplier-id": "SupplierId" },
+        "duplicate_policy": "collapse-identical-reject-conflicting"
+      }
+    },
+    {
+      "id": "part",
+      "name": "Part",
+      "description": "A part present in the caller's authorized direct BOM dependencies.",
+      "synonyms": ["component"],
+      "grain": "One source-qualified PartNumber within an authorized snapshot; not one entity per repeated BOM row.",
+      "key": ["part-number"],
+      "properties": [
+        {
+          "id": "part-number",
+          "name": "Part number",
+          "description": "Recorded synthetic part identifier, not a display-name match.",
+          "data_type": "string",
+          "nullable": false,
+          "unit": null,
+          "null_semantics": "Missing identifiers invalidate the record."
+        },
+        {
+          "id": "sole-source",
+          "name": "Sole-source flag",
+          "description": "Recorded classification. False does not establish that an approved alternate supplier is modeled or available.",
+          "data_type": "boolean",
+          "nullable": false,
+          "unit": null,
+          "null_semantics": "Unknown values must not be interpreted as false."
+        }
+      ],
+      "binding": {
+        "source_id": "quartermaster-gold",
+        "object_schema": "dbo",
+        "object_name": "qm_gold_exposure_evidence",
+        "property_columns": {
+          "part-number": "PartNumber",
+          "sole-source": "SoleSource"
+        },
+        "duplicate_policy": "collapse-identical-reject-conflicting"
+      }
+    },
+    {
+      "id": "program",
+      "name": "Program",
+      "description": "A program included in caller-authorized Gold evidence. Catalog presence cannot grant program access.",
+      "synonyms": [],
+      "grain": "One source-qualified ProgramId within an authorized snapshot.",
+      "key": ["program-id"],
+      "properties": [
+        {
+          "id": "program-id",
+          "name": "Program identifier",
+          "description": "Recorded synthetic program identifier; runtime authorization remains external to this catalog.",
+          "data_type": "string",
+          "nullable": false,
+          "unit": null,
+          "null_semantics": "Missing identifiers invalidate the record."
+        }
+      ],
+      "binding": {
+        "source_id": "quartermaster-gold",
+        "object_schema": "dbo",
+        "object_name": "qm_gold_exposure_evidence",
+        "property_columns": { "program-id": "ProgramId" },
+        "duplicate_policy": "collapse-identical-reject-conflicting"
+      }
+    }
+  ],
+  "relationship_types": [
+    {
+      "id": "supplies",
+      "name": "Supplies",
+      "description": "Supplier is the recorded primary supplier for Part. Does not imply alternate-source availability or a multi-tier supplier relationship.",
+      "grain": "One distinct SupplierId/PartNumber pair within an authorized snapshot, projected from direct BOM evidence.",
+      "source": {
+        "entity_type_id": "supplier",
+        "key_columns": { "supplier-id": "SupplierId" }
+      },
+      "target": {
+        "entity_type_id": "part",
+        "key_columns": { "part-number": "PartNumber" }
+      },
+      "cardinality": {
+        "targets_per_source": "one-or-many",
+        "sources_per_target": "one"
+      },
+      "properties": [],
+      "binding": {
+        "source_id": "quartermaster-gold",
+        "object_schema": "dbo",
+        "object_name": "qm_gold_exposure_evidence",
+        "property_columns": {},
+        "duplicate_policy": "collapse-identical-reject-conflicting"
+      }
+    },
+    {
+      "id": "requires",
+      "name": "Requires",
+      "description": "Program has a direct BOM dependency on Part. BOM quantity is not a production-demand forecast; this relationship alone cannot establish material readiness or program delivery slip.",
+      "grain": "One direct ProgramId/PartNumber BOM relationship within an authorized snapshot, traced by BOMId.",
+      "source": {
+        "entity_type_id": "program",
+        "key_columns": { "program-id": "ProgramId" }
+      },
+      "target": {
+        "entity_type_id": "part",
+        "key_columns": { "part-number": "PartNumber" }
+      },
+      "cardinality": {
+        "targets_per_source": "one-or-many",
+        "sources_per_target": "one-or-many"
+      },
+      "properties": [
+        {
+          "id": "bom-id",
+          "name": "BOM record identifier",
+          "description": "Source BOM record identifier retained for evidence lineage.",
+          "data_type": "string",
+          "nullable": false,
+          "unit": null,
+          "null_semantics": "Missing lineage invalidates the relationship."
+        },
+        {
+          "id": "bom-quantity",
+          "name": "BOM quantity",
+          "description": "Positive quantity recorded on the direct BOM relationship, not an inventory balance or program allocation. The base evidence does not declare a unit of measure.",
+          "data_type": "integer",
+          "nullable": false,
+          "unit": null,
+          "null_semantics": "Missing quantities cannot be interpreted as zero."
+        }
+      ],
+      "binding": {
+        "source_id": "quartermaster-gold",
+        "object_schema": "dbo",
+        "object_name": "qm_gold_exposure_evidence",
+        "property_columns": {
+          "bom-id": "BOMId",
+          "bom-quantity": "BOMQuantity"
+        },
+        "duplicate_policy": "collapse-identical-reject-conflicting"
+      }
+    }
+  ]
+}

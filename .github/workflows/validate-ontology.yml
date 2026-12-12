@@ -1,0 +1,40 @@
+name: Validate ontology contracts
+
+on:
+  pull_request:
+    paths:
+      - 'ontology/**'
+      - '.github/workflows/validate-ontology.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ontology/**'
+      - '.github/workflows/validate-ontology.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ontology-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: ontology/uv.lock
+      - name: Install isolated contract dependencies
+        run: uv sync --project ontology --locked
+      - name: Validate fixture and contract behavior without cloud access
+        run: |
+          uv run --project ontology --locked python ontology/contracts/validate.py
+          uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+          uv run --project ontology --locked python ontology/offline_demo.py --allow-draft
+          git diff --check

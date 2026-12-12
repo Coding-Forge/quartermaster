@@ -171,6 +171,12 @@ an inference engine or a materialized graph.
 Keep semantic definitions separate from source location and transport. A business
 concept should retain its identity when its source moves or a connector changes.
 
+The first [local JSON contract and synthetic catalog](../../ontology/README.md)
+models Supplier, Part and Program definitions with source mappings and
+validation. An offline consumer proves one dependency question using synthetic
+rows and mocked permissions. These are isolated development artifacts, not a
+deployed catalog, live agent, data-access service or ontology editor.
+
 ### Minimum catalog contracts
 
 | Record | Required meaning |

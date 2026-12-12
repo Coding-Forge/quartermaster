@@ -69,9 +69,9 @@ Ambiguous dataset scope triggers a clarification rather than silently querying
 the wrong data. Responses disclose the selected workflow and source scope;
 completed questions do not carry context into the next question.
 
-**Release distinction:** this routing implementation requires a new application
-image rollout. The recorded deployed release still has the explicit selector;
-its earlier acceptance does not prove automatic-routing behavior. See
+**Deployed December 11:** both sites now run the selector-free routing release.
+Image/configuration, authentication boundaries, assets and layout are verified;
+a new signed-in routed data answer remains a separate acceptance checkpoint. See
 [routing, extension and acceptance](foundry/service/README.md#automatic-question-routing).
 
 The original app and separate validation app now enable bounded, read-only

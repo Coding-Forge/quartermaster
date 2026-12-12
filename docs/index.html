@@ -37,13 +37,13 @@
     <div class="status-strip" aria-label="Solution at a glance">
       <div><strong>3 bounded question tools</strong><span>Exposure, obsolescence, supplier indicators</span></div>
       <div><strong>Evidence-backed calculations</strong><span>Curated Fabric Gold data + deterministic Python</span></div>
-      <div><strong>Fabric access as the user</strong><span>Certificate-backed OBO in both question modes</span></div>
+      <div><strong>Fabric access as the user</strong><span>Automatic routing, certificate-backed OBO</span></div>
     </div>
 
     <section class="section" aria-labelledby="capabilities-title">
       <p class="eyebrow">What works today</p>
       <h2 id="capabilities-title">A focused assistant, not a black box.</h2>
-      <p class="section-intro">One question box offers Analyze supply chain and Explore data. Supply-chain analysis uses three explicit tools over a fixed synthetic snapshot; bounded Explore reads an isolated test warehouse. Both retrieve Fabric evidence using the signed-in user's delegated permissions. Neither gives the model unrestricted database access.</p>
+      <p class="section-intro">One question box, no mode switch: the API selects an admitted supply-chain or recorded-data workflow. Supply-chain analysis uses three explicit tools over a fixed synthetic snapshot; bounded Explore reads an isolated test warehouse. Both retrieve Fabric evidence using the signed-in user's delegated permissions. Neither gives the model unrestricted database access.</p>
       <div class="grid">
         <article class="card">
           <span class="card-number">01 / DEPENDENCY EXPOSURE</span>
@@ -62,21 +62,21 @@
         </article>
       </div>
       <div class="callout">
-        <p><strong>Trust is part of the response.</strong> Supply-chain answers include readable conclusions, expandable source evidence, snapshot context, calculation limits, and a request ID. Fabric permissions govern data access in both modes; application admission, supply-chain program policies and Explore view allowlists impose additional restrictions. The browser and model cannot choose entitlements.</p>
+        <p><strong>Trust is part of the response.</strong> Answers disclose the selected workflow and source scope. Supply-chain answers include conclusions, expandable evidence, snapshot context, calculation limits and a request ID. Fabric permissions govern both workflows; application admission, program policies and view allowlists add restrictions. The model recommends a route, never entitlements. Ambiguous dataset scope triggers a clarification, not a silent search across sources.</p>
       </div>
     </section>
 
     <section id="delegated-fabric" class="section" aria-labelledby="delegation-title">
       <p class="eyebrow">On-behalf-of / OBO delegated access</p>
       <h2 id="delegation-title">Your question. Your Fabric permissions.</h2>
-      <p class="section-intro">Signing in does not grant new data access. The application uses certificate-backed on-behalf-of (OBO) delegation to query Fabric as the person asking, whether the selected mode is Analyze supply chain or Explore data.</p>
+      <p class="section-intro">Signing in does not grant new data access. The application uses certificate-backed on-behalf-of (OBO) delegation to query Fabric as the person asking, whichever admitted workflow the API selects.</p>
       <div class="grid">
         <article class="card"><span class="card-number">01 / SIGN IN</span><h3>Authenticate to the application</h3><p>Microsoft Entra ID Government signs in the user. The API validates the caller's delegated API token and checks application admission before accepting a question.</p></article>
         <article class="card"><span class="card-number">02 / DELEGATE</span><h3>Carry the caller's identity to Fabric</h3><p>The API exchanges the validated user assertion for a Fabric SQL token using its pinned certificate. The certificate authenticates the application; it does not turn the query into application-only data access.</p></article>
         <article class="card"><span class="card-number">03 / ENFORCE</span><h3>Respect both sets of restrictions</h3><p>Fabric enforces the user's item and SQL permissions. The application further limits authorized programs, permitted views, supported questions and result sizes. A successful sign-in alone is not data authorization.</p></article>
       </div>
       <aside class="callout">
-        <p><strong>One identity rule, two bounded workflows.</strong> Supply-chain tools and material enrichment read Lakehouse Gold evidence; Explore reads a separate synthetic Warehouse. Those are this demo's configured targets, not a requirement to query two locations for every question. Switching modes does not switch security identity. Failed delegation or denied Fabric access never falls back to managed-identity SQL; managed identities support Foundry, Key Vault and the registry instead.</p>
+        <p><strong>One identity rule, two bounded workflows.</strong> Supply-chain tools and material enrichment read Lakehouse Gold evidence; Explore reads a separate synthetic Warehouse. Those are this demo's configured targets, not a requirement to query two locations for every question. The router selects one admitted workflow and cannot use a denial to try another source. Failed delegation or denied Fabric access never falls back to managed-identity SQL; managed identities support Foundry, Key Vault and the registry instead.</p>
       </aside>
       <div class="actions">
         <a class="button" href="architecture.html#delegation">Follow the identity boundaries</a>
@@ -107,7 +107,7 @@
       <p class="eyebrow">See the experience</p>
       <h2 id="walkthrough-title">A question. An answer. The evidence.</h2>
       <p class="section-intro"><strong>Microsoft Entra ID Government sign-in has been confirmed in the deployed application.</strong> The current application validates delegated API tokens and uses user OBO for all hosted Fabric reads, with additional application restrictions.</p>
-      <p>This earlier Playwright recording uses simulated sign-in and local synthetic response fixtures. It predates the shared question box and mode selector, and it is not a live OBO demonstration. The answer and evidence presentation remains illustrative; use the current architecture and testing guide for the deployed identity contract.</p>
+      <p>This earlier Playwright recording uses simulated sign-in and local synthetic response fixtures. It predates the shared question box and mode selector, which has since been replaced by automatic routing. It is not a live OBO or routing demonstration. The answer and evidence presentation remains illustrative; use the current architecture and testing guide for the deployed identity contract.</p>
       <div class="demo-frame">
         <div class="demo-label"><span>QUARTERMASTER / UI WALKTHROUGH</span><span>Recording only: simulated sign-in + fixtures / No audio</span></div>
         <video controls playsinline preload="none" poster="assets/quartermaster-demo-poster.png" aria-label="Synthetic Quartermaster browser walkthrough" aria-describedby="video-description">

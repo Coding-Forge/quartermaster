@@ -86,8 +86,8 @@ The updated browser uses one shared question textarea and automatic
 `POST /questions` routing when Explore and its model deployment are configured.
 Without that feature, it retains supply-chain `/ask`. There is no mode selector.
 See [automatic question routing](#automatic-question-routing) for scope
-clarification, limits and extending the capability catalog. This implementation
-is not a claim that the recorded selector-release deployments have been updated.
+clarification, limits and extending the capability catalog. Both sites now run
+the routing image; earlier selector-release acceptance remains historical.
 
 The API accepts **v2 delegated access tokens** with the correct API audience,
 Government issuer, approved `azp` client and `access_as_user` scope. App-only
@@ -533,10 +533,15 @@ do not delete data tables.
 
 ## Automatic question routing
 
-**Implementation, not a deployed-acceptance claim.** Deploy a compatible new
-image before expecting this behavior. No new Foundry agent version, model
-deployment, infrastructure resource or permission grant is required when the
-existing Explore/model configuration is already present.
+**Deployed to both sites December 11, 2026.** The immutable image built from
+merged source `a0d68f4` passed validation-first rollout, exact asset/configuration
+checks, ten missing/malformed-token checks per site and selector-free
+desktop/mobile layout checks. Layout used only an auth-adapter stub, not a real
+signed-in query. A direct operator-credential model smoke selected the correct
+supply-chain route, not proof of API/OBO retrieval or application-MI execution.
+New signed-in routed retrieval and broader model-quality acceptance remain
+separate. No permissions, consent, agent versions or unrelated resource settings
+changed. See the [rollout record](../../docs/customer-deployment.md#automatic-question-routing---december-11-2026).
 
 `POST /questions` accepts the same bounded `Question` shape as `/ask`: `question`,
 optional `snapshot_date`, and at most six `clarification_context` turns. It does
@@ -591,7 +596,7 @@ call also has latency and model-usage cost that customer acceptance must measure
 Local regression checks cover route validation, admitted catalogs, source
 clarification, caller/context preservation, query bounds, no denial fallback,
 legacy clients, source disclosure and stale-state clearing. Real model routing
-quality, signed-in OBO on the new image, supported examples, ambiguous questions,
+quality, signed-in OBO on this image, supported examples, ambiguous questions,
 restricted-user cases and latency/cost remain deployment acceptance, not proof
 supplied by mocked tests or the older video.
 

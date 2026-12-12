@@ -724,9 +724,9 @@ Private rollout and layout-check receipts are retained in the ignored
 mandatory-OBO image (`b4db09fb...`) is the compatible UI rollback baseline; keep
 OBO enabled and preserve all current credentials and access boundaries.
 
-### Automatic question routing - implementation awaiting rollout
+### Automatic question routing - December 11, 2026
 
-The next implementation removes the question-mode selector and adds a
+The deployed release removes the question-mode selector and adds a
 feature-gated `/questions` entry point inside the existing API. It classifies
 against the caller's admitted capability catalog, invokes one existing
 supply-chain or Explore handler, discloses workflow/source scope and clarifies
@@ -734,18 +734,41 @@ ambiguous dataset requests. It never uses an access denial to search a different
 source. `/ask` and `/exploration/ask` remain compatible explicit APIs; all
 retrieval remains user OBO.
 
-The routing implementation passed **116 service tests, 57 browser tests and six
-showcase tests** locally. These are fixture/code/UI results, not live routing
-quality or new signed-in acceptance. The recorded `19716e0` shared-input image
-above still describes the deployed selector release until an approved
-replacement-image rollout is performed. No new permissions, consent, agent
-versions or cloud resources were changed to implement routing.
+Merged source `a0d68f4` passed the **269-test** hosted suite: 29 notebook,
+30 SQL-tool, 31 agent, 116 service, 57 browser and six showcase tests.
+Runtime-only Government ACR build `hak` produced
+`sha256:fb4c3300f1fb3bff670ce2093dbf121da9a18e025159aa7169598180580e92cb`.
+Validation was updated first; the exact digest was imported into the original
+registry and then deployed to the original app. Both now serve this image.
 
-Before sharing the routed release, verify actual model choices for known
-questions, a source-ambiguous count and its follow-up, restricted/admitted-only
-users, denial without alternate-source fallback, actual source evidence, and
-the added latency/cost. Use validation first, retain a compatible OBO-only
-rollback image and record signed-in original-site acceptance separately.
+Both sites passed expected `question_routing` configuration, selector-free HTML,
+every browser asset hash, and ten missing/malformed-token HTTP 401 checks over
+`/questions`, `/ask` and the three Explore routes. Exact app settings, mandatory
+OBO, identities, image-pull/container properties and ingress were preserved.
+No Fabric grants, consent, credential pins, agent versions, model configuration
+or network rules changed; no new resources were provisioned. Neither rollout
+needed recovery.
+
+The actual deployed HTML/JS/config render one textarea, no mode selector and
+the expected automatic-routing controls at desktop/mobile widths. Example/new
+question controls work without automatic data requests. **Only the sign-in
+adapter was stubbed** for these layout checks; they do not prove live Entra
+sign-in, the selected backend workflow or OBO data retrieval.
+
+A separate direct call to the existing Government model, using the approved
+operator credential and admitted catalog, selected `supply_chain` for
+"What can you tell me about our supplies?". No SQL, user token or data rows
+were sent to the model. This checks that model/plan combination, not application
+managed identity, browser/API authentication or SQL delegation.
+
+New signed-in routed answers, a source-ambiguous count and follow-up,
+restricted/admitted-only users, denial without alternate-source fallback, actual
+source evidence and added latency/cost remain acceptance work. Earlier signed-in
+OBO results are retained but are not silently upgraded to this release.
+The prior selector image (`ad86e5a4...`) is the retained compatible rollback
+baseline; keep OBO and current credentials/access rules intact. Private
+baselines, readback and layout evidence remain under ignored
+`.azure/validation/automatic-routing-20261211/`.
 See [implementation and adding data](../foundry/service/README.md#automatic-question-routing).
 
 ## Remaining MVP validation and documentation work
@@ -761,6 +784,7 @@ The remaining MVP work is:
 
 | Open item | What is still needed |
 |---|---|
+| Routed-release signed-in acceptance | Fresh routed supply/Explore answers, source-ambiguity clarification, restricted-user cases and latency/cost; image/assets/auth-negative/layout checks passed, not signed-in data retrieval |
 | Assisted-mode edge-case acceptance | Live unsupported-request, absent-snapshot and date-override checks; core broad questions, clarification and original examples are operator-confirmed |
 | Validation-app access/unknown-supplier acceptance | Live unknown-supplier and explicit scope-expansion exclusion cases on this separate app; original-pilot results do not substitute for them |
 | Full live negative/failure acceptance | Approved unassigned-user, expired-session, out-of-scope-table and fault scenarios; local tests alone do not prove these on each deployment |

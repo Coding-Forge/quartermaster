@@ -31,6 +31,17 @@ export function renderExplorationTable(table, { columns, rows }) {
   }
 }
 
+export function validateExplorationResult(result) {
+  const evidence = result?.evidence;
+  if (typeof result?.answer !== "string" || !result.answer.trim()
+    || !(["unsupported", "clarification"].includes(result.status) ? evidence === null
+      : ["answered", "no_evidence"].includes(result.status)
+        && validEvidence(evidence, result.status === "answered"))) {
+    throw new ExplorationQuestionError("Exploration returned an unexpected response.");
+  }
+  return result;
+}
+
 export async function askExploration(token, question) {
   const response = await fetch("/exploration/ask", {
     method: "POST",
@@ -49,12 +60,5 @@ export async function askExploration(token, question) {
     }[response.status] || "Exploration could not complete.";
     throw new ExplorationQuestionError(`${message}${id ? ` Request ID: ${id[1]}` : ""}`);
   }
-  const evidence = result?.evidence;
-  if (typeof result?.answer !== "string" || !result.answer.trim()
-    || !(["unsupported", "clarification"].includes(result.status) ? evidence === null
-      : ["answered", "no_evidence"].includes(result.status)
-        && validEvidence(evidence, result.status === "answered"))) {
-    throw new ExplorationQuestionError("Exploration returned an unexpected response.");
-  }
-  return result;
+  return validateExplorationResult(result);
 }

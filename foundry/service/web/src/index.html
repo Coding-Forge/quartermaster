@@ -29,14 +29,6 @@
       <h2 id="question-title">Ask Quartermaster</h2>
       <p id="question-intro">Start with an example or enter a complete, independent question.</p>
       <p id="connection-mode" class="metadata"></p>
-      <div id="question-mode-controls" hidden>
-        <label for="question-mode">Question mode</label>
-        <select id="question-mode" aria-describedby="question-mode-help">
-          <option value="supply">Analyze supply chain</option>
-          <option value="explore">Explore data</option>
-        </select>
-        <p id="question-mode-help" class="metadata">Both modes query Fabric as you. Your permissions still determine what you can read.</p>
-      </div>
       <div id="question-examples" class="examples" aria-label="Example questions">
         <button id="overview-example" type="button" data-example="overview" hidden>Supply overview</button>
         <button type="button" data-example="exposure">Supplier delay</button>
@@ -45,9 +37,11 @@
       </div>
       <form id="question-form">
         <div id="assisted-controls" hidden>
-          <label for="snapshot">Snapshot date</label>
-          <input id="snapshot" type="date" disabled required aria-describedby="snapshot-help">
-          <p id="snapshot-help" class="metadata">Uses the selected synthetic snapshot unless your question explicitly names another date. This is not live operational data.</p>
+          <div id="snapshot-controls">
+            <label for="snapshot">Snapshot date</label>
+            <input id="snapshot" type="date" disabled required aria-describedby="snapshot-help">
+            <p id="snapshot-help" class="metadata">For supply-chain analysis only. Uses the selected synthetic snapshot unless your question names another date; leave blank to use the configured default when automatic routing is enabled. This is not live operational data.</p>
+          </div>
           <button id="new-question" type="button">Start a new question</button>
         </div>
         <label for="question">Your question</label>
@@ -55,6 +49,7 @@
         <div class="form-footer"><small id="question-help">4,000 characters maximum. Each question stands alone.</small><button id="submit" class="primary" disabled>Ask question</button></div>
       </form>
       <p id="status" role="status" aria-live="polite">Loading sign-in configuration...</p>
+      <p id="routing-context" class="metadata" hidden></p>
       <aside id="clarification" class="answer-caveat" hidden aria-live="polite">
         <h3 id="clarification-title">A little more detail</h3>
         <p id="clarification-answer"></p>
@@ -64,7 +59,7 @@
       <p id="error" role="alert" hidden></p>
     </section>
     <section id="exploration-panel" class="panel" aria-labelledby="exploration-title" hidden>
-      <h2 id="exploration-title">Explore the validation warehouse</h2>
+      <h2 id="exploration-title">Available exploration data</h2>
       <button id="show-exploration-schema" type="button" aria-controls="exploration-schema" disabled>Show available data</button>
       <p id="exploration-schema-status" class="metadata" role="status" hidden></p>
       <div id="exploration-schema" role="region" aria-label="Available data" hidden></div>
@@ -73,6 +68,7 @@
         <table id="exploration-table" aria-label="Warehouse results"></table>
       </div>
       <p id="exploration-source" class="metadata" hidden></p>
+      <p id="exploration-request" class="metadata" hidden></p>
     </section>
     <section id="result" class="panel" aria-labelledby="answer-title" hidden>
       <p class="eyebrow">EVIDENCE-BASED RESPONSE</p>

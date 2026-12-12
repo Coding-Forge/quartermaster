@@ -8,13 +8,26 @@ testing baseline. It covers the synthetic-data Azure Government / Fabric GCC
 High reference application, not a production certification, penetration test,
 or proof that a new customer deployment works.
 
-**Current architecture:** every hosted Fabric read uses the signed-in user's
+**Recorded deployed architecture:** every hosted Fabric read uses the signed-in user's
 certificate-backed on-behalf-of (OBO) identity. This includes supply-chain tools,
 supply overview, material enrichment and Explore. Managed identity accesses
 Foundry, Key Vault and the registry, never Fabric SQL. Application admission,
 program policies and Explore view allowlists remain additional restrictions.
 The browser has one question box with **Analyze supply chain / Explore data**
 selection; changing mode does not change the security identity.
+
+**Next implementation, not a new live checkpoint:** automatic routing removes
+the selector in the updated source and adds `/questions`. It has passed 116
+service, 57 browser and six showcase tests locally; model classification,
+ambiguous-source follow-ups and signed-in retrieval on a new image still need
+deployment acceptance. The 254-test CI baseline and selector-rollout observations
+below remain historical evidence, not proof of this replacement. See
+[routing and extension guidance](../foundry/service/README.md#automatic-question-routing).
+The [13 focused routing cases](../foundry/service/test_question_routing.py)
+cover admitted catalogs, token/admission rejection, source clarification,
+context/literal preservation, query bounds, invalid plans, denial without
+fallback, legacy contracts and a no-tools structured model request. The browser
+suite exercises both renderers through the unified endpoint, without a picker.
 
 ## 1. How to interpret the evidence
 
@@ -315,7 +328,7 @@ permissions, network and release.
 | CUST-01 | Run the automated suites on the intended source revision; all expected cases/builds/checks pass | Commit, runner/environment, logs, counts, CI URL and scan results |
 | CUST-02 | Verify deployment identity, immutable image/assets, expected settings, ingress and exact redirects; no unintended diff | Approved sanitized before/after comparison and digest |
 | CUST-03 | Sign in as an approved regular user through the intended Government authority; complete a real data question | Site/release, account alias, UTC time, request ID, question/answer and source |
-| CUST-04 | Run all eight no-token/malformed-token HTTP checks above; 401/no data for enabled routes | Method/path, auth category, status and sanitized body |
+| CUST-04 | Run all eight no-token/malformed-token HTTP checks above; on an automatic-routing image also check `POST /questions` with both auth categories, for ten checks total; 401/no data for enabled routes | Method/path, auth category, status and sanitized body |
 | CUST-05 | In an approved test harness, exercise signed wrong/expired/not-yet-valid/invalid-client/scope/issuer tokens and app-only/unassigned callers; reject before data access | Token **category only**, expected layer/status, request ID and sanitized server evidence; never the token |
 | CUST-06 | Admit a test user to the app but deny its target Fabric item/SQL access; a data-requiring request must return no data and must not retry as managed identity | Separate app-admission and SQL-grant evidence, API result and protected identity trace where approved |
 | CUST-07 | Execute Gold supply questions and material enrichment as the caller; verify Fabric identity and permitted scope, not merely a model answer | Approved SQL/identity evidence correlated to the API request; a CLI-only query is not browser OBO proof |
@@ -325,7 +338,7 @@ permissions, network and release.
 | CUST-11 | Check row/distinct counts, one grouping field, matching/nonmatching equality filters, zero/empty/null results and exact large counts | Known expected aggregates; row-versus-entity and non-null semantics; source/filter disclosure |
 | CUST-12 | Exercise unsupported SQL and query limits in local/isolated fixtures; verify read-only enforcement without executing destructive queries against live Fabric | Parser/contract output, no SQL execution on rejection, row/byte/time bounds |
 | CUST-13 | Revoke/restore only an approved test view's SELECT while the user stays signed in; subsequent access follows grants and clears stale evidence | Approved grant baseline/change/restore, UTC timestamps and request IDs; measure propagation if required |
-| CUST-14 | Verify one textarea and both modes, correct routes/limits, schema visibility, mobile/desktop fit, draft preservation, mode lock and cross-mode clearing | UI results plus sanitized request shape; a stubbed sign-in check is labeled as such |
+| CUST-14 | Verify one textarea, schema visibility, request limits, mobile/desktop fit and stale-state clearing. On a routed release, require no mode picker, automatic supported workflow selection, explicit source/scope, ambiguous-source clarification, admitted-only routing, no denial fallback and blocked duplicate submissions | UI/model results plus sanitized request shape and latency/cost; distinguish routed from older selector releases and label stubbed sign-in checks |
 | CUST-15 | Clear the app session and exercise actual token expiry/renewal and applicable Conditional Access; no stale results or unsafe retry | Session/control state and sanitized responses; distinguish app clear from Entra SSO/token revocation |
 | CUST-16 | Under an approved isolated fault plan, test unavailable vault, expired/invalid certificate, missing consent, SQL denial/timeout/network failure, Foundry failure and subsequent recovery | Sanitized status/request ID, no data/fallback, resource cleanup and successful recovery |
 | CUST-17 | Rehearse certificate renewal/rotation, new pin, authenticated retrieval and rollback to a still-valid credential before retirement | Public-certificate metadata, approved pin-change record, positive/negative results; no private key/secret values |
@@ -342,11 +355,17 @@ isolation thresholds; this project has not established production SLAs.
 
 ### Example browser execution with the unchanged demo fixtures
 
-Refresh the intended website, clear its application session, sign in with the
+**For the recorded selector release:** refresh the intended website, clear its application session, sign in with the
 approved test account, and record the site/release and account alias. Start in
 **Analyze supply chain**, use snapshot `2026-12-01`, then explicitly switch to
 **Explore data** for its rows below. Do not mix the Lakehouse Gold overview's
 four-supplier scope with the isolated Explore view's one-supplier scope.
+
+**For an automatic-routing release:** use the same question examples without
+selecting a mode. Check the returned workflow/source and use an explicit
+dataset-qualified count as well as a bare "How many suppliers?" clarification.
+Start a new question to change topics during clarification. Do not copy the
+selector-switch action below onto a UI without that selector.
 
 | Mode / account | Example question or action | Expected result for these fixtures |
 |---|---|---|

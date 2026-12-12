@@ -186,7 +186,12 @@ It rechecks publication state for its active-release endpoint, but is not
 authenticated, deployed or connected to the delegated data adapter.
 The optional local React/TypeScript/Vite workspace now browses these catalog
 definitions through a read-only React Flow diagram and exposes test-identity
-lifecycle controls. It is not a visual authoring tool or a production UI.
+lifecycle controls. It also supports copying an existing catalog into a new
+draft version and form-based edits to existing definition/property metadata.
+The map can expand to a near-full-window view; node boxes can be rearranged
+temporarily without saving layout or changing definitions.
+IDs, mappings and graph structure remain read-only. This is not a drag-and-drop
+authoring tool or a production UI.
 
 ### Minimum catalog contracts
 

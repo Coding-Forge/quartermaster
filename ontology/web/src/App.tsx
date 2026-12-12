@@ -3,6 +3,7 @@ import { ApiError, request, useApi } from "./api";
 import type { Action, CatalogRecord, Definition, Entity, Event, Identity, Relationship, Version } from "./api";
 import { Diagram } from "./Diagram";
 import type { Selection } from "./Diagram";
+import { Authoring } from "./Authoring";
 
 const actions: { id: Action; label: string; role: string; state: string }[] = [
   { id: "validate", label: "Validate", role: "editor", state: "draft" },
@@ -53,6 +54,8 @@ export default function App() {
   const [pending, setPending] = useState<Action | null>(null);
   const [notice, setNotice] = useState("");
   const [noticeError, setNoticeError] = useState(false);
+  const [editor, setEditor] = useState<"create" | "edit" | null>(null);
+  const locked = pending !== null || editor !== null;
   const identity = useApi<Identity>("/identity", actor, refresh);
   const catalogIds = identity.data?.catalog_ids ?? [];
   const catalogId = catalogIds.includes(catalogChoice) ? catalogChoice : catalogIds[0] ?? "";
@@ -73,7 +76,7 @@ export default function App() {
     : catalog.entity_types.find(item => item.id === selection?.id) ?? catalog.entity_types[0]);
 
   async function act(action: Action) {
-    if (!current || !path || pending) return;
+    if (!current || !path || locked) return;
     if (action === "publish" || action === "retire") {
       const effect = action === "retire" ? "This blocks active reads and preserves the release snapshot." : "This creates an immutable release.";
       if (!window.confirm(`${action === "publish" ? "Publish" : "Retire"} ${version}? ${effect} Test identities only.`)) return;
@@ -111,31 +114,31 @@ export default function App() {
     </header>
     <div className="warning"><strong>Test identities only &mdash; not sign-in.</strong> Synthetic metadata, local SQLite and no live Fabric connection. Do not deploy or tunnel this service.</div>
     <section className="toolbar" aria-label="Workspace selection">
-      <label>Test identity<select aria-label="Test identity" value={actor} disabled={pending !== null}
+      <label>Test identity<select aria-label="Test identity" value={actor} disabled={locked}
         onChange={event => chooseActor(event.target.value)}>
         <option value="demo-editor">Demo editor</option><option value="demo-reviewer">Demo reviewer</option>
         <option value="demo-publisher">Demo publisher</option>
       </select></label>
-      <label>Catalog<select aria-label="Catalog" value={catalogId} disabled={!catalogId || pending !== null}
+      <label>Catalog<select aria-label="Catalog" value={catalogId} disabled={!catalogId || locked}
         onChange={event => { setCatalogChoice(event.target.value); setVersionChoice(""); setSelection(null); }}>
         {!catalogId && <option value="">No catalog available</option>}
         {catalogIds.map(id => <option key={id}>{id}</option>)}
       </select></label>
-      <label>Version<select aria-label="Version" value={version} disabled={available.length === 0 || pending !== null}
+      <label>Version<select aria-label="Version" value={version} disabled={available.length === 0 || locked}
         onChange={event => { setVersionChoice(event.target.value); setSelection(null); setNotice(""); }}>
         {!version && <option value="">Choose a version</option>}
         {available.map(item => <option key={item.catalog_version} value={item.catalog_version}>
           {item.catalog_version} &middot; {item.state}
         </option>)}
       </select></label>
-      <button className="secondary refresh" disabled={pending !== null || loading}
+      <button className="secondary refresh" disabled={locked || loading}
         onClick={() => { setNotice(""); setRefresh(value => value + 1); }}>Refresh</button>
     </section>
     {notice && <p className={`notice${noticeError ? " notice-error" : ""}`} role="status" aria-label="Action result">{notice}</p>}
     {error && <div className="error" role="alert"><strong>Unable to load the workspace.</strong> {error} No previous catalog is shown.</div>}
     {loading && <p className="empty" role="status" aria-label="Loading workspace">Loading admitted catalog metadata&hellip;</p>}
     {!loading && !error && !current && <section className="empty"><h2>{available.length > 0 ? "Choose a version" : "No catalog versions available"}</h2>
-      <p>{available.length > 0 ? "Select an exact catalog version to inspect it." : "Seed the synthetic fixture when starting the local API, or create a draft through the API. Authoring is not included in this slice."}</p></section>}
+      <p>{available.length > 0 ? "Select an exact catalog version to inspect it." : "Seed the synthetic fixture when starting the local API, or create an initial catalog through the API. The forms can edit or copy an existing catalog."}</p></section>}
     {catalog && current && <>
       <section className="summary">
         <div><span className="eyebrow">VERSION {catalog.catalog_version} / REVISION {current.revision}</span>
@@ -143,6 +146,24 @@ export default function App() {
         <div className="summary-stats"><span className={`state state-${current.state}`} data-testid="workflow-state">{current.state}</span>
           <p>{catalog.entity_types.length} entity types &middot; {catalog.relationship_types.length} relationships &middot; {catalog.sources.length} sources</p></div>
       </section>
+      <div className="authoring-actions">
+        <div className="actions">
+          <button disabled={locked || !identity.data?.roles.includes("editor")}
+            onClick={() => { setNotice(""); setEditor("create"); }}>New draft version</button>
+          <button className="secondary"
+            disabled={locked || !identity.data?.roles.includes("editor") || ["published", "retired"].includes(current.state)}
+            onClick={() => { setNotice(""); setEditor("edit"); }}>Edit draft</button>
+        </div>
+        <p className="hint">Editor role required. Released versions must be copied to an unused version; cancel editing before changing identity or navigating.</p>
+      </div>
+      {editor && collection && <Authoring mode={editor} record={current} actor={actor}
+        collection={collection} selection={selection}
+        onSaved={savedVersion => {
+          setEditor(null); setVersionChoice(savedVersion); setNoticeError(false);
+          setNotice(`Draft ${savedVersion} saved. Validation and review are required before publication.`);
+          setRefresh(value => value + 1);
+        }}
+        onClose={() => { setEditor(null); setRefresh(value => value + 1); }} />}
       <div className="workspace">
         <nav className="type-list" aria-label="Ontology definitions">
           <h2>Entity types</h2>
@@ -160,7 +181,7 @@ export default function App() {
           <p className="hint">Draft &rarr; Validated &rarr; Reviewed &rarr; Published &rarr; Retired. Editing resets review; released versions cannot be overwritten.</p>
           <div className="actions">{actions.map(action => <button key={action.id}
             className={action.id === "retire" ? "secondary" : ""}
-            disabled={pending !== null || current.state !== action.state || !identity.data?.roles.includes(action.role)}
+            disabled={locked || current.state !== action.state || !identity.data?.roles.includes(action.role)}
             title={`Requires ${action.role} role and ${action.state} state. Editors cannot approve their own version.`}
             onClick={() => void act(action.id)}>{pending === action.id ? "Working..." : action.label}</button>)}</div>
           <dl><dt>Owner</dt><dd>{catalog.governance.owner_ref}</dd><dt>Metadata policy</dt><dd>{catalog.governance.metadata_policy_ref}</dd>
@@ -179,6 +200,6 @@ export default function App() {
         </article>)}
       </section>
     </>}
-    <footer>Ontology management prototype &middot; Read-only diagram &middot; Definitions, not business instances &middot; No production authentication</footer>
+    <footer>Ontology management prototype &middot; View-only graph layout &middot; Definitions, not business instances &middot; No production authentication</footer>
   </main>;
 }

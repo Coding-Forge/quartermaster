@@ -135,6 +135,20 @@ definitions, not business instances. Lifecycle actions use exact revisions;
 mock-identity changes clear stale content and 409s reload without retrying.
 The test-identity selector is not authentication; do not deploy this workspace.
 
+Form-based authoring copies existing catalogs to explicitly chosen unused
+versions and edits existing descriptive/property metadata. Keep stable IDs,
+keys, bindings, graph structure, source settings and policy handles unchanged
+in this slice. Fetch property-type choices and field limits from the existing
+catalog schema, not a second frontend validation authority. Saves use existing
+POST/PUT endpoints, reset approval and preserve inputs on failure. Unlike
+lifecycle-action 409s, draft-save 409s retain local edits and require confirmed
+discard/reload; never retry against a refreshed revision automatically.
+Navigation/actions are locked while editing and dirty cancellation/unload warns.
+The diagram supports modal expansion and temporary node dragging, but never
+persists layout or allows connection creation, reconnection or deletion.
+Schema validation does not verify physical
+source column types, units or business meaning.
+
 The offline consumer uses trusted mock policies and separate synthetic evidence
 examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep

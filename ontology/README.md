@@ -2,8 +2,8 @@
 
 This isolated component starts with a JSON contract and a synthetic draft
 catalog, plus a deterministic offline dependency proof. It does not change the
-hosted Quartermaster API, create a Fabric database, call a model or implement an
-ontology editor. The default commands remain fixture-only. An optional SQL
+hosted Quartermaster API, create a Fabric database or call a model.
+The default commands remain fixture-only. An optional SQL
 adapter is implemented and tested with mocks, but has no live entry point.
 A local SQLite-backed publication prototype exercises the lifecycle using mock
 actors; it is not an authenticated publication service or the planned Fabric
@@ -11,7 +11,8 @@ SQL catalog.
 An optional local FastAPI wrapper exposes that prototype using explicit test
 identities and loopback-only requests. It is separate from the deployed app.
 An optional React/TypeScript/Vite workspace now adds browsing, a read-only
-React Flow diagram and lifecycle controls over that same local API.
+React Flow diagram, form-based draft authoring and lifecycle controls over that
+same local API.
 
 ## Validate locally
 
@@ -240,17 +241,62 @@ ignored and is not included in the existing Quartermaster runtime image.
 The workspace provides catalog/version selectors, entity/relationship lists,
 a pan/zoom diagram, property/key/cardinality/source-mapping details, governance,
 source-version context and audit history. The graph shows **types**, not actual
-suppliers, parts or programs. Nodes and connections cannot be dragged, connected
-or deleted. Guided editing, JSON editing, new-version creation and drag-and-drop
-authoring remain separate future slices; creation/editing is currently API-only.
+suppliers, parts or programs. **Expand map** opens a near-full-window view;
+**Collapse map** or Escape returns to the workspace. Both views support pan,
+zoom and Fit view. Node boxes can be dragged to rearrange the view, with
+connections following automatically. Positions and viewport are retained when
+expanding/collapsing but reset when the diagram reloads or navigation changes;
+they are never saved to the catalog and do not change its revision or approval.
+Connections cannot be created, reconnected or deleted.
+Editor-role users can copy an existing catalog to a new draft version
+and edit existing definitions through forms. Adding/removing types or properties,
+changing graph structure and raw JSON editing remain future slices.
 
 The identity selector is explicitly labeled as a **test identity, not sign-in**.
 Lifecycle buttons reflect role and state, but the backend remains authoritative.
 Publish and retire require confirmation. Requests carry the exact loaded
-revision. A conflict reloads current metadata without retrying the action.
+revision. A lifecycle-action conflict reloads current metadata without retrying
+the action; draft-save conflicts preserve form input as described below.
 Identity/navigation changes and request failures hide old content; pending
 fetches are aborted. Actor selection is in memory only, and the UI has no SQL
 credentials, connection configuration or production authentication.
+
+### Draft creation and form-based editing
+
+Select **Demo editor** and an exact version, then use **New draft version** to
+copy its definitions to an explicitly chosen, unused `major.minor.patch` version.
+The source can be draft, published or retired; its stored content is never
+overwritten. Review/publication fields are cleared in the copy, and a change
+summary is required. A duplicate target version is rejected without clearing the
+form, so the editor can choose another version.
+
+Use **Edit draft** to modify an existing draft, validated or reviewed version.
+Published/retired versions cannot be edited in place. The forms support catalog
+name/description/change summary, existing entity/relationship name/description/
+grain, and existing property name/description/data type/nullability/unit/null
+semantics. IDs, aliases, keys, bindings, relationship endpoints/cardinality,
+source settings and governance ownership/policy references stay unchanged.
+Key properties cannot be made nullable. Blank unit fields mean undeclared units,
+not inferred units. The map continues to show the last saved definitions.
+
+Property-type choices, version pattern and text limits come from the existing
+`/catalog-schema` endpoint. If that schema cannot be loaded, editing fails closed.
+The API remains the validation authority. Saving does not establish that physical
+columns, source types, units or business meanings match the edited declarations;
+independent review and later approved source verification remain necessary.
+
+Creating starts at revision 1; saving an existing draft increments its revision.
+Both require new validation/review and reload the stored version. A
+validation/backend error preserves form input.
+A 409 on an existing-draft save also preserves input, disables further saving
+and never retries or overwrites; **Reload stored draft** requires confirmation
+before discarding local edits and reading the current stored revision.
+
+While a form is open, identity/catalog/version navigation, refresh and lifecycle
+actions are disabled. **Cancel editing** confirms discarding changed input;
+the browser also warns about leaving a dirty form. Unsaved input is held only
+in tab memory, not local storage. Saved work still follows the local API's
+temporary-versus-explicit-persistent-store behavior.
 
 Run the browser suite after installing its browser runtime:
 
@@ -261,9 +307,13 @@ npm --prefix ontology/web test
 
 `npm test` includes TypeScript checking and a production build. Playwright starts
 and stops its own same-origin server on loopback port 8772 with temporary storage.
-Tests exercise browsing, read-only positioning, role-specific lifecycle actions,
+Tests exercise browsing, expanded-map keyboard dismissal and focus restoration,
+temporary node dragging without catalog writes, role-specific lifecycle actions,
 confirmation/cancellation, stale revisions, identity/error clearing, empty
-states and narrow screens. No existing application server is reused. Chromium
+states and narrow screens. Authoring cases cover immutable published copies,
+review reset, existing property edits, validation/conflict preservation,
+schema-loading failure and unsaved-change protection. No existing application
+server is reused. Chromium
 also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
 

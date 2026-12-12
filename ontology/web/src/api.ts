@@ -71,6 +71,22 @@ export type DependencyResult = {
   evidence: { bom_id: string; supplier_id: string; program_id: string; part_id: string }[];
   limitations: string[];
 };
+export type PinnedAssignment = DependencyResult["assignment"];
+export type SourceDiscovery = {
+  assignment: PinnedAssignment;
+  sources: { source_id: string; description: string; snapshot: { column: string; value: string }; supported_operations: string[] }[];
+};
+export type SemanticContext = {
+  assignment: PinnedAssignment;
+  context: {
+    catalog_id: string; catalog_version: string;
+    source: Catalog["sources"][number];
+    entity_types: Entity[]; relationship_types: Relationship[];
+  };
+};
+export type DependencyPlan = {
+  operation: "supplier_dependencies"; source_id: string; supplier_id: string; expected_assignment: PinnedAssignment;
+};
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

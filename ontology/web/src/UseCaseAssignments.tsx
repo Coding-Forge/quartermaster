@@ -4,6 +4,7 @@ import { ApiError, request, useApi } from "./api";
 import type { Assignment, AssignmentEvent, Catalog, Identity, Version } from "./api";
 import { Choice } from "./FormFields";
 import { OfflineQuestion } from "./OfflineQuestion";
+import { ToolWalkthrough } from "./ToolWalkthrough";
 
 function AssignmentEditor({ actor, identity, assignment, path, onSaved, onClose }: {
   actor: string; identity: Identity; assignment: Assignment; path: string;
@@ -188,6 +189,10 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
         </div>
       </>}
       {!editing && path && <OfflineQuestion key={`${useCaseId}:${actor}:${proofReset}`} actor={actor}
+        path={path} assignment={current} disabled={pending || !current}
+        onBusy={busy => { setPending(busy); if (busy) setNotice(""); }}
+        onRefresh={() => setRefresh(value => value + 1)} />}
+      {!editing && path && <ToolWalkthrough key={`tools:${useCaseId}:${actor}:${proofReset}`} actor={actor}
         path={path} assignment={current} disabled={pending || !current}
         onBusy={busy => { setPending(busy); if (busy) setNotice(""); }}
         onRefresh={() => setRefresh(value => value + 1)} />}

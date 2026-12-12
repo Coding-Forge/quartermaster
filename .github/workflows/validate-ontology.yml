@@ -43,6 +43,7 @@ jobs:
           uv run --project ontology --locked python ontology/contracts/validate.py
           uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
           uv run --project ontology --locked python ontology/offline_demo.py --allow-draft
+          uv run --project ontology --locked python ontology/publication_demo.py
           git diff --check
 
   delegated-sql:

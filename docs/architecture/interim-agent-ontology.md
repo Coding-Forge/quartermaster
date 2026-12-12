@@ -176,6 +176,10 @@ models Supplier, Part and Program definitions with source mappings and
 validation. An offline consumer proves one dependency question using synthetic
 rows and mocked permissions. These are isolated development artifacts, not a
 deployed catalog, live agent, data-access service or ontology editor.
+A separate local publication prototype now exercises validation, review,
+immutable release and retirement using mock roles and transactional SQLite
+storage. It does not authenticate approvals, change the planned Fabric SQL
+catalog store or add live publication enforcement to exported JSON files.
 
 ### Minimum catalog contracts
 

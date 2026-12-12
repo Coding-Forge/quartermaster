@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { request } from "./api";
 import type { Assignment, DependencyResult } from "./api";
 import { Field } from "./FormFields";
+import { DependencyAnswer } from "./DependencyAnswer";
 
 export function OfflineQuestion({ actor, path, assignment, disabled, onBusy, onRefresh }: {
   actor: string; path: string; assignment: Assignment | null; disabled: boolean;
@@ -63,26 +64,6 @@ export function OfflineQuestion({ actor, path, assignment, disabled, onBusy, onR
     {!published && <p className="hint">An active published assignment is required. Assign a compatible release before running this proof.</p>}
     {running && <p role="status">Resolving the pin and checking synthetic evidence...</p>}
     {assignment && !disabled && error && <p className="error" role="alert">{error}</p>}
-    {visibleResult && <section aria-label="Synthetic dependency result">
-      <h3>{visibleResult.question}</h3>
-      <p className="notice" role="status" aria-label="Synthetic question result">{visibleResult.answer}</p>
-      <dl>
-        <dt>Use case</dt><dd>{visibleResult.assignment.use_case_id}</dd>
-        <dt>Assignment revision</dt><dd>{visibleResult.assignment.revision}</dd>
-        <dt>Ontology</dt><dd>{visibleResult.catalog.catalog_id} / {visibleResult.catalog.catalog_version}</dd>
-        <dt>Source</dt><dd>{visibleResult.source.source_id} / {visibleResult.source.object_schema}.{visibleResult.source.object_name}</dd>
-        <dt>Snapshot</dt><dd>{visibleResult.source.snapshot.column}: {visibleResult.source.snapshot.value}</dd>
-        <dt>Dataset</dt><dd>{visibleResult.source.dataset_version}</dd>
-        <dt>Calculation</dt><dd>{visibleResult.source.calculation_version}</dd>
-        <dt>Mock program scope</dt><dd>{visibleResult.authorized_program_scope.join(", ")}</dd>
-      </dl>
-      <h3>Checked synthetic evidence</h3>
-      {visibleResult.evidence.length === 0 && <p>No matching evidence in the authorized snapshot; this is not proof of no global impact.</p>}
-      <ol aria-label="Synthetic evidence">{visibleResult.evidence.map(row => <li key={row.bom_id}>
-        {row.bom_id}: {row.supplier_id} &rarr; {row.part_id} &rarr; {row.program_id}
-      </li>)}</ol>
-      <ul>{visibleResult.limitations.map(item => <li key={item}>{item}</li>)}</ul>
-      <p className="hint">This answer uses the pin resolved at request start. Run again to resolve current assignments and publication state; this is not ongoing authorization.</p>
-    </section>}
+    {visibleResult && <DependencyAnswer result={visibleResult} />}
   </section>;
 }

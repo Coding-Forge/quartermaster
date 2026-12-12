@@ -198,6 +198,13 @@ it. Execution must match the complete expected assignment and registered fixture
 object, with no request-supplied SQL, mappings or grants, no fallback and no retry.
 Metadata admission is not program/data admission. Preserve existing evidence
 bounds and checks; do not connect models or live adapters without approval.
+The workspace walkthrough requires explicit discovered-source selection,
+semantic inspection and plan review before execution. Review makes no data
+request or publication approval. Keep the original synthetic question available;
+use distinct sibling component keys. Lock both flows during tool requests,
+refresh the pin afterward and hide mismatched context/plans/answers. Clear
+dependent state on input/context changes and failures; never auto-select a
+replacement source or retry a stale plan. Render returned metadata as text.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

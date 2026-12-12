@@ -14,7 +14,8 @@ An optional React/TypeScript/Vite workspace now adds browsing, a read-only
 React Flow diagram, form-based draft authoring, separate ontology creation and
 lifecycle controls over that same local API. Use-case pins can also drive the
 fixed synthetic dependency question in that workspace; this is not live agent
-routing or a live Fabric query.
+routing or a live Fabric query. A separate tool walkthrough exposes explicit
+source discovery, semantic inspection and plan review/execution.
 
 ## Validate locally
 
@@ -535,8 +536,9 @@ their existing behavior.
 
 The local API also exposes three tool contracts from `local_tools.py`. These
 are ordinary in-process Python/HTTP operations, **not an MCP server, an agent,
-natural-language routing or live Fabric inventory**. There is no UI change in
-this slice; the synthetic-question button keeps its existing behavior.
+natural-language routing or live Fabric inventory**. The workspace's separate
+**Local tool walkthrough** exposes these operations; the synthetic-question
+button keeps its existing behavior.
 
 `GET /local-tools` advertises names, descriptions and strict JSON input schemas.
 `POST /use-cases/{id}/tools/{name}` accepts the tool arguments directly as its
@@ -549,6 +551,35 @@ server-configured `fixture_access` policy, even for discovery.
 | `discover_sources` | `{}` | Resolve the active pin and list only admitted source IDs, descriptions, snapshots and supported fixture operations |
 | `get_semantic_context` | `source_id` | Resolve again and return only that admitted source's definitions and mappings |
 | `execute_query_plan` | `operation`, `source_id`, `supplier_id`, `expected_assignment` | Resolve again, require the exact reviewed assignment, validate the fixed dependency operation and execute checked fixture evidence |
+
+In **Use-case assignments**, with an active published pin:
+
+1. Select **Discover sources** in **Local tool walkthrough**. No source is
+   automatically selected and no rows are queried.
+2. Choose a **Discovered source**, then select **Inspect semantic context**.
+   Inspect entity/relationship names and expand **Source definitions and physical
+   mappings** for the full returned source-scoped context.
+3. Enter **Plan supplier ID**, initially `DEMO-SUP-001`, then select **Review
+   dependency plan**. The displayed JSON includes the source, operation, supplier
+   and complete expected assignment. This step is local and does not query data
+   or approve publication.
+4. Select **Execute reviewed plan** to run the checked fixture operation.
+   The result retains the same assignment/source/snapshot/BOM provenance and
+   scope caveats as the existing synthetic question. Try `DEMO-SUP-999` for an
+   authorized-empty result.
+
+Changing source or supplier clears dependent plans and answers. New discovery,
+tool failures, panel reload, assignment edits and use-case/identity changes clear
+old walkthrough context. Requests lock panel navigation and the other question
+controls; detached requests are aborted. After each tool call, the workspace
+refreshes the pin and shows context/plans/results only when they still match an
+active published assignment. A stale plan fails rather than selecting a new pin;
+discover and inspect again. Unsupported/empty discovery never enables execution.
+The JSON view wraps at narrow widths and displays metadata as text, never HTML.
+
+Build the UI and restart an older backend to load the tool endpoints, preserving
+existing launch options. Temporary stores reset on restart; no running preview
+is restarted or migrated automatically.
 
 Discovery and semantic reads never query rows. Metadata visibility does not
 grant program access: a metadata-only caller may discover a source but still
@@ -626,6 +657,9 @@ retired-target resolution without fallback, API failure clearing and startup
 admission. Synthetic-question cases cover exact version/reassignment evidence,
 authorized empty results, retired/unassigned rejection, request locks, stale
 answer clearing, identity/use-case changes and narrow-screen presentation.
+Tool walkthrough cases cover explicit selection/review, exact submitted plans,
+stale-pin rejection, failure/context clearing, cross-panel request locks,
+unsupported/empty sources and narrow JSON display.
 No existing application server is reused.
 Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.

@@ -112,6 +112,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .editor .checkbox { display: flex; align-items: center; gap: 8px; }
 .form-grid, .property-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 20px; align-items: start; }
 .property-forms fieldset { margin: 0 0 16px; }
+.tool-json { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; padding: 14px; border: 1px solid #d5dfe6; border-radius: 6px; background: #f8fafc; }
 footer { color: #526a7c; font-size: 11px; text-align: center; padding: 28px 10px; }
 @media (max-width: 1150px) {
   main { padding: 22px 18px 0; }

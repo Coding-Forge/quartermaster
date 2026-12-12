@@ -214,6 +214,12 @@ requires the exact assignment reviewed by the planner, rechecks publication and
 independent mock policies, and uses only the registered fixture evidence object.
 These contracts prepare the tool boundary; they are not MCP transport, model
 integration or a replacement for the existing hosted workflow.
+The local workspace also provides a separate walkthrough for explicit source
+selection, semantic inspection and structured dependency-plan review before
+execution. It refreshes the pin after tool calls, hides mismatched context/results
+and clears dependent state on source/supplier or workspace-context changes.
+Reviewing the plan is local and does not query data or approve publication.
+The original fixed synthetic-question action remains available unchanged.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,

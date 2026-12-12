@@ -97,6 +97,21 @@ examples; it is not a live agent or authorization boundary. Draft consumption
 requires explicit development opt-in and never publishes the catalog. Keep
 mock program scope outside questions and recheck evidence returned by adapters.
 
+The optional delegated SQL adapter lives under `ontology/adapters/`. Install
+its extra and run its separate network-blocked suite with:
+
+```bash
+uv sync --project ontology --locked --extra delegated-sql
+uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_*.py'
+```
+
+It reuses the existing Government OBO/certificate/SQL helpers without changing
+the hosted application. Token validation and trusted object-ID policy lookup
+must precede reads; catalog bindings cannot override the approved SQL source
+registry. Published metadata is required. There is no live entry point or
+service-identity SQL fallback. `FixtureAccess` remains an alias for the
+`CatalogAccess` policy record; neither type alone authenticates a caller.
+
 ## Architecture
 
 - **Data preparation:** Fabric notebooks create synthetic Bronze Delta tables,

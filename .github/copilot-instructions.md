@@ -136,9 +136,15 @@ mock-identity changes clear stale content and 409s reload without retrying.
 The test-identity selector is not authentication; do not deploy this workspace.
 
 Form-based authoring copies existing catalogs to explicitly chosen unused
-versions and edits existing descriptive/property metadata. Keep stable IDs,
-keys, bindings, graph structure, source settings and policy handles unchanged
-in this slice. Fetch property-type choices and field limits from the existing
+versions and edits descriptive/property metadata. Preserve existing IDs,
+keys, mappings, relationship endpoints/cardinality, source settings and policy
+handles. New entity types, properties and relationships are append-only form
+additions with explicit mappings against existing catalog sources. Support
+complete composite keys and same-source relationship endpoints; never infer
+join columns. Add to draft stages in memory, then the existing revision-checked
+save persists the full catalog and resets approval. Include unfinished additions
+in dirty/cancellation guards and lock saving until they are staged or canceled.
+Fetch property types, cardinalities, identifier rules and field limits from the existing
 catalog schema, not a second frontend validation authority. Saves use existing
 POST/PUT endpoints, reset approval and preserve inputs on failure. Unlike
 lifecycle-action 409s, draft-save 409s retain local edits and require confirmed
@@ -155,7 +161,7 @@ Do not grant roles or catalog scope from requests. Copying requires source
 read admission and destination editor permission; check the source revision,
 destination nonexistence, catalog validation and audit insert transactionally.
 Preserve definitions, source mappings and owner/policy references; clear
-approvals and start a separate version history. It is not new-domain modeling,
+approvals and start a separate version history. Copying alone is not new-domain modeling,
 physical-source provisioning or automatic active-version/use-case routing.
 Restart the local API for endpoint/admission changes; temporary stores reset.
 

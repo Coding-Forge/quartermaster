@@ -1,8 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, request, useApi } from "./api";
 import type { Catalog, CatalogRecord, CatalogSchema, Entity, Property } from "./api";
 import type { Selection } from "./Diagram";
+import { Field } from "./FormFields";
+import { DefinitionCreation } from "./DefinitionCreation";
+import type { Addition, AdditionMode } from "./DefinitionCreation";
 
 type Props = {
   mode: "create" | "edit" | "catalog";
@@ -14,17 +17,6 @@ type Props = {
   onSaved: (catalogId: string, version: string) => void;
   onClose: () => void;
 };
-
-function Field({ label, value, change, limit, multiline = false, required = true }: {
-  label: string; value: string; change: (value: string) => void;
-  limit: number; multiline?: boolean; required?: boolean;
-}) {
-  const id = useId();
-  return <div className="form-field"><label htmlFor={id}>{label}</label>{multiline
-    ? <textarea id={id} value={value} onChange={event => change(event.target.value)} required={required} maxLength={limit} rows={3} />
-    : <input id={id} value={value} onChange={event => change(event.target.value)} required={required} maxLength={limit} />}
-  </div>;
-}
 
 export function Authoring({ mode, catalogIds, record, actor, collection, selection, onSaved, onClose }: Props) {
   const [draft, setDraft] = useState(() => {
@@ -50,15 +42,23 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
+  const [addition, setAddition] = useState<AdditionMode | null>(null);
+  const [additionDirty, setAdditionDirty] = useState(false);
   const schema = useApi<CatalogSchema>("/catalog-schema", actor, 0);
   const heading = useRef<HTMLHeadingElement>(null);
-  const dirty = JSON.stringify(draft) !== initial;
+  const definitionChoice = useRef<HTMLSelectElement>(null);
+  const previousAddition = useRef<AdditionMode | null>(null);
+  const dirty = JSON.stringify(draft) !== initial || additionDirty;
   const [kind, id] = target.split(":");
   const definitions = kind === "entity" ? draft.entity_types : draft.relationship_types;
   const definition = definitions.find(item => item.id === id);
   const keys = kind === "entity" && definition ? (definition as Entity).key : [];
 
   useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    if (previousAddition.current && !addition) definitionChoice.current?.focus();
+    previousAddition.current = addition;
+  }, [addition]);
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (dirty || saving) {
@@ -98,9 +98,25 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
     if (!dirty || window.confirm("Discard unsaved draft changes?")) onClose();
   }
 
+  function addDefinition(added: Addition) {
+    update(catalog => {
+      if (added.kind === "entity") catalog.entity_types.push(added.value);
+      else if (added.kind === "relationship") catalog.relationship_types.push(added.value);
+      else {
+        const items = kind === "entity" ? catalog.entity_types : catalog.relationship_types;
+        const item = items.find(item => item.id === id)!;
+        item.properties.push(added.value);
+        item.binding.property_columns[added.value.id] = added.column;
+      }
+    });
+    if (added.kind !== "property") setTarget(`${added.kind}:${added.value.id}`);
+    setAddition(null);
+    setAdditionDirty(false);
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (saving || conflict || !schema.data) return;
+    if (saving || conflict || addition || !schema.data) return;
     setSaving(true);
     setError("");
     try {
@@ -138,7 +154,8 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
     </h2><span className="badge">{dirty ? "Unsaved changes" : "No changes yet"}</span></div>
     <p className="hint">The map shows the last saved definitions. Saving edits returns this version to draft and clears validation/review.
       Published and retired originals are never overwritten.</p>
-    <p className="hint">IDs, keys, bindings, relationship endpoints/cardinality and source settings remain read only.
+    <p className="hint">Existing IDs, keys, mappings, relationship endpoints/cardinality and source settings remain read only.
+      {mode !== "catalog" && " New definitions and mapped properties can be staged before saving a draft."}
       Saving validates metadata, not physical source columns, data types or units.</p>
     {mode === "catalog" && <p className="hint">
       Copying {record.catalog.catalog_id} / {record.catalog.catalog_version}, revision {record.revision}.
@@ -149,7 +166,7 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
     {schema.error && <p className="error" role="alert">Cannot load the catalog schema. {schema.error}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {schema.data && <form aria-label="Draft editor" onSubmit={event => void save(event)}>
-      <fieldset disabled={saving}>
+      <fieldset disabled={saving || addition !== null}>
         <legend>Catalog metadata</legend>
         <div className="form-grid">
           {mode === "catalog" && <label>New ontology ID<select aria-label="New ontology ID"
@@ -170,14 +187,20 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
             change={value => update(catalog => { catalog.governance.change_summary = value; })} />
         </div>
       </fieldset>
-      {mode !== "catalog" && <fieldset disabled={saving}>
+      {mode !== "catalog" && <fieldset disabled={saving || addition !== null}>
         <legend>Existing definitions</legend>
-        <label>Definition to edit<select aria-label="Definition to edit" value={target} onChange={event => setTarget(event.target.value)}>
+        <label>Definition to edit<select ref={definitionChoice} aria-label="Definition to edit" value={target} onChange={event => setTarget(event.target.value)}>
           <optgroup label="Entity types">{draft.entity_types.map(item =>
             <option key={item.id} value={`entity:${item.id}`}>Entity: {item.id}</option>)}</optgroup>
           <optgroup label="Relationships">{draft.relationship_types.map(item =>
             <option key={item.id} value={`relationship:${item.id}`}>Relationship: {item.id}</option>)}</optgroup>
         </select></label>
+        <div className="actions">
+          <button type="button" className="secondary" onClick={() => setAddition("entity")}>New entity type</button>
+          <button type="button" className="secondary" onClick={() => setAddition("relationship")}>New relationship</button>
+          <button type="button" className="secondary" disabled={!definition}
+            onClick={() => setAddition("property")}>New property</button>
+        </div>
         {definition && <>
           <div className="form-grid">
             <Field label="Definition name" value={definition.name} limit={limit}
@@ -188,7 +211,7 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
               change={value => changeDefinition("grain", value)} />
           </div>
           <h3>Existing properties</h3>
-          {definition.properties.length === 0 && <p className="hint">This definition has no properties. Adding properties is a future slice.</p>}
+          {definition.properties.length === 0 && <p className="hint">This definition has no properties. Use New property to add a mapped property.</p>}
           <div className="property-forms">{definition.properties.map(property =>
             <fieldset key={`${target}:${property.id}`}>
               <legend>{property.id}</legend>
@@ -212,8 +235,12 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
             </fieldset>)}</div>
         </>}
       </fieldset>}
+      {addition && <DefinitionCreation mode={addition} catalog={draft} schema={schema.data}
+        definition={definition} onAdd={addDefinition} onDirty={setAdditionDirty}
+        onCancel={() => { setAddition(null); setAdditionDirty(false); }} />}
+      {addition && <p className="hint">Finish or cancel the addition before editing other fields or saving the draft.</p>}
       <div className="actions">
-        <button type="submit" disabled={saving || conflict || (mode === "edit" && !dirty)}>
+        <button type="submit" disabled={saving || conflict || addition !== null || (mode === "edit" && !dirty)}>
           {saving ? "Saving..." : mode === "catalog" ? "Create ontology" : mode === "create" ? "Create draft" : "Save draft"}
         </button>
         <button type="button" className="secondary" disabled={saving} onClick={close}>Cancel editing</button>

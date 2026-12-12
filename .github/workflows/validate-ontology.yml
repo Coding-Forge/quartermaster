@@ -46,6 +46,21 @@ jobs:
           uv run --project ontology --locked python ontology/publication_demo.py
           git diff --check
 
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: ontology/uv.lock
+      - name: Install isolated local API and test dependencies
+        run: uv sync --project ontology --locked --extra api --group api-test
+      - name: Test management endpoints with in-process clients and no network
+        run: uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+
   delegated-sql:
     runs-on: ubuntu-latest
     timeout-minutes: 5

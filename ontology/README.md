@@ -8,6 +8,8 @@ adapter is implemented and tested with mocks, but has no live entry point.
 A local SQLite-backed publication prototype exercises the lifecycle using mock
 actors; it is not an authenticated publication service or the planned Fabric
 SQL catalog.
+An optional local FastAPI wrapper exposes that prototype using explicit test
+identities and loopback-only requests. It is separate from the deployed app.
 
 ## Validate locally
 
@@ -75,8 +77,9 @@ history, then deletes the temporary store. It never changes the draft fixture
 or calls a cloud service. The full contract test command also runs these tests.
 
 [`publication.py`](publication.py) exposes `LocalPublicationStore` and an
-immutable `WorkflowActor` policy record. The API is intentionally local Python,
-not an HTTP service or an operator command for publishing live catalogs.
+immutable `WorkflowActor` policy record. This store interface is local Python.
+The optional HTTP wrapper below uses the same rules, not a separate approval
+implementation; neither interface publishes live catalogs.
 
 | Action | Required role | Rule |
 |---|---|---|
@@ -118,6 +121,89 @@ An exported JSON copy does not receive later retirement/revocation updates, and
 an already loaded `LocalCatalog` is a snapshot. A future live consumer must check
 the authoritative publication state on each request; this prototype does not
 upgrade existing file-based consumption into such a service.
+
+## Local management API (test identities only)
+
+Install the optional API and test dependencies without migrating the hosted app:
+
+```bash
+uv sync --project ontology --locked --extra api --group api-test
+uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+```
+
+For a manual session, start from the repository root:
+
+```bash
+uv run --project ontology --locked --extra api python ontology/local_api.py --allow-test-identities --seed-fixture
+```
+
+This binds **only `127.0.0.1:8771`**, creates a temporary SQLite store and seeds
+the synthetic draft. Stop with Ctrl+C; the temporary store is removed on normal
+shutdown. No server starts merely by importing a module. Without the explicit
+test-identity flag, the launcher refuses to start.
+
+To keep local work between sessions, first create the ignored directory with
+`mkdir -p ontology/.local`, then add `--store ontology/.local/publication.sqlite`.
+The parent directory must exist. `--seed-fixture` only inserts an unused fixture
+version and never overwrites an existing draft, published or retired version.
+Omit it to start with an empty store. `--port` selects another loopback port;
+there is deliberately no `--host`, proxy or public-listening option.
+
+Use the configured synthetic selector header:
+
+```bash
+curl -sS http://127.0.0.1:8771/health
+curl -sS -H 'X-Demo-Actor: demo-editor' http://127.0.0.1:8771/identity
+curl -sS -H 'X-Demo-Actor: demo-editor' http://127.0.0.1:8771/catalogs/quartermaster-supply-chain/versions
+curl -sS -H 'X-Demo-Actor: demo-editor' -H 'Content-Type: application/json' \
+  -d '{"expected_revision":1}' \
+  http://127.0.0.1:8771/catalogs/quartermaster-supply-chain/versions/0.1.0/validate
+```
+
+The launcher configures `demo-editor`, `demo-reviewer` and `demo-publisher`,
+each with only its named role and access to `quartermaster-supply-chain`.
+Those are **not authenticated users**: any local process can select one.
+Do not use real bearer tokens, sensitive metadata, reverse proxies, tunnels or
+shared/customer hosting. Proxy identity headers are not trusted. Both the
+launcher and application reject non-loopback operation; local peers and
+filesystem owners remain trusted. Another process can still expose a loopback
+service through a tunnel, so the safeguards are not production authentication.
+
+[`api/app.py`](api/app.py) provides an opt-in application factory for tests.
+There is no global ASGI `app` for accidental deployment. The JSON catalog
+schema remains authoritative; Pydantic validates only HTTP envelopes and strict
+positive integer revisions, not a competing catalog definition.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Anonymous local status, explicit test mode and no Fabric connection |
+| `GET /identity` | Current configured test identity, roles and catalog IDs |
+| `GET /catalog-schema` | Existing JSON Schema, unchanged |
+| `GET /catalogs/{id}/versions` | Admitted version summaries, ordered by version string, not an implicit latest selection |
+| `POST /catalogs/{id}/versions` | Create from `{"catalog": <draft object>}` |
+| `GET /catalogs/{id}/versions/{version}` | Current workflow state, revision and catalog |
+| `PUT /catalogs/{id}/versions/{version}` | Edit using `{"catalog": <draft object>, "expected_revision": n}` |
+| `POST /catalogs/{id}/versions/{version}/{action}` | `validate`, `review`, `publish` or `retire`, using `{"expected_revision": n}` |
+| `GET /catalogs/{id}/versions/{version}/published` | Read only an actively published catalog, checking current store state |
+| `GET /catalogs/{id}/versions/{version}/history` | Ordered workflow events |
+
+All management routes require `X-Demo-Actor`. Mutation requests require
+`application/json`; duplicate keys, non-finite numbers, unknown envelope fields,
+forged review metadata and bodies larger than 1 MiB are rejected. Success is
+201 for create, 200 for reads/edits and 204 for transitions. Missing/unknown
+test identities return 401; denied role/catalog access 403; missing admitted
+versions 404; stale revisions/invalid lifecycle states 409; oversized bodies
+413; unsupported content types 415; invalid content 422; local storage failures
+a sanitized 503. Requests cannot supply roles, grants, SQL settings or a database
+path. Responses are marked `X-Ontology-Mode: local-test-identities` and
+`Cache-Control: no-store`; non-local Hosts and cross-origin requests are rejected.
+
+Raw OpenAPI is available at `/openapi.json`, without catalog contents. Hosted
+Swagger/ReDoc pages are disabled to avoid external UI assets. No browser UI,
+Entra authentication, OBO adapter integration, live SQL or deployment is included.
+The API tests use in-process clients, block sockets/CLI execution and exercise
+the lifecycle with a real temporary SQLite store. Real HTTP on loopback is
+still a development check, not live tenant or production acceptance.
 
 ## Delegated SQL adapter (mock-verified only)
 

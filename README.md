@@ -230,6 +230,9 @@ The component also includes a local publication lifecycle prototype with mock
 roles, revision checks, immutable releases and audit history. Its temporary/local
 SQLite store does not replace the planned Fabric SQL catalog or authenticate
 publication approvals.
+An optional, loopback-only FastAPI management API exposes the workflow with
+explicit test identities. It has no production authentication, browser UI,
+live data connection or deployment integration.
 
 ## Verified original-app state - December 11, 2026
 

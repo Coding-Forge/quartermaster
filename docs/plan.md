@@ -1,4 +1,4 @@
-# Ontology S7 reconciliation and bounded implementation backlog
+# Ontology delivered I3 evidence checkpoint and retained backlog
 
 ## Goal
 
@@ -7,25 +7,50 @@ decision: **Fabric SQL database is the target system of record for ontology
 management and ontology-managed business entities, relationships and evidence,
 with persistent, trackable history.** S1–S6 documentation is complete with the
 attributed technical approvals below. The previous S7 reconciliation was
-APPROVED by Architect, per the supplied disposition. This I1/I2/I6/I7 status
-update awaits Architect review; Planner does not review this plan.
+APPROVED by Architect, per the supplied disposition. This user-authorized
+I3 delivered-evidence checkpoint awaits independent Architect review; Planner is its author,
+not its reviewer.
 
 **I1 and its I7 documentation are merged in user-verified PR #53 at
 `4904e45b2b4393b86b71de5757fde9232f47ee0f`; their technical reviews passed.**
-The supplied current branch is `feat/ontology-sql-persistence`. The user's
+The supplied current branch is `feat/ontology-sql-persistence`, HEAD
+`03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`. The user's
 “approved and merged, proceed” authorized **I2's bounded offline artifacts**,
 now implemented and technically approved: seven Backend Dev files and four
 independently authored Unit Tester files, with final **26 SQL-focused / 146 full
 contract / 2 profile tests PASS**, plus validator and whitespace PASS. These are
-static/mocked results, not SQL execution. I7's I2 README/roadmap reconciliation
-is concurrently authored; its Architect and Unit Tester reviews are not yet
-claimed. The current I2 package therefore awaits documentation/checkpoint closure.
+static/mocked results, not SQL execution. **I2 PR #54 is merged**, per the user;
+the final prior summary says its documentation was approved. This records that
+supplied closure without inventing new reviewer-specific evidence, commands or
+a fresh checkout verification.
 
 Standing user permission allows automatic commit/push/PR at an independently
 reviewed and tested checkpoint, with user notification and **no merge**. It
 supersedes the old I1 commit prohibition; this plan-only assignment nevertheless
-performs no commit/push/PR. **I3 requires a separate bounded assignment; no live
-work is authorized.** No further broad design phase is the next task.
+performs no commit/push/PR. **The user now explicitly authorizes bounded I3:
+disabled, mock-tested authenticated-boundary contracts for capability
+initialization and admitted current/history reads, with injected identity,
+policy and certificate-OBO collaborators only.** The four Backend Dev contract modules are now delivered and, per supplied
+final dispositions, **APPROVED by Code Reviewer and Architect**, including the
+final history-gap and version128 corrections. The four independently authored
+Unit Tester files are also **APPROVED by Code Reviewer**, per the user's latest
+update: the final history-fixture correction closes the last test finding;
+there are **no remaining Code Reviewer blockers across all eight files**.
+This approval is separate from Architect conformance and executable validation.
+It does not approve this revised plan or the concurrent Docs Writer documents.
+
+Unit Tester independently reports **85 focused / 114 full API / 146 contract
+tests PASS**, validator/diff and four test-file whitespace PASS, plus **1 targeted
+snapshot-column test PASS**, at an **uncommitted checkout based on HEAD
+`03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`**. That base HEAD does not identify
+the delivered uncommitted bytes. Two unclosed-SQLite `ResourceWarning`s occurred
+in the contract run with no failures; their provenance is not established.
+Per the original tester's clarification, all final checks ran **after the final
+validated history snapshot fixture and positive gap-provenance fixtures**,
+against the then-current working-tree bytes including untracked files. There
+were no later test edits or reported implementation changes. These are supplied
+independent results, not Planner execution. This assignment updates only the plan; no live
+work, I4 implementation or human-gate closure is authorized.
 
 [`ADR 0001`](adr/0001-fabric-sql-ontology-persistence.md) is the **accepted target
 decision by user direction**. ADRs 0002–0005 are **technically approved proposals**,
@@ -52,7 +77,9 @@ edited by this handoff; no human or live gate is closed.
 
 ### Current scope and authority
 
-- Plan and assign the backlog; this handoff changes only `docs/plan.md`.
+- Plan the authorized I3 slice and retain the backlog; this handoff changes
+  only `docs/plan.md`, recording delivered I3 and supplied independent evidence.
+  No implementation, tests, commands, installs or commits now.
 - Inspect existing source and documented evidence, not private operator stores.
 - Close S1–S6 documentation using the supplied final review dispositions;
   submit this S7 checkpoint update and remaining bounded backlog to Architect.
@@ -65,6 +92,10 @@ edited by this handoff; no human or live gate is closed.
 - Preserve the ontology PDF and companion HTML as historical artifacts, unchanged.
 - Preserve dirty work, published releases, explicit pins, independent metadata
   and data admission, and deterministic fixture-only runtime behavior.
+- Preserve all **ten existing untracked agent/design files**, as identified by
+  the user. No deletion, move, staging, formatting or adoption into I3. Their
+  count/status is supplied, not freshly verified here; implementation starts
+  with a read-only inventory and stops on a proposed-file collision.
 - Implementation authorization does not authorize sign-in, cloud inspection,
   credentials, inference, grants, consent, publication of live assets or deployment.
   Any unresolved gate below remains blocked, regardless of agent assignment.
@@ -81,12 +112,12 @@ historical text, not grounds to reopen completed design. Only this plan changes.
 | S1/S2/S3/S5: [SQL design](architecture/fabric-sql-ontology-design.md) and ADRs [0002](adr/0002-relational-json-ontology-records.md), [0003](adr/0003-explicit-ontology-history-and-atomicity.md), [0004](adr/0004-delegated-ontology-access-and-governed-writes.md), [0005](adr/0005-bounded-ontology-migration-and-recovery.md) | **Completed; APPROVED by Planner and Backend Dev after corrections**, as supplied in this handoff | Architecture authored by Architect; approval is of the design/proposals, not SQL implementation, grants, records policy or live use. ADR 0001 remains accepted; 0002–0005 retain Proposed status until explicit adoption. |
 | S4: [API contract](api-contract.md) | **Completed; APPROVED by Backend Dev, Frontend Dev and Planner**, as supplied; token handoff, full strict envelopes, initialization/candidates, history gaps, segment IDs and version128 storage bound addressed | Architect-authored future contract, not implemented `/ontology/v1` routes or authenticated workspace. No developer-readiness or human product sign-off inferred. |
 | S6: [validation strategy](architecture/fabric-sql-ontology-validation.md) and link in [testing guide](testing-and-validation.md) | **Completed; APPROVED by Unit Tester and Architect**, as supplied | Matrix/guide review only; **no tests run for this docs design or S7**. Future coverage is not passed evidence. |
-| S7: this plan | Previous reconciliation **APPROVED by Architect**, per supplied disposition; this I1/I2/I6/I7 status update awaits Architect review | No Planner self-review or automatic approval of this revision. Human scope/security/records/operations gates remain open. |
+| S7: this plan | Previous reconciliation **APPROVED by Architect**, per supplied disposition; this bounded I3 revision awaits independent Architect review | No Planner self-review or automatic approval of this revision. Human scope/security/records/operations gates remain open. |
 
 Documentation completion does not close design §12's human/qualification
 questions. A later docs-only reconciliation (I7) can update stale status prose
-and roadmap ordering with this attribution; I1's I7 work is merged and current
-I2 documentation is separately pending review. It must not change Proposed to
+and roadmap ordering with this attribution; I1's I7 work and I2 PR #54 are merged,
+and the final prior summary reports I2 docs approved. It must not change Proposed to
 Accepted without explicit adoption authority or invent retention/developer
 readiness approvals. Authorization to implement a bounded technical proposal is
 not blanket ADR adoption, human policy approval or permission for live use.
@@ -111,19 +142,21 @@ execution or guarantee that the checkout has remained unchanged.
 
 | Track | Existing paths | This handoff |
 | --- | --- | --- |
-| Isolated frontend | `ontology/web/src/`, browser suites in `ontology/web/tests/` | Preserve now; future optional I5 implements only approved inspection/history UX |
-| Isolated API/backend | `ontology/api/`, `ontology/publication.py`, `ontology/local_catalog.py`, `ontology/local_tools.py`, `ontology/async_planning.py`, `ontology/planning_sdk/`, `ontology/adapters/`, `ontology/contracts/`, `ontology/sql_*.py`, `ontology/migrations/` | I1 core and I2 disabled SQL library/artifacts now exist under `ontology/`; I3/I4 remain separately scoped, with SQLite and mock routes unchanged |
+| Isolated frontend | `ontology/web/src/`, browser suites in `ontology/web/tests/` | No I3 changes; Frontend Dev reviews contract compatibility only. Future optional I5 remains separate |
+| Isolated API/backend | `ontology/api/`, `ontology/publication.py`, `ontology/local_catalog.py`, `ontology/local_tools.py`, `ontology/async_planning.py`, `ontology/planning_sdk/`, `ontology/adapters/`, `ontology/contracts/`, `ontology/sql_*.py`, `ontology/migrations/` | I1/I2 merged; I3 is limited to the new API contract modules/tests named below, with no SQL, SQLite or existing route wiring |
 | Offline preparation | `ontology/planning_evidence.py`, `ontology/prepare_planning_evidence.py`, `ontology/contracts/` | Already implemented; controlled use, not replacement |
 | Hosted application | `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/` | Separate, unchanged; later integration needs its own scope |
 | Data and infrastructure | `fabric/notebooks/`, `infra/bicep/` | No notebook writes, provisioning or deployment |
-| Documentation | `docs/plan.md`; ADR, roadmap and architecture are read-only inputs here | Only plan edited now; completed design attribution and proposed implementation backlog |
+| Documentation | `docs/plan.md`; ADR, roadmap and architecture are read-only inputs here | Only plan edited by Planner; Docs Writer concurrently owns README/roadmap. Both documentation outputs await Architect/evidence review; no approval is preclaimed |
 
 No replacement `frontend/` or `backend/` tree. No hosted requirements/root
 environment migration. Optional graph gestures, broader language support,
 new domains, additional adapters and MCP transport are not prerequisites to
 I1. I1's merged core and I2's bounded offline implementation are recorded below;
-I3 and later implementation still require separate authorization. This task
-performs none. I2 DDL and manifest artifacts have been authored **but never
+I3 alone is authorized and delivered within the disabled mock-only bounds below;
+I4 and later implementation still require separate authorization. This task
+performs no implementation. I2 DDL and
+manifest artifacts have been authored **but never
 executed**; no DDL runner, SQL driver, network connection, store activation or
 actual database use by API/UI is delivered. DDL execution, persistent SQLite
 setup, data migration, hosted changes and infrastructure/live operations remain
@@ -150,7 +183,11 @@ checkout, not a fresh Planner run or certification of today's dirty checkout.
 | I7 I1 documentation | I1 README/roadmap reconciliation merged with I1 in user-verified PR #53; supplied technical reviews already passed | Complete for I1; old pending-I1-docs-review and commit prohibitions are superseded. No review of current I2 docs is inferred. |
 | I2 implementation | Current branch `feat/ontology-sql-persistence`, per user. Backend Dev authored seven files: `ontology/sql_contract.py`, `ontology/sql_repository.py`, `ontology/sql_rehearsal.py`, `ontology/sql_migrations.py`, `ontology/adapters/sql_profile.py`, `ontology/migrations/0001_i2_direct_dependency.sql` and `ontology/migrations/0001_i2_direct_dependency.manifest.json`. Architect conformance **APPROVED after three dependency fixes**; Code Reviewer **APPROVED all 11 implementation/test files after the UUID ordering fix** | Implemented disabled library and artifact slice, not future-only design. Injected synthetic SQL collaborators, pure reconciliation and artifact/retained-reader checks; no driver/DDL runner/network/store activation or API/UI database use. Migration artifacts authored **never executed**. Technical approval does not adopt all ADR proposals or approve policy/live use. |
 | I6 I2 validation | Unit Tester independently authored `ontology/contracts/test_sql_repository.py`, `ontology/contracts/test_sql_migrations.py`, `ontology/contracts/test_sql_rehearsal.py` and `ontology/adapters/test_sql_profile.py`. Supplied final results: **26 SQL-focused / 146 full contract / 2 profile tests PASS**, catalog validator PASS and whitespace PASS | Independent static/mocked evidence, not actual SQL constraints, locking, permissions, OBO, migration execution or recovery proof. Planner ran no commands; Unit Tester owns exact command/checkout evidence. |
-| I7 I2 documentation | Docs writer concurrently authors `ontology/README.md` and `docs/ontology-roadmap.md` to reflect existing I2 artifacts and limits | Authored/in progress; Architect and Unit Tester review not yet claimed. This handoff edits neither file and does not declare the I2 package closed. |
+| I7 I2 documentation / checkpoint | User reports I2 PR #54 merged; final prior summary says docs approved; existing independent I2 code/conformance approvals above retained | Prior I2 closure is supplied, not newly reviewed here. No new reviewer-specific docs disposition is inferred. This handoff edits neither README nor roadmap. |
+| I3 Backend delivery / conformance | Backend Dev authored `ontology/api/authenticated_contract.py`, `authenticated_boundary.py`, `authenticated_reads.py`, `authenticated_http.py`. User supplies final **Code Reviewer APPROVED** and **Architect APPROVED**, including final gaps/version128 corrections | Delivered disabled thirteen-GET contracts and injected collaborators only; no runtime mount, activation, real authentication, SQL integration, network, mutation, UI or hosted change. These approvals do not approve this plan or concurrent docs. |
+| I3 independent tests / final code review | Unit Tester authored `ontology/api/test_authenticated_contract.py`, `test_authenticated_boundary.py`, `test_authenticated_reads.py`, `test_authenticated_http.py`. Latest user update: **Code Reviewer APPROVED all eight implementation/test files**, final history fixture closes last finding, **no remaining blockers** | Supersedes the earlier pending reads-fixture static delta review. Separate from Architect's Backend conformance approval and the validation results below; no invented Architect test/docs approval. |
+| I3-T1 independent execution | At an uncommitted checkout based on HEAD `03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`, Unit Tester reports **85 focused / 114 full API / 146 full contract PASS**, catalog validator/diff and four test-file whitespace PASS; targeted snapshot-column **1 PASS** | Overlapping suites, not additive totals. Two contract unclosed-SQLite `ResourceWarning`s, no failures; no proven warning provenance. Base HEAD is not an immutable delivered-tree fingerprint. No Planner execution, fresh profile/browser/hosted run or live qualification is claimed. |
+| I3 documentation checkpoint | Planner updates only this file; Docs Writer concurrently owns README/roadmap | **Awaiting Architect/evidence review**, not self-approved, merged or fully closed. No I4, activation or live/human gate authorization follows. |
 | Roadmap A–H | Roadmap checkboxes remain unchecked; architecture readiness table records all live decision rows pending | Pending human/readiness/integration/operational work, not permission to execute |
 
 ## Tasks table
@@ -169,20 +206,28 @@ human authorization.
 | S4 | **Completed documentation:** `docs/api-contract.md`, future `/ontology/v1` strict envelopes, initialization/candidates, token handoff, history gaps/segments, version128 bound and workspace compatibility. | Owner: Architect; reviewers: Backend Dev, Frontend Dev and Planner, APPROVED per supplied final disposition | S1–S3 | **Given** the corrected contract, **when** independently reviewed, **then** exact context handoff, explicit review/separate execution, current-admission history and dirty/conflict handling were specified without implementation, prototype promotion or human product sign-off. |
 | S5 | **Completed documentation:** bounded migration/reconciliation, explicit missing history, freeze/cutover/rollback and independent authority recovery; proposed ADR 0005. | Owner: Architect; reviewers: Planner and Backend Dev, APPROVED per supplied final disposition | S1–S3 | **Given** known legacy boundaries, **when** reviewed, **then** IDs/revisions/hashes/mock provenance and recovery gates were preserved, unavailable history was not invented and no data move or hosted Gold/SQLite change occurred. |
 | S6 | **Completed documentation:** SQL validation strategy/matrix and testing-guide link; mocked C/A/K/D/W versus separately approved Q/S/R/H evidence. | Owner: S6 document author (not reassigned here); reviewers: Unit Tester and Architect, APPROVED per supplied final disposition | S1–S5 | **Given** the corrected design/API inputs, **when** the matrix and guide link were reviewed, **then** future coverage/owners/commands and separate real-SQL gates were recorded; no test execution or human acceptance was claimed. |
-| S7 | **Previous reconciliation APPROVED by Architect**, per supplied disposition; current I1/I2/I6/I7 status update awaits Architect review. | Owner: Planner (original plan author); reviewer: Architect; human scope/security authorization remains separate | S1–S6 | **Given** supplied final approvals and user authorization, **when** Architect reviews this status update, **then** merged I1/I7, implemented and technically approved offline I2/I6, pending I2 docs reviews, standing checkpoint permission and separate I3/live gates are explicit without extending prior approval to this revision. Planner does not review its own plan. |
+| S7 | **Previous reconciliation APPROVED by Architect**, per supplied disposition; this delivered-I3 documentation/evidence revision returns for the same Architect re-review after requested corrections. | Owner: Planner (original plan author); reviewer: Architect; Unit Tester owns supplied execution evidence; human scope/security authorization remains separate | S1–S6; merged I1/I2; explicitly authorized delivered I3 and supplied independent dispositions | **Given** merged I1/I7 and I2 PR #54 with supplied docs closure, explicit subsequent I3 authorization, approved I3 Backend conformance/all-eight-file Code Reviewer disposition and final Unit Tester evidence, **when** Architect re-reviews this update, **then** delivered disabled I3 and the current pending plan/concurrent README/roadmap documentation review are explicit. Validation follows the final fixture corrections; no I4, activation or human/live gate authority follows. Prior approval is not extended to this revision; Planner does not review its own plan. |
 
 ### Isolated implementation status and next bounded work
 
-**I1/I7 are merged; authorized offline I2 implementation, technical reviews and
-I6 validation are complete**, per the supplied evidence above. **Next bounded
-work: finish I2's I7 README/roadmap reconciliation and obtain its independent
-Architect/Unit Tester reviews; Architect reviews this plan, while Unit Tester
-confirms commands/evidence.** Resolve only specific findings, not another broad
-design phase. Once the exact checkpoint is independently reviewed and tested,
-standing user permission permits automatic commit/push/PR with notification,
-never merge. This Planner assignment changes only the plan and performs none
-of those repository actions. I3 is not authorized by “proceed” on I2 and needs
-its own bounded assignment.
+**I1/I7 and I2 PR #54 are merged; I2 implementation, technical reviews,
+I6 validation and supplied I7 documentation closure are complete.** I2's
+authorization alone did not authorize I3; the user's **subsequent explicit
+bounded I3 authorization did**. That disabled mock-only I3 is now delivered:
+four Backend modules have Code Reviewer/Architect approval, all eight
+implementation/test files have final Code Reviewer approval with no blockers,
+and Unit Tester's final results follow the final validated history snapshot
+and positive gap-provenance fixtures.
+
+**Next bounded work: the same Architect independently re-reviews this corrected
+delivered-I3 plan/evidence checkpoint; concurrent Docs Writer README/roadmap
+await Architect/evidence review.** Resolve specific documentation/evidence
+findings, not another implementation assignment or broad design phase.
+No current documentation approval is preclaimed. Standing checkpoint permission
+remains subject to independent review/testing and permits commit/push/PR with
+notification, never merge; this task-specific plan-only assignment performs
+none of those actions. I4 and all activation/human/live gates remain
+separately unauthorized.
 
 No A1/A2 export, persistent SQLite setup, live SQL/model permit or additional
 architecture document was an I2 prerequisite. Existing SQL repository/test and
@@ -197,12 +242,12 @@ dependency arrows below refer to reviewed outputs, not untested developer claims
 | ID | Task | Owner agent | Depends on | Acceptance criteria |
 | --- | --- | --- | --- | --- |
 | I1 | **Merged and technically approved**, with I7 I1 docs, in user-verified PR #53 at `4904e45b2b4393b86b71de5757fde9232f47ee0f`. Code Reviewer approved all six files after fixes; Architect conformance approved. Offline managed-record core covers one synthetic direct-dependency consistency group only. | Owner: Backend Dev; reviewers: Code Reviewer and Architect, APPROVED per supplied dispositions; Unit Tester via I6; human domain owner retains business approval | Prior approved S7 and bounded I1 assignment; I6 and I7 complete for I1 | **Given** synthetic baseline quantity 2 at checkpoint 10 and linked correction to 3 at 25, **when** the pure core is exercised through injected collaborators, **then** old/new as-of selections differ correctly, composite keys/released-source declarations are required and stale generation/revision, gaps and audit failures fail closed. Schema 1.0.0 and SQLite/fixture defaults remain unchanged. Historical I6 evidence and merged I7 close this bounded offline slice only, not business policy or SQL readiness. |
-| I2 | **Implemented, disabled offline SQL persistence/artifact slice; technical reviews APPROVED.** Seven Backend Dev files listed above deliver SQL contract/repository/history, Government profile/injected session boundary, pure synthetic reconciliation and migration/retained-reader checks, plus versioned 0001 SQL and manifest. Unsupported operations are refused. I7 I2 documentation review still pending. | Owner: Backend Dev; reviewers: Architect conformance APPROVED after three dependency fixes, Code Reviewer all 11 implementation/test files APPROVED after UUID ordering fix; Unit Tester via I6; later human SQL/security owners | Merged reviewed I1; user's explicit “approved and merged, proceed” authorizes this offline artifact scope; bounded technical proposal implementation, not blanket ADR adoption | **Given** I1's group and required catalog/release/assignment/binding/history/audit/receipt dependencies, **when** injected clients simulate success, conflict, audit failure, uncertain commit or incompatible schema/reader, **then** clocks, canonical bytes, generation/receipt and atomic-group rules remain enforced and unsupported variants fail closed. Synthetic reconciliation preserves counts/keys/hashes/gaps/mock origins without inventing legacy history. Defaults cannot connect, select/activate SQL, execute migrations or initialize SQLite. Artifacts are authored **never executed**; no DDL runner/driver/network/API/UI database use is supplied. Passing static/mocked checks is not platform proof or human policy/live approval. |
-| I3 | **Not authorized; next implementation candidate only after a separate bounded assignment.** Optional disabled authenticated-boundary contracts under `ontology/api/`, not promotion of `ontology/api/app.py` or `ontology/local_api.py`. Limit any assignment to capability initialization and admitted current/history reads with explicitly injected identity/policy/OBO collaborators and mocked validation; no actual database use, driver/network/launcher activation or live sign-in. Governed mutations require further scope and qualified routines. | Owner: Backend Dev when assigned; reviewers: Code Reviewer and Architect; Frontend Dev reviews contract compatibility; Unit Tester via I6 | Reviewed I2 plus I6/I7 checkpoint closure; separate explicit I3 assignment naming files/interfaces/tests and exclusions; S4; protected authentication/policy interfaces supplied, not assumed approved | **Given** a separately assigned disabled `/ontology/v1` boundary and injected mocks, **when** mock header/app-only assertion, wrong issuer/tenant/audience/client/scope, missing current admission or unavailable audit/fence is supplied, **then** deny before SQL/data/token return. Validated tenant-local identity precedes policy lookup and request-local certificate OBO contracts; reads require user delegation, TLS and exact protected Government profile, without MI/SP/CLI/password fallback. Enforce strict bounded envelopes, version128, no-store, safe errors and generation-bound paging/tokens. Preserve loopback mock API and fixture behavior; no route/store activation or live operations follow from mock success. Activation remains blocked on L1 and separate approval. |
+| I2 | **Merged PR #54 per user; implemented disabled offline SQL persistence/artifact slice.** Seven Backend Dev and four independent Unit Tester files listed above; prior summary reports docs approved. Unsupported operations are refused. | Owner: Backend Dev; retained reviewers: Architect conformance APPROVED after three dependency fixes, Code Reviewer all 11 files APPROVED after UUID ordering fix; Unit Tester via I6 | Merged reviewed I1 and user's bounded offline I2 authorization | **Given** required group/catalog/release/assignment/binding/history/audit/receipt dependencies, **when** injected clients simulate success/conflict/failure, **then** canonical clocks/hashes, generation, atomicity and closed operations remain enforced. Reconciliation preserves keys/counts/gaps/mock origins. Artifacts authored **never executed**; no DDL runner/driver/network/API/UI database use or persistent SQLite setup. Mocks and merge do not establish platform behavior, ADR adoption or live approval. |
+| I3 | **Delivered user-authorized disabled, mock-only authenticated-boundary contracts.** Four Backend modules and four independent Unit Tester files; no runtime mount, actual authentication integration or SQL adapter. Documentation checkpoint remains pending. | Owner: Backend Dev; Code Reviewer all eight files APPROVED; Architect Backend conformance APPROVED; Unit Tester owns validation; Frontend Dev compatibility disposition not supplied | Merged I2 PR #54; S4; bounded I3 authorization and supplied independent dispositions | **Given** explicit mock-only construction and admitted selectors, **when** initialization/current/history reads or injected failures run, **then** the thirteen-read allowlist, ordered identity/current-policy/certificate-OBO/fence/audit checks and bounded safe responses hold under mocks. Report 85/114/146 and targeted 1 PASS as Unit Tester evidence only; no credentials, network, SQL, mutations or existing runtime changes. Plan/concurrent docs await review; activation requires separate human authority and L1/L2 as applicable. |
 | I4 | **Bounded business-evidence integration**, not catalog-only persistence or a general graph executor. Connect the isolated resolver/adapter to the exact registered synthetic direct-dependency operation using `ontology/local_catalog.py`, `ontology/local_tools.py` and `ontology/adapters/delegated_sql.py` boundaries; preserve fixture routes as fixtures. No models or hosted agents. | Owner: Backend Dev; reviewers: Code Reviewer and Architect; human domain/data owner reviews oracle; Unit Tester via I6 | Reviewed I2/I3; explicit I4 authorization and domain-owned first row contract/scenario decision | **Given** explicit source selection and reviewed exact pin/binding, **when** resolving/executing through injected SQL, **then** require release hash, assignment/binding revisions, dataset/snapshot UIDs/manifests and released date/dataset/calculation declarations at resolution and final delivery. Scope SQL and recheck returned evidence, cap at 200 rows/16 columns, reject conflicting/overflow facts, distinguish denied/empty/unsupported/failure, and emit provenance/gaps. Rebind/revoke/retire/withdraw/fence invalidates context without retry/latest/default/fixture fallback. Baseline/correction known answers use the fixed 2026-12-01 scenario; no live business read is enabled. |
 | I5 | **Optional isolated inspection/history UI slice** in `ontology/web/src/api.ts`, `App.tsx`, `Authoring.tsx`, `UseCaseAssignments.tsx`, `ToolWalkthrough.tsx` and sibling components as affected. Implement future-client mode deliberately, without repurposing the mock actor selector. Scope to initialization, explicit selection and read-only history/provenance before separately authorizing new governed-write UX. | Owner: Frontend Dev; reviewers: Code Reviewer, Backend Dev for contract and Architect; Unit Tester owns Playwright via I6 | Reviewed I3; I4 if evidence walkthrough included; explicit I5 authorization | **Given** bounded admitted capabilities/candidates and historical segments, **when** selection, conflict, generation/session change, cancellation or denial occurs, **then** preserve dirty inputs until confirmed discard, clear stale context/tokens/answers and never execute history, auto-bind a candidate, retry or fall back to fixtures. Render gaps/provenance and untrusted text safely; keep explicit plan review separate from execution and pending locks consistent. Existing loopback UI/default fixture mode is preserved; no hosting or live sign-in is authorized. |
-| I6 | **Complete for I1 and current I2 technical validation.** Historical I1: 33 focused / 120 full contracts. I2: four independently authored test files listed above; final **26 SQL-focused / 146 full contract / 2 profile tests PASS**, validator and whitespace PASS. Code Reviewer approved all 11 I2 files; Architect conformance approved. Confirm final command/evidence attribution for documentation closure, not another design phase. | Owner: Unit Tester, independent of implementation; reviewers: Code Reviewer for tests and Architect for conformance/coverage | Authorized I2 and final dependency/UUID ordering fixes; supplied final results; I7 documentation review remains separate | **Given** the exact I2 checkpoint, **when** Unit Tester confirms command/checkout evidence, **then** retain focused/full/profile counts separately, report S6 coverage and pass/fail/blocked/not-run status accurately, and do not attribute execution to Planner. Cover stale generations/pins, history gaps, audit/fence failures, ambiguity, no fallback and unsupported operations. Static checks/mocks do not establish SQL locking/constraints/OBO/permissions/restore or execute DDL; L1/L2 remain open. No fresh API/browser/hosted run is claimed. Future UI work selects existing isolated Playwright suites, port 8772 and temporary storage/no server reuse. |
-| I7 | **I1 complete and merged; current I2 README/roadmap concurrently authored, reviews not yet claimed.** Next bounded work is to reconcile existing I2 artifacts and final I6 evidence in `ontology/README.md` and `docs/ontology-roadmap.md`, resolve specific findings and obtain Architect/Unit Tester review. Only this plan is edited by Planner; its review belongs to Architect. | Owner: Docs writer for README/roadmap; Planner for this plan; reviewers: Architect and Unit Tester for docs, Architect for plan. Planner reviews only Architect-authored output, not this plan | Merged I1/I7; actual I2/I6 results and supplied technical approvals; current docs and plan reviews outstanding | **Given** existing I2 implementation and supplied validation, **when** current docs/checkpoint are independently reviewed, **then** describe implemented offline SQL artifacts honestly, separating them from absent driver/DDL runner/network/store activation/API/UI database use. Keep accepted ADR 0001 separate from technically approved Proposed ADRs 0002–0005, human policy and live gates. Do not preclaim docs approval, disclose private profile values or edit historical PDF/HTML. At an independently reviewed/tested checkpoint, standing permission permits automatic commit/push/PR with notification, never merge; this assignment performs none. I3 needs a separate bounded assignment. |
+| I6 | **Completed I1/I2 technical validation, retained as historical evidence.** I1: 33 focused / 120 full contracts. I2: **26 SQL-focused / 146 full contract / 2 profile tests PASS**, validator/whitespace PASS. Delivered I3's separate 85/114/146 and targeted 1 PASS evidence is in I3-T1. | Owner: Unit Tester; reviewers: Code Reviewer and Architect | Supplied independent results and final fixes | **Given** validation-time evidence, **when** reporting status, **then** retain separate checkout/count attribution and the two I3 contract warnings without proven provenance; never attribute execution to Planner. Mocks establish no real SQL/OBO/permissions/restore behavior; L1/L2 remain open. No fresh profile/browser/hosted run is claimed. |
+| I7 | **I1 and I2 checkpoint documentation closed per supplied history.** I2 PR #54 merged; final prior summary says docs approved. I3-D1 plan and concurrent Docs Writer README/roadmap await Architect/evidence review. | Owner: Docs Writer for concurrent README/roadmap; Planner for this file; Architect independently reviews docs/plan | Supplied prior closure and retained I3 code/conformance/test evidence | **Given** the supplied closure and delivered I3, **when** recording status, **then** preserve attribution without inventing current docs approval, merge, fresh validation or live capability. Accepted ADR 0001, Proposed ADRs 0002–0005 and human/live gates remain distinct. |
 | L1 | **Later separately approved live schema and identity/SQL qualification.** Human-authorized synthetic target execution only after reviewed disabled artifacts and independently reviewed harness. Separate permits must name schema execution, reads/writes, OBO intended-user allow/deny, direct-client deny, fault injection and cleanup. | Owner: Human SQL/identity operator supported by Backend Dev; evidence owner: Unit Tester; reviewers: Architect and human security/data/operations owners | Reviewed I2/I3 and I6/I7 for selected scope; explicit private profile/target/users/permissions/window/limits; human policy decisions applicable to that scope | **Given** a valid scoped permit, **when** approved migration artifacts and harness execute on that target, **then** independently qualify actual types/collation/FKs/JSON/routines, transaction locking/atomicity/generation/receipt uncertainty, certificate OBO/TLS and current-policy allow/deny without service identity fallback. Record actual results separately from mocks; unresolved routine actor binding, audit/journal/fence or permissions blocks activation. Until authorized, database remains unconnected/unmodified by this work; no runnable live commands are invented here. |
 | L2 | **Later separately approved migration/recovery rehearsal and isolated cutover**, not automatic follow-on to L1. Inventory only authorized actual inputs; reconcile hashes/history gaps, freeze and rollback, backup/artifact custody and complete independent authority journal/fence through trusted watermark. Hosted migration excluded. | Owner: Human data/operations operator supported by Backend Dev; evidence owner: Unit Tester; reviewers: Architect and human security/records/release owners | L1 accepted for exact scope; reviewed I4/I6/I7 if evidence included; explicit source/migration/restore/cutover permits; approved retention/holds, RPO/RTO, freeze/rollback and recovery owners | **Given** an authorized manifest and quarantined destination, **when** rehearsal/restore and cutover checks run, **then** IDs/revisions/releases/pins/receipts/mock provenance reconcile, missing history remains explicit and all authority changes/restrictions are replayed before reopening with a new generation. Fresh tokens cannot resurrect revoked access; unresolved tail/intent/policy keeps routes fenced. Human acceptance and separate enablement approval precede isolated routing; no silent dual-write, source deletion, Gold replacement, deployment or live inference follows. |
 
@@ -213,10 +258,204 @@ L1 exclusively denotes live schema and identity/SQL qualification: I3's activati
 gate, I6's live SQL qualification boundary and L2's prerequisite refer to that
 task, not the optional expansion triage task EXP-TRIAGE.
 None substitutes for human authorization or SQL/security/recovery qualification.
-I1's package is merged. I2's offline code/test/conformance reviews have passed;
-its package closure still requires current I7 docs reviews and Architect review
-of this plan. Standing checkpoint commit/push/PR permission is not permission
-to merge, expand to I3 or perform live work.
+I1 and I2 PR #54 are merged per supplied history. Prior code/conformance
+approvals and reported I2 docs approval do not approve this revised plan or
+concurrent I3 documentation. Delivered I3 Backend conformance and all-eight-file
+Code Reviewer approvals are recorded separately above. Standing checkpoint
+commit/push/PR permission is not permission
+to merge, expand beyond bounded I3 or perform live work. This assignment makes
+no commit, push or PR and runs no tests.
+
+### Delivered I3 boundary (checkpoint submitted for independent Architect review)
+
+This section records the delivered bounded contracts, not production
+authentication or security-owner approval. Backend implementation has the
+supplied Code Reviewer and Architect approvals; all eight code/test files have
+final Code Reviewer approval. This evidence/status revision awaits Architect
+review independently. Material expansion of the file/interface/route allowlist
+still returns for scope review.
+
+#### File allowlist and tasks
+
+All eight delivered implementation/test files are additions under the existing
+isolated API tree, not future uncreated destinations. They use sibling
+imports/test discovery conventions already in the repository.
+No dependency/lockfile changes or new extras are needed. Do not edit
+`ontology/api/app.py`, `ontology/api/test_app.py`, `ontology/api/mock_planner.py`,
+`ontology/local_api.py`, `ontology/sql_*.py`, profile/adapter code, migrations,
+publication storage, web, hosted, notebooks or infrastructure. In particular,
+I2's `CurrentAdmission`, `AuthorityFence`, `SqlDependencies` and
+`SqlHistoryRepository` remain unchanged; synthetic `actor_ref` is not an
+authenticated principal and cannot be relabeled as one.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+| --- | --- | --- | --- | --- |
+| I3-B1 | **Delivered** `ontology/api/authenticated_contract.py`: strict read/error envelopes, selectors and immutable contract records; retained JSON Schema authority. | Backend Dev; Code Reviewer and Architect APPROVED, including final version128 corrections | Authorized I3; S4 | **Given** synthetic descriptors/selectors/responses, **when** validated, **then** required/nullable members, safe integers, canonical UUID/hash/time and version128 bounds hold; invalid/coerced/mixed inputs fail safely. No mutation, execution-context or grant envelope is introduced. |
+| I3-B2 | **Delivered** `ontology/api/authenticated_boundary.py`: injected identity/current-policy/certificate-OBO/fence/audit/cursor orchestration and dependency records. | Backend Dev; Code Reviewer and Architect APPROVED | I3-B1 | **Given** injected spies/fakes, **when** identity, admission, delegation, audit, cleanup or fence fails/changes, **then** buffered success is suppressed, no forbidden later calls occur and request-local resources close. No real token verifier, certificate retrieval, credential chain or hosted helper wiring is delivered. |
+| I3-B3 | **Delivered** `ontology/api/authenticated_reads.py`: admitted synthetic snapshots, bounded pages, current/historical projections and target-attributed gaps. | Backend Dev; Code Reviewer and Architect APPROVED, including final gap corrections | I3-B1, I3-B2 | **Given** one selected stamp and separately current status, **when** reading/continuing, **then** admit complete target/linked-input and gap closures, validate exact hashes/lineage and registered source snapshot column, preserve truthful gaps/segment numbers and reject overflow/drift without fallback. No I2/SQLite/live reader is invoked. |
+| I3-B4 | **Delivered** `ontology/api/authenticated_http.py`: default-empty `create_authenticated_router`, explicit `AuthenticatedHttpGuard` and injected `TransportInspector`. | Backend Dev; Code Reviewer and Architect APPROVED | I3-B1–B3 | **Given** default construction, **when** inspected, **then** no routes/mount/side effects exist. **Given** an explicitly enabled ephemeral test app with outer guard, **when** thirteen GETs or hostile/unsupported operations arrive, **then** strict transport/selector checks and bounded S4 headers/errors apply, including 404/405; mutations/tools/context routes and existing-runtime changes remain absent. |
+| I3-T1 | **Delivered independent tests** in `ontology/api/test_authenticated_contract.py`, `test_authenticated_boundary.py`, `test_authenticated_reads.py`, `test_authenticated_http.py`; independent execution reported below. | Unit Tester, independent of Backend Dev; final Code Reviewer APPROVED all four tests, no remaining blockers; Architect test/evidence disposition not preclaimed | I3-B1–B4; supplied final test-fixture correction/review | **Given** the uncommitted validation checkout based on HEAD `03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`, **when** reporting Unit Tester results, **then** retain 85 focused / 114 full API / 146 contracts PASS, validator/diff/four test whitespace PASS and targeted snapshot-column 1 PASS, separately from approvals. Note two contract SQLite ResourceWarnings with no failures or proven provenance; no Planner rerun or live guarantee. Final history-fixture review is approved, not pending. |
+| I3-F0 | Read-only frontend compatibility review; no changes to `ontology/web/src/` or browser suites. | Frontend Dev; reviewer: Architect | I3-B1, I3-B4 | **Given** the S4 subset and disabled factory, **when** reviewed, **then** initialization, selectors, nullable history/error fields and contract marker are usable by a future deliberate client; the current mock client is not repointed and no UI/Playwright implementation scope is inferred. |
+| I3-D1 | **Checkpoint authored, awaiting review:** update only I3 status/evidence in `docs/plan.md`; Docs Writer concurrently owns README/roadmap. | Planner for plan; Docs Writer for concurrent docs; reviewers: Architect and Unit Tester for evidence | I3-T1; supplied Backend/all-eight Code Reviewer and Architect Backend dispositions; I3-F0 disposition remains unsupplied | **Given** supplied implementation/review/test results, **when** reconciling this checkpoint, **then** keep validation, code approval and Architect conformance separate, record limits/warnings and pending documentation review without self-approval. Preserve unrelated work and state no mount/activation/live auth/SQL/network/UI/mutation/hosted changes, I4 authorization or human/live gate closure. |
+
+#### Closed read surface
+
+Paths are relative to `/ontology/v1` **only inside the test-mounted router**.
+No production/local launcher mounts it. These thirteen GET patterns are the
+complete allowlist, not permission to implement all of S4:
+
+| GET path | S4 response / selectors admitted by this slice |
+| --- | --- |
+| `/capabilities` | Capabilities; no query/body; exact proposal marker/mode; `registered_tools=[]`. |
+| `/catalogs` | Page[CatalogCapability]; currently admitted handles only; actions limited to `read`/`history`. |
+| `/use-cases` | Page[UseCaseCapability]; currently admitted handles only; actions limited to `read`/`history`. |
+| `/catalog-schema` | SchemaView; configured/registered retained schema version only, no environment/schema discovery. |
+| `/catalogs/{id}/versions` | Page[VersionSummary]; current or paired generation/checkpoint, stable string/UID order. |
+| `/catalogs/{id}/versions/{v}` | CatalogView; current or paired historical selector, exact version, no latest/default. |
+| `/catalogs/{id}/versions/{v}/history` | Page[HistoryEvent]; current history admission, real synthetic SQL-event-shaped fixtures only. |
+| `/use-cases/{id}/assignment` | AssignmentView; current or paired historical selector, explicit null/retained revision semantics. |
+| `/use-cases/{id}/history` | Page[HistoryEvent]; admit each prior/new target separately now. |
+| `/use-cases/{id}/sources/{source_id}/binding` | BindingView; current or paired historical selector; inspection reference, never execution context. |
+| `/use-cases/{id}/sources/{source_id}/binding/history` | Page[HistoryEvent]; target/source/history admission, no execution token. |
+| `/records/{uid}` | RecordView; explicit timeline or sealed-dataset selector from S4 §8.1; no selectorless current/latest record. |
+| `/records/{uid}/history` | Page[RecordRevisionSummary]; registered I1 direct-dependency synthetic records only. |
+
+Current aggregate reads capture one committed stamp. Historical selectors are
+paired `store_generation`/`checkpoint`; record selectors also require
+`effective_at`, with dataset UID/hash both present or both absent. History reads
+are inspection-only. Current nonhistory page completeness is complete/[] only
+when truthful for the admitted query. Apply S4's inspection flags to each DTO;
+no boolean can confer execution permission. Cross-generation history is not
+implemented: an admitted unavailable old-generation mapping yields safe 410,
+never reinterpretation under the current generation.
+
+Excluded even in the test mount: `/identity`, published-document convenience
+routes, binding candidates, receipt lookup, all writes/lifecycle/admin/import/
+recovery routes, tools/planning/query/execute endpoints and execution-context
+tokens. Unsupported registered-format/operation cases fail explicitly; do not
+invent synthetic success for an unimplemented S4 branch. Fixtures can include
+catalogs and null assignments/bindings without seeding a store. Operational
+fixtures stay limited to I1's registered group; no generic graph expansion.
+
+#### Protected collaborator/interface design
+
+The following are delivered **internal interfaces**, not real authentication
+implementations or approved production security integrations. Their Backend
+implementation has the supplied technical approvals; this table is a contract
+summary, not application code or a new approval.
+All dependencies are explicitly constructor-injected, immutable where possible,
+with no environment/file discovery or defaults to a real client.
+
+| Interface / record | Delivered mock-only contract |
+| --- | --- |
+| `BoundarySettings` | One explicit tenant/workspace, Government issuer/authority, API audience, approved client IDs, delegated `access_as_user` scope, HTTPS origin/Host allowlists, existing `GovernmentDatabaseProfile` plus exact protected host/database allowlist, version-pinned certificate reference, schema/format registry, time/size limits. Validate authority/scope/TLS via the existing pure profile validator; never expose protected settings or accept request overrides. No real private values in fixtures. |
+| `ApiTokenVerifier.verify` | Inputs: secret bearer assertion, protected identity requirements, injected current UTC time/deadline. Result: `VerifiedCaller` containing canonical tenant-local `tenant_id`, `oid`, approved client, delegated scopes and assertion expiry only after mocked signature/key/issuer/audience/time/delegated checks. Invalid/app-only/missing oid or mismatches raise fixed auth failures. Do not parse a browser-supplied principal into a trusted record or implement real cryptographic verification here. |
+| `CurrentPolicy.load` / `admit` / `recheck` | `load(VerifiedCaller, workspace)` returns an immutable current `PolicySnapshot` with opaque policy epoch/subject binding, or denies. `admit(snapshot, ReadIntent, TargetDescriptor)` returns admitted safe projection/actor-disclosure decision or denies; require independent metadata/history/source/all-required-program scopes as applicable, including linked inputs. `recheck(caller, snapshot, admitted-target-set)` confirms the same current epoch and permissions before delivery. No role/program lists in wire responses; no catalog or model grants. |
+| `ReadIntent` / `TargetDescriptor` | Closed operation enum for the thirteen GET patterns plus validated resource IDs/selectors/page state. Server registry supplies tenant/workspace, source/release/contract and target scope descriptors; path IDs are lookup keys, never grants, profiles or SQL. Descriptor lookup occurs inside the admitted synthetic snapshot and is existence-hidden on denial. Unsupported contract variants deny before payload disclosure. |
+| `CertificateObo.acquire` / `DelegationLease` | Inputs: verified caller, same request's secret assertion, current policy snapshot, protected profile, version-pinned certificate reference and deadline. Result: async-context-managed synthetic lease bound to subject/tenant, exact Government SQL scope/profile and certificate version, with expiry. Reauth/denial/unavailability are distinct fixed failures; no service/MI/SP/password/CLI fallback. Secret material is repr-hidden, never serialized or passed to policy/cursor/audit. Cleanup on all paths; no certificate retrieval, MSAL/SDK client or token acquisition implementation. |
+| `ReadAuthority.check` | Inputs: admitted caller/policy epoch and optional expected generation. Result: immutable `AuthoritySnapshot` with current generation, independent trusted watermark/fence revision and clear status only if no unresolved recovery/journal tail or intent. Verify again against the captured authority before response; missing/stale/fenced authority denies all initialization/reads. An injected mock is not proof of durable independent authority. No prepare/acknowledge or recovery mutations. |
+| `SyntheticReadFactory.open` / `ReadSnapshot` | Inputs: explicit mock-only permit, caller subject binding, policy snapshot, authority snapshot, delegation lease, validated read intent and deadline. Return context-managed read-only immutable snapshot exposing stamp, protected descriptors and bounded typed projections for the closed operations. The snapshot pins all selected catalog/record/assignment/binding states at one checkpoint and supplies separate current status for final checks. It is an injected in-memory fake only; no SQL strings/client/session, file store, I2 adapter or production implementation. Close on all paths; no writes/commit API. |
+| `ReadSnapshot` / `Candidate` / `Projection` / `ReadBatch` | Async `root`, `describe`, `candidates`, `project`, `status_at`, `recheck`; committed `stamp` and separately current `current_status`. Descriptor-only candidates precede admitted payload/proof bytes. Selected historical status is distinct from current publication/assignment/binding/dataset state. Batches contain bounded ordered candidates, completeness, gaps and protected gap attribution; projections contain canonical payload and retained release/group/change artifacts, not arbitrary trusted metadata. |
+| `GapProvenance` | Binds each page gap to its protected target, operation, canonical route, normalized query, stamp, policy epoch and limit. Independently admit that target's linked closure and gap disclosure, including null-ended redaction/disposition gaps and targets outside the scanned page. Missing/hidden/mismatched attribution suppresses the result, never hidden-gap leakage or fabricated completeness. This is synthetic attribution validation, not proven real-world provenance. |
+| `FormatRegistry` | Pure injected `schema_versions`, `schema`, `validate_catalog`, `validate_operational_group`, `source`, `record_scope`; retained exact schemas/releases, I1 validation and protected source/program registration only. No environment/file/URL discovery or dynamic loading. Exact released snapshot column/date, dataset/calculation versions and record scope must match. |
+| `ReadAudit.attempt` / `complete` | `attempt` takes correlation UUID, opaque server subject reference, closed operation and fixed safe status; returns a request-local handle before reading. `complete` takes handle, admitted response digest, stamp, policy epoch and fixed result code; returns required acknowledgement before success. On failure/cancellation, best-effort fixed-code completion cannot rescue data delivery. Required audit unavailability always suppresses success. No raw bearer/oid/SQL/rows/certificate/profile/reason/error strings; mocks prove neither durability nor approved retention. |
+| `CursorProtector.issue` / `resolve` | Injected mock-only authenticated opaque-state protector. `issue` takes immutable `PageState`; `resolve` requires cursor plus verified subject/tenant/workspace/route and returns state only on authentic binding/current expiry. State binds normalized query/limit, subject/tenant/workspace, generation/checkpoint, policy epoch, relevant assignment/binding/status fingerprint, last admitted stable key and expiry at most five minutes. No embedded secret/profile/grants, unsigned client JSON, persistent cursor store or real key management. No production cryptographic guarantee is claimed; mock tamper/replay/expiry behavior is tested. |
+| `create_authenticated_router` | Keyword inputs: `enable_mock_contracts=False`, optional explicit dependency bundle. Disabled returns an empty APIRouter without resolving dependencies; enabled requires the complete bundle and explicit mock-only permit. No `app`, router singleton, CLI switch, launcher import/mount, Uvicorn entry point or deployment flag. Tests alone construct an ephemeral FastAPI app and include the enabled router at `/ontology/v1`; suppress automatic docs/OpenAPI routes in that harness. |
+| `AuthenticatedHttpGuard` / `TransportInspector` | Explicit ASGI wrapper around the ephemeral test app, with dependency bundle, injected transport inspector and fixed `/ontology/v1` prefix. `inspect(scope)` returns trusted `TransportFacts(https, peer_approved)`, not forwarded/header assertions. Guard owns prefix-wide transport checks, buffering and safe errors/headers including 404/405; router alone cannot enforce these. No app construction/mount at import, host/launcher integration or guard installed in existing API. |
+
+Clock, correlation UUID source, deadline/cancellation signal and bounded
+diagnostic sink are injected too; no global identity/token/cache state.
+Mock-only permits/markers are guardrails, not a way to prove a dependency has
+no network behavior or an authorization credential. Tests must independently
+block network/process/credential activity; real adapters remain out of scope.
+
+**Delivered request ordering contract:** validate Host/Origin/transport and bounded syntax
+without disclosing resource state → verify bearer → load current policy and
+admit operation → check independent authority → acknowledge audit attempt →
+acquire request-local certificate-OBO lease → open admitted immutable synthetic
+snapshot → resolve descriptors and admit every returned target/linked input →
+validate exact bytes/hashes/schema/lineage, selectors and bounded wire result →
+recheck current policy, relevant current publication/assignment/binding/dataset
+status and authority → acknowledge audit completion → final freshness/expiry/
+deadline recheck → close resources → recheck policy/authority/freshness after
+cleanup → release the fully buffered response.
+Any failure, cancellation, close failure or authority drift discards success;
+no streaming, retries, automatic fresh page or fallback. No read factory call
+before successful authentication/admission/OBO; no token returned to a caller.
+Even capabilities/schema/list initialization follows the delegated read
+contract; no unauthenticated configuration probe or cached admission shortcut.
+Final status changes need not all deny historical inspection: S4 permits
+retired/withdrawn historical payloads only with explicit current disclosure
+admission and truthful separate status; no execution permission follows.
+
+#### Strictness, paging and non-disclosure acceptance matrix
+
+- **Authentication/transport:** fake verifier acceptance/rejection and
+  boundary validation cover signature/key failure, Government issuer/tenant/
+  audience/client/scope/lifetime mismatch, app-only/missing oid, absent/multiple
+  bearer assertions, mock/identity/grant headers, query/cookie tokens,
+  unsupported body/media type, duplicate query keys, spoofed Host/Origin/
+  forwarded headers. HTTP input cannot select identity, policy, profile,
+  certificate, source mapping or credentials. Policy lookup sees only a
+  successfully verified tenant-local subject. Malformed input can fail earlier
+  without resource lookup; auth/denial errors disclose no hidden target.
+- **Admission/OBO/lifecycle:** spy on order and no-call boundaries; deny before
+  evidence access on empty program scope, metadata-only admission, missing
+  history/source scope, one of multiple required programs missing, hidden
+  linked inputs or OBO denial. Test expiry, unavailable audit/fence, missing
+  independent watermark, policy epoch rotation and generation change, including
+  changes during audit acknowledgement and cleanup. No fallback or leak.
+- **Current/history:** test explicit pins and independent counters; paired
+  selectors, future checkpoints, unknown formats, exact dataset UID/hash and
+  effective segment identity; baseline/correction fixtures retain mock-import
+  origin and actual recorded event times. Preserve stored segment numbers,
+  truthful completeness/gaps, current versus historical state and null
+  content_revision when genuinely unavailable. No legacy event promotion,
+  fabricated checkpoint/timestamp, effective carry-forward or history-as-execution.
+  Tombstone stub may be 200; admitted unavailable/redacted/disposed history uses
+  lawful bounded 410 detail; hidden target is ordinary existence-hidden 404.
+- **Paging:** first-page limit 1..100/default 50, subsequent cursor-only
+  (maximum 4 KiB), authenticated mock protector state as above, five-minute
+  maximum life, fixed checkpoint and admitted keyset ordering. Revalidate each
+  page. Modified/expired/foreign-subject/route/filter/policy/generation/status
+  cursor yields fixed safe rejection (409 cursor-stale or admission denial),
+  never a new page. Scan at most 200 candidate descriptors per request in this
+  mock slice; if a safe complete admitted page/continuation cannot be established
+  within budget, fail capacity-unavailable, not truncation, totals, hidden-row
+  counts, sequence-gap explanations or empty cursor-only pages.
+- **Bounds/wire:** strict extra-forbid DTOs and selectors, no bool/string-to-int
+  coercion, safe integer ceiling 9007199254740991, existing schema identifier/
+  version grammar plus separate version128 storage bound, canonical UUID/hash/
+  UTC formats. Validate input and injected reader output, including corrupt
+  hashes/lineage/pins/scopes and overlong nested versions. Maximum buffered
+  request/response 1 MiB, error 8 KiB, fixed message 256 characters, 20 issues,
+  known safe issue paths only; overflow fails, never slices evidence. Use the
+  S4 60-second total mock deadline and 15-second read-budget ceiling with an
+  injected clock, not sleeps or measured SQL capacity claims.
+- **Headers/errors/secrets:** every enabled-boundary response, including
+  validation/HTTP/unexpected errors and unsupported methods/routes under the
+  prefix, has `Cache-Control: no-store`, fresh canonical server correlation ID
+  and `X-Ontology-Contract: ontology-v1-proposed`. Capabilities mode is exactly
+  `authenticated-synthetic-proposal`. Use S4 Error with required nullable
+  detail, read outcome not-applicable, retryable=false and generated request ID;
+  no reflected input correlation string, traceback, raw exception/validator
+  value, hidden target digest, oid, token, certificate, physical profile or row
+  in diagnostics. DTO fields containing admitted synthetic payload/prose remain
+  plain data; no HTML/SQL/Markdown execution. No new UI renderer.
+- **Isolation:** assert default router has zero routes; enabled harness
+  registers only thirteen GET patterns, no mutation/tools/context endpoints;
+  existing `api.app` and `local_api` imports never import/activate the new
+  modules. Guard sockets, subprocess/CLI and credential/network entry points;
+  do not install/import optional delegated-sql or planning SDK dependencies.
+  No SQLite/persistent setup, filesystem writes, DDL, SQL driver import or live
+  use. Regression tests for existing local routes retain their own temporary
+  test stores; that existing test behavior is not new persistent setup.
+
+This scope validates the **application-side contracts under injected mocks**.
+It does not validate real JWT signatures, actual policy authority, certificate
+OBO, authenticated cursor cryptography, SQL permissions/constraints, durable
+audit/recovery fencing or secure hosted concurrency. Those require separately
+designed/authorized integrations and independent human/live gates.
 
 ### Retained historical evidence and human/live roadmap gates
 
@@ -259,11 +498,16 @@ D3's future human result. The read-only inputs are unchanged.
 
 **SQL ordering reconciled:** S1/S2/S3/S5, S4 and S6 documentation is completed
 with the attributed approvals above → prior S7 Architect approval → bounded
-I1/I6/I7 complete and merged in PR #53 → user-authorized offline I2 implemented,
-technical reviews and I6 complete → current I7 docs/checkpoint reviews pending →
-independently reviewed/tested checkpoint eligible for standing automatic
-commit/push/PR permission with notification, **no merge**. I3 → I4/I5
-packages follow only when separately assigned and reviewed. L1 live
+I1/I6/I7 complete and merged in PR #53 → offline I2 and retained independent
+code/conformance/I6 results, prior summary reports docs approved, PR #54 merged →
+user explicitly authorizes bounded I3 → delivered I3-B1–B4 with supplied
+Architect conformance and Code Reviewer approval → independent I3-T1 execution
+and final Code Reviewer approval of all eight files → current plan and concurrent
+Docs Writer documentation **await Architect/evidence review**. I3-F0's separate
+Frontend Dev disposition is not supplied and is not inferred.
+I4/I5 require separate authorization, assignment and review. Standing checkpoint permission
+permits commit/push/PR with notification, **no merge**, but this plan-only
+assignment performs none. L1 live
 schema/OBO/SQL qualification and L2 migration/recovery/cutover require distinct
 human permits; mock completion does not close either.
 Offline preparation is independent of legacy A1/A2, human model-expectation
@@ -285,14 +529,69 @@ Use the isolated uv project, Python 3.13 and Node.js 24 as specified in
 `.github/copilot-instructions.md`. The original plan listed these commands
 prospectively; P0/T1 completion and F1's user report are now recorded above.
 Planner did not run them. Unit Tester owns executed command/checkout evidence
-and confirmation that the documented commands match the final I2 run; no new
-transcript or exact I2 validation HEAD is invented here.
+and exact execution transcripts. No new transcript or exact I2 validation HEAD
+is invented here. I3's supplied base HEAD and uncommitted-checkout limitation
+are recorded separately; that HEAD is not retroactively assigned to I2 runs.
 This reference does not request another run or
 installation. Any later authorized rerun must coordinate dependency
 downloads/system-library changes with the operator; no cloud credentials or
 service access are needed. All commands below run from the repository root.
 
-#### Current I2: concrete offline commands
+#### Delivered I3 validation: independent results and command reference
+
+**No execution or rerun requested here. Planner ran no commands or tests.**
+Unit Tester owns the independent final results at the uncommitted checkout
+based on HEAD `03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`.
+The original tester clarifies that targeted 1 / focused 85 / API 114 /
+contracts 146, validator and whitespace checks all ran **after the final
+validated history snapshot fixture and positive gap-provenance fixtures**.
+They covered the then-current working-tree bytes, including untracked files;
+there were no later test edits or reported implementation changes. Do not
+retain an unsupported suggestion that final corrections lacked reruns.
+The following repository-compatible command references identify the reported
+checks; execution remains attributed to Unit Tester, not Planner. The baseline
+HEAD is not a content hash of that uncommitted working tree.
+Working directory for these references:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites were the isolated Python 3.13/uv environment with `api` extra and
+`api-test` group for API discovery. No installation is performed/requested.
+
+| Check | Exact command reference | Supplied Unit Tester result / limit |
+| --- | --- | --- |
+| Focused I3 | `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_authenticated_*.py'` | **85 PASS**, mocked/in-process only |
+| Full isolated API | `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'` | **114 PASS**, includes focused tests; existing local tests may use their own temporary SQLite stores, not new persistence |
+| Full contracts | `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'` | **146 PASS**; two unclosed-SQLite `ResourceWarning`s, no failures. Warning provenance not proven |
+| Catalog validator | `uv run --project ontology --locked python ontology/contracts/validate.py` | **PASS**, not SQL execution |
+| Tracked diff whitespace | `git diff --check` | **PASS**; does not cover untracked files by itself |
+| Targeted snapshot-column regression | `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_authenticated_reads.py' -k test_record_and_record_history_reject_registered_snapshot_column_mismatch` | **1 PASS**, one test method covering both record and record-history registered-column mismatch rejection; not an additional disjoint suite total |
+| Contract test-file whitespace | `git diff --no-index --check /dev/null ontology/api/test_authenticated_contract.py` | **PASS**, separate explicit no-index check confirmed by original tester |
+| Boundary test-file whitespace | `git diff --no-index --check /dev/null ontology/api/test_authenticated_boundary.py` | **PASS**, separate explicit no-index check confirmed by original tester |
+| Reads test-file whitespace | `git diff --no-index --check /dev/null ontology/api/test_authenticated_reads.py` | **PASS**, separate explicit no-index check confirmed by original tester |
+| HTTP test-file whitespace | `git diff --no-index --check /dev/null ontology/api/test_authenticated_http.py` | **PASS**, separate explicit no-index check confirmed by original tester |
+
+Final Code Reviewer **APPROVED all eight implementation/test files**, with no
+remaining blockers after the final history-fixture correction. Architect
+**APPROVED the four Backend modules' conformance**, including final gaps/version128
+corrections. Those are review dispositions, not execution by either reviewer
+or approval of this plan/concurrent docs. The last reads-fixture static review
+is no longer pending. The final history fixture supplies explicit prior/new
+target closure; do not relabel synthetic SQL-event-shaped data as live history
+or proven external provenance.
+
+No separate new profile-only, browser, SDK, hosted, notebook, infrastructure or
+live qualification result was supplied for this I3 checkpoint. Historical I2
+profile **2 PASS** remains historical. Planner does not freshly inventory
+the checkout or resolve the warning source; the original tester's working-tree
+coverage and no-subsequent-change report are attributed above. Preserve
+all unrelated work, including the ten previously identified untracked
+agent/design files; no cleanup/staging/commit is authorized by this assignment.
+
+There is no I3 UI change, so Playwright/build and hosted/
+notebook/Bicep suites are **not selected**. Future I5 uses the existing
+`ontology/web/` Playwright commands/port 8772 from repository instructions,
+not new test infrastructure.
+
+#### Historical I2: concrete offline commands
 
 Prerequisites: use repository root
 `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, Python 3.13,
@@ -356,6 +655,32 @@ not execute the migration artifact or qualify SQL transactions/permissions.
 
 ## Risks
 
+- **Mock authenticated-boundary overclaim:** delivered verifier, policy,
+  certificate-OBO, cursor, read, audit and fence protocols have supplied Backend
+  conformance approval, not approval/selection of production implementations.
+  Passing fakes cannot establish authentication, durable authority, real
+  provenance or SQL security. Keep the modules unmounted and default-disabled.
+- **Evidence/checkpoint limits:** 85/114/146 and targeted 1 PASS, validator and
+  whitespace checks are independent Unit Tester results after the final history
+  snapshot and positive gap-provenance fixture corrections, covering then-current
+  bytes including untracked files; no later test edits or implementation changes
+  were reported. They are not Planner runs. The checkout is uncommitted; its base
+  HEAD alone does not capture delivered bytes. Two contract SQLite ResourceWarnings had no failures and no
+  proven provenance; neither attribute them to I3 nor call them established
+  pre-existing/harmless. All-eight-file Code Reviewer approval is separate from
+  execution and Architect Backend conformance; plan/concurrent docs await review.
+- **S4 versus I2 capability mismatch:** I2 has no admitted inventory/full
+  catalog-history HTTP backend and explicitly refuses authenticated use.
+  I3 therefore has a separate injected synthetic read port, not an implicit
+  adapter that changes I2 authority or fabricates missing history. Real
+  integration and any further I2 capabilities need a separate reviewed scope.
+- **Late changes and partial delivery:** policy, fence, expiry or current
+  statuses can change during audit/cleanup. Buffer and validate the complete
+  response, perform final checks and fail closed; no streaming/retry. Mock
+  ordering is not proof of atomic distributed authorization in a live system.
+- **Existing work collision:** ten pre-existing untracked agent/design files
+  must survive unchanged. The supplied HEAD/status is context, not a fresh
+  inventory. Stop on name collisions rather than overwrite/adopt unrelated work.
 - **SQL availability versus readiness:** operator confirmation settles
   availability, not exact Government endpoint/OBO behavior, history features,
   write identity or recovery. Use the approved qualification criteria without
@@ -431,14 +756,17 @@ not execute the migration artifact or qualify SQL transactions/permissions.
    live-capable qualification design and implementation? Who will explicitly
    approve D1's implementation-bound permit and make D3's post-run decision?
    General “implement the ontology plan” does not resolve these prerequisites.
-7. After current I2 I7/checkpoint reviews, what exact bounded I3 assignment, if
-   any, will the user authorize (files/interfaces, initialization/read scope,
-   mocked tests and exclusions)? Standing automatic commit/push/PR permission
-   already exists for independently reviewed/tested checkpoints with notification
-   and no merge; it does not authorize I3 or live work. Who holds explicit
-   adoption authority for Proposed ADRs 0002–0005 beyond the already authorized
-   bounded technical implementation? Blanket adoption is not inferred or made
-   a retroactive prerequisite for completed I2 offline work.
+7. Does Architect accept this delivered-evidence plan update and the concurrent
+   Docs Writer README/roadmap after independent evidence review? Backend
+   conformance is already APPROVED per supplied disposition and final Code
+   Reviewer approval covers all eight files; neither preapproves documentation.
+   Is a separate Frontend Dev compatibility disposition available? None is
+   supplied here, and no UI change or reauthorization of bounded I3 is requested.
+   Who holds explicit adoption authority for Proposed ADRs 0002–0005 and owns
+   selecting/qualifying real policy, token-verification, certificate-OBO,
+   cursor-key, audit and independent-fence implementations for a future
+   integration? Those choices remain open without blocking mock-only contracts;
+   blanket ADR adoption or live permission is not inferred.
 8. Which named domain/data owner will approve the first operational row contract,
    identity grain, completeness boundary and synthetic effective-time assumption
    before business use? Agent design review does not supply that approval.
@@ -456,21 +784,26 @@ not execute the migration artifact or qualify SQL transactions/permissions.
     migration and replacement of SQLite-bound planning preparation remain
     separately scoped, not prerequisites to I1.
 
-**HANDOFF:** To **Architect for independent review of this I1/I2/I6/I7 checkpoint
-plan**, and **Unit Tester for command/evidence confirmation and I2 docs review**.
-Planner has not reviewed its own plan or run tests. I1/I7 are merged in
-user-verified PR #53 (`4904e45b2b4393b86b71de5757fde9232f47ee0f`); current branch
-is supplied as `feat/ontology-sql-persistence`. Authorized offline I2 has seven
-Backend Dev files and four independent Unit Tester files; Architect conformance
-APPROVED after three dependency fixes and Code Reviewer all 11 APPROVED after
-the UUID ordering fix. Supplied final validation: **26 SQL-focused / 146 full
-contracts / 2 profile tests, validator and whitespace PASS**, static/mocked only.
-**Next bounded work: finish I2 I7 README/roadmap reconciliation and obtain its
-Architect/Unit Tester reviews; neither is claimed passed here.** Migration
-artifacts exist but were **never executed**; no DDL runner/driver/network/store
-activation/API/UI database use is delivered. Technical approval is not blanket
-ADR adoption, human policy or live approval. At an independently reviewed/tested
-checkpoint, standing permission permits automatic commit/push/PR with user
-notification, **no merge**. I3 requires a separate bounded assignment, not more
-broad design or an implied live authorization. This handoff edits only
-`docs/plan.md`; no code/tests/other docs edits, commit, push or PR actions.
+**HANDOFF:** Ready for the **same Architect's independent re-review of
+`docs/plan.md` and the delivered-evidence checkpoint**, with the requested S7/
+next-work status and validation-chronology corrections applied; concurrent Docs Writer README/roadmap also
+await Architect/evidence review. Planner authored, did not self-review and ran
+no tests or commands. I2 PR #54 is merged. I3's four Backend modules have
+supplied Code Reviewer/Architect approval, including final gaps/version128
+corrections; latest Code Reviewer disposition **APPROVED all eight code/test
+files**, final history fixture closes the last finding, **no remaining blockers**.
+Separately, Unit Tester reports **85 focused / 114 API / 146 contracts PASS**,
+validator/diff/four test whitespace PASS and targeted snapshot-column **1 PASS**
+at an uncommitted checkout based on HEAD
+`03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`; two contract SQLite ResourceWarnings,
+no failures or proven provenance. Original tester confirms all final checks
+followed the final validated history snapshot and positive gap-provenance
+fixtures and covered then-current bytes including untracked files, with no later
+test edits or reported implementation changes. Baseline HEAD is not a content
+hash. No plan/docs approval or merge is inferred. Delivered I3 remains
+disabled/unmounted/mock-only: thirteen GET
+contracts and injected interfaces, no activation, live auth, SQL/network,
+mutation, UI, hosted changes or persistent setup. **No I4 or human/live gate
+authorization.** Preserve unrelated files, including all ten previously
+identified untracked agent/design files. **Only `docs/plan.md` edited by Planner;
+no code/tests, installs, commands, commits, push or PR actions.**

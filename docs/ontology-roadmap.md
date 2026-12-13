@@ -1,8 +1,9 @@
 # Ontology and governed planning roadmap
 
-**Current baseline:** I1 merged in PR #53; I2 branch
-`feat/ontology-sql-persistence`, baseline
-`4904e45b2b4393b86b71de5757fde9232f47ee0f`.
+**Current baseline:** I1 merged in PR #53; I2 merged in PR #54, per the user.
+Implemented I3 evidence was independently observed against then-current
+uncommitted working-tree bytes, including untracked I3 files, based on HEAD
+`03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`; HEAD is the baseline, not the tested I3 contents.
 Earlier PR #51 results below remain historical evidence.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
@@ -57,15 +58,20 @@ superseding earlier pending-review labels in the linked artifacts:
   **APPROVED by Unit Tester and Architect**; an acceptance matrix, not executed
   SQL qualification.
 
-**I1 merged in PR #53. The user authorized I2; its disabled SQL library,
-authored schema artifacts and independent code/conformance/validation reviews
-are complete.** This I7 documentation update records implemented I2, not a new
-architecture proposal. Independent Architect and Unit Tester documentation
-reviews and the user-review checkpoint are next; **I3 is not authorized**.
+**I1 merged in PR #53; I2 merged in PR #54.** The supplied prior summary records
+I2 documentation approved without a new reviewer-specific record.
+**The user authorized bounded I3, now implemented as disabled, mock-tested
+authenticated read-boundary contracts.** Architect conformance is APPROVED;
+the final Code Reviewer verdict is APPROVED for all eight implementation/test
+artifacts, with no blocking findings. Unit Tester's reported results are
+separate evidence, detailed below. This documentation records implementation,
+not a new architecture proposal or live service.
+These authored docs await Architect technical review and Unit Tester
+command/evidence review; **I4 and broader implementation are not authorized**.
 See [Planner's plan](plan.md#tasks-table), maintained separately.
 Persistent SQLite setup, export and more general availability proof are not
 prerequisites. Standing permission covers commit/push/PR for reviewed
-checkpoints, with user notification and no merge; no new PR is claimed here.
+checkpoints, with user notification and no merge; no I3 PR or merge is claimed here.
 Proposal/code approval is not schema execution, platform qualification or
 cutover authorization. Exact Government profile/capacity,
 permissions, per-user certificate-backed OBO and governed-write enforcement,
@@ -75,11 +81,15 @@ security/privacy, retention/holds/deletion and operational approvals remain open
 SQL alone supplies neither reconstructable history nor tamper-proof audit.
 
 Current runtime remains the local SQLite/mock/fixture prototype and the separate
-hosted synthetic Lakehouse/Gold workflow, unchanged by I1/I2.
+hosted synthetic Lakehouse/Gold workflow, unchanged by I1/I2/I3.
 I2 implements a disabled injectable SQL repository/history library and authored
 SQL/manifest artifacts, **not an installed schema or real migration**. There is
 no DDL runner, SQL driver/identity import, environment discovery, SQL execution,
-cloud/authentication work or DB/API/UI/launcher/startup change in this slice.
+cloud/authentication work or DB/API/UI/launcher/startup change in I2.
+I3 adds separate, default-empty router and injected read-boundary libraries,
+not available routes. Its in-memory reader is not I2, SQLite or the delegated
+adapter; it performs no actual authentication, OBO, SQL, storage activation,
+environment/credential discovery, network, mutation, UI or hosted change.
 Legacy A1/A2 (persistent
 SQLite pin identification and Checkpoint A export) are deferred optional local
 preparation, **not SQL-design prerequisites**. Do not initialize, seed, publish
@@ -87,9 +97,9 @@ or assign a persistent SQLite store to unblock SQL work. Human expectation,
 exact-input/privacy/disclosure and live-inference approvals remain open;
 none is closed by target/design approval.
 
-**Current handoff (next: Architect):** Independently review this I7 documentation;
+**Current handoff (next: Architect):** Independently review this I3 checkpoint documentation;
 Unit Tester independently reviews commands/evidence. No tests were run by the
-documentation author. Supplied I1 and final I2 results are recorded separately below;
+documentation author. Supplied I1, I2 and I3 results are recorded separately below;
 prior backend and user-reported browser evidence remains historical, not rerun
 or promoted to SQL/live acceptance.
 
@@ -111,15 +121,20 @@ or promoted to SQL/live acceptance.
     understanding, and planning does not itself execute a query.
   - Local actors/policies and approval labels are not real authentication,
     verified Fabric permissions or signed approvals.
-- **I1 is merged; I2 is an approved disabled library, not SQL qualification.**
+- **I1/I2 are merged; I3 is implemented, disabled and mock-only.**
   - It adds a separately versioned proposed operational contract and pure
     injectable validation/revision/history orchestration, with no startup wiring.
   - I2 adds bounded synthetic SQL repository/audit/history/receipt handling,
     injectable current admission/fence/profile, pure artifact/upgrade checks
     and offline reconciliation without running SQL or moving data.
   - Catalog Schema 1.0.0, I1's contract, UI, SQLite and hosted flows are unchanged.
-- **Next is independent I7 docs review and the user-review checkpoint, not I3.**
-  - No new PR or merge is claimed. Readiness gates remain open, not deployment.
+  - I3 adds thirteen bodyless GET contracts, explicit injected trust/format/
+    read/audit/fence/cursor interfaces, strict descriptor closure, attributed gaps
+    and separate current/historical health. No route is active or mounted.
+  - Mock acceptance qualifies neither real JWT/OBO/cursor cryptography nor SQL,
+    durable audit or independent recovery authority.
+- **Next is independent docs/evidence review of I3, not I4 or live activation.**
+  - No I3 PR or merge is claimed. Readiness gates remain open, not deployment.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.
@@ -302,11 +317,88 @@ or promoted to SQL/live acceptance.
     permanent targets. No UI change or npm test is needed.
   - See [implemented callable usage, configuration, limits, troubleshooting and
     exact isolated uv commands](../ontology/README.md#i2-disabled-sql-persistence-library).
-- [ ] Complete independent Architect and Unit Tester I7 documentation reviews,
-  then present the reviewed checkpoint for user review. This author does not
-  self-approve or run tests. Standing reviewed-checkpoint commit/push/PR permission
-  requires user notification and no merge; no newly created PR is claimed.
-- [ ] Obtain separate authorization before I3 or any broader implementation.
+- [x] Record I2 publication closure: user reports PR #54 merged; the supplied
+  final prior summary records documentation approved. This does not invent a
+  new reviewer-specific documentation disposition.
+- [x] Implement user-authorized bounded I3 authenticated read-boundary contracts.
+  - Backend authored `ontology/api/authenticated_contract.py`,
+    `authenticated_boundary.py`, `authenticated_reads.py` and
+    `authenticated_http.py`. Unit Tester independently authored the four
+    corresponding `test_authenticated_*.py` files.
+  - Thirteen bodyless GET contracts cover capabilities, admitted catalog/use-case
+    lists, exact schema, versions/catalog/history, assignment/history,
+    binding/history and operational record/history. The default router is empty;
+    only ephemeral mock tests construct/guard the proposed `/ontology/v1` surface.
+    No app mount, launcher, activation command, real token or live service exists.
+  - Inject verifier/current policy/certificate-OBO lease, independent authority,
+    in-memory read snapshot, retained format/source/program registry, audit and
+    cursor protector, plus transport/clock/cancellation/IDs/diagnostics.
+    Protected settings are mock-only. No environment reading, SQL driver,
+    network, credentials, actual auth/storage cryptography or qualified
+    production collaborators are supplied.
+  - Admit the exact descriptor closure before payload disclosure: actual prior/
+    new targets, pins, releases, sources, datasets, endpoints and record/input
+    revision/segment scope. Metadata cannot substitute for data admission.
+    Exact retained schema/release bytes, hashes, source snapshot-column and
+    declaration equalities, manifests and lineage must match.
+  - Bind every page gap, including null-ended redaction/disposition, to protected
+    route/query/stamp/epoch/limit provenance and its fully admitted target closure
+    with explicit gap disclosure. Hidden/unattributed gaps cannot leak or become
+    fake complete history. Filter before payload/cursor creation; cap scans at
+    200 candidates and reject unresolved coverage/cursor-only pages.
+  - Keep selected historical pins/revisions/health separate from current
+    publication/assignment/binding/dataset health. A valid rebind/reassignment
+    preserves the old inspected pin; current binding health checks its own target.
+    Current stale pins fail. Retired/withdrawn history requires current history/
+    data admission, remains inspection-only and does not broaden I2's withdrawal
+    refusal. Preserve nulls, counters, mock-import facts, gaps and segment numbers.
+  - Buffer success through policy/status/fence checks, acknowledged audit and
+    exactly-once cleanup; discard on failure, cancellation, expiry or drift.
+    These checks are not atomic HTTP delivery or durable authority proof.
+    Opaque cursors are bound to subject/route/policy/generation/checkpoint/status,
+    expire within five minutes and reacquire a lease/current admission per page.
+  - Use strict safe errors and no-store/contract/server-correlation headers,
+    including guarded-prefix failures. Unsupported paths/methods are safe
+    404/405 (GET only); mixed selectors are 422; stale cursors 409; unavailable
+    history 410; corrupt projections 502; audit/fence/capacity failures 503;
+    deadline 504; unexpected/cleanup failures safe 500. No reflected raw errors.
+    Catalog grammar plus the separate 128-character bound applies to all version
+    occurrences. A 129-character path version returns 422
+    `storage-format-unsupported`, only `catalog_version`/`range` in its issue,
+    without the submitted value. No repair, fallback, retry or latest restart.
+  - **Independent results supplied by Unit Tester:** 85 focused authenticated API,
+    114 full API and 146 contract tests PASS; catalog validator PASS; tracked
+    whitespace (`git --no-pager diff --check`) and four test-file whitespace
+    checks PASS. Targeted registered snapshot-column mismatch regression:
+    **1 PASS**, one method covering record and record-history rejection, a subset
+    rather than an additional disjoint total. The exact targeted command and
+    four tester-supplied per-file whitespace commands are recorded in the
+    [README evidence table](../ontology/README.md#i3-supplied-independent-evidence-and-review-status);
+    the tracked check alone does not cover untracked files.
+    These apply to then-current uncommitted working-tree bytes, including
+    untracked I3 files, based on HEAD
+    `03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`. HEAD identifies the baseline,
+    not the tested I3 contents. These are not evidence of a merged I3
+    commit, docs-author run or cryptographic/SQL qualification. Two unclosed
+    SQLite `ResourceWarning`s occurred in contracts without failures; a
+    pre-existing origin is not proven.
+    The original tester confirms all targeted 1/focused 85/API 114/contracts 146,
+    validator and whitespace results were obtained **after both the
+    validated-history snapshot fixture and positive gap-provenance fixture
+    edits**, against those then-current bytes, including untracked files.
+    No later test edits or implementation changes were reported.
+  - **Independent reviews:** Architect conformance APPROVED; final Code Reviewer
+    APPROVED all eight implementation/test artifacts with no blocking findings.
+    Final snapshot-column-validated history fixture closed; gap-provenance
+    fixture alignment preserves negative assertions. These dispositions are
+    distinct from test results and do not approve these newly authored docs.
+  - See [implemented contracts, mock configuration, synthetic wire examples,
+    troubleshooting and exact reported commands](../ontology/README.md#i3-disabled-authenticated-read-boundary-contracts).
+- [ ] Complete Architect technical review of these authored I3 docs and Unit
+  Tester verification of commands/evidence, then present the reviewed checkpoint.
+  This author does not self-review or run tests, installs, commits or pushes.
+  The ten unrelated untracked files are outside this docs task and untouched.
+- [ ] Obtain separate authorization before I4 or any broader implementation.
   Do not initialize persistent SQLite to unblock SQL work. Real governed
   routines/direct-DML denial, Government SQL transaction/constraint/permission
   qualification, migration/recovery and activation remain unimplemented or
@@ -412,15 +504,19 @@ approval gates below remain unchecked.
 ## Remaining work: proposed order
 
 **Persistence status and next priority:** S1–S7 design and independently reviewed
-consolidation are complete and approved, not remaining work. I1 merged in PR #53;
-user-authorized I2's disabled library and authored artifacts are implemented,
-with independent code/conformance and final Unit Tester results supplied above.
-This I7 update awaits independent Architect/Unit Tester documentation review,
-then user review of the checkpoint. Reviewed checkpoints may be committed,
-pushed and proposed by PR with notification, never merged under that permission;
-no new PR is claimed here. I3 is later and not authorized. Disabled implementation
-is not real SQL qualification: provisioning, schema execution, data movement,
-activation and cutover still need separate approval. The retained A–H
+consolidation are complete and approved, not remaining work. I1 and its reviewed
+documentation merged in PR #53; I2 merged in PR #54, with prior documentation
+approval supplied separately without a new reviewer-specific record.
+User-authorized I3 is delivered as default-disabled, mock-only read-boundary
+contracts, with implementation/test approvals and independent working-tree
+validation evidence supplied above. Current I3 checkpoint docs await Architect
+technical review and Unit Tester command/evidence review, then user review.
+Reviewed checkpoints may be committed, pushed and proposed by PR with
+notification, never merged under that permission; no I3 PR or merge is claimed
+here. I4 and broader implementation, activation and live work require separate
+authorization. Disabled implementation is not real SQL qualification:
+provisioning, schema execution, data movement and cutover also need separate
+approval. The retained A–H
 planning/acceptance gates below remain open and are not prerequisites to the
 completed SQL design.
 

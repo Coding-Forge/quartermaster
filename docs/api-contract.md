@@ -1,9 +1,10 @@
 # Ontology SQL API contract and workspace impacts (S4)
 
 **Date:** 2026-12-13
-**Status:** Architect-authored proposal amended for supplied Backend, Frontend
-and Planner CHANGES REQUESTED; same-reviewer re-review pending.
-Not implemented, deployed or self-reviewed.
+**Status:** S4 proposal independently APPROVED by Backend, Frontend and
+Planner, per supplied final dispositions in `docs/plan.md`. Bounded I3
+additions in §12 are Architect-authored and await independent review.
+No authenticated route implementation, deployment or self-review is claimed.
 
 ## 1. Authority and compatibility boundary
 
@@ -16,7 +17,7 @@ neither approves permissions/records policies nor authorizes implementation,
 DDL, sign-in, credentials, data movement, deployment or any live access.
 Operator-confirmed SQL availability is not reopened.
 
-Only this new file is authored. The local prototype, hosted application,
+Only this contract file is edited in this assignment. The local prototype, hosted application,
 architecture documents, ADRs and independently authored S6 matrix are unchanged.
 No environment-specific full server/generated database identifiers belong here.
 Future profile selection is operator-owned and protected, not a request option.
@@ -1198,7 +1199,281 @@ scope and contracts. Independent S6 review evaluates the Docs Writer's matrix,
 not the author's own contract. Existing Unit Tester approval of that matrix's
 testability/commands, supplied by the user, is not a test execution result.
 
-**HANDOFF:** Same Backend, Frontend and Planner reviewers for independent
-re-review of this amended Architect-authored API contract. No self-review,
-application/test changes,
-code execution, live operation or security/records approval is claimed.
+The supplied final S4 dispositions supersede this document's earlier pending
+re-review labels; they do not approve the new I3 specification below.
+
+## 12. Bounded I3: disabled authenticated read-boundary contracts
+
+### 12.1 Authority, implementation reconciliation and exclusions
+
+This section specializes S4 for the user-authorized I3 slice in
+[`docs/plan.md`](plan.md#tasks-table). Architect independently **APPROVED**
+that updated plan's bounded technical scope. This is not a review of this
+Architect-authored contract. Sections 2–3, the named read DTOs and §§8–9
+remain authoritative except for the explicit narrower I3 rules here.
+All thirteen routes below are proposals for an ephemeral mock test harness,
+**not available routes** in the local or hosted application.
+
+I1 provides the proposed synthetic direct-dependency record/history contract.
+I2 implements a disabled, explicitly injected synthetic SQL library: one
+six-record group, mock published-release baseline import/first assignment,
+snapshot/dataset registration and seal, explicit whole-group append/binding,
+bounded inspection, exact same-request receipt lookup, pure reconciliation
+and artifact/retained-reader checks. Its inspection is bounded to 64 groups/
+8 MiB; it supplies neither HTTP paging nor authenticated initialization.
+`CurrentAdmission`, `AuthorityFence`, `SqlDependencies` and
+`SqlHistoryRepository` remain unchanged. I2's synthetic `actor_ref` is not a
+validated principal; its SQL inspection rejects current dataset withdrawal.
+No API design statement here changes those capabilities or refusals.
+
+I3 uses a **separate injected in-memory `SyntheticReadFactory`**, not I2's
+repository, its SQL session abstraction, SQLite or the optional delegated
+adapter. Synthetic fixtures may express S4 current/history states, including
+null assignments/bindings and separately admitted withdrawn history, without
+claiming I2 can persist or read all such states. History events must represent
+explicit synthetic SQL ChangeSet-shaped facts, not promoted prototype events.
+Operational fixtures remain limited to I1's registered direct-dependency group.
+
+No driver, SQL/DDL execution, actual token verification/acquisition, JWKS,
+MSAL, Key Vault, SDK/credential discovery, files/environment loading, persistent
+store/cursor storage, mutation, recovery operation, UI, hosted change, launcher
+activation or runtime mount is part of I3. No new ADR is needed: this narrows
+the existing proposed decisions, without adopting them or qualifying security.
+
+### 12.2 Closed HTTP surface and strict selectors
+
+Paths are relative to `/ontology/v1` **only when explicitly test-mounted**.
+All successes are 200 with the exact existing S4 DTO and required nullable
+members; no new mutation/execution envelope or compatibility alias is added.
+
+```text
+AggregateSelector = {} | {store_generation: UUID, checkpoint: Checkpoint}
+FirstPage = AggregateSelector + {limit?: StrictInt[1..100] = 50}
+PageSelector = FirstPage | {cursor: OpaqueCursor}
+RecordSelector =
+  {store_generation: UUID, checkpoint: Checkpoint, effective_at: UtcInstant} |
+  {store_generation: UUID, checkpoint: Checkpoint, effective_at: UtcInstant,
+   dataset_uid: UUID, dataset_manifest_hash: Hash}
+OpaqueCursor = opaque string, nonempty, maximum 4096 UTF-8 bytes
+```
+
+These are exclusive query alternatives, not JSON request bodies. HTTP integer
+query values use canonical unsigned decimal syntax and range validation, then
+become strict integers; this does not permit Pydantic body/output coercion.
+Every GET has an empty body. Reject unknown/duplicate query keys, incomplete
+pairs, mixed cursor/selectors/limit, duplicate bearer headers and ambiguous
+resource paths; never trim, normalize or repair identifiers/selectors.
+`schema_version` below is the sole schema query option.
+
+| GET path | Query | Exact success DTO / I3 restriction |
+|---|---|---|
+| `/capabilities` | None | Capabilities; exact contract/mode from §2.1, `registered_tools=[]`. |
+| `/catalogs` | PageSelector | Page[CatalogCapability]; currently admitted handles, actions only `read`/`history`. |
+| `/use-cases` | PageSelector | Page[UseCaseCapability]; currently admitted handles, actions only `read`/`history`. |
+| `/catalog-schema` | Optional registered `schema_version` | SchemaView; absent selects protected configured schema, never latest/discovery. |
+| `/catalogs/{id}/versions` | PageSelector | Page[VersionSummary]; stable version-string/version-UID order. |
+| `/catalogs/{id}/versions/{v}` | AggregateSelector | CatalogView; exact version, no latest/default. |
+| `/catalogs/{id}/versions/{v}/history` | PageSelector | Page[HistoryEvent]; current history admission. |
+| `/use-cases/{id}/assignment` | AggregateSelector | AssignmentView; explicit null target and retained independent revision. |
+| `/use-cases/{id}/history` | PageSelector | Page[HistoryEvent]; independently admit each prior/new target now. |
+| `/use-cases/{id}/sources/{source_id}/binding` | AggregateSelector | BindingView; admitted inspection reference, no execution context. |
+| `/use-cases/{id}/sources/{source_id}/binding/history` | PageSelector | Page[HistoryEvent]; current target/source/history admission. |
+| `/records/{uid}` | RecordSelector, required | RecordView; exact registered timeline or sealed-dataset selection. |
+| `/records/{uid}/history` | PageSelector | Page[RecordRevisionSummary]; registered I1 group only. |
+
+No other route/method is registered: exclude `/identity`, published-document
+convenience reads, binding candidates, receipt lookup, mutations/lifecycle,
+tools/planning/query/execute/context/admin/import/recovery. Disable implicit
+HEAD, redirect aliases, docs/OpenAPI and preflight/CORS conveniences in the
+test harness; they are not extra admitted routes. Unsupported registered-format
+or operation branches fail explicitly, never fixture success by default.
+
+Current aggregate reads capture one committed stamp. Historical selectors
+must be paired, at or before that captured frontier. No cross-generation
+mapping is implemented: a currently admitted unavailable old-generation
+history request returns safe 410 `history-unavailable`; do not reinterpret
+its checkpoint. Current stale-generation preconditions and continuation
+cursors use the conflicts below, not an old-history success.
+All version occurrences, including nested pins and collaborator outputs,
+use the schema's grammar **and separate 128-character storage bound** (§3).
+SchemaView retains exact schema/format/hash identity, not a patched schema.
+
+RecordView and all historical selections/pages are inspection-only.
+BindingView is inspection-only throughout I3 even though its target type is
+named ExecutionPin; it carries no token. Other current read DTOs retain S4
+flags: false where describing current rather than historical state is allowed,
+but never means execution authority. Current nonhistory pages use complete/[]
+only when truthful for the admitted query. Preserve actual checkpoints/times,
+mock-import origin, gaps, null unknown content_revision, independent counters
+and stored segment numbers. No effective carry-forward, invented event,
+renumbered lineage, hidden count or gap explanation.
+
+### 12.3 Protected dependencies and interface ownership
+
+Every dependency is explicitly constructor-injected; required missing
+dependencies fail closed. Internal records are strict, bounded and immutable
+where possible; these are not request-supplied records or wire permissions.
+Secrets have redacted/disabled repr and are never serialized.
+
+| Interface / owner | Required inputs, result and responsibility |
+|---|---|
+| `BoundarySettings` / boundary configuration | One tenant/workspace; fixed Government issuer/authority, API audience, approved clients, delegated `access_as_user` scope, HTTPS origin/Host allowlists, profile/exact allowlist, version-pinned certificate reference, trusted schema/format/source registry and limits. Explicit protected values only. |
+| `ApiTokenVerifier.verify` / identity collaborator | Secret bearer assertion, protected identity requirements, injected UTC time/deadline → `VerifiedCaller` with canonical tenant-local tenant/oid, approved client, delegated scopes and expiry, only on verifier acceptance of signature/key/issuer/audience/lifetime/delegated requirements. Reject app-only/missing oid. I3 implements no cryptography or browser-principal trust. |
+| `CurrentPolicy.load/admit/recheck` / policy collaborator | VerifiedCaller + workspace → immutable PolicySnapshot with opaque subject binding/epoch. `admit(snapshot, ReadIntent, TargetDescriptor)` → safe projection/actor-disclosure decision or deny. `recheck(caller, snapshot, admitted-target-set)` confirms unchanged current epoch and permissions. Independent metadata/history/source/all-required-program and linked-input admission; no workflow-role shortcut. |
+| `ReadIntent` / boundary; `TargetDescriptor` / protected registry and reader | Closed thirteen-operation enum, validated IDs/selectors/page state. Protected descriptors bind tenant/workspace, release/source/contract and target scope. Operation admission occurs before opening a snapshot; resource/linked-target admission occurs inside it before payload disclosure. Request IDs are lookup keys, never grants or connection selectors. |
+| `CertificateObo.acquire` / delegation collaborator | VerifiedCaller + same request's secret assertion + protected profile/certificate version + deadline → request-local context-managed DelegationLease bound to subject/tenant, exact SQL scope/profile/certificate version and expiry. Distinct fixed reauth/denial/unavailable failures. No real acquisition/retrieval, credential chain or service/MI/SP/password/CLI fallback. |
+| `ReadAuthority.check` / independent authority collaborator | Admitted subject/policy epoch and optional expected generation → AuthoritySnapshot with current generation, trusted independent watermark/fence revision and clear status, or deny. Recheck captured authority before delivery; missing/stale authority or unresolved recovery/journal intent/tail blocks even initialization. No prepare/acknowledge/recovery mutation API. |
+| `SyntheticReadFactory.open` / synthetic read collaborator | Explicit mock-only permit, subject, policy, authority, lease, validated intent and deadline → context-managed read-only immutable ReadSnapshot. Exposes one stamp, protected descriptors, bounded typed projections and separate current status for rechecks. No SQL, files, store adapter, commit or write surface. |
+| `ReadAudit.attempt/complete` / audit collaborator | Attempt: correlation UUID, opaque server subject ref, closed operation/fixed status → request-local handle before reading. Complete: handle, admitted response digest/stamp/policy epoch/fixed result → required acknowledgement before success. Failure/cancellation completion is best effort, never permission to deliver. No raw oid, bearer, rows, SQL, profile/certificate or free-form reason/error. |
+| `CursorProtector.issue/resolve` / opaque-state collaborator | Issue immutable PageState; resolve opaque cursor against verified subject/tenant/workspace/route and current time. Returns authentic bound state or fixed failure under injected mock behavior only. Owns opacity/integrity/expiry behavior; boundary owns semantic equality, current admission and final checks. No home-grown unsigned JSON, real cryptography/key custody or persistent token store in I3. |
+
+Use the existing **pure** `GovernmentDatabaseProfile.validate` rules:
+exact protected `(host,database)` membership, database suffix
+`*.high-database.fabric.microsoft.us`, authority
+`https://login.microsoftonline.us`, SQL scope
+`https://database.usgovcloudapi.net/.default`, encryption true,
+trust-server-certificate false and hostname validation true. These are mock
+profile admission conditions, not verified audience/TLS/platform behavior.
+Never broaden Warehouse helpers or substitute Foundry/commercial scope.
+Certificate/private endpoint details remain outside source and responses.
+
+Clock, deadline/cancellation signal, correlation UUID source and bounded
+diagnostic sink are injected too. A mock-only permit is a guardrail, not proof
+that a collaborator cannot access a network. Qualified production identity,
+policy, delegation, read, audit, opaque-state and independent fence collaborators
+do not exist by virtue of these protocols or mock acceptance.
+
+### 12.4 Required order and fail-closed delivery
+
+1. Outer HTTP guard validates protected transport/Host/Origin and bounded syntax
+   without resource lookup; reject identity/grant/mock headers, cookie/query
+   tokens and untrusted forwarded-header assertions. Verify exactly one bearer.
+2. Load current policy from the verified subject; admit the closed operation.
+   Resolve any continuation's protected state/bindings after authentication,
+   never treat possession as admission. Check independent authority and require
+   an acknowledged audit attempt.
+3. Acquire the request-local certificate-OBO lease, then open the synthetic
+   snapshot. **No read-factory call before successful authentication,
+   operation admission, authority, audit attempt and OBO.** Capabilities,
+   schema and handle lists follow the same order, not a configuration probe.
+4. Resolve descriptors at one checkpoint; admit every returned target and
+   linked input before disclosing payload/refs. Validate schema/retained format,
+   exact bytes/hashes, source declaration equalities (§6.2), lineage, selectors,
+   current status and bounded output. Filter before cursor construction.
+5. Buffer the entire wire result; recheck current policy, relevant publication,
+   assignment, binding and dataset status, and captured authority. Require audit
+   completion acknowledgement before success. Recheck freshness/expiry/deadline
+   after that acknowledgement; audit may itself have raced revocation.
+6. Close snapshot and lease on success, failure and cancellation; close each
+   acquired resource exactly once. Discard success on cleanup failure. Before
+   releasing the buffer, check deadline/expiry and current policy/authority
+   again so changes during cleanup also suppress delivery. Authority's revision
+   must cover relevant current-status changes, not merely generation equality.
+
+Any deny, overflow, cancellation, mismatch or unavailable collaborator suppresses
+the buffered success; no streaming, retries, automatic fresh page, rebind or
+fixture/store/identity fallback. Final checks are application-side observations,
+not an atomic transaction with HTTP delivery or proof against all concurrent
+changes. Historical retired/withdrawn payload may be disclosed only when current
+history/data policy explicitly permits and separate current status is truthful;
+otherwise deny/410 as appropriate, never execute it.
+
+### 12.5 Generation-bound opaque paging; no execution tokens
+
+Only OpaqueCursor is issued in I3. Context/plan tokens from §6 and their
+issuance/consumption are excluded, even when a read returns pin metadata.
+The boundary constructs immutable internal state; only CursorProtector issues
+or resolves its opaque transport form:
+
+```text
+PageState = {
+  operation, canonical_route, normalized_query, limit,
+  subject_binding, tenant_id, workspace_id, policy_epoch,
+  store_generation, recorded_checkpoint,
+  relevant_assignment_binding_status_fingerprint,
+  last_admitted_stable_key, issued_at, expires_at
+}
+```
+
+This is an internal bounded record, **not an extensible wire dictionary**.
+Query fields/keys are typed per closed operation. State contains no assertion,
+SQL credential, certificate/profile handle, grant list or hidden-target data.
+Lifetime is at most five minutes and cannot exceed caller/lease validity at
+issuance; cleanup ends the request lease, not current-admission requirements
+on the next page. Each continuation obtains a new request-local lease.
+Fixed checkpoint/keyset ordering follows §8.2; catalog/use-case handle pages
+sort by their stable admitted IDs. No raw offsets, totals or latest restart.
+
+Recheck subject/tenant/workspace/route, normalized query/limit, generation,
+policy epoch and relevant status fingerprint on every continuation. Mutated,
+expired, foreign-route/subject, stale generation/policy/status state is
+409 `cursor-stale` or current admission denial, with no decoded state/detail.
+Mixed cursor/query selectors are 422 `selector-invalid`. Never silently mint
+a replacement first page. Scan at most **200 candidate descriptors/request**;
+if a complete safe admitted page/continuation cannot be established within
+that budget, return 503 `capacity-unavailable`. Do not truncate evidence,
+explain hidden runs or return an empty page with only a continuation cursor.
+
+Opacity/authenticity/tamper detection are requirements delegated to the injected
+protector. Mock tamper/replay/expiry cases demonstrate call/validation behavior,
+not token cryptographic strength. Hash validation likewise proves consistency
+against supplied trusted artifacts only, not authentic storage, tamper-proof
+history, independent audit durability or recovery completeness.
+
+### 12.6 HTTP guard, safe failures and review boundary
+
+`create_authenticated_router(enable_mock_contracts=False, dependencies=None)`
+returns an **empty** APIRouter by default without resolving collaborators.
+Enabling requires a complete explicit bundle and mock-only permit. No
+module-level router/app, startup hook, CLI flag, launcher import/mount or
+Uvicorn entry point. Tests alone construct an ephemeral app with docs disabled,
+include the thirteen GET routes and wrap it with `AuthenticatedHttpGuard`.
+The guard owns prefix-wide transport checks, buffering and error translation,
+including routing/framework/unexpected failures; APIRouter dependencies alone
+cannot protect otherwise unmatched responses. No existing app is wrapped.
+
+Every enabled-prefix response, including 404/405/validation/internal failures,
+carries `Cache-Control: no-store`, fresh canonical server `X-Correlation-ID`
+and `X-Ontology-Contract: ontology-v1-proposed`. No wildcard CORS or
+cross-origin preflight grant; protected HTTPS/Host/Origin checks use injected
+ASGI transport facts, never request-selected settings or proxy trust.
+No redirects, raw framework `detail`, HTML traceback or reflected correlation
+string. Unsupported path is 404 `operation-unavailable`; unsupported method
+on an allowlisted path is 405 `operation-unavailable`, with only `GET` in
+`Allow`. Neither accesses a reader or discloses resource existence.
+
+Use §9 Error exactly, with server-generated read request_id/correlation_id,
+`outcome="not-applicable"`, `retryable=false`, required nullable detail and
+bounded safe issues. Apply §9's 400/401/403/404/409/410/413/415/422/429/500/
+502/503/504 mappings; no mutation uncertainty/receipt success in I3.
+Malformed nonempty GET body is 400 `request-invalid` (413 if oversized);
+unsupported supplied body encoding/media type is 415. Hidden targets are
+ordinary 404/detail=null; admitted unavailable history may use only the lawful
+typed bounded 410 gap/stub. Caller must be admitted before integrity detail;
+corrupt collaborator output is fixed 502, not client field-error disclosure.
+Audit failure is 503 `audit-unavailable`; missing/unresolved authority is
+503 `authority-fenced`; deadline is 504 `deadline-exceeded`; unexpected or
+unclassified cleanup failure is safe 500 `internal-error`.
+
+Enforce 1 MiB decoded request and fully serialized response, 8 KiB Error,
+256-character fixed messages, 20 safe issues and §3 safe-integer/UUID/hash/UTC
+rules on both input and collaborator output. Use an injected clock for the
+60-second total mock deadline and 15-second read-budget ceiling; these are
+not measured SQL limits. Logs contain only server correlation/opaque safe IDs,
+closed operations, fixed codes and bounded timings/counts without hidden
+counts. Never raw tokens, oid, SQL/rows, profile, exception/validator values
+or arbitrary request text. Admitted payload/prose is plain untrusted data,
+not executable HTML/Markdown/SQL.
+
+Planner independently reviews this contract; Backend/Frontend review the
+bounded envelope/transport compatibility and Unit Tester owns independent
+mock coverage. Contract authorship ran no tests and establishes no real JWT,
+policy, OBO, cursor cryptography, TLS, SQL permission/locking, durable audit,
+recovery or customer-isolation qualification. Only this file changes; preserve
+unrelated untracked work. No implementation/tests/commits/live operations.
+
+**HANDOFF:** Planner: independently review the §12 additions and status
+reconciliation; no Architect self-review. After contract review, hand the
+bounded plan/contracts to Backend Dev and independent Unit Tester, with
+Frontend read-only compatibility review. Runtime mounting, real collaborators,
+SQL integration and all human/live gates remain outside I3.

@@ -33,7 +33,7 @@ def mock_qualification(settings, *, limits=None, now=None):
         "reviewed_at": (now - timedelta(days=1)).isoformat().replace("+00:00", "Z"),
         "expires_at": (now + timedelta(days=1)).isoformat().replace("+00:00", "Z"),
         "test_report_ref": "synthetic-mocked-tests",
-        "synthetic_corpus_ref": "synthetic-reviewed-corpus-v1",
+        "synthetic_corpus_ref": document["profile"]["acceptance_corpus_ref"],
         "boundary_review_ref": "synthetic-local-only-review",
     })
     return document
@@ -134,10 +134,15 @@ class QualificationTests(unittest.TestCase):
             patch("planning_sdk.qualification.wire_schema", return_value={"type": "string"}),
             patch("planning_sdk.qualification.PROJECT_API_VERSION", "changed-project-api"),
             patch("planning_sdk.qualification.RESPONSES_API_VERSION", "changed-responses-api"),
+            patch("planning_sdk.qualification.corpus_reference", return_value="changed-corpus-reference"),
             patch.object(Path, "read_bytes", lambda path: original_read(path) + b"\n# changed"),
         ):
             with self.subTest(change=change), change, self.assertRaises(QualificationError):
                 self.validate()
+        document = deepcopy(self.manifest)
+        document["review"]["synthetic_corpus_ref"] = "unbound-corpus-label"
+        with self.assertRaises(QualificationError):
+            self.validate(document)
         with patch("planning_sdk.qualification.version", side_effect=qualification.PackageNotFoundError):
             with self.assertRaises(QualificationError):
                 self.validate()

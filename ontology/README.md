@@ -1013,14 +1013,17 @@ The version `1.0.0` record contains:
 | `scope` / `status` | Only `local-mocked-sdk-only`; only `draft` or `mock-verified` are recognized, and drafts cannot pass |
 | `profile.settings` / `profile.target` | Exact Government endpoint, deployment, auth mode, authority/scope, Project/Responses API versions and separately supplied target declarations |
 | `profile.runtime` | Exact installed Python and relevant SDK/HTTP/identity/validator package versions |
-| `profile.contracts` | Prompt/wire version and hashes; SHA-256 fingerprints of the projection/orchestration, SDK/qualification code, publication/tools/catalog validators, schema, dependency manifest and lockfile |
+| `profile.contracts` | Prompt/wire version and hashes; SHA-256 fingerprints of the projection/orchestration, SDK/qualification/evaluator code, publication/tools/catalog validators, schemas, corpus, dependency manifest and lockfile |
+| `profile.acceptance_corpus_ref` | Content-addressed reference to the exact bundled proposed synthetic acceptance corpus |
 | `profile.limits` | Exact connect/read/overall deadlines and existing call, character, byte and token bounds |
-| `review` | UTC `reviewed_at` and exclusive `expires_at`, plus nonempty `test_report_ref`, `synthetic_corpus_ref` and `boundary_review_ref` handles |
+| `review` | UTC `reviewed_at` and exclusive `expires_at`, plus nonempty `test_report_ref` / `boundary_review_ref` handles and a `synthetic_corpus_ref` matching the profile |
 
 After separately reviewing the **mock-only** evidence, a caller may supply a
-`mock-verified` record with those review fields. The references are opaque
-nonsecret identifiers, not credentials, personal identities, URLs or evidence
-contents. No approved record is checked into this repository; tests construct
+`mock-verified` record with those review fields. Test-report and boundary-review
+references are opaque nonsecret identifiers, not credentials, personal identities,
+URLs or evidence contents. The corpus reference is
+`corpus-id:version:sha256` from `planning_acceptance.corpus_reference`; a label
+alone is rejected. No approved record is checked into this repository; tests construct
 synthetic records only. Use ignored `ontology/.local/` for operator-owned local
 artifacts, never secrets or live approval claims.
 
@@ -1050,6 +1053,70 @@ runtime integration exists. Actual identity/permissions, synthetic export review
 quality, deployment/residency/retention, quota and spend acceptance remain
 separately approved work; a deployment alias or local record cannot pin a remote
 model or grant permission.
+
+### Proposed synthetic planning acceptance corpus
+
+[`contracts/fixtures/planning-acceptance.corpus.json`](contracts/fixtures/planning-acceptance.corpus.json)
+contains **28 proposed cases**, validated by
+[`planning-acceptance.schema.json`](contracts/planning-acceptance.schema.json).
+It is a local regression proposal, **not human-reviewed ground truth or live-model
+qualification**. Questions, source/supplier identifiers and scenarios are synthetic.
+Each case states its question, controlled scenario, expected behavior, exact
+structured outcome/plan, SDK-call count and metadata-tool trace.
+
+The cases cover exact supplier plans, metadata-only admission, empty/denied
+metadata, missing pins, missing/ambiguous/multiple suppliers, extra filters/dates,
+forecasts/writes/joins, an unreviewed paraphrase, hidden/changed sources, wrong or
+missing arguments, injected pins, reassignment/retirement, refusal/incomplete/
+malformed output, dependency failure, deadline and cancellation. The current
+template gate returns **clarification before SDK access** for unreviewed wording;
+these cases do not demonstrate natural-language understanding or model refusal
+quality. Planning `DEMO-SUP-999` does not read rows or establish no global impact.
+Multiple simultaneously eligible sources remain untested: the fixed fixture
+registry admits only one physical source/operation tuple.
+
+[`planning_acceptance.py`](planning_acceptance.py) is a local scorer, not a model
+runner. `evaluate_acceptance(corpus, observations)` requires every case exactly
+once and a matching content-addressed corpus reference. Replay observations
+contain a result **or** fixed error code, independent SDK-call/tool/evidence
+counters and a separately captured trusted assignment. The scorer checks exact
+arguments and pin, strict result shape, question, counts/tool order, no evidence
+access and no result after error. Missing/duplicate/unknown observations and stale
+corpus references fail closed. Reports contain case IDs, pass/fail codes and
+counts, never questions, raw output, plans, exception messages or credentials.
+
+The SDK replay test uses a fresh published local store per case, separately
+scripted mocked responses/faults and independent observation capture; response
+scripts never read expected outcomes. Network/CLI/evidence guards must remain
+uncalled, and pending SDK contexts must close. Run the existing suites, or the
+focused harness:
+
+```bash
+uv run --project ontology --locked --extra planning-sdk python -m unittest discover -s ontology/planning_sdk -p 'test_acceptance.py'
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_planning_acceptance.py'
+```
+
+An explicitly supplied replay JSON can also be scored without importing SDK
+clients, choosing credentials or making requests:
+
+```bash
+uv run --project ontology --locked python ontology/planning_acceptance.py ontology/.local/planning-replay.json
+```
+
+Its envelope is `schema_version: "1.0.0"`, `mode: "mocked-sdk-replay"`,
+`corpus_ref` and `cases`; each observation has `case_id`, `result`, `error`,
+`expected_assignment`, `sdk_calls`, `tool_names` and `evidence_calls`.
+Exit status is 0 for all passing, 1 for mismatches and 2 for invalid inputs.
+No replay/report is written automatically and no qualification is promoted.
+The scorer is checked in the base contracts CI suite; mocked replays run in the
+existing optional SDK CI job.
+
+Changing the corpus (including proposed expectations) or evaluator invalidates
+existing mock qualification records. Passing scripted mocks proves contract/
+harness behavior only, not real model quality, terminal-message adequacy,
+identity, safety of exported free text, latency, retention/residency or spend.
+Self-reported replay observations are not authenticated evidence. Human review
+of expectations and separately approved live evaluation remain required.
 
 The
 [planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)

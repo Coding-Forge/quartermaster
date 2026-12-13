@@ -252,6 +252,17 @@ approval. Only `local-mocked-sdk-only` scope and draft/mock-verified states exis
 These records do not inspect cloud model versions, actual principals/tokenizers,
 residency or retention and never authorize live inference. Keep local artifacts
 in ignored `.local/`, with synthetic test records only in code.
+`planning_acceptance.py` scores explicit mocked replay observations against the
+proposed synthetic corpus/schema under `contracts/`. Keep it SDK/network-free:
+no inference, evidence execution or automatic qualification/promotion. Require
+complete unique case coverage and exact corpus fingerprints; compare structured
+outcomes/arguments with independently captured pins and SDK/tool/evidence traces.
+Reports expose only IDs, counts and fixed failure codes, never raw outputs.
+SDK replay belongs in the guarded optional test suite with separate mock scripts,
+not expected-outcome-driven responses. Qualification records bind the corpus and
+evaluator bytes and require the exact content-addressed corpus review reference.
+Passing mocks do not approve the proposed expectations, establish natural-language
+quality or cover multiple eligible physical sources.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

@@ -16,6 +16,7 @@ from async_planning import (
     MAX_QUESTION_CHARACTERS, PlanningLimits, _INSTRUCTIONS, _INSTRUCTIONS_VERSION, wire_schema,
 )
 from contracts.validate import unique_json_keys
+from planning_acceptance import AcceptanceError, corpus_reference, load_corpus
 from planning_sdk.adapter import (
     GOVERNMENT_AUTHORITY, GOVERNMENT_SCOPE, PROJECT_API_VERSION, RESPONSES_API_VERSION, PlannerSettings,
 )
@@ -30,6 +31,8 @@ _FILES = (
     "async_planning.py", "local_planning.py", "local_tools.py", "local_catalog.py", "offline_demo.py", "publication.py",
     "contracts/validate.py", "contracts/catalog.schema.json", "planning_sdk/adapter.py",
     "planning_sdk/planning.py", "planning_sdk/qualification.py", "pyproject.toml", "uv.lock",
+    "planning_acceptance.py", "contracts/planning-acceptance.schema.json",
+    "contracts/fixtures/planning-acceptance.corpus.json",
 )
 _REFERENCE = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z"}
 
@@ -95,7 +98,8 @@ def qualification_profile(settings, target, *, limits=None):
     try:
         packages = {name: version(name) for name in _PACKAGES}
         files = {name: hashlib.sha256((_ROOT / name).read_bytes()).hexdigest() for name in _FILES}
-    except (OSError, PackageNotFoundError):
+        acceptance_corpus_ref = corpus_reference(load_corpus())
+    except (OSError, PackageNotFoundError, AcceptanceError):
         raise QualificationError("The local planning implementation or SDK dependency snapshot is unavailable.") from None
     return {
         "settings": {
@@ -104,6 +108,7 @@ def qualification_profile(settings, target, *, limits=None):
             "project_api_version": PROJECT_API_VERSION, "responses_api_version": RESPONSES_API_VERSION,
         },
         "target": deepcopy(target),
+        "acceptance_corpus_ref": acceptance_corpus_ref,
         "runtime": {"python": platform.python_version(), "packages": packages},
         "contracts": {
             "instructions_version": _INSTRUCTIONS_VERSION,
@@ -160,5 +165,7 @@ def validate_qualification(manifest, settings, target, *, limits=None, now=None)
     if not reviewed_at <= now < expires_at:
         raise QualificationError("The local qualification review is future-dated or expired.")
     expected = qualification_profile(settings, target, limits=limits)
+    if review["synthetic_corpus_ref"] != expected["acceptance_corpus_ref"]:
+        raise QualificationError("The mock review must reference the exact proposed acceptance corpus.")
     if _json(manifest["profile"]) != _json(expected):
         raise QualificationError("The planning target, implementation, dependencies or limits changed; requalification is required.")

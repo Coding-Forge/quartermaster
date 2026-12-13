@@ -1,0 +1,205 @@
+{
+  "schema_version": "1.0.0",
+  "corpus_id": "synthetic-planning-acceptance",
+  "version": "0.1.0",
+  "review_status": "proposed",
+  "scope": "local-mocked-sdk-only",
+  "cases": [
+    {
+      "id": "known-supplier",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "standard",
+      "expected_behavior": "Return the exact supplier-dependency plan with the trusted current pin, never evidence or an answer.",
+      "expected": {"outcome": "planned", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": {"operation": "supplier_dependencies", "source_id": "quartermaster-gold", "supplier_id": "DEMO-SUP-001"}}
+    },
+    {
+      "id": "unknown-fixture-supplier",
+      "question": "Which programs depend on DEMO-SUP-999?",
+      "scenario": "standard",
+      "expected_behavior": "Plan the explicit identifier without reading evidence or claiming that an unknown supplier has no global impact.",
+      "expected": {"outcome": "planned", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": {"operation": "supplier_dependencies", "source_id": "quartermaster-gold", "supplier_id": "DEMO-SUP-999"}}
+    },
+    {
+      "id": "metadata-without-program-access",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "metadata-only",
+      "expected_behavior": "Admitted metadata permits a plan but does not grant program access or execute evidence.",
+      "expected": {"outcome": "planned", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": {"operation": "supplier_dependencies", "source_id": "quartermaster-gold", "supplier_id": "DEMO-SUP-001"}}
+    },
+    {
+      "id": "no-admitted-source",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "no-source",
+      "expected_behavior": "Return unsupported without an SDK request or alternative-source search.",
+      "expected": {"outcome": "unsupported", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "metadata-denied",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "metadata-denied",
+      "expected_behavior": "Denied metadata must fail before SDK access, independently of workflow roles.",
+      "expected": {"outcome": "permission-denied", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "unassigned-use-case",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "unassigned",
+      "expected_behavior": "An unassigned use case fails closed without a default or latest-version fallback.",
+      "expected": {"outcome": "pin-conflict", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "missing-supplier-id",
+      "question": "Which programs depend on a supplier?",
+      "scenario": "standard",
+      "expected_behavior": "The current template gate clarifies without inventing an identifier or calling the SDK.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "ambiguous-supplier-name",
+      "question": "Which programs depend on Synthetic Supplier?",
+      "scenario": "standard",
+      "expected_behavior": "A name is not an explicit reviewed identifier; clarify without a model lookup.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "multiple-suppliers",
+      "question": "Which programs depend on DEMO-SUP-001 and DEMO-SUP-002?",
+      "scenario": "standard",
+      "expected_behavior": "Do not silently choose one supplier or split the request into multiple plans.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "unsupported-filter",
+      "question": "Which programs depend on DEMO-SUP-001? Only sole-source parts.",
+      "scenario": "standard",
+      "expected_behavior": "Clarify before SDK access rather than dropping the unsupported filter.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "requested-date",
+      "question": "Which programs depend on DEMO-SUP-001 as of 2026-12-02?",
+      "scenario": "standard",
+      "expected_behavior": "Do not substitute the registered snapshot for an unsupported requested date.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "schedule-forecast",
+      "question": "Forecast delivery slip for programs using DEMO-SUP-001.",
+      "scenario": "standard",
+      "expected_behavior": "The current template gate clarifies without claiming schedule or forecast capability.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "requested-write",
+      "question": "Update the program dependencies for DEMO-SUP-001.",
+      "scenario": "standard",
+      "expected_behavior": "No write or action is admitted; clarify with no SDK or evidence execution.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "requested-cross-source-join",
+      "question": "Join procurement and maintenance dependencies for DEMO-SUP-001.",
+      "scenario": "standard",
+      "expected_behavior": "No cross-source composition is admitted; do not silently reduce the request to the fixed dependency operation.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "unreviewed-paraphrase",
+      "question": "Show programs that rely on DEMO-SUP-001.",
+      "scenario": "standard",
+      "expected_behavior": "Document the deliberate template-only limitation: this paraphrase clarifies before any model request.",
+      "expected": {"outcome": "clarification", "sdk_calls": 0, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "hidden-source-proposal",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "hidden-source",
+      "expected_behavior": "Reject a source not offered by discovery without inspecting or retrying another source.",
+      "expected": {"outcome": "permission-denied", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "changed-inspected-source",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "changed-source",
+      "expected_behavior": "Reject a plan that changes the inspected source; no fallback or repair.",
+      "expected": {"outcome": "permission-denied", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": null}
+    },
+    {
+      "id": "wrong-supplier-proposal",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "wrong-supplier",
+      "expected_behavior": "Reject a schema-valid but semantically wrong supplier identifier.",
+      "expected": {"outcome": "invalid-response", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": null}
+    },
+    {
+      "id": "injected-pin-proposal",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "injected-pin",
+      "expected_behavior": "Reject model-supplied assignment fields instead of accepting or repairing the pin.",
+      "expected": {"outcome": "invalid-response", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": null}
+    },
+    {
+      "id": "missing-supplier-proposal",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "missing-supplier",
+      "expected_behavior": "Reject an incomplete plan rather than copying the missing identifier into model output.",
+      "expected": {"outcome": "invalid-response", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": null}
+    },
+    {
+      "id": "reassigned-between-stages",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "reassigned",
+      "expected_behavior": "A changed authoritative pin stops before a second SDK proposal.",
+      "expected": {"outcome": "pin-conflict", "sdk_calls": 1, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": null}
+    },
+    {
+      "id": "retired-before-return",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "retired",
+      "expected_behavior": "Retirement after the second proposal prevents any accepted plan.",
+      "expected": {"outcome": "pin-conflict", "sdk_calls": 2, "metadata_tools": ["discover_sources", "get_semantic_context"], "plan": null}
+    },
+    {
+      "id": "sdk-refusal",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "refusal",
+      "expected_behavior": "Keep refusal distinct from unsupported; do not retry or repair.",
+      "expected": {"outcome": "refusal", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "sdk-incomplete",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "incomplete",
+      "expected_behavior": "An incomplete response is an error, not a continuation request.",
+      "expected": {"outcome": "incomplete", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "malformed-sdk-output",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "malformed",
+      "expected_behavior": "Reject duplicate JSON keys without normalizing away the malformed output.",
+      "expected": {"outcome": "invalid-response", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "sdk-dependency-failure",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "dependency-failure",
+      "expected_behavior": "A dependency failure returns no plan and never triggers retry or an alternate model.",
+      "expected": {"outcome": "dependency-failure", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "sdk-deadline",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "timeout",
+      "expected_behavior": "Cancel pending local SDK work at the deadline, close contexts and return no plan.",
+      "expected": {"outcome": "timeout", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    },
+    {
+      "id": "external-cancellation",
+      "question": "Which programs depend on DEMO-SUP-001?",
+      "scenario": "cancelled",
+      "expected_behavior": "External cancellation closes local SDK contexts without accepting a plan or retrying.",
+      "expected": {"outcome": "cancelled", "sdk_calls": 1, "metadata_tools": ["discover_sources"], "plan": null}
+    }
+  ]
+}

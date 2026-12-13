@@ -32,12 +32,15 @@ def response(outcome):
 
 class MockSdkFixture:
     def setUp(self):
-        self.enterContext(patch("socket.create_connection", side_effect=AssertionError("Network is forbidden")))
-        self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("Network is forbidden")))
-        self.enterContext(patch("subprocess.run", side_effect=AssertionError("CLI is forbidden")))
+        self.guards = {
+            target: self.enterContext(patch(target, side_effect=AssertionError("External work or execution is forbidden")))
+            for target in (
+                "socket.create_connection", "socket.getaddrinfo", "socket.socket.connect", "socket.socket.connect_ex",
+                "subprocess.run",
+                "local_tools.supplier_dependencies", "offline_demo.FixtureEvidence.read",
+            )
+        }
         self.enterContext(patch("platform.platform", return_value="synthetic-test-platform"))
-        self.enterContext(patch("local_tools.supplier_dependencies", side_effect=AssertionError("Execution is forbidden")))
-        self.enterContext(patch("offline_demo.FixtureEvidence.read", side_effect=AssertionError("Evidence is forbidden")))
         self.settings = PlannerSettings(
             enabled=True, project_endpoint=ENDPOINT, deployment="synthetic-planner",
             auth_mode="government-developer", approved_project_endpoints=frozenset({ENDPOINT}),

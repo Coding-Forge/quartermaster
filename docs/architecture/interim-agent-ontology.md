@@ -521,6 +521,11 @@ now gates that SDK wrapper using exact settings/declared target, installed
 dependency versions, prompt/wire/implementation fingerprints, limits and
 time-bounded mock-evidence references. Only drafts and mock-verified records are
 recognized; no live-qualified status or authenticating approval service exists.
+The [proposed synthetic acceptance corpus](../../ontology/README.md#proposed-synthetic-planning-acceptance-corpus)
+now supplies 28 explicit expectations and a local scorer. Mocked SDK replay uses
+fresh published fixtures and independently captured calls/pins; qualification
+records bind the exact corpus and evaluator fingerprints. A passing replay does
+not approve the proposed expectations or qualify natural-language/model quality.
 Async cancellation assumes cooperative transport; synchronous metadata/token
 work is not made preemptible. The separately approved
 [opt-in mock planning workspace](../../ontology/README.md#opt-in-mock-planning-workspace)
@@ -742,6 +747,7 @@ services are available in Government.
 | Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
 | Local adapter implementation | Local mock boundary, optional Government SDK transport and shared governed SDK library orchestration implemented after separate approvals, with SDK/network/token operations mocked; tests cover configuration, projection/normalization, authority/pin checks, scope/destination controls, failures and cleanup. No actual token acquisition, inference or SDK API/UI/runtime integration |
 | Local qualification record | Separately approved mock-only manifest/validation implemented; drafts, unknown live claims, expired reviews and profile drift fail closed, including between SDK stages and before returning. Evidence handles and target declarations are not verified cloud facts, signed approval or permission for live inference |
+| Synthetic acceptance proposal | Local corpus/scorer and network-blocked mocked SDK replay implemented. Exact outcomes, trusted pins, call/tool bounds and no evidence execution are checked; proposed expectations, single-source fixtures and scripted responses are not human/live acceptance |
 | Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
 | Isolated integration | Separately approved default-off deterministic mock API/workspace implemented with explicit review and separate fixture execution; preserve existing flows/test-identity isolation. Live-model integration still requires separate approval and qualification; no public deployment |
 | Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |
@@ -753,6 +759,12 @@ hidden-source/injected-argument rejection, wrong/missing identifiers, changed or
 retired pins, malformed/refused/incomplete output and bounded dependency failure.
 Model quality is measured against reviewed expected outcomes, not JSON shape
 alone. Rejected model plans never trigger an alternate source or model.
+The bundled local corpus exercises these boundaries with mocks except
+simultaneously eligible-source ambiguity, which the fixed single-source
+registry cannot represent. Its forecasts/writes/joins/paraphrases clarify at
+the current pre-model template gate; this is explicitly not model-understanding
+evidence. The offline scorer checks structured outcomes and independent traces,
+not the semantic adequacy of free-form terminal messages.
 
 If the operator later explicitly executes the accepted fixture plan, expected
 evidence remains `DEMO-PROG-001`, `DEMO-PART-001`, `DEMO-BOM-001` and snapshot

@@ -324,7 +324,8 @@ class LocalPublicationStore:
         ):
             raise PermissionError("Workflow action or use case is not admitted for this actor.")
 
-    def _assignment(self, connection, actor, use_case_id):
+    @staticmethod
+    def _assignment(connection, actor, use_case_id):
         row = connection.execute(
             "SELECT * FROM assignments WHERE use_case_id = ?", (use_case_id,),
         ).fetchone()
@@ -333,8 +334,8 @@ class LocalPublicationStore:
         }
         record["state"] = "unassigned"
         if record["catalog_id"] is not None:
-            self._require(actor, record["catalog_id"])
-            target = self._find(connection, record["catalog_id"], record["catalog_version"])
+            LocalPublicationStore._require(actor, record["catalog_id"])
+            target = LocalPublicationStore._find(connection, record["catalog_id"], record["catalog_version"])
             record["state"] = target["state"]
         return record
 
@@ -408,11 +409,19 @@ class LocalPublicationStore:
     def resolve_assignment(self, actor, use_case_id):
         self._require_use_case(actor, use_case_id)
         with self._transaction() as connection:
-            assignment = self._assignment(connection, actor, use_case_id)
-            if assignment["state"] != "published":
-                raise WorkflowConflict("The use case requires an assigned, active published version.")
-            target = self._find(connection, assignment["catalog_id"], assignment["catalog_version"])
-            return {
-                "use_case_id": use_case_id, "assignment_revision": assignment["revision"],
-                "catalog": json.loads(target["release"]),
-            }
+            return resolve_assignment_on_connection(connection, actor, use_case_id)
+
+
+def resolve_assignment_on_connection(connection, actor, use_case_id):
+    """Resolve the active pin on a caller-owned Row connection/transaction; never write or close it."""
+    LocalPublicationStore._require_use_case(actor, use_case_id)
+    assignment = LocalPublicationStore._assignment(connection, actor, use_case_id)
+    if assignment["state"] != "published":
+        raise WorkflowConflict("The use case requires an assigned, active published version.")
+    target = LocalPublicationStore._find(
+        connection, assignment["catalog_id"], assignment["catalog_version"],
+    )
+    return {
+        "use_case_id": use_case_id, "assignment_revision": assignment["revision"],
+        "catalog": json.loads(target["release"]),
+    }

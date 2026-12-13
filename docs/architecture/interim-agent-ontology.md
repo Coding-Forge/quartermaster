@@ -4,6 +4,18 @@
 **Date:** December 11, 2026.
 **Scope:** Quartermaster on Azure Government and Fabric GCC High.
 
+**Persistence decision update — December 13, 2026:**
+[ADR 0001](../adr/0001-fabric-sql-ontology-persistence.md) selects Fabric SQL
+database as the authoritative target for ontology management **and**
+ontology-managed business entities, relationships and evidence, with persistent,
+trackable history. It supersedes Lakehouse/Delta persistence for this track;
+current implementations remain unchanged pending a separately scoped migration.
+Fabric SQL availability is operator-confirmed as of December 13, 2026, not an
+unresolved general-availability blocker; no availability investigation is
+needed. This does not establish agent-verified provisioning or readiness:
+workspace/capacity selection, exact database endpoint, permissions/OBO,
+schema/history design and rollout remain separately scoped decisions.
+
 This document proposes an interim capability that stands in for the parts of
 Fabric IQ and Fabric data agent needed for governed, natural-language data
 questions while those capabilities are unavailable in GCC High. It is not an
@@ -38,6 +50,7 @@ discovery mechanism. Discoverability and permission to read data are separate.
 | User interface | One question box, no mode selector | Retain a thin, source-independent question interface |
 | Routing | API classifies between two predefined supply-chain/Explore capabilities | Agent discovers relevant sources and plans against available capabilities and ontology context |
 | Data targets | Configured Lakehouse Gold and isolated exploration Warehouse | Multiple approved workspaces and sources, introduced incrementally |
+| Ontology persistence | Isolated SQLite lifecycle/assignments and synthetic fixture evidence; not hosted governance | Fabric SQL database for definitions, mappings, versions, governance, assignments and ontology-managed entities/relationships/evidence with history ([ADR 0001](../adr/0001-fabric-sql-ontology-persistence.md)) |
 | Data identity | Mandatory signed-in-user OBO for hosted Fabric reads | Preserve delegated user access at every data execution boundary |
 | Semantics | Known schemas, tool contracts and deterministic calculations | Explicit, versioned entity, relationship, metric and source-binding catalog |
 | Tool execution | Application-side handlers and bounded SQL execution | Governed tool service, preferably exposed through MCP |
@@ -178,8 +191,9 @@ rows and mocked permissions. These are isolated development artifacts, not a
 deployed catalog, live agent, data-access service or ontology editor.
 A separate local publication prototype now exercises validation, review,
 immutable release and retirement using mock roles and transactional SQLite
-storage. It does not authenticate approvals, change the planned Fabric SQL
-catalog store or add live publication enforcement to exported JSON files.
+storage. It does not authenticate approvals, implement the Fabric SQL system
+of record selected by [ADR 0001](../adr/0001-fabric-sql-ontology-persistence.md)
+or add live publication enforcement to exported JSON files.
 A separate local-only FastAPI wrapper exposes the lifecycle for future UI
 development, using explicitly enabled test identities and loopback requests.
 It rechecks publication state for its active-release endpoint, but is not
@@ -381,13 +395,32 @@ four-supplier scope with the isolated Warehouse one-supplier scope.
 
 ## 10. Physical data and optional services
 
-Reuse curated Lakehouse Gold where suitable; do not require copying every
-onboarded dataset into a central Lakehouse. Data movement needs its own ownership,
-freshness, residency and authorization design.
+The authoritative ontology persistence target is **Fabric SQL database**, per
+[ADR 0001, December 13, 2026](../adr/0001-fabric-sql-ontology-persistence.md).
+This includes definitions, mappings, versions, governance, releases/assignments
+and ontology-managed business entities, relationships and evidence—not merely
+catalog metadata. Persistent revisions, lineage, release/pin history, atomic
+changes plus audit, and correction/deletion controls are required. SQL alone
+does not guarantee immutable or tamper-proof history; physical schema,
+versioning/audit mechanisms and retention remain design decisions.
+
+This explicitly supersedes the Lakehouse/Delta entity-record and relationship-
+bridge persistence proposed on page 1 of the historical
+[ontology PDF](FabricGCCH_Ontology.pdf). Its Power BI semantics and page 2 native
+migration direction remain historical context, not deployment commitments.
+The PDF and companion HTML are preserved unchanged.
+
+The current hosted synthetic Lakehouse Gold workflow and isolated SQLite
+prototype remain unchanged. External approved sources may still be queried
+in place; not every onboarded dataset must be copied into SQL. Any future
+Lakehouse/Delta analytical projection is derived, not the ontology system of
+record. Data movement requires a separately approved ownership, freshness,
+residency, authorization, history-verification and rollback plan.
 
 | Building block | Role | Initial requirement |
 |---|---|---|
-| Lakehouse/Warehouse SQL | Governed structured-data execution | Reuse existing supported paths |
+| Fabric SQL database | Target ontology management and ontology-managed business-data system of record with history | Design schema/history, qualify Government delegated access and approve migration separately; not provisioned by this decision |
+| Lakehouse/Warehouse SQL | Existing hosted/external-source structured-data execution | Preserve current paths until separately scoped migration; not target ontology persistence |
 | Power BI semantic model | Authoritative business measures and relationships | Add when semantic querying is required and Government delegated APIs are validated |
 | Eventhouse KQL graph | Explicit multi-hop/dependency questions | Optional; validate operator support, refreshed data and separate permissions |
 | API for GraphQL | Typed access to curated entities | Optional adapter, not an ontology or automatic discovery replacement |
@@ -397,6 +430,8 @@ Native ontology graph projection currently has stricter binding requirements
 than ontology context: supported Delta sources, entity keys and eligible
 relationships. Semantic-model-bound entities are not currently eligible for that
 projection. Keep graph readiness separate from a universal "Delta only" rule.
+These projection constraints do not reverse the SQL persistence decision or
+establish that SQL-to-native migration is supported without qualification.
 
 ## 11. Execution controls and evidence
 
@@ -474,7 +509,8 @@ There is no committed GCC High arrival date in this plan.
 | Decision | Starting proposal / unresolved gate |
 |---|---|
 | First vertical slice | One known Quartermaster question plus an explicitly scoped recorded-data lookup; retain source-ambiguity tests |
-| Catalog storage | Versioned structured records with reviewed publication; select the physical store after agreeing the contracts |
+| Ontology persistence target — decided 2026-12-13 | Fabric SQL database for management and ontology-managed business records/evidence, per [ADR 0001](../adr/0001-fabric-sql-ontology-persistence.md); supersedes Lakehouse/Delta persistence, not current runtime behavior |
+| SQL physical/history design — open | Schema, revision/as-of representation, lineage, immutable-release enforcement, atomic audit, correction/deletion/retention, integrity protection, recovery and migration verification remain unresolved |
 | Discovery bootstrap | Validate supported delegated inventory APIs; use a clearly labeled curated registry where live discovery is not yet possible |
 | MCP placement | Co-locate initially if useful; prove authentication and delegated execution before introducing another service hop |
 | Semantic authority | Reference existing governed definitions and tools; avoid duplicate metric implementations |
@@ -482,10 +518,20 @@ There is no committed GCC High arrival date in this plan.
 | Expansion gate | Start single-source and read-only; independently approve cross-source joins, graphs and actions |
 | Production readiness | Customer security/compliance review, least privilege, operational ownership, load and isolation acceptance |
 
-The next design artifact should be a concrete example: one question, the
-ontology concepts it uses, the authorized discovery response, the proposed tool
-plan and the final evidence envelope. Agree that example before implementing
-the orchestration or expanding across workspaces.
+The next persistence design scope is the Fabric SQL schema, history/governance
+and migration specification described in ADR 0001, including Government
+endpoint/per-user OBO qualification with no SQL service-identity fallback.
+Use one concrete question, its ontology concepts, authorized discovery response,
+tool plan and evidence envelope to check that design against the existing
+contracts before implementation or broader orchestration.
+
+The existing Checkpoint A SQLite exporter remains local-only and optional for
+an already existing synthetic published pin. Do not require persistent SQLite
+setup or a local export before SQL design; absent prerequisites leave that
+local preparation pending. This target decision authorizes documentation, not
+cloud provisioning, credentials/grants, live inference, data moves or destructive
+cutover. Planner must reconcile subsequent plan/roadmap scope independently;
+this update does not close human acceptance or live-readiness gates.
 
 ### Planning-only live-model pilot (proposed)
 

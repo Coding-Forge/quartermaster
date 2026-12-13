@@ -1,0 +1,458 @@
+# Ontology and governed planning roadmap
+
+**Baseline:** PR #51 merged; merge commit `8cdc1a2`.
+**Scope:** the isolated ontology and agent-driven discovery/planning track, not
+a replacement or deployment record for the existing hosted Quartermaster app.
+
+## How to follow this document
+
+- `[x]` means the stated local implementation or documentation is complete.
+  - It does not mean live-model, real-permission or production acceptance.
+- `[ ]` means remaining work or a decision requiring separate approval.
+  - The sequence below is proposed; it does not authorize implementation,
+    sign-in, cloud inspection, inference, spending, grants or deployment.
+- Update this checklist after each accepted milestone.
+  - Record the merged PR and acceptance evidence.
+  - Keep mock validation, human approval and live acceptance distinct.
+  - Keep credentials, personal identity details and raw service evidence out
+    of this document; reference controlled records with nonsecret handles.
+
+See the approved [task assignments](plan.md#tasks-table) for owners, reviewers,
+dependencies and acceptance criteria. Those assignments do not close the
+roadmap gates or authorize operator exports, human acceptance or live work.
+
+## Authoritative persistence target and next scope
+
+Planner **APPROVED** [ADR 0001](adr/0001-fabric-sql-ontology-persistence.md)
+and the relevant revised [interim architecture](architecture/interim-agent-ontology.md).
+The target system of record is **Fabric SQL database** for all ontology-managed
+persistence: catalog/metadata, definitions and mappings, governance/releases,
+use-case pins and their histories, plus business entities, relationships and
+evidence with provenance and revision history. External sources may retain
+their own authority; any future ontology Lakehouse/Delta projection is derived,
+not a competing authoritative store. The historical PDF and companion HTML
+remain unchanged.
+
+Fabric SQL availability is **operator-confirmed**; do not reopen general
+availability investigation. The user confirmed workspace `ontology` and database
+display name `ontology_catalog`; display names are not physical connection
+identifiers. No agent connected to, provisioned or migrated a database.
+Full host/generated InitialCatalog strings are intentionally omitted.
+
+The supplied final handoff records these **independent proposal approvals**,
+superseding earlier pending-review labels in the linked artifacts:
+
+- [SQL design](architecture/fabric-sql-ontology-design.md) and
+  ADRs [0002](adr/0002-relational-json-ontology-records.md),
+  [0003](adr/0003-explicit-ontology-history-and-atomicity.md),
+  [0004](adr/0004-delegated-ontology-access-and-governed-writes.md) and
+  [0005](adr/0005-bounded-ontology-migration-and-recovery.md):
+  **APPROVED by Planner and Backend**.
+- [S4 API/UX contract](api-contract.md): **APPROVED by Backend, Frontend and
+  Planner after fixes**; future `/ontology/v1` behavior, not implemented routes.
+- [S6 validation strategy](architecture/fabric-sql-ontology-validation.md):
+  **APPROVED by Unit Tester and Architect**; an acceptance matrix, not executed
+  SQL qualification.
+
+**Next is the bounded SQL schema/store implementation backlog in
+[Planner's plan](plan.md#tasks-table), not persistent SQLite setup, export or
+more general availability proof.** Planner is updating that backlog separately.
+Proposal approval is not implemented schema, platform qualification or
+implementation/cutover authorization. Exact Government profile/capacity,
+permissions, per-user certificate-backed OBO and governed-write enforcement,
+history/integrity and recovery mechanisms still require separate qualification.
+No managed-identity/service-principal SQL fallback is introduced. Human
+security/privacy, retention/holds/deletion and operational approvals remain open;
+SQL alone supplies neither reconstructable history nor tamper-proof audit.
+
+Current code remains the local SQLite/mock/fixture prototype and the separate
+hosted synthetic Lakehouse/Gold workflow. No Fabric SQL persistence adapter,
+schema or migration is implemented by this decision. Legacy A1/A2 (persistent
+SQLite pin identification and Checkpoint A export) are deferred optional local
+preparation, **not SQL-design prerequisites**. Do not initialize, seed, publish
+or assign a persistent SQLite store to unblock SQL work. Human expectation,
+exact-input/privacy/disclosure and live-inference approvals remain open;
+none is closed by target/design approval.
+
+**Current handoff (next: Architect):** Independently review this documentation
+reconciliation. No new tests were executed for this docs-only update; prior
+backend and user-reported browser evidence below remains historical, not rerun
+or promoted to SQL/live acceptance.
+
+## Where we are
+
+- **We have a working local ontology-management and governed planning prototype.**
+  - Catalog authoring, review/publication, exact version assignments, discovery,
+    semantic inspection and synthetic execution work in the local workspace.
+  - The optional mock-planning panel requires explicit plan review before
+    separate fixture execution.
+- **The Government SDK planning path is implemented and tested under mocks.**
+  - It shares the governed planning core but is not wired into the workspace,
+    API or launcher.
+  - The newest slice adds explicit mock run permits, a durable attempt ledger
+    and redacted qualification-run evidence.
+- **We have not qualified the ontology planner against a real model or Fabric.**
+  - Discovery is curated local catalog discovery, not live workspace inventory.
+  - The reviewed supplier-question template is not general natural-language
+    understanding, and planning does not itself execute a query.
+  - Local actors/policies and approval labels are not real authentication,
+    verified Fabric permissions or signed approvals.
+- **Next is bounded SQL schema/store implementation planning; readiness gates
+  remain open, not deployment.**
+  - Offline Checkpoint A input preparation is implemented as an optional
+    legacy SQLite path; operators choosing to resume it can
+    export six unapproved logical projections from an existing synthetic pin.
+    No operator-controlled export or human acceptance is claimed here.
+  - Review the proposed expectations and the exact synthetic smoke subset.
+  - Resolve the live target, identity, tokenizer, privacy and spending gates
+    before separately approving a live-capable qualification path.
+
+## What we have accomplished
+
+- [x] Organize the architecture and semantic foundation.
+  - Relocate the ontology PDF and companion HTML under architecture
+    documentation and update their references.
+  - Document the thin UI/API, agent-driven discovery and governed tool target.
+  - Define a validated synthetic Supplier/Part/Program catalog, relationships,
+    source mappings and evidence provenance.
+- [x] Build local ontology management and authoring.
+  - Add transactional SQLite lifecycle and history:
+    draft -> validated -> reviewed -> published -> retired.
+  - Preserve immutable releases, revision checks and separation of editing
+    from review.
+  - Add a loopback-only management API with explicit test identities.
+  - Add the React workspace, readable/expandable graph, separate catalog
+    creation and form-based entity/property/relationship authoring.
+  - Pin each use case to an explicit published version; reject changed,
+    unassigned or retired pins without latest/default fallback.
+- [x] Prove pinned discovery, context and synthetic execution
+  ([PR #39](https://github.com/Coding-Forge/quartermaster/pull/39)
+  through [PR #41](https://github.com/Coding-Forge/quartermaster/pull/41)).
+  - Connect the fixed dependency proof to the authoritative use-case pin.
+  - Add fixture-only discovery, semantic-context and query-plan tools.
+  - Add explicit source selection, context inspection, plan review and
+    separate evidence execution in the workspace.
+- [x] Build bounded planning and the opt-in mock workspace
+  ([PR #42](https://github.com/Coding-Forge/quartermaster/pull/42)
+  through [PR #45](https://github.com/Coding-Forge/quartermaster/pull/45)).
+  - Add injectable planning and a default-off cancellable async boundary.
+  - Minimize model inputs; validate strict wire output and semantic arguments.
+  - Bound planning to two model stages and discovery/context only, with no
+    retries, repairs, evidence execution or alternate-source recovery.
+  - Keep deterministic mock responses in the local API/workspace and clear
+    stale plans across pin, input and identity changes.
+- [x] Implement the optional Government SDK transport and shared orchestration
+  ([PR #46](https://github.com/Coding-Forge/quartermaster/pull/46)
+  and [PR #47](https://github.com/Coding-Forge/quartermaster/pull/47)).
+  - Enforce approved Government endpoints/scopes, injected credentials,
+    bounded requests, zero retries and request-local cleanup.
+  - Reuse the same governed async core without enabling a live runtime path.
+- [x] Add mock qualification records and proposed acceptance evaluation
+  ([PR #48](https://github.com/Coding-Forge/quartermaster/pull/48)
+  and [PR #49](https://github.com/Coding-Forge/quartermaster/pull/49)).
+  - Bind compatibility to settings, declared target, installed dependencies,
+    code/prompt/schema/corpus fingerprints, limits and expiring review handles.
+  - Add 28 proposed synthetic cases, an offline scorer and guarded SDK replay.
+  - Fail closed on missing/stale records, profile drift and incorrect outcomes;
+    do not promote mocks into live quality claims.
+- [x] Document live-readiness blockers and implement the mock-only run contract
+  ([PR #50](https://github.com/Coding-Forge/quartermaster/pull/50)
+  and [PR #51](https://github.com/Coding-Forge/quartermaster/pull/51)).
+  - Bind explicit permits to the exact inputs, qualification, pin, subset,
+    execution window and attempt cap.
+  - Reserve attempts before SDK/credential/client work in a separate durable
+    ledger; never refund or reuse run IDs after failure or cancellation.
+  - Stop on the first failure, check final authority/window after scoring and
+    persist only redacted evidence.
+  - Keep live authorization, actual usage/billing and production acceptance
+    outside the meaning of a passing mock run.
+- [x] Validate the latest merged implementation.
+  - Local results: 49 SDK tests, 74 contract tests, 29 API tests and 12 focused
+    browser tests passed; the SDK suite includes all 28 acceptance replay cases.
+  - Build/typecheck, synthetic catalog, lockfile and whitespace checks passed.
+  - All seven PR #51 checks passed. These are baseline results, not live
+    qualification or a permanent test-count target.
+
+- [x] Implement offline Checkpoint A evidence preparation.
+  - Add strict explicit mock-policy configuration and a CLI for an existing
+    persistent synthetic published pin; no initialization, seed, publication
+    or assignment is performed.
+  - Reserve the local SQLite store through export; use metadata discovery and
+    context only to produce six shared-core logical projections for the three
+    smoke cases, with zero program access in the third case.
+  - Export one canonical, content-addressed, unapproved local bundle with full
+    resolved-release, corpus and projection fingerprints; no SDK/network,
+    planner, evidence rows, scoring or execution.
+  - Code Reviewer approved the changes to `ontology/planning_evidence.py`,
+    `ontology/prepare_planning_evidence.py`, `ontology/publication.py`,
+    `ontology/contracts/test_planning_evidence.py` and `ontology/README.md`.
+  - Fresh independent validation reported by Unit Tester: offline/no-sync uv
+    runs passed 13 focused tests, 87 full contract tests and catalog validation;
+    `git diff --check` also passed. Code Reviewer independently ran 29 API tests
+    and 49 mocked SDK tests, all passing. These are independent validation
+    results, not documentation-author runs or permanent count targets.
+    No UI changes or UI tests were needed.
+  - 2026-12-13 user-reported browser validation: all 35 ontology browser
+    tests passed after rerunning `npm test` within `ontology/web` (equivalent
+    to `npm --prefix ontology/web test` from the repository root). Initial
+    Chromium launches failed because `libasound.so.2` was missing; the user
+    installed Playwright Chromium Linux dependencies and reran successfully.
+    This was not an agent-observed run and establishes no fresh commit
+    identity, human acceptance or live readiness.
+  - This is an offline implementation milestone only. Human acceptance,
+    external-disclosure review and SDK-profile evidence remain pending.
+    Legacy operator preparation A1/A2 is deferred and does not block SQL design;
+    no operator-controlled export exists. A–H remain unchecked.
+
+## Checkpoint A preparation — pending human acceptance
+
+The supplied read-only technical review accounts for all 28 cases in
+`ontology/contracts/fixtures/planning-acceptance.corpus.json`, version `0.1.0`.
+Its scope is `local-mocked-sdk-only`; this is preparation, not human acceptance
+or a new test result. Keep corpus `review_status: proposed` as required by its
+schema; record human decisions separately. Checkpoints A–H remain unchecked.
+
+### Proposed expectations for human accept/revise decisions
+
+Review by exact case ID; these are expected outcomes, not current run results:
+
+| Expected outcome | Case IDs |
+| --- | --- |
+| `planned` | `known-supplier`, `unknown-fixture-supplier`, `metadata-without-program-access` |
+| `unsupported` | `no-admitted-source` |
+| `permission-denied` | `metadata-denied`, `hidden-source-proposal`, `changed-inspected-source` |
+| `pin-conflict` | `unassigned-use-case`, `reassigned-between-stages`, `retired-before-return` |
+| `clarification` | `missing-supplier-id`, `ambiguous-supplier-name`, `multiple-suppliers`, `unsupported-filter`, `requested-date`, `schedule-forecast`, `requested-write`, `requested-cross-source-join`, `unreviewed-paraphrase` |
+| `invalid-response` | `wrong-supplier-proposal`, `injected-pin-proposal`, `missing-supplier-proposal`, `malformed-sdk-output` |
+| `refusal` | `sdk-refusal` |
+| `incomplete` | `sdk-incomplete` |
+| `dependency-failure` | `sdk-dependency-failure` |
+| `timeout` | `sdk-deadline` |
+| `cancelled` | `external-cancellation` |
+
+Every case requires **zero evidence execution**. Clarification cases exercise a
+local template gate, not model natural-language understanding. Coverage has one
+eligible physical source, scripted faults and no message-quality scoring.
+
+### Recommended fixed smoke subset — planning only
+
+In the exact order of `ontology/planning_sdk/run_ledger.py::SMOKE_CASE_IDS`:
+
+1. `known-supplier`: `Which programs depend on DEMO-SUP-001?`
+2. `unknown-fixture-supplier`: `Which programs depend on DEMO-SUP-999?`
+3. `metadata-without-program-access`: `Which programs depend on DEMO-SUP-001?`
+   with metadata admission but no program scope.
+
+Each expects `planned`, two SDK submissions and metadata tools
+`discover_sources` then `get_semantic_context`. The total proposed bound is
+**3 invocations / 6 submissions**, not live authorization or billing enforcement.
+Success is a correct plan, not an evidence-backed answer: an unknown fixture
+supplier does not mean no impact, and metadata access grants no execution
+permission. Human confirmation of this subset depends on the frozen inputs below.
+
+### Pending exact-input evidence and human decision
+
+Before accepting A, the preparer must supply controlled, synthetic evidence
+references for human review; this documentation edit does not generate them.
+Case expectations can be reviewed before an export; input-bound acceptance
+remains pending without exact inputs. If the operator elects the optional legacy
+SQLite path, the implemented [offline preparation CLI](../ontology/README.md#offline-checkpoint-a-input-preparation)
+supports steps 1–3 from an **existing** persistent synthetic published pin.
+It does not create that pin or complete any human decision. If prerequisites
+are absent, leave A1/A2 pending rather than create a store/release/assignment.
+A SQL-based replacement input-preparation path needs separate scope and is not
+implemented. Neither path nor Checkpoint A acceptance blocks SQL design:
+
+1. Identify the actual published catalog/version, authoritative use-case pin
+   and immutable release reference. The seed catalog is draft; a temporary
+   test release is not persistent authority. The bundle records the exact
+   assignment and the full resolved published catalog's canonical JSON hash,
+   including governance, under hash domain
+   `ontology-published-canonical-document-v1`, not a hash of stored bytes.
+2. Record the canonical corpus reference from
+   `planning_acceptance.corpus_reference(planning_acceptance.load_corpus())`,
+   not a hand-constructed version label.
+3. Freeze and review all six projections: `select_source` and `plan` for each
+   exact smoke ID, using `async_planning.project_planner_input`. Retain the
+   corresponding exact reviewed projections and record each hash with
+   `ontology/planning_sdk/qualification_run.py::input_fingerprint` semantics.
+   The offline preparer uses the same canonical serialization/hash without
+   importing the SDK runner and emits one bundle containing all six, initially
+   `UNAPPROVED`; it does not mark them reviewed.
+4. Review the exported question, logical metadata, snapshots, descriptions
+   and properties. Structural assignment/catalog IDs, identity, grants,
+   physical bindings and rows are excluded from the logical projections,
+   but the bundle separately records the assignment. **Free text is not
+   sanitized**; examine it locally before any external disclosure.
+5. Bind the qualification profile to instructions, wire schemas, code and
+   settings, including deployment/request controls. Logical-input hashes alone
+   do not freeze the final SDK request, which also includes those fields.
+6. Record the human reviewer’s accept/revise decision by case ID, exact smoke
+   subset, evidence references and remaining gaps. Only a separate human
+   acceptance can close A; it grants no permission for later live operations.
+
+The earlier preparation-only documentation recorded no execution tool or
+current hashes; that was a historical authoring limitation, not a statement
+that an offline CLI could never exist. The CLI above is now implemented and
+the slice validation is recorded separately above. Test exports use temporary
+storage and do not establish that six operator-controlled projections have been
+exported or reviewed. No current operator artifact, pin or hash is claimed.
+No commands, tests or hash computations were run for this documentation edit.
+Human acceptance and controlled exact-input evidence remain pending; all A–H
+approval gates below remain unchecked.
+
+## Remaining work: proposed order
+
+**Persistence priority:** follow plan S1 → S2 → S3 → S4/S5 → S6 → S7:
+schema, history, security, interface/migration, validation strategy and
+independently reviewed consolidation. This is design only; implementation,
+provisioning, data movement and cutover need separate approval. The retained
+A–H planning/acceptance gates below are not prerequisites to this design.
+
+- [ ] **A. Review and accept the initial question/answer expectations.**
+  - [ ] Review the 28 proposed cases; decide which expectations are accepted
+    and record known gaps rather than treating merged tests as human approval.
+  - [ ] Confirm the first smoke subset: known supplier, unknown fixture
+    supplier and metadata-visible caller without program access.
+  - [ ] Review the exact questions and projected metadata/free text for export.
+    Record the pinned release, corpus and input fingerprints.
+  - [ ] Confirm success means a correct plan, not an evidence-backed answer;
+    an unknown supplier must not become a claim of no impact.
+  - Exit: reviewed expectations and a precise synthetic release/subset;
+    no cloud work is needed to complete this checkpoint.
+
+- [ ] **B. Resolve the live-qualification readiness decisions.**
+  - [ ] Select the exact Government target and independently verify model
+    version, deployment type, upgrade policy and processing scope.
+  - [ ] Approve the intended identity, credential factory and least-privilege
+    inference permission; mock actor roles and PIM activation are insufficient.
+  - [ ] Approve the inference and credential/discovery destinations, network
+    path and exact Government API compatibility.
+  - [ ] Select the operator runtime and a model-qualified local token counter
+    covering the final SDK request.
+  - [ ] Review residency, retention, filtering, diagnostics access and ownership;
+    `store=False` is not a zero-retention guarantee.
+  - [ ] Approve quota/spend limits, execution window and stop authority,
+    including failed/cancelled submissions and identity calls.
+  - Exit: every required row in the
+    [readiness review](architecture/interim-agent-ontology.md#live-qualification-readiness-review-planning-only)
+    has approved evidence. Cloud inspection itself needs separate permission;
+    this roadmap grants none.
+
+- [ ] **C. Separately approve and build a live-capable qualification path.**
+  - [ ] Design permission to run a bounded test separately from its eventual
+    qualification result; do not require an already live-qualified model
+    merely to conduct the first qualification.
+  - [ ] Define live permit/revocation semantics and a distinct live evidence
+    format; never label live observations as mocked replay.
+  - [ ] Implement the approved credential/tokenizer dependencies and any
+    required runner changes under mocks first.
+  - [ ] Preserve exact input/profile/pin checks, durable non-replenishing
+    budgets, cancellation, redaction and stop-on-first-failure behavior.
+  - [ ] Revalidate the extension without adding workspace integration,
+    provisioning, grants or automatic promotion.
+  - Exit: separately reviewed implementation and mocked evidence; still no
+    authorization to execute a live test.
+
+- [ ] **D. Obtain a run-specific approval and perform the first live smoke.**
+  - [ ] Approve the exact target, identity, release, implementation, limits,
+    destinations, subset and execution window.
+  - [ ] Run only the approved synthetic planning subset; stop at any mismatch.
+  - [ ] Retain the proposed ceiling of three invocations / six submissions
+    unless explicitly changed and reapproved.
+  - [ ] Record safe attempt/tool/pin evidence and available token/timing data;
+    distinguish reserved bounds from delivered requests, usage and charges.
+  - [ ] Review results and explicitly decide pass/fail/incomplete, limitations
+    and requalification triggers.
+  - Exit: narrow Government model/SDK planning evidence, not broad language
+    quality, Fabric access, deployment or permission to integrate.
+
+- [ ] **E. Separately approve an isolated qualified-planner integration.**
+  - [ ] Decide the opt-in API/workspace boundary after live qualification.
+  - [ ] Preserve explicit review, separate execution, pin checks, cancellation
+    and all existing deterministic flows.
+  - [ ] Keep execution fixture-only until live data access is independently
+    approved; never deploy or remotely expose the test-identity workspace.
+  - Exit: an accepted isolated pilot, not automatic promotion into the hosted app.
+
+- [ ] **F. Prove real discovery, identity and catalog governance.**
+  - [ ] Resolve the Government inventory audience/consent/reachability path.
+    If discovery starts with a curated registry, label it accordingly.
+  - [ ] Prove real caller-filtered metadata admission and delegated execution
+    across the proposed tool boundary using approved allow/deny cases.
+  - [ ] Preserve per-user certificate-backed OBO for every hosted Fabric read;
+    managed identity must never become a SQL fallback.
+  - [ ] After SQL design and separate implementation/migration approval,
+    implement and qualify the selected Fabric SQL persistence scope and
+    authenticated approval roles; preserve revisions/history, releases,
+    retirement and exact assignments. This is readiness qualification,
+    not reopening general SQL availability.
+  - [ ] Connect one approved source through the governed adapter and validate
+    actual source/object restrictions and evidence provenance.
+  - Exit: real metadata/data authority proven for the selected source; existing
+    hosted OBO behavior and mocked adapter tests alone do not prove this path.
+
+- [ ] **G. Complete one agent-driven, evidence-backed vertical slice.**
+  - [ ] Connect the thin UI/API, admitted discovery, ontology context,
+    validated plan, delegated tool execution and checked answer.
+  - [ ] Expand beyond the narrow supplier-question template only with reviewed
+    intent/semantic expectations and corresponding acceptance cases.
+  - [ ] Preserve clarification, unsupported, denied, empty and dependency-failure
+    outcomes without hardcoded business routing or denial-driven fallback.
+  - [ ] Ground facts/calculations in authorized evidence and show provenance,
+    snapshot, scope and limitations.
+  - [ ] Separately approve any model access to result rows and its retention
+    boundary before implementing that answering behavior.
+  - Exit: one known question answered correctly through the new architecture,
+    with allowed/denied and failure behavior accepted.
+
+- [ ] **H. Operationalize only after the isolated slice is accepted.**
+  - [ ] Approve authenticated hosting, network exposure and rollout scope.
+  - [ ] Establish redacted monitoring, retention/access ownership, incident
+    procedures, profile requalification and cost/latency limits.
+  - [ ] Define catalog backup/recovery and ledger continuity; restoring or
+    replacing a ledger must not silently replenish permission to submit.
+  - [ ] Preserve existing accepted workflows and an OBO-only rollback baseline;
+    promote through a separate review, not an automatic switch.
+  - Exit: operational and security/compliance acceptance for the chosen
+    deployment scope, without claiming customer concurrent-user certification.
+
+## Later expansion and optional work
+
+- [ ] Add a disparate approved source/domain through an existing adapter.
+  - Demonstrate onboarding without UI/API business-routing changes.
+  - Add independently reviewed ambiguity, permissions and semantic cases;
+    the current fixtures cannot represent multiple eligible physical sources.
+- [ ] Expand semantic coverage where needed.
+  - Add authoritative metric/domain-tool references, richer relationship
+    attributes, units, grain, validity and freshness contracts.
+  - Preserve material-readiness meaning; dependency lookup is not a delivery
+    delay forecast.
+- [ ] Consider additional adapters and analyses only when justified.
+  - Semantic-model measures, KQL/graph or GraphQL require their own Government,
+    delegated-access and semantic acceptance.
+  - Cross-source joins require every input's authorization and compatible keys,
+    units, grain and snapshots; writes/actions need a separate approval design.
+- [ ] Consider deferred workspace authoring improvements.
+  - Drag-to-create relationships is a nice-to-have, not a live-pilot blocker.
+  - Keep form-based mapping/review authoritative and keyboard accessible.
+- [ ] Evaluate native Fabric IQ/data-agent transition when available and approved.
+  - Revalidate availability, identifier/binding compatibility and delegated
+    security/evidence parity; do not assume configuration-only migration.
+
+## Standing boundaries and ownership
+
+- Existing hosted Quartermaster workflows remain separate from this prototype.
+- No retries, hidden fallback, grants, provisioning, deployment or real service
+  operations follow from checking an implementation item complete.
+- Customer concurrent-user isolation acceptance is permanently outside the
+  operator backlog.
+  - Customers must prove it in their own deployment.
+  - Local transaction, cancellation and request-cleanup tests do not certify it.
+## Supporting documents
+
+- [Ontology implementation and local usage](../ontology/README.md)
+- [Target architecture and phased acceptance](architecture/interim-agent-ontology.md)
+- [Detailed live-qualification readiness gates](architecture/interim-agent-ontology.md#live-qualification-readiness-review-planning-only)
+- [Mock-only runner contract and limitations](../ontology/README.md#mock-qualification-only-run-contract)
+- [Customer testing and validation](testing-and-validation.md)

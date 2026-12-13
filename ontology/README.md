@@ -24,6 +24,68 @@ from every runtime entry point; no live inference has been qualified or performe
 Its governed library wrapper now reuses the same async planning core as the mock
 workspace, with the complete SDK path tested using mocked clients and credentials.
 
+See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
+milestones, remaining work and the proposed approval sequence.
+
+## Persistence target versus local status
+
+Planner-approved [ADR 0001](../docs/adr/0001-fabric-sql-ontology-persistence.md)
+and the revised [interim architecture](../docs/architecture/interim-agent-ontology.md)
+select **Fabric SQL database** as the authoritative target for all
+ontology-managed persistence: catalog/metadata, definitions and mappings,
+governance/releases, use-case pins and histories, plus business entities,
+relationships and evidence with provenance and revision history. External
+systems may remain authoritative for their own data; future ontology
+Lakehouse/Delta projections would be derived. The historical PDF/HTML are
+unchanged.
+
+Fabric SQL availability is **operator-confirmed**, not a general availability
+blocker. The user confirmed workspace `ontology` and database display name
+`ontology_catalog`; these display names do not identify a physical connection.
+No agent connected to, provisioned or migrated a database. Full host/generated
+InitialCatalog strings are intentionally omitted.
+
+The supplied final handoff records **independent proposal approvals**,
+superseding earlier pending-review labels in the linked artifacts:
+
+- [SQL design](../docs/architecture/fabric-sql-ontology-design.md) and
+  ADRs [0002](../docs/adr/0002-relational-json-ontology-records.md),
+  [0003](../docs/adr/0003-explicit-ontology-history-and-atomicity.md),
+  [0004](../docs/adr/0004-delegated-ontology-access-and-governed-writes.md) and
+  [0005](../docs/adr/0005-bounded-ontology-migration-and-recovery.md):
+  **APPROVED by Planner and Backend**.
+- [S4 API/UX contract](../docs/api-contract.md): **APPROVED by Backend, Frontend
+  and Planner after fixes**; future `/ontology/v1`, not current local endpoints.
+- [S6 validation strategy](../docs/architecture/fabric-sql-ontology-validation.md):
+  **APPROVED by Unit Tester and Architect**; proposed coverage, not SQL results.
+
+**Next: the bounded SQL schema/store implementation backlog in
+[Planner's plan](../docs/plan.md#tasks-table).** Planner updates it separately;
+neither forced persistent SQLite setup nor more general availability proof is a
+prerequisite. Proposal approval is not implemented schema, implementation/cutover
+authorization, platform qualification or human security/retention approval.
+Exact Government profile/capacity, permissions/OBO, governed writes,
+history/integrity and recovery still require qualification; SQL is not
+automatically tamper-proof history. Hosted Fabric reads retain per-user
+certificate-backed OBO with no managed-identity/service-principal SQL fallback.
+No Fabric SQL persistence adapter, schema or migration is implemented by these
+approvals. The mock-verified delegated read adapter is not that implementation.
+Current SQLite and separate hosted synthetic Lakehouse/Gold behavior are unchanged.
+
+All SQLite setup/run/export commands below remain **local prototype** options,
+not SQL prerequisites. Legacy Checkpoint A preparation is optional and deferred;
+use its exporter only with an already existing synthetic published pin. If
+prerequisites are absent, leave preparation pending: do not create persistent
+SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
+expectation, exact-input/privacy/disclosure and live-inference approvals remain
+open. No provisioning, migration, live operation or deployment is authorized.
+
+**Current handoff (next: Architect):** Independently review this docs-only
+reconciliation. No new tests were executed. Prior backend validation and the
+user-reported 35 browser passes remain historical evidence as recorded in the
+[roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished), not fresh runs,
+human acceptance or SQL qualification.
+
 ## Validate locally
 
 From the repository root, using Python 3.13 and uv:
@@ -670,6 +732,179 @@ unsupported/empty sources and narrow JSON display.
 No existing application server is reused.
 Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
+
+## Offline Checkpoint A input preparation
+
+[`prepare_planning_evidence.py`](prepare_planning_evidence.py) exports
+**unapproved logical inputs for local human review**, not planner results.
+It uses only the base ontology dependencies. There is no SDK, network, model,
+planner invocation, evidence-row read, scoring, execution or attempt-ledger write.
+This capability completes the offline preparation implementation, **not
+Checkpoint A acceptance**; see the [pending human decisions](../docs/ontology-roadmap.md#checkpoint-a-preparation--pending-human-acceptance).
+
+### Existing store and explicit mock configuration
+
+Supply an **existing persistent synthetic SQLite publication store** containing
+an active published release and an existing use-case assignment. The tool opens
+it in SQLite `mode=rw`; it never initializes, migrates, seeds, publishes or
+assigns anything. The seed fixture is draft and is not a valid published pin.
+The publication demo and test helpers use temporary stores; they do not supply
+persistent authority for an operator's export.
+
+The following is the exact **SYNTHETIC** configuration used by the focused tests'
+initial published fixture. Save an operator-owned copy, for example as ignored
+`ontology/.local/planning-preparation.local.json`. Before running, replace
+`expected_assignment` with the **actual existing published pin and assignment
+revision from your store**; revision `1` and version `0.1.0` below are examples,
+not inferred defaults or claims about your store. Set actor/access policy
+explicitly for the intended local mock review; these are trusted operator
+configuration, **not authentication or permission grants**.
+
+```json
+{
+  "schema_version": "1.0.0",
+  "mode": "offline-local-input-preparation",
+  "expected_assignment": {
+    "use_case_id": "supply-chain-impact",
+    "revision": 1,
+    "catalog_id": "quartermaster-supply-chain",
+    "catalog_version": "0.1.0"
+  },
+  "source_id": "quartermaster-gold",
+  "expected_snapshot": "2026-12-01",
+  "actor": {
+    "principal_id": "demo-reviewer",
+    "roles": ["reviewer"],
+    "catalog_ids": ["quartermaster-supply-chain"],
+    "use_case_ids": ["supply-chain-impact"]
+  },
+  "access": {
+    "metadata_policy_refs": ["demo-catalog-readers"],
+    "source_ids": ["quartermaster-gold"],
+    "program_ids": ["DEMO-PROG-001"]
+  }
+}
+```
+
+`load_preparation_config(path)` requires all fields in this versioned envelope.
+Unknown fields, duplicate JSON keys, nonfinite numbers, duplicate array items,
+invalid policy/assignment types and configurations over 1 MiB are rejected.
+The snapshot is fixed to `2026-12-01`; this is not a general-purpose exporter.
+No environment configuration is loaded.
+
+Create the destination yourself before running: the tool does **not** make
+directories. The resolved output directory must be outside the checkout or
+under its actual ignored `ontology/.local/`; symlinking `.local` to another
+checkout directory does not exempt that directory. For example, with the
+existing store and locally saved configuration above:
+
+```bash
+mkdir -p ontology/.local/checkpoint-a
+uv run --project ontology --locked python ontology/prepare_planning_evidence.py \
+  --store ontology/.local/publication.sqlite \
+  --config ontology/.local/planning-preparation.local.json \
+  --output-dir ontology/.local/checkpoint-a \
+  --allow-test-identities
+```
+
+All three paths and `--allow-test-identities` are explicit; there is no draft
+override, automatic publication/assignment or latest/default fallback. This
+example does not create a config or store.
+
+### Bundle, receipt and consistency boundary
+
+The library entry point is
+`prepare_planning_evidence(*, store, actor, access, expected_assignment, source_id, expected_snapshot, output_dir)`.
+One SQLite `BEGIN IMMEDIATE` reservation holds through export and blocks
+cooperating local writers. Reads recheck the exact assignment and complete
+active synthetic published release; a final release/pin and corpus check occurs
+before linking the artifact. The transaction rolls back without application
+writes. Paths and ancestors must remain trusted and stable; the reservation
+does not protect against filesystem-owner tampering or make exports track later
+retirement, reassignment or revocation.
+
+For each fixed smoke case, preparation calls only `discover_sources` then
+`get_semantic_context`, requires exactly one eligible source with the configured
+identity/snapshot, and applies the shared `async_planning.project_planner_input`.
+The case order is:
+
+1. `known-supplier` — `Which programs depend on DEMO-SUP-001?`
+2. `unknown-fixture-supplier` — `Which programs depend on DEMO-SUP-999?`
+3. `metadata-without-program-access` — `Which programs depend on DEMO-SUP-001?`
+
+The third case uses **zero program access**, preserving metadata/source
+admission without modifying the configured policy. Each case contains
+`select_source` and `plan` projections: **six projections in one bundle**, not
+six files or six model submissions.
+
+The only final output file is:
+
+```text
+ontology/.local/checkpoint-a/
+  planning-inputs-<sha256-of-bundle-bytes>.json
+```
+
+Its exact top-level fields are:
+
+| Fields | Contents |
+|---|---|
+| `schema_version`, `mode`, `status`, `scope` | `"1.0.0"`, `"offline-local-input-preparation"`, `"UNAPPROVED"`, `"offline-local-input-review"` |
+| `human_acceptance`, `external_disclosure`, `sdk_profile` | Each `"pending"` |
+| `expected_assignment` | Full configured/resolved use-case ID, assignment revision, catalog ID/version |
+| `release` | `hash_domain: "ontology-published-canonical-document-v1"` and `sha256` of the **entire resolved published catalog, including governance** |
+| `corpus_ref` | `planning_acceptance.corpus_reference(load_corpus())`, in `corpus-id:version:sha256` form |
+| `source_id`, `snapshot` | Configured source and fixed snapshot |
+| `cases` | Ordered records with `case_id`, `select_source`, `plan`; each stage contains `projection` and its `sha256` |
+| `warnings` | Unsanitized text, mock policy, pending human/disclosure/profile review and no-live-authority warnings |
+
+Canonical bytes use UTF-8 JSON with sorted keys, compact separators,
+`ensure_ascii=True` and `allow_nan=False`. Release, projection and bundle digests
+are SHA-256 over their respective canonical JSON values. The release's versioned
+hash-domain label identifies this canonical-document interpretation: it is
+**not a hash of stored SQLite/release bytes or a domain-prefixed string**.
+Projection hashes match `qualification_run.input_fingerprint` semantics without
+importing that runner. Identical resolved inputs produce identical bundle bytes;
+these docs claim no current operator artifact or digest.
+
+The tool stages a mode-`0600` file in the destination, fsyncs it, atomically
+hard-links the content-addressed final name without clobbering, removes staging
+and fsyncs the directory. An existing final filename is refused even for equal
+bytes. CLI success exits `0` and prints only a JSON receipt with exactly
+`local_ref` (the basename), `sha256` (bundle digest), `case_count: 3`,
+`projection_count: 6` and `byte_count`. It does not print projections, questions,
+policy or absolute paths. The library returns the same fields as a
+`PreparationReceipt`; there is no separate receipt file.
+
+### Errors and review limits
+
+Failures exit `2` with only `{"code": "...", "message": "..."}` on stderr and
+no success receipt. Diagnostics use fixed sanitized messages.
+
+| Code | Operator action |
+|---|---|
+| `invalid-config` | Check required CLI flags, strict config, fixed source/snapshot and types; no test-identity opt-in also fails here |
+| `admission-denied` | Check mock workflow/catalog/use-case and metadata/source admission, including the single eligible source |
+| `pin-conflict` | Reinspect the actual active pin/revision and publication; do not silently substitute a draft or new target |
+| `store-unavailable` | Check the existing database, compatible schema and local lock contention; no initialization/migration is attempted |
+| `invalid-destination` | Supply an existing directory in a permitted resolved location |
+| `prelink-failure` | No final output was linked by this attempt; check destination permissions, existing final filename or input/corpus drift |
+| `postlink-durability` | A complete final artifact may remain, but success/durability was not confirmed; inspect locally rather than treating it as success or blindly retrying |
+
+The tool never replaces or removes an existing final artifact and does not
+retry. Structural identity/grants, physical bindings and rows are excluded from
+the projections, but the bundle separately records the assignment. **Free text
+is NOT sanitized**: inspect questions, logical metadata, descriptions and
+properties locally before any disclosure. Logical hashes do not freeze final
+SDK instructions, wire schemas, deployment/settings or request controls.
+Human acceptance, external-disclosure approval and SDK-profile evidence remain
+pending; the bundle grants no live authority, production qualification or
+evidence-execution permission.
+
+Focused regression command (base dependencies only):
+
+```bash
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_planning_evidence.py'
+```
 
 ## Offline bounded planning contract
 

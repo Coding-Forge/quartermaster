@@ -7,6 +7,11 @@ introduce CUI, real supplier/program information or customer credentials.
 
 ## Build, test and validation
 
+Whenever asking the user to test, provide numbered, actionable steps stating
+the purpose, explicit working directory (never assume the current directory),
+relevant prerequisites and required approvals, exact commands or actions,
+expected results, and what output to report if a step fails.
+
 Run commands from the repository root unless noted. CI uses Python 3.13,
 Node.js 24 and a root `.venv`; the Playwright server commands depend on that
 virtual-environment location.

@@ -1,6 +1,9 @@
 # Ontology and governed planning roadmap
 
-**Baseline:** PR #51 merged; merge commit `8cdc1a2`.
+**Current baseline:** I1 merged in PR #53; I2 branch
+`feat/ontology-sql-persistence`, baseline
+`4904e45b2b4393b86b71de5757fde9232f47ee0f`.
+Earlier PR #51 results below remain historical evidence.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
 
@@ -54,16 +57,17 @@ superseding earlier pending-review labels in the linked artifacts:
   **APPROVED by Unit Tester and Architect**; an acceptance matrix, not executed
   SQL qualification.
 
-**I1's offline core is implemented and independently approved; I6 independent
-validation is complete. I7 documentation and checkpoint final review remain
-pending, followed only with explicit user authorization by the optional I2
-SQL-disabled persistence slice in [Planner's plan](plan.md#tasks-table).**
+**I1 merged in PR #53. The user authorized I2; its disabled SQL library,
+authored schema artifacts and independent code/conformance/validation reviews
+are complete.** This I7 documentation update records implemented I2, not a new
+architecture proposal. Independent Architect and Unit Tester documentation
+reviews and the user-review checkpoint are next; **I3 is not authorized**.
+See [Planner's plan](plan.md#tasks-table), maintained separately.
 Persistent SQLite setup, export and more general availability proof are not
-prerequisites. Planner's I1 roadmap is authored; the implementation and
-independent validation evidence below record the current I1/I6 status.
-Current work remains uncommitted; no push is authorized.
-Proposal approval is not implemented schema, platform qualification or
-implementation/cutover authorization. Exact Government profile/capacity,
+prerequisites. Standing permission covers commit/push/PR for reviewed
+checkpoints, with user notification and no merge; no new PR is claimed here.
+Proposal/code approval is not schema execution, platform qualification or
+cutover authorization. Exact Government profile/capacity,
 permissions, per-user certificate-backed OBO and governed-write enforcement,
 history/integrity and recovery mechanisms still require separate qualification.
 No managed-identity/service-principal SQL fallback is introduced. Human
@@ -71,8 +75,11 @@ security/privacy, retention/holds/deletion and operational approvals remain open
 SQL alone supplies neither reconstructable history nor tamper-proof audit.
 
 Current runtime remains the local SQLite/mock/fixture prototype and the separate
-hosted synthetic Lakehouse/Gold workflow, unchanged by the pure I1 library.
-No Fabric SQL persistence adapter, SQL schema or migration is implemented.
+hosted synthetic Lakehouse/Gold workflow, unchanged by I1/I2.
+I2 implements a disabled injectable SQL repository/history library and authored
+SQL/manifest artifacts, **not an installed schema or real migration**. There is
+no DDL runner, SQL driver/identity import, environment discovery, SQL execution,
+cloud/authentication work or DB/API/UI/launcher/startup change in this slice.
 Legacy A1/A2 (persistent
 SQLite pin identification and Checkpoint A export) are deferred optional local
 preparation, **not SQL-design prerequisites**. Do not initialize, seed, publish
@@ -82,7 +89,7 @@ none is closed by target/design approval.
 
 **Current handoff (next: Architect):** Independently review this I7 documentation;
 Unit Tester independently reviews commands/evidence. No tests were run by the
-documentation author. Freshly supplied I1 results are recorded separately below;
+documentation author. Supplied I1 and final I2 results are recorded separately below;
 prior backend and user-reported browser evidence remains historical, not rerun
 or promoted to SQL/live acceptance.
 
@@ -104,12 +111,15 @@ or promoted to SQL/live acceptance.
     understanding, and planning does not itself execute a query.
   - Local actors/policies and approval labels are not real authentication,
     verified Fabric permissions or signed approvals.
-- **I1 is an approved offline core, not a SQL platform implementation.**
+- **I1 is merged; I2 is an approved disabled library, not SQL qualification.**
   - It adds a separately versioned proposed operational contract and pure
     injectable validation/revision/history orchestration, with no startup wiring.
-  - Catalog Schema 1.0.0, UI, SQLite and hosted flows are unchanged.
-- **Next is checkpoint readiness review; optional I2 requires explicit user
-  authorization. Readiness gates remain open, not deployment.**
+  - I2 adds bounded synthetic SQL repository/audit/history/receipt handling,
+    injectable current admission/fence/profile, pure artifact/upgrade checks
+    and offline reconciliation without running SQL or moving data.
+  - Catalog Schema 1.0.0, I1's contract, UI, SQLite and hosted flows are unchanged.
+- **Next is independent I7 docs review and the user-review checkpoint, not I3.**
+  - No new PR or merge is claimed. Readiness gates remain open, not deployment.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.
@@ -215,10 +225,11 @@ or promoted to SQL/live acceptance.
     Legacy operator preparation A1/A2 is deferred and does not block SQL design;
     no operator-controlled export exists. A–H remain unchecked.
 
-- [x] Implement the bounded I1 offline operational core (uncommitted).
-  - Checkout baseline: branch `feat/ontology-operational-core`, commit
-    `aec56324792e6f38c67282b29e0673dd974290fb`; this is not a new merge or
-    clean-worktree claim.
+- [x] Implement and merge the bounded I1 offline operational core
+  ([PR #53](https://github.com/Coding-Forge/quartermaster/pull/53)).
+  - Historical validation checkout: `feat/ontology-operational-core`, baseline
+    `aec56324792e6f38c67282b29e0673dd974290fb`; I1 was uncommitted at that run
+    and has since merged. This is not a clean-worktree claim.
   - Add `operational_records.py`, `operational_history.py`,
     `operational_example.py`, proposed operational schema 0.1.0 and two contract
     test files. Catalog Schema 1.0.0 remains unchanged; domain approval remains
@@ -232,7 +243,8 @@ or promoted to SQL/live acceptance.
     reports no success; unknown commit remains unknown. The same-transaction
     protocol is not a supplied storage engine, SQL atomicity proof, tamper-proof
     history or external authority journal. No driver/storage implementation,
-    API/UI/launcher wiring, live operation or identity authority is added.
+    API/UI/launcher wiring, live operation or identity authority was added by I1.
+    I2's explicitly injected implementation is recorded separately below.
   - **Final I1 evidence supplied by Unit Tester:** 33 focused and 120 full
     contract tests PASS; catalog validator, diff check and whitespace checks for
     all 16 untracked files PASS. These observations apply to the uncommitted
@@ -244,13 +256,61 @@ or promoted to SQL/live acceptance.
   - No user `npm test` is needed for this pure-library slice; the earlier 35
     user-reported browser passes and all prior results above are separate
     historical evidence. No SQL platform/live qualification is claimed.
-- [ ] Complete independent Architect and Unit Tester I7 documentation reviews
-  and checkpoint readiness disposition. This author does not self-approve.
-- [ ] Obtain explicit user authorization for optional I2's disabled SQL
-  schema/store/history and offline migration-rehearsal artifact scope, with the
-  required ADR adoption disposition. Do not initialize persistent SQLite to
-  unblock it. No schema execution, live access, activation, commit or push is
-  authorized by this milestone; A–H and later live gates remain open.
+- [x] Obtain user authorization for I2 after merged PR #53 and implement the
+  bounded, disabled SQL persistence slice.
+  - Seven reviewed implementation/artifact files: `sql_contract.py`,
+    `sql_repository.py`, `sql_rehearsal.py`, `sql_migrations.py`,
+    `adapters/sql_profile.py`, `migrations/0001_i2_direct_dependency.sql` and its
+    `.manifest.json`, all under `ontology/`. Four test files:
+    `contracts/test_sql_repository.py`, `contracts/test_sql_rehearsal.py`,
+    `contracts/test_sql_migrations.py` and `adapters/test_sql_profile.py`.
+  - Support the I1 closed six-record group, explicit mock published-release
+    baseline import/first assignment, exact references and source declarations,
+    immutable snapshot/dataset registration and seal, whole-group append with
+    explicit binding/rebinding, audit/receipt retention and bounded inspection.
+    Synthetic `mock-import` provenance never becomes authenticated governance.
+  - Current admission and an independent authority fence/profile are injected;
+    no durable external journal or real transport is supplied. Validate current
+    and as-of assignment/binding, retained bytes and normalized source projections.
+    Current withdrawal denies historical inspection/receipt disclosure; current
+    state/admission is rechecked before delivery. Explicit historical datasets
+    are not replaced by the current binding.
+  - Normalize bounded membership UUID-string ordering rather than assuming
+    lexical SQL UUID order; missing, duplicate, extra and overflow rows still
+    fail. Old bytes, completeness/gaps and the I1 inspection oracle remain intact.
+  - Preserve UNKNOWN commits without automatic retry/replay. Exact same-request,
+    same-generation receipt lookup is inspection only; absence is UNKNOWN,
+    never proof of rollback.
+  - Author SQL/manifest artifacts only; `check_artifact` never executes DDL.
+    `check_upgrade` assesses same-version retained-reader preservation without
+    writes/activation. `rehearse` compares explicit synthetic source/target
+    inventories, keys/counts/bytes/hashes/receipts/audit/provenance/gaps and
+    returns an inspection-only manifest, not a migration or permissions proof.
+  - Refuse broader lifecycle/publication, retirement/reassignment/unassignment,
+    unbind/withdrawal mutations, deletion/redaction, generic graph/SQL, partial
+    writes, latest/paging, bootstrap, recovery/unfencing, activation and live use.
+    No schema execution or DB/API/UI/launcher/startup change is included.
+    Domain and human security/privacy/retention/holds/deletion approvals remain open.
+  - Code Reviewer **APPROVED all 11 artifacts**. Architect conformance
+    **APPROVED** after current-withdrawal denial, current/historical binding and
+    source-projection checks; the nonlexical UUID-order issue is fixed.
+  - **Final I2 Unit Tester evidence:** 26 SQL-focused, 146 full contract and
+    2 profile tests, catalog validator and whitespace checks **PASS**.
+    Static/mocks only: no SQL execution or cloud/identity/database access.
+    Two unclosed SQLite `ResourceWarning`s appeared in the full suite without
+    failures; no unrelated fix is included. Counts are run observations, not
+    permanent targets. No UI change or npm test is needed.
+  - See [implemented callable usage, configuration, limits, troubleshooting and
+    exact isolated uv commands](../ontology/README.md#i2-disabled-sql-persistence-library).
+- [ ] Complete independent Architect and Unit Tester I7 documentation reviews,
+  then present the reviewed checkpoint for user review. This author does not
+  self-approve or run tests. Standing reviewed-checkpoint commit/push/PR permission
+  requires user notification and no merge; no newly created PR is claimed.
+- [ ] Obtain separate authorization before I3 or any broader implementation.
+  Do not initialize persistent SQLite to unblock SQL work. Real governed
+  routines/direct-DML denial, Government SQL transaction/constraint/permission
+  qualification, migration/recovery and activation remain unimplemented or
+  unqualified; A–H and later live gates remain open.
 
 ## Checkpoint A preparation — pending human acceptance
 
@@ -352,14 +412,17 @@ approval gates below remain unchecked.
 ## Remaining work: proposed order
 
 **Persistence status and next priority:** S1–S7 design and independently reviewed
-consolidation are complete and approved, not remaining work. I1's offline core
-is implemented and independently approved, and I6 independent validation is
-complete. I7 documentation and checkpoint final review remain pending; optional
-I2 is next only with explicit user authorization. Current work is uncommitted,
-with no push authorized. Design approval is not SQL implementation or
-qualification; provisioning, data movement and cutover still need separate
-approval. The retained A–H planning/acceptance gates below remain open and are
-not prerequisites to the completed SQL design.
+consolidation are complete and approved, not remaining work. I1 merged in PR #53;
+user-authorized I2's disabled library and authored artifacts are implemented,
+with independent code/conformance and final Unit Tester results supplied above.
+This I7 update awaits independent Architect/Unit Tester documentation review,
+then user review of the checkpoint. Reviewed checkpoints may be committed,
+pushed and proposed by PR with notification, never merged under that permission;
+no new PR is claimed here. I3 is later and not authorized. Disabled implementation
+is not real SQL qualification: provisioning, schema execution, data movement,
+activation and cutover still need separate approval. The retained A–H
+planning/acceptance gates below remain open and are not prerequisites to the
+completed SQL design.
 
 - [ ] **A. Review and accept the initial question/answer expectations.**
   - [ ] Review the 28 proposed cases; decide which expectations are accepted

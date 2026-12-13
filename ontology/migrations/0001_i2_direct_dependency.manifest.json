@@ -1,0 +1,18 @@
+{
+  "manifest_version": "1",
+  "artifact": "0001_i2_direct_dependency.sql",
+  "artifact_sha256": "e84e5c70bfb3174275ff2fd0d38ab623864249649c6ff24d0e3bc2c4158493d3",
+  "from_version": "absent",
+  "to_version": "i2-direct-dependency-1",
+  "format_id": "i1-canonical-json-0.1.0",
+  "catalog_schema_version": "1.0.0",
+  "operational_schema_version": "0.1.0",
+  "canonicalizer": "i1-sorted-ascii-json-preserve-arrays-v1",
+  "execution_permitted": false,
+  "store_state_seeded": false,
+  "authenticated_use_permitted": false,
+  "permissions_qualified": false,
+  "old_bytes_rewritten": false,
+  "supported_transition": "artifact-authoring-only",
+  "routine_deployment": "not-supplied-real-activation-refused"
+}

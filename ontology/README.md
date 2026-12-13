@@ -1124,6 +1124,10 @@ defines the live adapter's minimized metadata boundary, Government configuration
 strict wire-to-local schema normalization, request controls and approval gates.
 The mock workspace and mock-verified governed SDK library are implemented; live
 inference and SDK API/UI/runtime integration remain unqualified and unwired.
+The [live-qualification readiness review](../docs/architecture/interim-agent-ontology.md#live-qualification-readiness-review-planning-only)
+records the remaining decisions, deliberate tooling blockers and proposed bounded
+smoke subset. Every live approval is pending; merging that checklist authorizes
+no sign-in, service call, spend or runtime enablement.
 Existing local root-`oneOf` schemas must not be passed unchanged to provider
 structured outputs; local semantic validation remains authoritative.
 

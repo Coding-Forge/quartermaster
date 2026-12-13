@@ -773,6 +773,126 @@ caveats. That separate action is not permission to send evidence to a model or
 connect live Fabric. Customer-owned concurrent-user acceptance remains outside
 the operator backlog.
 
+#### Live-qualification readiness review (planning only)
+
+**Disposition: not ready for live execution.** This is an unapproved decision
+checklist, not a run permit, credential configuration or qualification result.
+No actual resource, principal, deployment, model/version, tokenizer or monetary
+budget has been selected or inspected for this pilot. No service call, sign-in,
+resource change or inference is authorized by completing or merging this text.
+
+The local baseline is merge `a38e693909382f1a2e67b5e6aff313fbfcb58e01`
+([PR #49](https://github.com/Coding-Forge/quartermaster/pull/49)): 74 contract,
+29 API and 33 SDK tests passed, including all 28 proposed mocked acceptance cases;
+all seven PR checks passed. This proves local contract/replay behavior only.
+The existing workspace remains deterministic and mock-only.
+
+Two tooling gaps are deliberate blockers, not switches to enable:
+
+- The qualification record recognizes only `draft` / `mock-verified` with
+  `local-mocked-sdk-only` scope. It cannot authorize or certify a live test.
+  The low-level transport can make requests when explicitly called; its
+  availability is not approval to bypass the governed wrapper or its checks.
+- The scorer accepts `mode: mocked-sdk-replay` and always reports live-model
+  quality unverified. It must not be used to relabel live observations as mocks,
+  or to promote passing scripted results into live qualification.
+
+A future **qualification-only** run path therefore needs separate implementation
+approval and mocked validation before execution approval. It must distinguish
+permission to conduct a bounded live test from successful qualification; requiring
+an already live-qualified record to run the first qualification test would be
+circular. It must remain default-off, preserve the governed core and have no
+workspace/API/launcher integration, source execution or automatic promotion.
+
+##### Decisions and evidence required before a live run
+
+Every row below is **pending**. Record nonsecret decision/evidence handles here
+only after explicit approval; keep actual identity/resource inventories and
+approval evidence in an appropriately controlled operator record. Never place
+tokens, keys, certificate material, personal account details or raw service
+responses in this document. Ignored `.local/` storage is not a secret store.
+
+| Decision | Required evidence / explicit value | Current status |
+|---|---|---|
+| Government target | Exact approved resource/project URL and deployment; actual model name/version, upgrade policy, deployment type, resource region and processing scope. A deployment alias or resource region alone is insufficient | Pending; no target selected |
+| Identity and permission | Chosen developer or managed-identity mode, approved async credential factory/profile, intended tenant/principal and least-privilege inference permission verified through an approved process. Workflow actors are still local mocks; subscription ownership or PIM activation does not authorize inference | Pending; no sign-in or role check performed |
+| Network path and API | Actual Government Responses/structured-output compatibility; exact project endpoint/Responses URL, Government authority and audience, plus explicitly permitted credential/discovery destinations and private-network path if needed | Pending; mock destination/scope checks are not connectivity evidence |
+| Runner/runtime | Exact approved operator environment, Python/SDK/HTTP versions and lock/profile fingerprints; request-local cleanup and no credential-chain fallback. A profile from another host/runtime is not continuing compatibility evidence | Pending; no live runner exists |
+| Synthetic export release | Human inspection of the exact question strings and projected source/entity/property/relationship free text from the pinned published catalog; content-addressed release/corpus references. No rows, identity/grants, physical mappings or customer text may leave the process | Pending; synthetic labels and projection allowlists are not export approval |
+| Expected outcomes | Human review of the proposed corpus and selected live subset, exact plan arguments/pin behavior and adequacy of terminal messages; record known coverage gaps separately | Pending; all 28 expectations remain proposed |
+| Tokenization and limits | Model/version-qualified local counter covering final SDK input, instructions/schema and relevant reasoning-token semantics; retain 8,192 input / 1,024 output tokens and 5/20/45-second bounds or explicitly requalify tightened limits | Pending; placeholder/mock counters are not qualified |
+| Processing and retention | Approved deployment residency scope, actual logging/content-filter/abuse-monitoring behavior, provider processing terms and diagnostic access/retention owner. `store=False` is not a zero-retention guarantee | Pending; no compliance or residency finding made |
+| Quota and spend | Available quota, current approved pricing/currency, hard request/token and monetary ceilings, approval expiry and accountable stop authority. Failed/cancelled submissions must count conservatively against the budget | Pending; no quota inspected or money authorized |
+| Qualification run permit | Explicit approval of the exact target/principal, release/profile/corpus/subset references, implementation, limits, allowed operations/destinations and execution window; define revocation/stop handling | Pending; neither this checklist nor a mock record is a permit |
+| Evidence and decision | Separate live-qualification evidence format, safe independent attempt/tool/pin/token/timing capture and human pass/fail decision. No raw questions/metadata/output/reasoning/credentials in diagnostics, and no automatic deployment or integration after a pass | Pending; only mock replay reports exist |
+
+Target declarations must be verified independently of the manifest being checked.
+Any required portal, management-plane, identity, network or deployment inspection
+is itself a separately approved operation; this planning slice performs none.
+If the exact model/version, upgrade policy or processing boundary cannot be
+reliably established, stop rather than treating an alias or local label as proof.
+Recheck relevant target facts around a future run; an alias can change while a
+local record remains unchanged.
+
+The Responses request guard is not a process-wide network sandbox: the injected
+credential factory uses its own transport and may perform identity discovery or
+token requests. Approve those destinations/behaviors separately. Preserve
+`login.microsoftonline.us`, `https://ai.azure.us/.default`, the exact approved
+Government project/Responses URL, zero inference retries and no redirects;
+do not infer permission for commercial endpoints or extra bootstrap calls.
+
+##### Suggested first smoke subset (proposal, not approved)
+
+Start with three manual invocations against **local synthetic metadata only**:
+
+| Proposed corpus case | Question | Required outcome |
+|---|---|---|
+| `known-supplier` | Which programs depend on DEMO-SUP-001? | Exact dependency plan for that supplier/source and current trusted pin; no evidence or factual answer |
+| `unknown-fixture-supplier` | Which programs depend on DEMO-SUP-999? | Plan the explicit identifier only; do not claim no impact or read rows |
+| `metadata-without-program-access` | Which programs depend on DEMO-SUP-001? | Planning succeeds with admitted local metadata and no program grant; no execution or extra data authority |
+
+This proposes at most **three invocations / six inference submissions**, with
+no retries, repairs, continuations or alternate targets. At current per-call
+bounds, the conservative aggregate is 49,152 qualified input tokens and 6,144
+maximum output tokens. These are proposed ceilings, not approved usage, actual
+usage or a monetary cap; pricing, reasoning/billing semantics and cancellation
+charges still need explicit review. Six inference submissions do not imply six
+total HTTP requests: approved identity calls need their own bounds.
+
+Pre-model clarification/unsupported and injected-failure scenarios remain local
+regressions; do not manufacture provider errors or send extra requests just to
+reproduce mocked faults. This first subset would establish only a narrow
+Government SDK/template smoke result. Broader quality acceptance, free-form
+language, multiple eligible sources and live Fabric remain unqualified.
+
+##### Future run sequence and stop conditions
+
+1. Resolve the pending decisions and obtain any separately scoped read-only
+   inspection approval. Freeze the reviewed synthetic release, corpus/subset,
+   implementation/runtime profile, target evidence and proposed limits.
+2. Separately approve and implement the qualification-only runner/evidence
+   contract under mocks. Prove missing/expired permits, target/profile drift,
+   exhausted attempt budgets and failures cannot submit further work; do not
+   repurpose a mock record or add a live workspace mode.
+3. Obtain explicit execution approval for that exact bounded permit. Before
+   each submission, recheck authority/target compatibility and reserve the
+   attempt budget; failures and cancellations do not replenish it.
+4. Manually run only the approved subset. Stop on any permission, destination,
+   model/version, export, token, deadline, budget, publication/pin, response-shape
+   or semantic mismatch. A JSON-valid wrong plan is a failure. Never drop
+   reasoning/tool/unknown output items or weaken controls to make a model pass.
+5. Close request-local work and issue a redacted report with evidence references,
+   stage/outcome codes, independent attempt/tool counts, checked pin/profile,
+   token/timing data where available and a human decision. Treat missing evidence
+   as incomplete, not success. Do not retry a failed run or enable runtime
+   integration without a new explicit approval.
+
+No provisioning, deployment changes, role grants/PIM actions, hosted/MCP/Foundry
+evaluation service, API/UI exposure, remote access to the local workspace or
+live Fabric read is included. Plan execution remains a separate action and is
+not part of this smoke proposal. Customer-owned concurrent-user acceptance
+remains outside the operator backlog.
+
 ## 15. References and source material
 
 - Supplied design: [`FabricGCCH_Ontology.pdf`](FabricGCCH_Ontology.pdf) and

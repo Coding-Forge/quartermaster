@@ -33,6 +33,18 @@ suite exercises both renderers through the unified endpoint, without a picker.
 
 ## 1. How to interpret the evidence
 
+### Proposed ontology SQL acceptance (S6; not execution evidence)
+
+The separate [Fabric SQL ontology validation strategy and acceptance matrix](architecture/fabric-sql-ontology-validation.md)
+maps proposed schema/history/security/migration requirements to synthetic
+scenarios, expected results, test levels and accountable owners. It includes
+existing local regression commands, not a new SQL test runner or passed results.
+The corrected design remains a dependency pending independent review; all real
+SQL access requires separate explicit approval. Customer concurrent-user
+isolation testing is outside this backlog; local transaction concurrency
+correctness remains a design requirement. This proposal does not change the
+historical hosted evidence below or close any human/live gate.
+
 | Evidence class | What it establishes | What it does not establish |
 |---|---|---|
 | Automated, local or hosted CI | Repeatable behavior of code, fixture data and mocked cloud/identity clients; browser rendering and request contracts | Live Entra authentication, Fabric grants or dependency availability |

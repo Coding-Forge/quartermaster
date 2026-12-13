@@ -3,6 +3,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import sys
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
@@ -271,6 +272,24 @@ class GovernmentSdkTests(MockSdkFixture, unittest.IsolatedAsyncioTestCase):
                 await self.call(**timeouts)
         self.credentials.assert_not_called()
         self.projects.assert_not_called()
+
+    async def test_submission_gate_must_complete_synchronously_before_credentials_and_inside_deadline(self):
+        async def asynchronous_gate(stage, arguments):
+            return None
+
+        self.transport.before_submit = asynchronous_gate
+        with self.assertRaises(PlanningTransportError):
+            await self.call()
+
+        def delayed_gate(stage, arguments):
+            time.sleep(.06)
+
+        self.transport.before_submit = delayed_gate
+        with self.assertRaises(TimeoutError):
+            await self.call(connect_timeout=.02, read_timeout=.05)
+        self.credentials.assert_not_called()
+        self.projects.assert_not_called()
+        self.client.responses.create.assert_not_awaited()
 
     async def test_refusals_incomplete_unknown_items_and_invalid_wire_text_are_not_repaired(self):
         refusal = deepcopy(self.envelope)

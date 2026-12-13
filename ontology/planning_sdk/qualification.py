@@ -33,6 +33,7 @@ _FILES = (
     "planning_sdk/planning.py", "planning_sdk/qualification.py", "pyproject.toml", "uv.lock",
     "planning_acceptance.py", "contracts/planning-acceptance.schema.json",
     "contracts/fixtures/planning-acceptance.corpus.json",
+    "planning_sdk/qualification_run.py", "planning_sdk/run_ledger.py",
 )
 _REFERENCE = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z"}
 

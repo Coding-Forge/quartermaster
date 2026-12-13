@@ -157,7 +157,7 @@ class GovernmentPlanningTransport:
 
     def __init__(
         self, settings, *, credential_factory=None, count_tokens=None,
-        project_factory=None, token_provider_factory=None, http_client_factory=None,
+        project_factory=None, token_provider_factory=None, http_client_factory=None, before_submit=None,
     ):
         if not isinstance(settings, PlannerSettings):
             raise ValueError("Explicit planner settings are required.")
@@ -167,6 +167,9 @@ class GovernmentPlanningTransport:
         self.project_factory = project_factory
         self.token_provider_factory = token_provider_factory
         self.http_client_factory = http_client_factory
+        if before_submit is not None and not callable(before_submit):
+            raise ValueError("An explicit synchronous submission gate is required.")
+        self.before_submit = before_submit
 
     def _count_input_tokens(self, arguments):
         if not callable(self.count_tokens):
@@ -191,8 +194,20 @@ class GovernmentPlanningTransport:
         if not callable(self.credential_factory) or not callable(self.count_tokens):
             raise ValueError("Explicit approved async credential factory and qualified token counter are required.")
         limits = PlanningLimits(connect_seconds=connect_timeout, read_seconds=read_timeout)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + limits.read_seconds
         stage, arguments = _sdk_arguments(self.settings, payload)
         self._count_input_tokens(arguments)
+        if self.before_submit is not None:
+            admitted = self.before_submit(stage, deepcopy(arguments))
+            if admitted is not None:
+                if inspect.iscoroutine(admitted):
+                    admitted.close()
+                raise PlanningTransportError("The submission gate must return synchronously without a value.")
+        if asyncio.current_task().cancelling():
+            raise asyncio.CancelledError
+        if loop.time() >= deadline:
+            raise TimeoutError("The Government planning SDK call deadline expired.")
         endpoint = self.settings.project_endpoint
         base_url = f"{endpoint}/openai/{RESPONSES_API_VERSION}"
         response_url = f"{base_url}/responses"
@@ -205,8 +220,6 @@ class GovernmentPlanningTransport:
             if 300 <= response.status_code < 400:
                 raise PlanningTransportError("SDK redirects are not approved.")
 
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + limits.read_seconds
         try:
             async with asyncio.timeout_at(deadline) as timeout:
                 import httpx

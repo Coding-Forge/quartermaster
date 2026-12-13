@@ -11,6 +11,7 @@ from planning_sdk.qualification import validate_qualification
 async def plan_question_with_sdk(
     store, actor, access, *, use_case_id, question, settings=None,
     credential_factory=None, count_tokens=None, limits=None, qualification=None, qualification_target=None,
+    before_submit=None, observe_metadata=None,
 ):
     settings = PlannerSettings() if settings is None else settings
     if not isinstance(settings, PlannerSettings) or not settings.enabled:
@@ -40,7 +41,7 @@ async def plan_question_with_sdk(
         return tokens
 
     transport = GovernmentPlanningTransport(
-        settings, credential_factory=credential_factory, count_tokens=qualified_tokens,
+        settings, credential_factory=credential_factory, count_tokens=qualified_tokens, before_submit=before_submit,
     )
 
     async def qualified_transport(payload, **timeouts):
@@ -53,6 +54,7 @@ async def plan_question_with_sdk(
         result = await plan_question_async(
             store, actor, access, use_case_id=use_case_id, question=question,
             transport=qualified_transport, count_tokens=transport.count_input_tokens, enabled=True, limits=limits,
+            observe_metadata=observe_metadata,
         )
         check_qualification()
     if timeout.expired() or loop.time() >= deadline:

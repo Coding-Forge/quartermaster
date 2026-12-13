@@ -187,12 +187,14 @@ def normalize_response(stage, response):
 
 async def plan_question_async(
     store, actor, access, *, use_case_id, question, transport=None, count_tokens=None,
-    enabled=False, limits=None,
+    enabled=False, limits=None, observe_metadata=None,
 ):
     if type(enabled) is not bool or not enabled:
         raise ValueError("Async planning is disabled; explicit opt-in is required.")
     if not callable(transport) or not callable(count_tokens):
         raise ValueError("Explicit async transport and token counter are required.")
+    if observe_metadata is not None and not callable(observe_metadata):
+        raise ValueError("A synchronous metadata observer is required.")
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_CHARACTERS:
         raise ValueError("A nonempty question of at most 2000 characters is required.")
     limits = PlanningLimits() if limits is None else limits
@@ -209,6 +211,15 @@ async def plan_question_async(
         if seconds <= 0:
             raise TimeoutError("The overall planning deadline expired.")
         return seconds
+
+    def observe(name):
+        if observe_metadata is not None:
+            result = observe_metadata(name)
+            if result is not None:
+                if inspect.iscoroutine(result):
+                    result.close()
+                raise PlanningTransportError("The metadata observer must return synchronously without a value.")
+        remaining()
 
     def finish(outcome, *, plan=None):
         remaining()
@@ -267,6 +278,7 @@ async def plan_question_async(
         return normalize_response(stage, response)
 
     async with asyncio.timeout_at(deadline):
+        observe("discover_sources")
         discovery = call_tool(
             store, actor, None, access, use_case_id=use_case_id, name="discover_sources", arguments={},
         )
@@ -290,6 +302,7 @@ async def plan_question_async(
         if selected["source_id"] not in {source["source_id"] for source in candidates}:
             raise PermissionError("The planner selected a source not offered for the local operation.")
         remaining()
+        observe("get_semantic_context")
         context = call_tool(
             store, actor, None, access, use_case_id=use_case_id, name="get_semantic_context",
             arguments={"source_id": selected["source_id"]},

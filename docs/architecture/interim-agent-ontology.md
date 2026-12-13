@@ -781,7 +781,7 @@ No actual resource, principal, deployment, model/version, tokenizer or monetary
 budget has been selected or inspected for this pilot. No service call, sign-in,
 resource change or inference is authorized by completing or merging this text.
 
-The local baseline is merge `a38e693909382f1a2e67b5e6aff313fbfcb58e01`
+The recorded pre-runner baseline is merge `a38e693909382f1a2e67b5e6aff313fbfcb58e01`
 ([PR #49](https://github.com/Coding-Forge/quartermaster/pull/49)): 74 contract,
 29 API and 33 SDK tests passed, including all 28 proposed mocked acceptance cases;
 all seven PR checks passed. This proves local contract/replay behavior only.
@@ -797,8 +797,16 @@ Two tooling gaps are deliberate blockers, not switches to enable:
   quality unverified. It must not be used to relabel live observations as mocks,
   or to promote passing scripted results into live qualification.
 
-A future **qualification-only** run path therefore needs separate implementation
-approval and mocked validation before execution approval. It must distinguish
+A [mock-only qualification run contract](../../ontology/README.md#mock-qualification-only-run-contract)
+now exercises explicit permits, exact input hashes, a separate durable single-use
+attempt ledger and redacted evidence against mocked SDK operations. It recognizes
+only `draft` / `mock-authorized` permits with `local-mocked-qualification-run`
+scope. Reservations survive failures, cancellations and restarts; passing a mock
+run neither certifies live quality nor replenishes its budget. Ledger continuity
+is operator-controlled, not tamper-proof or a monetary enforcement service.
+
+A future **live-capable qualification-only** run path still needs separate
+implementation approval and mocked validation before execution approval. It must distinguish
 permission to conduct a bounded live test from successful qualification; requiring
 an already live-qualified record to run the first qualification test would be
 circular. It must remain default-off, preserve the governed core and have no
@@ -824,7 +832,7 @@ responses in this document. Ignored `.local/` storage is not a secret store.
 | Processing and retention | Approved deployment residency scope, actual logging/content-filter/abuse-monitoring behavior, provider processing terms and diagnostic access/retention owner. `store=False` is not a zero-retention guarantee | Pending; no compliance or residency finding made |
 | Quota and spend | Available quota, current approved pricing/currency, hard request/token and monetary ceilings, approval expiry and accountable stop authority. Failed/cancelled submissions must count conservatively against the budget | Pending; no quota inspected or money authorized |
 | Qualification run permit | Explicit approval of the exact target/principal, release/profile/corpus/subset references, implementation, limits, allowed operations/destinations and execution window; define revocation/stop handling | Pending; neither this checklist nor a mock record is a permit |
-| Evidence and decision | Separate live-qualification evidence format, safe independent attempt/tool/pin/token/timing capture and human pass/fail decision. No raw questions/metadata/output/reasoning/credentials in diagnostics, and no automatic deployment or integration after a pass | Pending; only mock replay reports exist |
+| Evidence and decision | Separate live-qualification evidence format, safe independent attempt/tool/pin/token/timing capture and human pass/fail decision. No raw questions/metadata/output/reasoning/credentials in diagnostics, and no automatic deployment or integration after a pass | Pending; only mocked replay/run evidence exists |
 
 Target declarations must be verified independently of the manifest being checked.
 Any required portal, management-plane, identity, network or deployment inspection
@@ -870,10 +878,10 @@ language, multiple eligible sources and live Fabric remain unqualified.
 1. Resolve the pending decisions and obtain any separately scoped read-only
    inspection approval. Freeze the reviewed synthetic release, corpus/subset,
    implementation/runtime profile, target evidence and proposed limits.
-2. Separately approve and implement the qualification-only runner/evidence
-   contract under mocks. Prove missing/expired permits, target/profile drift,
-   exhausted attempt budgets and failures cannot submit further work; do not
-   repurpose a mock record or add a live workspace mode.
+2. Separately approve any live-capable runner/evidence extension beyond the
+   implemented mock-only contract. Revalidate missing/expired permits,
+   target/profile drift, exhausted attempt budgets and failure stops under mocks;
+   do not repurpose a mock record or add a live workspace mode.
 3. Obtain explicit execution approval for that exact bounded permit. Before
    each submission, recheck authority/target compatibility and reserve the
    attempt budget; failures and cancellations do not replenish it.

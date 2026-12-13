@@ -13,9 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from api.mock_planner import mock_token_count, mock_transport, QUESTION_TEMPLATE
 from contracts.validate import SCHEMA, unique_json_keys, validate_catalog
 from local_catalog import CatalogAccess
 from local_tools import call_tool, tool_definitions
+from mock_planning import MAX_QUESTION_CHARACTERS, PlanningTransportError, plan_question_with_mock_transport
 from offline_demo import assigned_supplier_dependencies, FixtureEvidence, ROOT as OFFLINE_ROOT
 from publication import CatalogVersionNotFound, WorkflowActor, WorkflowConflict
 
@@ -61,6 +63,11 @@ class AssignmentBody(BaseModel):
 class OfflineQuestionBody(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     supplier_id: Annotated[str, Field(pattern=r"^DEMO-SUP-[0-9]{3,8}$")]
+
+
+class MockQuestionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    question: Annotated[str, Field(min_length=1, max_length=MAX_QUESTION_CHARACTERS)]
 
 
 def _reject_constant(value):
@@ -134,9 +141,13 @@ class LocalRequestsOnly:
         await self.app(scope, replay, send_local)
 
 
-def create_app(store, *, test_actors, allow_test_identities=False, fixture_access=None):
+def create_app(
+    store, *, test_actors, allow_test_identities=False, fixture_access=None, allow_mock_planning=False,
+):
     if allow_test_identities is not True:
         raise ValueError("Explicit local test-identity opt-in is required.")
+    if type(allow_mock_planning) is not bool:
+        raise ValueError("Mock planning must be explicitly enabled or disabled.")
     actors = MappingProxyType(dict(test_actors))
     if not actors or any(
         not isinstance(actor, WorkflowActor) or key != actor.principal_id
@@ -193,6 +204,14 @@ def create_app(store, *, test_actors, allow_test_identities=False, fixture_acces
     async def storage_unavailable(request, error):
         return JSONResponse({"detail": "Local catalog storage is unavailable."}, status_code=503)
 
+    @app.exception_handler(PlanningTransportError)
+    async def mock_dependency_unavailable(request, error):
+        return JSONResponse({"detail": "Mock planning is unavailable; no plan was accepted or retried."}, status_code=503)
+
+    @app.exception_handler(TimeoutError)
+    async def mock_planning_timeout(request, error):
+        return JSONResponse({"detail": "Mock planning timed out; no plan was accepted or retried."}, status_code=503)
+
     @app.get("/health")
     def health():
         return {"status": "ok", "mode": MODE, "fabric_connected": False}
@@ -241,6 +260,24 @@ def create_app(store, *, test_actors, allow_test_identities=False, fixture_acces
     @app.get("/local-tools")
     def local_tool_definitions(actor: Actor):
         return tool_definitions()
+
+    @app.get("/mock-planning")
+    def mock_planning_settings(actor: Actor):
+        return {
+            "enabled": allow_mock_planning, "mode": "deterministic-mock-planning",
+            "question_template": QUESTION_TEMPLATE, "max_question_characters": MAX_QUESTION_CHARACTERS,
+        }
+
+    if allow_mock_planning:
+        @app.post("/use-cases/{use_case_id}/mock-planning")
+        async def mock_planning(use_case_id: CatalogId, body: MockQuestionBody, actor: Actor):
+            access = evidence_policies.get(actor.principal_id)
+            if access is None:
+                raise PermissionError("No fixture metadata access is configured for this test actor.")
+            return await plan_question_with_mock_transport(
+                store, actor, access, use_case_id=use_case_id, question=body.question,
+                transport=mock_transport, count_tokens=mock_token_count, enabled=True,
+            )
 
     @app.post("/use-cases/{use_case_id}/tools/{tool_name}")
     def local_tool(use_case_id: CatalogId, tool_name: str, body: dict[str, Any], actor: Actor):

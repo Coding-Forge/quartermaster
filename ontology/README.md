@@ -671,8 +671,9 @@ on shared machines. CI installs them only on its disposable runner.
 [`local_planning.py`](local_planning.py) adds
 `plan_question(store, actor, access, planner, *, use_case_id, question)`.
 The `planner` is an explicitly injected callable, used only with mocked
-responses in this slice. **There is no model client, HTTP endpoint, UI change,
-natural-language parser, live discovery or automatic execution.** Questions
+responses. **The synchronous contract has no model client, HTTP endpoint,
+natural-language parser, live discovery or automatic execution.** The separate
+opt-in mock workspace flow below does not call this synchronous contract. Questions
 are passed as data; tests supply the proposed interpretation rather than proving
 that a real model can interpret them correctly.
 
@@ -741,8 +742,9 @@ boundary**, independently of the unchanged synchronous callable. Its entry point
 is `await plan_question_with_mock_transport(store, actor, access, *,
 use_case_id, question, transport, count_tokens, enabled=True)`.
 Without explicit boolean opt-in it rejects the request before metadata reads,
-transport calls or token counting. No SDK, credential factory, endpoint,
-environment-variable configuration, API or UI is implemented.
+transport calls or token counting. The library creates no SDK, credential factory,
+endpoint, environment-variable configuration, API or UI. The separate local
+integration below explicitly wires deterministic mocks, not a live client.
 
 An explicitly injected async transport receives a detached Responses-shaped
 request and `connect_timeout` / `read_timeout` keyword arguments; tests inject
@@ -788,6 +790,65 @@ Run both planning suites (also included in normal contract discovery/CI):
 ```bash
 uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*planning.py'
 ```
+
+### Opt-in mock planning workspace
+
+The local API/workspace can now exercise the async boundary using deterministic
+responses from [`api/mock_planner.py`](api/mock_planner.py). **This is not model
+inference or natural-language qualification.** No SDK, credential acquisition,
+network transport, live source discovery or Fabric read is added. The mock token
+counter is a fixed zero placeholder, not a model-token measurement; byte bounds
+and request deadlines still apply.
+
+Mock planning is **off by default**. `create_app(..., allow_mock_planning=True)`
+or the launcher's separate `--allow-mock-planning` switch enables it. Browser
+requests cannot enable it or select a transport, model, endpoint, pin or grants.
+Configured-test-identity `GET /mock-planning` reports configuration; the
+`POST /use-cases/{id}/mock-planning` route is registered only when enabled and
+accepts exactly `{"question":"Which programs depend on DEMO-SUP-001?"}`. The
+existing loopback/Host/same-origin/test-identity guards and independent fixture
+metadata policy apply. Unknown/extra request fields fail; no program scope is
+inferred from workflow roles. Planning returns no rows or factual answer.
+
+Build the UI, then explicitly start or restart your local preview with opt-in:
+
+```bash
+npm --prefix ontology/web run build
+npm --prefix ontology/web run serve -- --allow-mock-planning --use-case-id supply-chain-impact
+```
+
+Restarting a temporary-store preview resets publication and assignments. Use
+the existing persistent-store instructions if you need to retain them. Reload
+the browser after changing launcher flags; never restart an existing preview
+implicitly. No public deployment or tunneling is supported.
+
+Validate, review and publish through the normal workspace governance flow, then
+pin a compatible published version in **Use-case assignments**. The new **Mock question planning**
+panel appears only when enabled:
+
+1. Enter the reviewed synthetic question shape with one valid supplier ID and
+   click **Plan mock question**. Discovery/context remain governed metadata reads;
+   no evidence request occurs. Other wording/extra conditions clarify, and no
+   admitted supported source returns unsupported without planner calls.
+2. Inspect the proposed JSON supplier/source/current pin and click **Review mock
+   plan**. This only marks local review; it is not publication approval or a grant.
+3. Click **Execute reviewed mock plan** to invoke the unchanged fixture execution
+   tool. It freshly checks the complete expected pin, publication and program
+   scope. Metadata-only callers can plan but cannot thereby obtain evidence.
+
+All three question/tool flows share pending locks. Input changes, errors, reload,
+assignment editing, identity/use-case changes and stale/retired pins clear or hide
+prior plans, review state and answers. Requests are not retried; no replacement
+source/version is selected. Browser requests are aborted when their panel detaches;
+this is not a guarantee of server-side disconnect cancellation or remote revocation.
+Plans are request-local and never persisted to history. The original synthetic
+proof and explicit tool walkthrough remain available.
+
+The API tests cover default-off registration, launcher opt-in, strict envelopes,
+planning without evidence, separate execution, policy/publication guards and
+sanitized dependency failures. Five browser cases cover the review flow and
+stale-state/locking behavior, with version namespace `8.x`. Playwright explicitly
+enables the mock flow only on its owned temporary-store server at port 8772.
 
 The
 [planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)

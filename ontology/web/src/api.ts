@@ -87,6 +87,16 @@ export type SemanticContext = {
 export type DependencyPlan = {
   operation: "supplier_dependencies"; source_id: string; supplier_id: string; expected_assignment: PinnedAssignment;
 };
+export type MockPlanningSettings = {
+  enabled: boolean; mode: string; question_template: string; max_question_characters: number;
+};
+export type MockPlanningResult = {
+  mode: string; question: string; assignment: PinnedAssignment;
+  planner_calls: number; metadata_tool_calls: number; evidence_executed: false;
+} & (
+  { status: "planned"; plan: DependencyPlan }
+  | { status: "clarification" | "unsupported"; planner_message: string }
+);
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

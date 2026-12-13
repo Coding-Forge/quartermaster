@@ -500,7 +500,13 @@ it neither implements Government SDK/configuration/credentials nor qualifies
 tokenization, natural-language quality, live inference or retention. The live
 configuration, deployment and acceptance requirements below remain proposals.
 Async cancellation assumes cooperative transport; synchronous metadata/token
-work is not made preemptible. Existing offline and workspace paths are unchanged.
+work is not made preemptible. The separately approved
+[opt-in mock planning workspace](../../ontology/README.md#opt-in-mock-planning-workspace)
+now adds a default-off local API/panel with deterministic responses, explicit
+review and separate fixture execution. Existing proof/walkthrough paths remain
+available. Its fixed mock token count is not model qualification; browser aborts
+do not establish server-disconnect cancellation. No live-model integration or
+cloud action is authorized by this local workflow.
 
 #### Scope and deployment approach
 
@@ -710,7 +716,7 @@ services are available in Government.
 | Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
 | Local adapter implementation | Local-only mock boundary implemented after separate approval; tests cover outbound structural projection, schema normalization, disabled behavior, refusals, timeouts/cancellation and unchanged offline contracts. No SDK, token acquisition, endpoint or integration |
 | Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
-| Isolated integration | Separately approve a default-off local planning entry point and plan-review UX; preserve existing flows and test-identity isolation; no public deployment |
+| Isolated integration | Separately approved default-off deterministic mock API/workspace implemented with explicit review and separate fixture execution; preserve existing flows/test-identity isolation. Live-model integration still requires separate approval and qualification; no public deployment |
 | Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |
 
 Live qualification must include known-source plans, missing/ambiguous supplier

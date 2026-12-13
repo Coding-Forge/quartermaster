@@ -4,7 +4,7 @@ import sqlite3
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
@@ -530,7 +530,7 @@ class ManagementApiTests(unittest.TestCase):
                 "/use-cases/supply-chain-impact/assignment", headers=self.headers(),
             ).json()["revision"], 0)
 
-    def fixture_client(self, access=None):
+    def fixture_client(self, access=None, *, allow_mock_planning=False):
         access = access if access is not None else CatalogAccess(
             frozenset({"demo-catalog-readers"}), frozenset({"quartermaster-gold"}),
             frozenset({"DEMO-PROG-001"}),
@@ -538,7 +538,138 @@ class ManagementApiTests(unittest.TestCase):
         return self.client_for(create_app(
             self.store, test_actors=self.actors, allow_test_identities=True,
             fixture_access={key: access for key in self.actors},
+            allow_mock_planning=allow_mock_planning,
         ))
+
+    def test_mock_planning_is_default_off_and_requires_explicit_launcher_and_identity_opt_in(self):
+        path = "/use-cases/supply-chain-impact/mock-planning"
+        self.assertEqual(self.client.get("/mock-planning").status_code, 401)
+        self.assertFalse(self.client.get("/mock-planning", headers=self.headers()).json()["enabled"])
+        self.assertNotIn("/use-cases/{use_case_id}/mock-planning", self.client.get("/openapi.json").json()["paths"])
+        with patch("api.app.plan_question_with_mock_transport") as planner:
+            self.assertEqual(self.client.post(
+                path, headers=self.headers(), json={"question": "Which programs depend on DEMO-SUP-001?"},
+            ).status_code, 404)
+            planner.assert_not_called()
+        with self.assertRaises(ValueError):
+            create_app(self.store, test_actors=self.actors, allow_test_identities=True, allow_mock_planning="true")
+        with patch("sys.argv", [
+            "local_api.py", "--allow-test-identities", "--allow-mock-planning", "--seed-fixture",
+            "--store", str(self.path), "--use-case-id", "supply-chain-impact",
+        ]), patch("uvicorn.run") as run:
+            main()
+        with self.client_for(run.call_args.args[0]) as client:
+            self.assertTrue(client.get("/mock-planning", headers=self.headers()).json()["enabled"])
+            self.assertEqual(client.post(
+                path, headers=self.headers(), json={"question": "Which programs depend on DEMO-SUP-001?"},
+            ).status_code, 409)
+
+    def test_mock_planning_proposes_exact_pin_without_evidence_and_requires_separate_execution(self):
+        self.publish()
+        self.store.assign(
+            self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+            expected_revision=0,
+        )
+        path = "/use-cases/supply-chain-impact"
+        before = self.store.assignment_history(self.actors["demo-reviewer"], "supply-chain-impact")
+        with self.fixture_client(allow_mock_planning=True) as client:
+            with patch("api.app.FixtureEvidence.read", side_effect=AssertionError("Planning cannot read evidence")):
+                response = client.post(
+                    f"{path}/mock-planning", headers=self.headers("reviewer"),
+                    json={"question": "Which programs depend on DEMO-SUP-001?"},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                body = response.json()
+                self.assertEqual(body["status"], "planned")
+                self.assertEqual((body["planner_calls"], body["metadata_tool_calls"]), (2, 2))
+                self.assertFalse(body["evidence_executed"])
+                self.assertNotIn("answer", body)
+                self.assertNotIn("DEMO-BOM-001", response.text)
+                self.assertEqual(body["plan"], {
+                    "operation": "supplier_dependencies", "source_id": "quartermaster-gold", "supplier_id": "DEMO-SUP-001",
+                    "expected_assignment": {
+                        "use_case_id": "supply-chain-impact", "revision": 1,
+                        "catalog_id": self.catalog_id, "catalog_version": self.version,
+                    },
+                })
+                terminal = client.post(
+                    f"{path}/mock-planning", headers=self.headers(),
+                    json={"question": "Forecast schedules for DEMO-SUP-001"},
+                ).json()
+                self.assertEqual(terminal["status"], "clarification")
+                self.assertEqual(terminal["planner_calls"], 0)
+                self.assertNotIn("plan", terminal)
+            answer = client.post(
+                f"{path}/tools/execute_query_plan", headers=self.headers("reviewer"), json=body["plan"],
+            )
+            self.assertEqual(answer.status_code, 200, answer.text)
+            self.assertEqual(answer.json()["evidence"][0]["bom_id"], "DEMO-BOM-001")
+            self.assertNotIn("DEMO-PROG-002", answer.text)
+            self.assertEqual(before, self.store.assignment_history(self.actors["demo-reviewer"], "supply-chain-impact"))
+            self.store.unassign(self.actors["demo-publisher"], "supply-chain-impact", expected_revision=1)
+            self.assertEqual(client.post(
+                f"{path}/tools/execute_query_plan", headers=self.headers(), json=body["plan"],
+            ).status_code, 409)
+    def test_mock_planning_cannot_accept_grants_or_bypass_fixture_policy_and_publication(self):
+        path = "/use-cases/supply-chain-impact/mock-planning"
+        body = {"question": "Which programs depend on DEMO-SUP-001?"}
+        app = create_app(self.store, test_actors=self.actors, allow_test_identities=True, allow_mock_planning=True)
+        with self.client_for(app) as client:
+            self.assertEqual(client.post(path, headers=self.headers(), json=body).status_code, 403)
+        with self.fixture_client(allow_mock_planning=True) as client:
+            self.assertEqual(client.post(path, json=body).status_code, 401)
+            self.assertEqual(client.post(path, headers=self.headers(), json=body).status_code, 409)
+            for bad in (
+                {}, {"question": ""}, {"question": " "}, {"question": 1}, {"question": "x" * 2001},
+                {**body, "enabled": True}, {**body, "source_id": "other"},
+                {**body, "expected_assignment": {"revision": 1}}, {**body, "program_ids": ["DEMO-PROG-002"]},
+                {**body, "endpoint": "https://not-approved.example"}, {**body, "transport": "live"},
+            ):
+                with self.subTest(body=bad):
+                    self.assertEqual(client.post(path, headers=self.headers(), json=bad).status_code, 422)
+            self.publish()
+            self.store.assign(
+                self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+                expected_revision=0,
+            )
+            for endpoint, role in ((path, "other"), ("/use-cases/not-admitted/mock-planning", "reviewer")):
+                self.assertEqual(client.post(endpoint, headers=self.headers(role), json=body).status_code, 403)
+            self.assertEqual(self.transition("retire", "publisher").status_code, 204)
+            self.assertEqual(client.post(path, headers=self.headers(), json=body).status_code, 409)
+
+    def test_mock_planning_metadata_only_empty_discovery_and_dependency_failure_are_not_evidence(self):
+        self.publish()
+        self.store.assign(
+            self.actors["demo-publisher"], "supply-chain-impact", self.catalog_id, self.version,
+            expected_revision=0,
+        )
+        path = "/use-cases/supply-chain-impact"
+        body = {"question": "Which programs depend on DEMO-SUP-001?"}
+        metadata_only = CatalogAccess(
+            frozenset({"demo-catalog-readers"}), frozenset({"quartermaster-gold"}), frozenset(),
+        )
+        with self.fixture_client(metadata_only, allow_mock_planning=True) as client:
+            response = client.post(f"{path}/mock-planning", headers=self.headers(), json=body)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(client.post(
+                f"{path}/tools/execute_query_plan", headers=self.headers(), json=response.json()["plan"],
+            ).status_code, 403)
+            with patch("api.app.mock_transport", new=AsyncMock(side_effect=RuntimeError("secret content"))):
+                failure = client.post(f"{path}/mock-planning", headers=self.headers(), json=body)
+                self.assertEqual(failure.status_code, 503, failure.text)
+                self.assertNotIn("secret", failure.text)
+                self.assertNotIn("plan\"", failure.text)
+            with patch("api.app.mock_transport", new=AsyncMock(side_effect=TimeoutError("secret content"))):
+                failure = client.post(f"{path}/mock-planning", headers=self.headers(), json=body)
+                self.assertEqual(failure.status_code, 503)
+                self.assertIn("timed out", failure.text)
+                self.assertNotIn("secret", failure.text)
+        empty = CatalogAccess(metadata_only.metadata_policy_refs, frozenset(), frozenset())
+        with self.fixture_client(empty, allow_mock_planning=True) as client:
+            response = client.post(f"{path}/mock-planning", headers=self.headers(), json=body)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["status"], "unsupported")
+            self.assertEqual(response.json()["planner_calls"], 0)
 
     def test_local_tool_http_roundtrip_and_strict_argument_contracts(self):
         self.publish()

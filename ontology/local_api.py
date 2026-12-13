@@ -15,6 +15,10 @@ def main():
     parser.add_argument("--allow-test-identities", action="store_true")
     parser.add_argument("--seed-fixture", action="store_true")
     parser.add_argument("--web", action="store_true", help="Serve the built local ontology UI.")
+    parser.add_argument(
+        "--allow-mock-planning", action="store_true",
+        help="Enable deterministic mock question planning and explicit fixture plan review; no model.",
+    )
     parser.add_argument("--store", type=Path, help="Existing parent directory; defaults to temporary storage.")
     parser.add_argument("--port", type=int, default=8771)
     parser.add_argument(
@@ -65,6 +69,7 @@ def main():
         app = create_app(
             store, test_actors=actors, allow_test_identities=True,
             fixture_access={key: fixture_access for key in actors},
+            allow_mock_planning=args.allow_mock_planning,
         )
         if args.web:
             from fastapi.staticfiles import StaticFiles

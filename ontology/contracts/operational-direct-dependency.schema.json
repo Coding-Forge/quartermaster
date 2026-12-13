@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quartermaster:proposed-synthetic:operational-direct-dependency:0.1.0",
+  "title": "Proposed synthetic direct-dependency operational group, not catalog Schema 1",
+  "description": "Offline I1 only. Not a domain-approved contract, permission grant, SQL format or HTTP envelope. Semantic validation and exact canonical manifest checks are mandatory in addition to this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "group_uid", "release", "source", "snapshot", "dataset", "provenance", "contracts", "records", "change"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "mode": {"const": "proposed-synthetic-offline"},
+    "group_uid": {"$ref": "#/$defs/uuid"},
+    "release": {
+      "type": "object", "additionalProperties": false,
+      "required": ["release_uid", "version_uid", "published_revision", "hash_domain", "release_hash", "approval_origin", "document"],
+      "properties": {
+        "release_uid": {"$ref": "#/$defs/uuid"},
+        "version_uid": {"$ref": "#/$defs/uuid"},
+        "published_revision": {"$ref": "#/$defs/positive"},
+        "hash_domain": {"const": "ontology-published-canonical-document-v1"},
+        "release_hash": {"$ref": "#/$defs/hash"},
+        "approval_origin": {"const": "mock-import"},
+        "document": {"type": "object"}
+      }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_uid", "workspace_uid", "source_uid", "source_id"],
+      "properties": {
+        "tenant_uid": {"$ref": "#/$defs/uuid"},
+        "workspace_uid": {"$ref": "#/$defs/uuid"},
+        "source_uid": {"$ref": "#/$defs/uuid"},
+        "source_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "snapshot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["snapshot_uid", "source_uid", "as_of_date", "manifest", "manifest_hash"],
+      "properties": {
+        "snapshot_uid": {"$ref": "#/$defs/uuid"},
+        "source_uid": {"$ref": "#/$defs/uuid"},
+        "as_of_date": {"const": "2026-12-01"},
+        "manifest_hash": {"$ref": "#/$defs/hash"},
+        "manifest": {
+          "type": "object", "additionalProperties": false,
+          "required": ["domain", "source", "snapshot_uid", "as_of_date", "object_schema", "object_name", "completeness", "effective_time_assumption", "input_hash"],
+          "properties": {
+            "domain": {"const": "ontology-synthetic-source-manifest-v1"},
+            "source": {"$ref": "#/properties/source"},
+            "snapshot_uid": {"$ref": "#/$defs/uuid"},
+            "as_of_date": {"const": "2026-12-01"},
+            "object_schema": {"const": "dbo"},
+            "object_name": {"const": "qm_gold_exposure_evidence"},
+            "completeness": {"const": "one-synthetic-group-only"},
+            "effective_time_assumption": {"const": "synthetic-daily-interval-not-source-history"},
+            "input_hash": {"$ref": "#/$defs/hash"}
+          }
+        }
+      }
+    },
+    "dataset": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dataset_uid", "release_uid", "source_uid", "snapshot_uid", "snapshot_manifest_hash", "dataset_version", "calculation_version", "manifest", "manifest_hash"],
+      "properties": {
+        "dataset_uid": {"$ref": "#/$defs/uuid"},
+        "release_uid": {"$ref": "#/$defs/uuid"},
+        "source_uid": {"$ref": "#/$defs/uuid"},
+        "snapshot_uid": {"$ref": "#/$defs/uuid"},
+        "snapshot_manifest_hash": {"$ref": "#/$defs/hash"},
+        "dataset_version": {"const": "quartermaster-starter-v1"},
+        "calculation_version": {"const": "direct-dependency-v1"},
+        "manifest": {
+          "type": "object", "additionalProperties": false,
+          "required": ["domain", "dataset_uid", "release_uid", "source_uid", "snapshot_uid", "snapshot_manifest_hash", "dataset_version", "calculation_version", "members"],
+          "properties": {
+            "domain": {"const": "ontology-synthetic-dataset-manifest-v1"},
+            "dataset_uid": {"$ref": "#/$defs/uuid"},
+            "release_uid": {"$ref": "#/$defs/uuid"},
+            "source_uid": {"$ref": "#/$defs/uuid"},
+            "snapshot_uid": {"$ref": "#/$defs/uuid"},
+            "snapshot_manifest_hash": {"$ref": "#/$defs/hash"},
+            "dataset_version": {"const": "quartermaster-starter-v1"},
+            "calculation_version": {"const": "direct-dependency-v1"},
+            "members": {
+              "type": "array", "minItems": 6, "maxItems": 192,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["record_uid", "revision", "segment_no", "content_hash"],
+                "properties": {
+                  "record_uid": {"$ref": "#/$defs/uuid"},
+                  "revision": {"$ref": "#/$defs/positive"},
+                  "segment_no": {"$ref": "#/$defs/positive"},
+                  "content_hash": {"$ref": "#/$defs/hash"}
+                }
+              }
+            }
+          }
+        },
+        "manifest_hash": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ingest_uid", "snapshot_uid", "input_manifest_hash", "transform_version", "transform_hash", "calculation_uid", "calculation_version", "calculation_code_hash", "parameter_hash"],
+      "properties": {
+        "ingest_uid": {"$ref": "#/$defs/uuid"},
+        "snapshot_uid": {"$ref": "#/$defs/uuid"},
+        "input_manifest_hash": {"$ref": "#/$defs/hash"},
+        "transform_version": {"const": "proposed-synthetic-import-v1"},
+        "transform_hash": {"$ref": "#/$defs/hash"},
+        "calculation_uid": {"$ref": "#/$defs/uuid"},
+        "calculation_version": {"const": "direct-dependency-v1"},
+        "calculation_code_hash": {"$ref": "#/$defs/hash"},
+        "parameter_hash": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "contracts": {
+      "type": "array", "minItems": 6, "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "allOf": [{"$ref": "#/$defs/variant"}],
+        "required": ["contract_uid", "contract_version", "schema_hash", "release_uid", "source_uid", "kind", "definition_uid", "definition_id", "evidence_kind"],
+        "properties": {
+          "contract_uid": {"$ref": "#/$defs/uuid"},
+          "contract_version": {"const": "0.1.0"},
+          "schema_hash": {"$ref": "#/$defs/hash"},
+          "release_uid": {"$ref": "#/$defs/uuid"},
+          "source_uid": {"$ref": "#/$defs/uuid"},
+          "kind": {"enum": ["entity", "relationship", "evidence"]},
+          "definition_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+          "definition_id": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+          "evidence_kind": {"enum": [null, "direct-dependency"]}
+        }
+      }
+    },
+    "records": {
+      "type": "array", "minItems": 6, "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "allOf": [{"$ref": "#/$defs/variant"}],
+        "required": ["record_uid", "kind", "definition_uid", "definition_id", "evidence_kind", "contract_uid", "release_uid", "source_uid", "key", "key_hash", "revision", "prior_revision", "correction_of_revision", "segments", "content_hash"],
+        "properties": {
+          "record_uid": {"$ref": "#/$defs/uuid"},
+          "kind": {"enum": ["entity", "relationship", "evidence"]},
+          "definition_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+          "definition_id": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+          "evidence_kind": {"enum": [null, "direct-dependency"]},
+          "contract_uid": {"$ref": "#/$defs/uuid"},
+          "release_uid": {"$ref": "#/$defs/uuid"},
+          "source_uid": {"$ref": "#/$defs/uuid"},
+          "key": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/keyPart"}},
+          "key_hash": {"$ref": "#/$defs/hash"},
+          "revision": {"$ref": "#/$defs/positive"},
+          "prior_revision": {"oneOf": [{"$ref": "#/$defs/positive"}, {"type": "null"}]},
+          "correction_of_revision": {"oneOf": [{"$ref": "#/$defs/positive"}, {"type": "null"}]},
+          "segments": {
+            "type": "array", "minItems": 1, "maxItems": 32,
+            "items": {"$ref": "#/$defs/segment"}
+          },
+          "content_hash": {"$ref": "#/$defs/hash"}
+        }
+      }
+    },
+    "change": {
+      "type": "object", "additionalProperties": false,
+      "required": ["store_generation", "change_seq", "recorded_at", "request_id", "actor_ref", "reason", "origin", "request_hash", "previous_hash", "change_hash"],
+      "properties": {
+        "store_generation": {"$ref": "#/$defs/uuid"},
+        "change_seq": {"$ref": "#/$defs/positive"},
+        "recorded_at": {"$ref": "#/$defs/instant"},
+        "request_id": {"$ref": "#/$defs/uuid"},
+        "actor_ref": {"$ref": "#/$defs/id"},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S"},
+        "origin": {"const": "mock-import"},
+        "request_hash": {"$ref": "#/$defs/hash"},
+        "previous_hash": {"oneOf": [{"$ref": "#/$defs/hash"}, {"type": "null"}]},
+        "change_hash": {"$ref": "#/$defs/hash"}
+      }
+    }
+  },
+  "$defs": {
+    "variant": {
+      "if": {"properties": {"kind": {"const": "evidence"}}},
+      "then": {
+        "properties": {
+          "definition_uid": {"type": "null"},
+          "definition_id": {"type": "null"},
+          "evidence_kind": {"const": "direct-dependency"}
+        }
+      },
+      "else": {
+        "properties": {
+          "definition_uid": {"$ref": "#/$defs/uuid"},
+          "definition_id": {"$ref": "#/$defs/id"},
+          "evidence_kind": {"type": "null"}
+        }
+      }
+    },
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z][a-z0-9-]*$"},
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "positive": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "instant": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"},
+    "keyPart": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "prefixItems": [
+        {"type": "string", "minLength": 1, "maxLength": 256},
+        {"enum": ["string", "integer", "boolean"]},
+        {"type": ["string", "integer", "boolean"], "maxLength": 256}
+      ],
+      "items": false,
+      "allOf": [
+        {
+          "if": {"prefixItems": [{}, {"const": "string"}]},
+          "then": {"prefixItems": [{}, {}, {"type": "string", "minLength": 1, "maxLength": 256}]}
+        },
+        {
+          "if": {"prefixItems": [{}, {"const": "integer"}]},
+          "then": {"prefixItems": [{}, {}, {"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991}]}
+        },
+        {
+          "if": {"prefixItems": [{}, {"const": "boolean"}]},
+          "then": {"prefixItems": [{}, {}, {"type": "boolean"}]}
+        }
+      ]
+    },
+    "link": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "record_uid", "revision", "segment_no"],
+      "properties": {
+        "role": {"enum": ["supplier", "part", "program", "supplies", "requires"]},
+        "record_uid": {"$ref": "#/$defs/uuid"},
+        "revision": {"$ref": "#/$defs/positive"},
+        "segment_no": {"$ref": "#/$defs/positive"}
+      }
+    },
+    "segment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["segment_no", "effective_from", "effective_to", "operation", "snapshot_uid", "ingest_uid", "calculation_uid", "classification", "payload", "endpoints", "input_links"],
+      "properties": {
+        "segment_no": {"$ref": "#/$defs/positive"},
+        "effective_from": {"$ref": "#/$defs/instant"},
+        "effective_to": {"oneOf": [{"$ref": "#/$defs/instant"}, {"type": "null"}]},
+        "operation": {"const": "upsert"},
+        "snapshot_uid": {"$ref": "#/$defs/uuid"},
+        "ingest_uid": {"$ref": "#/$defs/uuid"},
+        "calculation_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+        "classification": {"const": "synthetic"},
+        "payload": {"type": "object", "maxProperties": 32},
+        "endpoints": {
+          "type": "array", "maxItems": 2,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["direction", "record_uid"],
+            "properties": {
+              "direction": {"enum": ["source", "target"]},
+              "record_uid": {"$ref": "#/$defs/uuid"}
+            }
+          }
+        },
+        "input_links": {"type": "array", "maxItems": 160, "items": {"$ref": "#/$defs/link"}}
+      }
+    }
+  }
+}

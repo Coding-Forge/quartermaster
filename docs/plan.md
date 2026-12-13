@@ -6,15 +6,18 @@ Reconcile the completed documentation design with the user's December 13, 2026
 decision: **Fabric SQL database is the target system of record for ontology
 management and ontology-managed business entities, relationships and evidence,
 with persistent, trackable history.** S1–S6 documentation is complete with the
-attributed technical approvals below. S7 reconciliation is authored here and
-awaits Architect review; Planner does not review this plan.
+attributed technical approvals below. The previous S7 reconciliation was
+APPROVED by Architect, per the supplied disposition. This I1/I6/I7 status
+update awaits Architect review; Planner does not review this plan.
 
-The smallest next implementation deliverable is **I1: an offline, default-off
-managed-record contract/revision slice**, using injected synthetic collaborators
-and no SQL connection. It is a bounded implementation assignment to authorize
-separately, not another general design cycle, mandatory SQLite preparation,
-live schema execution or permission to implement now. Subsequent optional
-schema/migrations/store+history work is explicitly staged below.
+**I1's offline, default-off managed-record contract/revision slice is
+implemented and technically approved**, using injected synthetic collaborators
+and no SQL connection. I6's I1 validation is complete; I7's README/roadmap
+reconciliation is in progress with Architect and Unit Tester review pending.
+The package is not yet closed. The next checkpoint is to notify the user before
+any commit/push; neither is performed or authorized by this update. **I2 is not
+authorized.** Subsequent optional schema/migrations/store+history work retains
+its separate gates below.
 
 [`ADR 0001`](adr/0001-fabric-sql-ontology-persistence.md) is the **accepted target
 decision by user direction**. ADRs 0002–0005 are **technically approved proposals**,
@@ -70,7 +73,7 @@ historical text, not grounds to reopen completed design. Only this plan changes.
 | S1/S2/S3/S5: [SQL design](architecture/fabric-sql-ontology-design.md) and ADRs [0002](adr/0002-relational-json-ontology-records.md), [0003](adr/0003-explicit-ontology-history-and-atomicity.md), [0004](adr/0004-delegated-ontology-access-and-governed-writes.md), [0005](adr/0005-bounded-ontology-migration-and-recovery.md) | **Completed; APPROVED by Planner and Backend Dev after corrections**, as supplied in this handoff | Architecture authored by Architect; approval is of the design/proposals, not SQL implementation, grants, records policy or live use. ADR 0001 remains accepted; 0002–0005 retain Proposed status until explicit adoption. |
 | S4: [API contract](api-contract.md) | **Completed; APPROVED by Backend Dev, Frontend Dev and Planner**, as supplied; token handoff, full strict envelopes, initialization/candidates, history gaps, segment IDs and version128 storage bound addressed | Architect-authored future contract, not implemented `/ontology/v1` routes or authenticated workspace. No developer-readiness or human product sign-off inferred. |
 | S6: [validation strategy](architecture/fabric-sql-ontology-validation.md) and link in [testing guide](testing-and-validation.md) | **Completed; APPROVED by Unit Tester and Architect**, as supplied | Matrix/guide review only; **no tests run for this docs design or S7**. Future coverage is not passed evidence. |
-| S7: this plan | Reconciliation authored by original Planner; **Architect review pending** | No Planner self-review. Human scope/security/records/operations gates remain open. |
+| S7: this plan | Previous reconciliation **APPROVED by Architect**, per supplied disposition; this I1/I6/I7 status update awaits Architect review | No Planner self-review or automatic approval of this revision. Human scope/security/records/operations gates remain open. |
 
 Documentation completion does not close design §12's human/qualification
 questions. A later docs-only reconciliation (I7) can update stale status prose
@@ -108,8 +111,9 @@ execution or guarantee that the checkout has remained unchanged.
 No replacement `frontend/` or `backend/` tree. No hosted requirements/root
 environment migration. Optional graph gestures, broader language support,
 new domains, additional adapters and MCP transport are not prerequisites to
-I1. All implementation is prospective and requires separate authorization;
-this task performs none. DDL authoring/execution, persistent SQLite setup,
+I1. I1's bounded offline implementation is recorded below; all later
+implementation still requires separate authorization. This task performs none.
+DDL authoring/execution, persistent SQLite setup,
 data migration, hosted changes and infrastructure/live operations are out of
 scope now. I1/offline SQL preparation does not depend on A1/A2 or a live-model
 permit. Live qualification, migration and cutover have distinct later gates.
@@ -130,6 +134,8 @@ checkout, not a fresh Planner run or certification of today's dirty checkout.
 | Historical validation | Roadmap PR #51 baseline reports 49 SDK, 74 contract, 29 API and 12 focused browser passes plus seven PR checks. The earlier preparation handoff reported 13 focused / 87 contract / 29 API passes, with API then predating a diagnostic-only change and no SDK rerun at that stage | Historical baselines only; superseded for P0/T1 disposition by the independent validation below |
 | P0/T1 independent validation | Unit Tester independently inventoried the branch/HEAD above and preserved dirty work; 13 focused and 87 full contract tests, catalog validator and diff check PASS. Independent Code Reviewer APPROVED preparation implementation/tests/README and reported 29 API and 49 mocked SDK tests PASS | P0 and T1 completed at validation time; not human acceptance or a guarantee of unchanged checkout |
 | F1 browser validation | User reports “35 tests passed” after `npm --prefix ontology/web test`; Chromium system dependencies were initially missing and the user installed them | User-reported browser validation, not agent-observed; no human acceptance or fresh checkout guarantee |
+| I1 implementation and I6 validation | Supplied checkpoint: branch `feat/ontology-operational-core`, merged PR #52 baseline `aec56324792e6f38c67282b29e0673dd974290fb`. Backend Dev authored `ontology/contracts/operational-direct-dependency.schema.json`, `ontology/operational_records.py`, `ontology/operational_history.py`, `ontology/operational_example.py`; Unit Tester authored `ontology/contracts/test_operational_records.py` and `ontology/contracts/test_operational_history.py`. Unit Tester independently observed final **33 focused / 120 full contract tests PASS**, catalog validator PASS, diff check PASS and whitespace checks for 16 untracked files PASS. Code Reviewer **APPROVED all six files** after exact roles/type and oversized-integer fixes; Architect **APPROVED I1 design conformance** | User-supplied independent observations and review dispositions, not fresh Planner execution. Code Reviewer did not execute validation; do not attribute Unit Tester's runs to that reviewer. Proposed row contract remains synthetic, not approved business policy. No SQL driver/store/DDL/API/UI or database connection delivered. |
+| I7 I1 documentation | Docs writer is concurrently updating `ontology/README.md` and `docs/ontology-roadmap.md`; Architect and Unit Tester review pending | In progress, not approved or package completion. This handoff edits neither file. |
 | Roadmap A–H | Roadmap checkboxes remain unchecked; architecture readiness table records all live decision rows pending | Pending human/readiness/integration/operational work, not permission to execute |
 
 ## Tasks table
@@ -148,14 +154,15 @@ human authorization.
 | S4 | **Completed documentation:** `docs/api-contract.md`, future `/ontology/v1` strict envelopes, initialization/candidates, token handoff, history gaps/segments, version128 bound and workspace compatibility. | Owner: Architect; reviewers: Backend Dev, Frontend Dev and Planner, APPROVED per supplied final disposition | S1–S3 | **Given** the corrected contract, **when** independently reviewed, **then** exact context handoff, explicit review/separate execution, current-admission history and dirty/conflict handling were specified without implementation, prototype promotion or human product sign-off. |
 | S5 | **Completed documentation:** bounded migration/reconciliation, explicit missing history, freeze/cutover/rollback and independent authority recovery; proposed ADR 0005. | Owner: Architect; reviewers: Planner and Backend Dev, APPROVED per supplied final disposition | S1–S3 | **Given** known legacy boundaries, **when** reviewed, **then** IDs/revisions/hashes/mock provenance and recovery gates were preserved, unavailable history was not invented and no data move or hosted Gold/SQLite change occurred. |
 | S6 | **Completed documentation:** SQL validation strategy/matrix and testing-guide link; mocked C/A/K/D/W versus separately approved Q/S/R/H evidence. | Owner: S6 document author (not reassigned here); reviewers: Unit Tester and Architect, APPROVED per supplied final disposition | S1–S5 | **Given** the corrected design/API inputs, **when** the matrix and guide link were reviewed, **then** future coverage/owners/commands and separate real-SQL gates were recorded; no test execution or human acceptance was claimed. |
-| S7 | **Authored, Architect review pending:** this plan reconciles completed design, proposal versus accepted status and bounded implementation tasks below. | Owner: Planner (original plan author); reviewer: Architect; human scope/security authorization remains separate | S1–S6 | **Given** the supplied final approvals, **when** Architect reviews this revision, **then** attributable design completion, smallest next deliverable, independent testing/review and live/cutover gates are explicit; Planner does not approve its own plan and no implementation is authorized by reconciliation. |
+| S7 | **Previous reconciliation APPROVED by Architect**, per supplied disposition; current I1/I6/I7 status update awaits Architect review. | Owner: Planner (original plan author); reviewer: Architect; human scope/security authorization remains separate | S1–S6 | **Given** the supplied final approvals, **when** Architect reviews this status update, **then** prior S7 approval is retained without claiming approval of this revision; I1/I6 completion, pending I7 reviews and unchanged later gates are explicit. Planner does not approve its own plan or authorize implementation by reconciliation. |
 
-### Separately authorizable isolated implementation (not started here)
+### Isolated implementation status and separately authorizable future work
 
-**Next assignment: I1 only, with I6's independent tests and Code Reviewer review.**
-Architect review of S7 and explicit user authorization of that bounded package
-are required before coding. No additional broad architecture document, A1/A2
-export, persistent SQLite store, live SQL permit or live model is a prerequisite.
+**I1 implementation/conformance and I6's I1 tests/review are complete**, per the
+supplied evidence above. **I7 docs work and its Architect/Unit Tester reviews
+remain pending.** Notify the user at the checkpoint before any commit/push;
+do not commit/push or start I2. No additional broad architecture document, A1/A2
+export, persistent SQLite store, live SQL permit or live model was a prerequisite.
 Frontend/API activation and later optional library slices are not bundled into
 I1. Use the approved design and S6 matrix as the specification; escalate only a
 specific conflict or scope change, not an endless new design phase.
@@ -170,13 +177,13 @@ dependency arrows below refer to reviewed outputs, not untested developer claims
 
 | ID | Task | Owner agent | Depends on | Acceptance criteria |
 | --- | --- | --- | --- | --- |
-| I1 | **Smallest deliverable: offline managed-record contract/revision core.** Add a separately versioned operational row contract in `ontology/contracts/` and an opt-in supporting library under `ontology/` for one synthetic direct-dependency consistency group. Validate source-qualified typed composite identities, entity/relationship/evidence variants, exact release/source/dataset references, segment IDs and revision/change envelopes. Include a baseline and one quantity correction, injected repository/audit interfaces and unavailable-history representation. No database driver, storage engine, API/UI route or launcher mode. | Owner: Backend Dev; reviewers: Code Reviewer for code, Architect for design conformance; Unit Tester owns tests via I6; human domain owner retains business approval | Architect review of S7; explicit I1 implementation authorization; completed S1–S6 | **Given** synthetic baseline quantity 2 at checkpoint 10 and linked correction to 3 at 25, **when** the pure core is exercised through injected collaborators, **then** old/new as-of selections differ correctly, full composite keys and exact released-source declarations are required, gaps/unsupported variants are explicit and stale generation/revision is rejected. No mutation success is reported on injected audit failure. Catalog Schema 1.0.0 stays unchanged; mocks neither prove SQL atomicity nor approve the proposed domain contract. Imports/default startup perform no I/O or activation; existing SQLite/fixture flows remain unchanged. |
+| I1 | **Implemented; Code Reviewer APPROVED all six implementation/test files after exact roles/type and oversized-integer fixes; Architect conformance APPROVED.** Offline managed-record contract/revision core delivered in the four Backend Dev files listed above, with independent tests via I6. One synthetic direct-dependency consistency group only; package closure still awaits I7. No SQL driver, storage engine, DDL, API/UI route, launcher mode or database connection. | Owner: Backend Dev; reviewers: Code Reviewer for code, Architect for design conformance, both APPROVED per supplied dispositions; Unit Tester owns tests via I6; human domain owner retains business approval | Prior Architect-approved S7 and bounded I1 assignment; completed S1–S6; I6 complete for I1, I7 reviews pending | **Given** synthetic baseline quantity 2 at checkpoint 10 and linked correction to 3 at 25, **when** the pure core is exercised through injected collaborators, **then** old/new as-of selections differ correctly, full composite keys and exact released-source declarations are required, gaps/unsupported variants are explicit and stale generation/revision is rejected. No mutation success is reported on injected audit failure. Catalog Schema 1.0.0 stays unchanged; mocks neither prove SQL atomicity nor approve the proposed synthetic domain contract as business policy. Imports/default startup perform no I/O or activation; existing SQLite/fixture flows remain unchanged. Supplied I6 observations and technical approvals establish bounded offline completion only. |
 | I2 | **Optional disabled SQL persistence slice:** author versioned schema/migration artifacts and SQL repository/store+history implementation under `ontology/`, with parameterized transport/profile validation in `ontology/adapters/`. Limit the first package to I1's group and its required catalog/release/assignment/binding/history/audit/receipt dependencies; document unsupported operations and refuse them. Add synthetic offline migration-manifest/reconciliation rehearsal, not a live migration. | Owner: Backend Dev; reviewers: Code Reviewer and Architect; Unit Tester via I6; later human SQL/security owners | Reviewed I1; explicit I2 scope/artifact-authoring authorization; ADR proposal adoption disposition recorded by authorized decision owner | **Given** an explicitly bounded migration package and injected SQL clients, **when** success, conflict, failed audit, ambiguous commit and schema upgrade failure are simulated, **then** repository calls preserve independent clocks, canonical release bytes, generation/receipt rules, bounded atomic groups, nullable bootstrap-head completion and fail-closed history semantics. Counts/keys/hashes/gaps/mock origins reconcile without inventing legacy history. Default startup cannot connect, select SQL, run migrations or initialize SQLite. Migration artifacts are authored only, never executed; mocked transactions/constraints and offline rehearsal are not platform proof. |
 | I3 | **Separate authenticated API boundary**, not promotion of `ontology/api/app.py` or `ontology/local_api.py`. Add optional boundary/strict future envelopes under `ontology/api/`, reusing isolated services and the existing Government identity helpers only through explicit injection. First scope: capability initialization and admitted current/history reads; governed mutations require explicit additional scope and qualified routines. | Owner: Backend Dev; reviewers: Code Reviewer and Architect; Frontend Dev reviews contract compatibility; Unit Tester via I6 | Reviewed I2; explicit boundary authorization; S4; protected authentication/policy interfaces supplied, not assumed approved | **Given** a future `/ontology/v1` request, **when** mock header/app-only assertion, wrong issuer/tenant/audience/client/scope, missing current admission or unavailable audit/fence is supplied, **then** deny before SQL/data/token return. Validated tenant-local caller identity precedes policy lookup and request-local certificate OBO; all metadata/history/receipt/binding/evidence reads require user delegation, TLS and exact protected Government profile, with no MI/SP/CLI/password fallback. Enforce strict bounded envelopes, version128, no-store, safe errors and generation-bound paging/tokens. Mock API stays loopback-only, rejects real bearer tokens and is never deployed/tunneled; new boundary stays disabled pending L1. |
 | I4 | **Bounded business-evidence integration**, not catalog-only persistence or a general graph executor. Connect the isolated resolver/adapter to the exact registered synthetic direct-dependency operation using `ontology/local_catalog.py`, `ontology/local_tools.py` and `ontology/adapters/delegated_sql.py` boundaries; preserve fixture routes as fixtures. No models or hosted agents. | Owner: Backend Dev; reviewers: Code Reviewer and Architect; human domain/data owner reviews oracle; Unit Tester via I6 | Reviewed I2/I3; explicit I4 authorization and domain-owned first row contract/scenario decision | **Given** explicit source selection and reviewed exact pin/binding, **when** resolving/executing through injected SQL, **then** require release hash, assignment/binding revisions, dataset/snapshot UIDs/manifests and released date/dataset/calculation declarations at resolution and final delivery. Scope SQL and recheck returned evidence, cap at 200 rows/16 columns, reject conflicting/overflow facts, distinguish denied/empty/unsupported/failure, and emit provenance/gaps. Rebind/revoke/retire/withdraw/fence invalidates context without retry/latest/default/fixture fallback. Baseline/correction known answers use the fixed 2026-12-01 scenario; no live business read is enabled. |
 | I5 | **Optional isolated inspection/history UI slice** in `ontology/web/src/api.ts`, `App.tsx`, `Authoring.tsx`, `UseCaseAssignments.tsx`, `ToolWalkthrough.tsx` and sibling components as affected. Implement future-client mode deliberately, without repurposing the mock actor selector. Scope to initialization, explicit selection and read-only history/provenance before separately authorizing new governed-write UX. | Owner: Frontend Dev; reviewers: Code Reviewer, Backend Dev for contract and Architect; Unit Tester owns Playwright via I6 | Reviewed I3; I4 if evidence walkthrough included; explicit I5 authorization | **Given** bounded admitted capabilities/candidates and historical segments, **when** selection, conflict, generation/session change, cancellation or denial occurs, **then** preserve dirty inputs until confirmed discard, clear stale context/tokens/answers and never execute history, auto-bind a candidate, retry or fall back to fixtures. Render gaps/provenance and untrusted text safely; keep explicit plan review separate from execution and pending locks consistent. Existing loopback UI/default fixture mode is preserved; no hosting or live sign-in is authorized. |
-| I6 | **Independent automated tests and evidence for each approved I package.** Unit Tester authors/maintains unittest and isolated Playwright coverage mapped to S6 IDs; do not rely solely on developer-supplied test claims. Use `ontology/contracts/`, `ontology/api/test_app.py`, `ontology/adapters/test_delegated_sql.py`, affected `ontology/planning_sdk/` suites and `ontology/web/tests/` as applicable. | Owner: Unit Tester, independent of Backend/Frontend implementation; reviewers: Code Reviewer for tests and Architect for acceptance coverage | Exact approved slice/checkout and its implementation; runs incrementally, not a requirement to build all I1–I5 first | **Given** a bounded package, **when** independent synthetic/network-blocked tests run, **then** report S6 IDs, exact commands/checkout, observed pass/fail/blocked/not-run and regression results, including stale generation/pins, gaps, audit/fence failures, no-fallback and unchanged legacy behavior. Deterministic interleavings test logic only; SQL locking/OBO/permissions/restore remain L1/L2. Browser tests use port 8772 and temporary API storage, never server reuse; failures are not solved through live services. I1 requires focused new-core and full contract regression, not unrelated hosted tests. |
-| I7 | **Docs/status review per package:** reconcile stale design/API/matrix headers and roadmap next-step ordering, component README usage/limits and test evidence. First docs-only portion may follow S7 approval; package completion follows I6. Only explicitly authorized decision makers may adopt ADR proposals. | Owner: Architect for architecture/ADR/roadmap; Backend/Frontend for affected component docs; reviewers: Planner for Architect-authored docs, Unit Tester for commands/evidence, Code Reviewer for implementation documentation | Architect-reviewed S7; explicit docs authorization; actual I6 results for implementation claims | **Given** supplied final design approvals and later actual package evidence, **when** docs are updated/reviewed, **then** distinguish accepted ADR 0001, approved proposals 0002–0005, implemented versus disabled/qualified behavior, historical tests and remaining human/live gates. No copied private connection/host/generated catalog, invented readiness/retention approval, blanket completed roadmap or historical PDF/HTML edits. Planner reviews only Architect output, never this plan. |
+| I6 | **Complete for I1 only:** Unit Tester independently authored the two `ontology/contracts/test_operational*.py` files and observed final **33 focused / 120 full contract tests PASS**, catalog validator PASS, diff check PASS and whitespace checks for 16 untracked files PASS. Code Reviewer APPROVED both tests with the four implementation files; Architect I1 conformance APPROVED. Future packages still require their own independent unittest/isolated Playwright coverage under the existing paths as applicable. | Owner: Unit Tester, independent of Backend/Frontend implementation; reviewers: Code Reviewer for tests and Architect for acceptance coverage; supplied approvals apply to I1 only | Exact approved I1 slice and final fixes; future packages remain separately gated | **Given** the bounded I1 package, **when** final independent validation and review were reported, **then** attribute execution to Unit Tester, not Code Reviewer (who did not execute) or Planner. Preserve final counts and checkout context above without certifying later edits. Future packages must report S6 IDs, commands/checkout and pass/fail/blocked/not-run results for their exact scope, including stale generation/pins, gaps, audit/fence failures, no-fallback and legacy behavior. Deterministic interleavings test logic only; SQL locking/OBO/permissions/restore remain L1/L2. Later browser tests retain port 8772/temporary storage/no server reuse. No unrelated hosted tests or browser run is claimed for I1. |
+| I7 | **In progress for I1; Architect and Unit Tester docs review pending.** Docs writer concurrently reconciles `ontology/README.md` and `docs/ontology-roadmap.md` with completed I1/I6 evidence and remaining limits. This Planner update changes only `docs/plan.md` and awaits Architect review; neither concurrent docs nor this revision are declared approved. Future package documentation duties and ADR adoption authority remain unchanged. | Owner: Docs writer for current README/roadmap; Planner for this plan; reviewers: Architect and Unit Tester for current docs, Architect for this plan. Retain Planner review only for Architect-authored output, never this plan | Prior Architect-approved S7; actual I6 results; current docs and status-update reviews outstanding | **Given** supplied approvals and actual I1/I6 evidence, **when** documentation is updated and independently reviewed, **then** distinguish accepted ADR 0001, approved proposals 0002–0005, synthetic proposed row contract versus approved business policy, offline implemented behavior versus unimplemented SQL/store/DDL/API/UI, and remaining human/live gates. Do not mark pending docs reviews passed, disclose private connection/host/generated catalog, invent readiness/retention approval, complete the whole roadmap or edit historical PDF/HTML. Notify the user before any commit/push; I2 remains unauthorized. |
 | L1 | **Later separately approved live schema and identity/SQL qualification.** Human-authorized synthetic target execution only after reviewed disabled artifacts and independently reviewed harness. Separate permits must name schema execution, reads/writes, OBO intended-user allow/deny, direct-client deny, fault injection and cleanup. | Owner: Human SQL/identity operator supported by Backend Dev; evidence owner: Unit Tester; reviewers: Architect and human security/data/operations owners | Reviewed I2/I3 and I6/I7 for selected scope; explicit private profile/target/users/permissions/window/limits; human policy decisions applicable to that scope | **Given** a valid scoped permit, **when** approved migration artifacts and harness execute on that target, **then** independently qualify actual types/collation/FKs/JSON/routines, transaction locking/atomicity/generation/receipt uncertainty, certificate OBO/TLS and current-policy allow/deny without service identity fallback. Record actual results separately from mocks; unresolved routine actor binding, audit/journal/fence or permissions blocks activation. Until authorized, database remains unconnected/unmodified by this work; no runnable live commands are invented here. |
 | L2 | **Later separately approved migration/recovery rehearsal and isolated cutover**, not automatic follow-on to L1. Inventory only authorized actual inputs; reconcile hashes/history gaps, freeze and rollback, backup/artifact custody and complete independent authority journal/fence through trusted watermark. Hosted migration excluded. | Owner: Human data/operations operator supported by Backend Dev; evidence owner: Unit Tester; reviewers: Architect and human security/records/release owners | L1 accepted for exact scope; reviewed I4/I6/I7 if evidence included; explicit source/migration/restore/cutover permits; approved retention/holds, RPO/RTO, freeze/rollback and recovery owners | **Given** an authorized manifest and quarantined destination, **when** rehearsal/restore and cutover checks run, **then** IDs/revisions/releases/pins/receipts/mock provenance reconcile, missing history remains explicit and all authority changes/restrictions are replayed before reopening with a new generation. Fresh tokens cannot resurrect revoked access; unresolved tail/intent/policy keeps routes fenced. Human acceptance and separate enablement approval precede isolated routing; no silent dual-write, source deletion, Gold replacement, deployment or live inference follows. |
 
@@ -230,8 +237,9 @@ D3's future human result. The read-only inputs are unchanged.
 | Evidence and decision | No future live result is required to exit B1 | C designs/implements/mock-tests the distinct live format, independent capture and human decision procedure; D1 approves those pre-run controls; D2 obtains actual observations; D3 records the explicit post-run human decision |
 
 **SQL ordering reconciled:** S1/S2/S3/S5, S4 and S6 documentation is completed
-with the attributed approvals above → S7 Architect review → explicit bounded
-I1 authorization → I1 + independent I6 + I7 reviews. Optional I2 → I3 → I4/I5
+with the attributed approvals above → prior S7 Architect approval → bounded
+I1 implementation/conformance and independent I6 complete → I7 docs/reviews
+pending → user notification before any commit/push. Optional I2 → I3 → I4/I5
 packages follow only when separately authorized and reviewed. L1 live
 schema/OBO/SQL qualification and L2 migration/recovery/cutover require distinct
 human permits; mock completion does not close either.
@@ -256,11 +264,12 @@ prospectively; P0/T1 completion and F1's user report are now recorded above.
 Planner did not run them. This reference does not request another run or
 installation. Any later authorized rerun must coordinate dependency
 downloads/system-library changes with the operator; no cloud credentials or
-service access are needed.
+service access are needed. All commands below run from the repository root.
 
 - Base/focused and full contracts:
   - `uv sync --project ontology --locked`
-  - `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_planning_evidence.py'`
+  - I1 focused command used for Unit Tester's reported final 33-test validation: `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_operational*.py'`
+  - Historical preparation-focused command (existing preparation remains implemented): `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_planning_evidence.py'`
   - `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`
   - `uv run --project ontology --locked python ontology/contracts/validate.py`
 - API regression:
@@ -358,9 +367,10 @@ service access are needed.
    live-capable qualification design and implementation? Who will explicitly
    approve D1's implementation-bound permit and make D3's post-run decision?
    General “implement the ontology plan” does not resolve these prerequisites.
-7. Will the user authorize the smallest I1 + independent I6/I7 package after
-   Architect reviews S7? Who holds explicit adoption authority for proposed
-   ADRs 0002–0005 before I2? No implementation/developer readiness is asserted.
+7. After pending I7 and current plan reviews, what will the user direct at the
+   notification checkpoint before any commit/push? I1/I6 completion is recorded;
+   I2 is not authorized. Who holds explicit adoption authority for proposed
+   ADRs 0002–0005 before any separately authorized I2 work?
 8. Which named domain/data owner will approve the first operational row contract,
    identity grain, completeness boundary and synthetic effective-time assumption
    before business use? Agent design review does not supply that approval.
@@ -378,19 +388,16 @@ service access are needed.
     migration and replacement of SQLite-bound planning preparation remain
     separately scoped, not prerequisites to I1.
 
-**HANDOFF:** To **Architect for independent S7 plan review**; Planner is the
-original author and has not reviewed its own plan. S1/S2/S3/S5 design and proposed
-ADRs 0002–0005 are completed with Planner + Backend Dev approval; S4 with Backend
-Dev + Frontend Dev + Planner approval; S6/matrix and guide link with Unit Tester
-and Architect approval, all per the supplied final dispositions. ADR 0001 is the
-accepted target; ADRs 0002–0005 remain approved proposals, not automatic adoption.
-Next separately authorizable deliverable is I1's offline default-off core with
-independent Unit Tester tests, Code Reviewer review and docs review—not more
-general design or forced SQLite. Later schema execution, OBO qualification,
-migration and cutover require explicit separate permits. Existing implementation,
-historical validation and human expectation/privacy/live-inference gates remain
-unchanged. Only `docs/plan.md` was edited; no code, tests, DDL, installation,
-export, connection, cloud call, migration or inference was performed or
-authorized. Database unconnected/unmodified; user-provided connection and exact
-private environment identifiers are not reproduced. **No tests run for this
-docs-only reconciliation; Architect review pending.**
+**HANDOFF:** To **Architect for independent review of this I1/I6/I7 status
+update**; prior S7 approval is retained, not extended to this revision. Planner
+has not reviewed its own plan. Per supplied dispositions, I1 implementation and
+I6 validation are complete: Code Reviewer APPROVED all six files after fixes,
+Architect APPROVED I1 conformance, and Unit Tester independently observed
+33 focused / 120 full contract tests, validator, diff and 16-untracked-file
+whitespace checks PASS. Code Reviewer did not execute validation; Planner ran
+no tests. **I7 README/roadmap work and Architect/Unit Tester reviews remain
+pending.** The proposed synthetic row contract is not approved business policy.
+No SQL driver/store/DDL/API/UI or database connection is delivered; all later
+human/live gates and ADR dispositions remain unchanged. Only `docs/plan.md`
+was edited by this handoff; no code/tests/other docs edits, commit or push.
+**Next checkpoint: notify the user before any commit/push; I2 is not authorized.**

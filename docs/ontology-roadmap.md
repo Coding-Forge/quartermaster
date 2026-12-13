@@ -54,9 +54,14 @@ superseding earlier pending-review labels in the linked artifacts:
   **APPROVED by Unit Tester and Architect**; an acceptance matrix, not executed
   SQL qualification.
 
-**Next is the bounded SQL schema/store implementation backlog in
-[Planner's plan](plan.md#tasks-table), not persistent SQLite setup, export or
-more general availability proof.** Planner is updating that backlog separately.
+**I1's offline core is implemented and independently approved; I6 independent
+validation is complete. I7 documentation and checkpoint final review remain
+pending, followed only with explicit user authorization by the optional I2
+SQL-disabled persistence slice in [Planner's plan](plan.md#tasks-table).**
+Persistent SQLite setup, export and more general availability proof are not
+prerequisites. Planner's I1 roadmap is authored; the implementation and
+independent validation evidence below record the current I1/I6 status.
+Current work remains uncommitted; no push is authorized.
 Proposal approval is not implemented schema, platform qualification or
 implementation/cutover authorization. Exact Government profile/capacity,
 permissions, per-user certificate-backed OBO and governed-write enforcement,
@@ -65,18 +70,20 @@ No managed-identity/service-principal SQL fallback is introduced. Human
 security/privacy, retention/holds/deletion and operational approvals remain open;
 SQL alone supplies neither reconstructable history nor tamper-proof audit.
 
-Current code remains the local SQLite/mock/fixture prototype and the separate
-hosted synthetic Lakehouse/Gold workflow. No Fabric SQL persistence adapter,
-schema or migration is implemented by this decision. Legacy A1/A2 (persistent
+Current runtime remains the local SQLite/mock/fixture prototype and the separate
+hosted synthetic Lakehouse/Gold workflow, unchanged by the pure I1 library.
+No Fabric SQL persistence adapter, SQL schema or migration is implemented.
+Legacy A1/A2 (persistent
 SQLite pin identification and Checkpoint A export) are deferred optional local
 preparation, **not SQL-design prerequisites**. Do not initialize, seed, publish
 or assign a persistent SQLite store to unblock SQL work. Human expectation,
 exact-input/privacy/disclosure and live-inference approvals remain open;
 none is closed by target/design approval.
 
-**Current handoff (next: Architect):** Independently review this documentation
-reconciliation. No new tests were executed for this docs-only update; prior
-backend and user-reported browser evidence below remains historical, not rerun
+**Current handoff (next: Architect):** Independently review this I7 documentation;
+Unit Tester independently reviews commands/evidence. No tests were run by the
+documentation author. Freshly supplied I1 results are recorded separately below;
+prior backend and user-reported browser evidence remains historical, not rerun
 or promoted to SQL/live acceptance.
 
 ## Where we are
@@ -97,8 +104,12 @@ or promoted to SQL/live acceptance.
     understanding, and planning does not itself execute a query.
   - Local actors/policies and approval labels are not real authentication,
     verified Fabric permissions or signed approvals.
-- **Next is bounded SQL schema/store implementation planning; readiness gates
-  remain open, not deployment.**
+- **I1 is an approved offline core, not a SQL platform implementation.**
+  - It adds a separately versioned proposed operational contract and pure
+    injectable validation/revision/history orchestration, with no startup wiring.
+  - Catalog Schema 1.0.0, UI, SQLite and hosted flows are unchanged.
+- **Next is checkpoint readiness review; optional I2 requires explicit user
+  authorization. Readiness gates remain open, not deployment.**
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.
@@ -204,6 +215,43 @@ or promoted to SQL/live acceptance.
     Legacy operator preparation A1/A2 is deferred and does not block SQL design;
     no operator-controlled export exists. A–H remain unchecked.
 
+- [x] Implement the bounded I1 offline operational core (uncommitted).
+  - Checkout baseline: branch `feat/ontology-operational-core`, commit
+    `aec56324792e6f38c67282b29e0673dd974290fb`; this is not a new merge or
+    clean-worktree claim.
+  - Add `operational_records.py`, `operational_history.py`,
+    `operational_example.py`, proposed operational schema 0.1.0 and two contract
+    test files. Catalog Schema 1.0.0 remains unchanged; domain approval remains
+    open. See [usage, limits and commands](../ontology/README.md#i1-offline-operational-core-proposed-synthetic-contract).
+  - Validate one closed six-record entity/relationship/evidence group: exact
+    source/release/declarations/manifests, typed composite keys, endpoint keys,
+    segment/revision lineage and explicit gaps. The synthetic December 1 oracle
+    yields quantity 2 at checkpoint 10, corrected to 3 at 25 without overwriting
+    old bytes; earlier history is unavailable, not fabricated.
+  - Repository/audit/clock collaborators are explicitly injected. Audit failure
+    reports no success; unknown commit remains unknown. The same-transaction
+    protocol is not a supplied storage engine, SQL atomicity proof, tamper-proof
+    history or external authority journal. No driver/storage implementation,
+    API/UI/launcher wiring, live operation or identity authority is added.
+  - **Final I1 evidence supplied by Unit Tester:** 33 focused and 120 full
+    contract tests PASS; catalog validator, diff check and whitespace checks for
+    all 16 untracked files PASS. These observations apply to the uncommitted
+    I1 checkout, not a newly merged commit or these later docs edits.
+  - Code Reviewer **APPROVED all six artifacts** after exact role/kind,
+    bool/int equality and bounded 5,000-digit integer parsing fixes; final
+    read-only review did not rerun tests. Architect conformance **APPROVED the
+    original fixes**. This does not constitute review of these I7 docs.
+  - No user `npm test` is needed for this pure-library slice; the earlier 35
+    user-reported browser passes and all prior results above are separate
+    historical evidence. No SQL platform/live qualification is claimed.
+- [ ] Complete independent Architect and Unit Tester I7 documentation reviews
+  and checkpoint readiness disposition. This author does not self-approve.
+- [ ] Obtain explicit user authorization for optional I2's disabled SQL
+  schema/store/history and offline migration-rehearsal artifact scope, with the
+  required ADR adoption disposition. Do not initialize persistent SQLite to
+  unblock it. No schema execution, live access, activation, commit or push is
+  authorized by this milestone; A–H and later live gates remain open.
+
 ## Checkpoint A preparation — pending human acceptance
 
 The supplied read-only technical review accounts for all 28 cases in
@@ -303,11 +351,15 @@ approval gates below remain unchecked.
 
 ## Remaining work: proposed order
 
-**Persistence priority:** follow plan S1 → S2 → S3 → S4/S5 → S6 → S7:
-schema, history, security, interface/migration, validation strategy and
-independently reviewed consolidation. This is design only; implementation,
-provisioning, data movement and cutover need separate approval. The retained
-A–H planning/acceptance gates below are not prerequisites to this design.
+**Persistence status and next priority:** S1–S7 design and independently reviewed
+consolidation are complete and approved, not remaining work. I1's offline core
+is implemented and independently approved, and I6 independent validation is
+complete. I7 documentation and checkpoint final review remain pending; optional
+I2 is next only with explicit user authorization. Current work is uncommitted,
+with no push authorized. Design approval is not SQL implementation or
+qualification; provisioning, data movement and cutover still need separate
+approval. The retained A–H planning/acceptance gates below remain open and are
+not prerequisites to the completed SQL design.
 
 - [ ] **A. Review and accept the initial question/answer expectations.**
   - [ ] Review the 28 proposed cases; decide which expectations are accepted

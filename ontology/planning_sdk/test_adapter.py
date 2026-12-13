@@ -30,7 +30,7 @@ def response(outcome):
     }]}
 
 
-class GovernmentSdkTests(unittest.IsolatedAsyncioTestCase):
+class MockSdkFixture:
     def setUp(self):
         self.enterContext(patch("socket.create_connection", side_effect=AssertionError("Network is forbidden")))
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("Network is forbidden")))
@@ -69,6 +69,12 @@ class GovernmentSdkTests(unittest.IsolatedAsyncioTestCase):
         )
         self.catalog = load_catalog(ROOT / "contracts/fixtures/supply-chain.catalog.json")
 
+    def assert_closed(self):
+        for context in (self.credential, self.project, self.http, self.client):
+            context.__aexit__.assert_awaited()
+
+
+class GovernmentSdkTests(MockSdkFixture, unittest.IsolatedAsyncioTestCase):
     def payload(self, stage="select_source"):
         question = "Which programs depend on DEMO-SUP-001?"
         source = self.catalog["sources"][0]
@@ -99,10 +105,6 @@ class GovernmentSdkTests(unittest.IsolatedAsyncioTestCase):
             self.payload() if payload is None else payload,
             **({"connect_timeout": 1, "read_timeout": 2} | timeouts),
         )
-
-    def assert_closed(self):
-        for context in (self.credential, self.project, self.http, self.client):
-            context.__aexit__.assert_awaited()
 
     async def test_default_off_and_missing_factories_do_not_import_or_create_sdk_clients(self):
         disabled = GovernmentPlanningTransport(

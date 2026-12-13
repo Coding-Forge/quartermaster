@@ -10,9 +10,9 @@ import re
 from jsonschema import Draft202012Validator, FormatChecker
 
 from contracts.validate import SCHEMA
-from mock_planning import (
+from async_planning import (
     MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, MAX_PLANNER_INPUT_BYTES,
-    MAX_QUESTION_CHARACTERS, PlanningLimits, PlanningTransportError,
+    MAX_QUESTION_CHARACTERS, PlanningLimits, PlanningResponseError, PlanningTransportError,
     _INSTRUCTIONS, _INSTRUCTIONS_VERSION, _QUESTION, _size, normalize_response, wire_schema,
 )
 
@@ -166,6 +166,23 @@ class GovernmentPlanningTransport:
         self.token_provider_factory = token_provider_factory
         self.http_client_factory = http_client_factory
 
+    def _count_input_tokens(self, arguments):
+        if not callable(self.count_tokens):
+            raise ValueError("An explicitly qualified token counter is required.")
+        try:
+            tokens = self.count_tokens(deepcopy(arguments))
+        except Exception:
+            raise PlanningTransportError("The SDK token-count dependency failed; no retry.") from None
+        if type(tokens) is not int or not 0 <= tokens <= MAX_INPUT_TOKENS:
+            raise ValueError("The full SDK request requires a qualified count within 8192 input tokens.")
+        return tokens
+
+    def count_input_tokens(self, payload):
+        if not self.settings.enabled:
+            raise ValueError("The Government planning SDK adapter is disabled.")
+        _, arguments = _sdk_arguments(self.settings, payload)
+        return self._count_input_tokens(arguments)
+
     async def __call__(self, payload, *, connect_timeout, read_timeout):
         if not self.settings.enabled:
             raise ValueError("The Government planning SDK adapter is disabled.")
@@ -173,12 +190,7 @@ class GovernmentPlanningTransport:
             raise ValueError("Explicit approved async credential factory and qualified token counter are required.")
         limits = PlanningLimits(connect_seconds=connect_timeout, read_seconds=read_timeout)
         stage, arguments = _sdk_arguments(self.settings, payload)
-        try:
-            tokens = self.count_tokens(deepcopy(arguments))
-        except Exception:
-            raise PlanningTransportError("The SDK token-count dependency failed; no retry.") from None
-        if type(tokens) is not int or not 0 <= tokens <= MAX_INPUT_TOKENS:
-            raise ValueError("The full SDK request requires a qualified count within 8192 input tokens.")
+        self._count_input_tokens(arguments)
         endpoint = self.settings.project_endpoint
         response_url = f"{endpoint}/openai/v1/responses"
 
@@ -237,5 +249,10 @@ class GovernmentPlanningTransport:
             raise asyncio.CancelledError
         if timeout.expired() or loop.time() >= deadline:
             raise TimeoutError("The Government planning SDK call deadline expired.")
-        normalize_response(stage, envelope)
+        try:
+            normalize_response(stage, envelope)
+        except PlanningResponseError:
+            raise
+        except ValueError as error:
+            raise PlanningResponseError(str(error)) from None
         return envelope

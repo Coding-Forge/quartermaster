@@ -24,9 +24,12 @@ from every runtime entry point; no live inference has been qualified or performe
 Its governed library wrapper now reuses the same async planning core as the mock
 workspace, with the complete SDK path tested using mocked clients and credentials.
 The merged I1 offline operational core adds a proposed synthetic row contract
-and injectable revision/history library. Reviewed I2 adds a disabled SQL
+and injectable revision/history library. I2, merged in PR #54, adds a disabled SQL
 repository/history library, authored schema artifacts and pure offline checks;
 neither slice has startup or runtime wiring or real SQL qualification.
+User-authorized I3 now adds disabled, injectable authenticated read-boundary
+contracts and an ephemeral mock HTTP harness, not available application routes
+or actual authentication/storage integration.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -63,12 +66,16 @@ superseding earlier pending-review labels in the linked artifacts:
 - [S6 validation strategy](../docs/architecture/fabric-sql-ontology-validation.md):
   **APPROVED by Unit Tester and Architect**; proposed coverage, not SQL results.
 
-**I1 merged in PR #53; the user authorized I2, whose disabled library and
-authored SQL artifacts are implemented and independently reviewed.** This I7
-documentation update records that bounded slice under
-[Planner's plan](../docs/plan.md#tasks-table); Planner updates the plan separately.
-Next is independent documentation review and the user-review checkpoint, not
-I3 implementation. Neither forced persistent SQLite setup nor more general
+**I1 merged in PR #53; I2 merged in PR #54, per the user.** The supplied prior
+summary records I2 documentation approval without a new reviewer-specific
+disposition. **The user authorized bounded I3; its four implementation modules
+and four independently authored test files are implemented and Code Reviewer
+APPROVED. Architect conformance is APPROVED separately.** This documentation
+records the implemented checkpoint under
+[Planner's plan](../docs/plan.md#tasks-table); Planner maintains that plan.
+These authored docs await Architect review and Unit Tester command/evidence
+review. I4 and broader implementation are not authorized.
+Neither forced persistent SQLite setup nor more general
 availability proof is a prerequisite. Design/code approval is not schema
 execution, cutover authorization, platform qualification or human
 security/retention approval.
@@ -81,6 +88,7 @@ not an installed Fabric SQL schema or completed migration. There is no DDL
 runner, driver/identity import, environment discovery or SQL execution in this
 slice's validation. The separate mock-verified delegated read adapter is not
 the persistence implementation.
+I3 uses a separate injected in-memory reader, not I2, SQLite or that adapter.
 Current SQLite and separate hosted synthetic Lakehouse/Gold behavior are unchanged.
 
 All SQLite setup/run/export commands below remain **local prototype** options,
@@ -91,8 +99,8 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review this I7 documentation;
-Unit Tester independently reviews commands/evidence. The I1/I2 results below are
+**Current handoff (next: Architect):** Independently review this I3 checkpoint
+documentation; Unit Tester independently reviews commands/evidence. The I1/I2/I3 results below are
 supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
@@ -215,8 +223,11 @@ Code Reviewer approved all six I1 artifacts after exact role/kind, bool/int
 equality and bounded integer parsing fixes; the final read-only review did not
 rerun tests. Architect approved conformance of the original fixes.
 These are offline/mock results, not SQL platform qualification or business
-approval. No tests were run by this documentation author; independent I7 docs
-reviews remain pending. I2's separate authorization and evidence follow below.
+approval. No tests were run by this documentation author. The historical pending
+I1/I7 documentation-review status is superseded by I1's reviewed documentation
+merging in PR #53. Current I3 checkpoint documentation separately awaits
+Architect technical review and Unit Tester command/evidence review.
+I2's separate authorization and evidence follow below.
 
 ## I2 disabled SQL persistence library
 
@@ -385,10 +396,270 @@ Code Reviewer **APPROVED all 11 artifacts** (seven implementation/artifact files
 and four test files). Architect conformance **APPROVED** after current-withdrawal
 denial, current/historical binding and source-projection checks; the nonlexical
 UUID ordering issue is fixed. These approvals and static/mock runs are not
-SQL execution, live acceptance or review of this I7 documentation.
-Architect and Unit Tester independently review these docs next. Reviewed
-checkpoints have standing commit/push/PR permission with user notification and
-**no merge**; no new PR is claimed here. I3 is later and not authorized.
+SQL execution or live acceptance. I2 PR #54 is merged per the user; the supplied
+prior summary records its documentation approved, without inventing a new
+reviewer-specific record. I3's separate authorization and evidence follow.
+
+## I3 disabled authenticated read-boundary contracts
+
+Implemented against [API contract §12](../docs/api-contract.md#12-bounded-i3-disabled-authenticated-read-boundary-contracts):
+
+| Module under `ontology/api/` | Responsibility |
+| --- | --- |
+| [`authenticated_contract.py`](api/authenticated_contract.py) | Strict frozen DTOs, selectors, page state and fixed safe errors; unknown fields/coercion rejected. |
+| [`authenticated_boundary.py`](api/authenticated_boundary.py) | Explicit protected settings/collaborators and fail-closed read lifecycle. |
+| [`authenticated_reads.py`](api/authenticated_reads.py) | Descriptor admission, retained-artifact/provenance validation, bounded projections and paging. |
+| [`authenticated_http.py`](api/authenticated_http.py) | Default-empty router factory and prefix-wide buffered `AuthenticatedHttpGuard` for ephemeral tests. |
+
+`create_authenticated_router()` returns an empty router by default without
+resolving collaborators. An explicitly enabled mock test harness requires a
+complete `BoundaryDependencies` bundle, `MockOnlyPermit`, trusted transport
+inspector and outer guard; enabling the router alone does not open reads.
+There is **no active route, application mount, launcher mode or activation
+command**. Tests construct the ephemeral app with docs/OpenAPI disabled.
+The existing local API/workspace still uses mock actors, not these contracts.
+
+### Thirteen bodyless GET contracts
+
+The following paths are relative to `/ontology/v1` **in the test harness only**.
+Every success is 200 with the named strict DTO and required nullable members.
+
+| GET path | Query selector | Success DTO |
+| --- | --- | --- |
+| `/capabilities` | None | `Capabilities`, no registered tools |
+| `/catalogs` | Page | `Page[CatalogCapability]` |
+| `/use-cases` | Page | `Page[UseCaseCapability]` |
+| `/catalog-schema` | Optional registered `schema_version` | `SchemaView` |
+| `/catalogs/{id}/versions` | Page | `Page[VersionSummary]` |
+| `/catalogs/{id}/versions/{v}` | Aggregate | `CatalogView` |
+| `/catalogs/{id}/versions/{v}/history` | Page | `Page[HistoryEvent]` |
+| `/use-cases/{id}/assignment` | Aggregate | `AssignmentView` |
+| `/use-cases/{id}/history` | Page | `Page[HistoryEvent]` |
+| `/use-cases/{id}/sources/{source_id}/binding` | Aggregate | `BindingView` |
+| `/use-cases/{id}/sources/{source_id}/binding/history` | Page | `Page[HistoryEvent]` |
+| `/records/{uid}` | Record, required | `RecordView` |
+| `/records/{uid}/history` | Page | `Page[RecordRevisionSummary]` |
+
+- **Aggregate:** no query for current state, or paired `store_generation` UUID
+  and `checkpoint` for historical inspection at/before the captured frontier.
+- **Page:** aggregate selectors plus optional `limit` (1–100, default 50), or
+  `cursor` alone. No mixed cursor/limit/selectors, offsets, totals or latest restart.
+- **Record:** required generation, checkpoint and `effective_at`; optional
+  `dataset_uid` and `dataset_manifest_hash` must occur together.
+- Schema selection is explicit registered version or the protected configured
+  default, never latest/discovery. HTTP counters use canonical unsigned decimal
+  syntax; UUID/hash/UTC/ID rules and safe-integer bounds apply.
+
+All requests are bodyless; unknown/duplicate query keys, incomplete selector
+pairs, duplicate bearer headers and ambiguous paths fail rather than normalize.
+No mutations, identity/grant endpoints, receipt lookup, binding candidates,
+published-document convenience routes, tools, context/plan/execution tokens,
+CORS/preflight grants, HEAD, redirect aliases or documentation routes are added.
+
+### Injected configuration, trust and delivery
+
+**Protected settings are mock-only inputs, not deployable configuration.**
+Nothing reads environment, files or credentials. `BoundarySettings` explicitly
+binds one tenant/workspace, Government issuer/authority, API audience, approved
+clients, delegated `access_as_user` scope, HTTPS Hosts/origins, exact profile
+allowlist, certificate-version reference, retained format/source registry and
+limits. The pure `GovernmentDatabaseProfile.validate` checks Government database
+suffix, authority/SQL scope and TLS flags against an exact host/database pair;
+it establishes no connection or verified TLS/permissions.
+
+All collaborators are explicit; missing ones fail closed:
+
+- `ApiTokenVerifier.verify` supplies a verified delegated caller under the mock
+  contract; I3 performs no JWT signature/key/issuer infrastructure or cryptography.
+- `CurrentPolicy.load/admit/recheck` owns current operation, metadata, history,
+  source, all-required-program and linked-target decisions. IDs are lookup keys,
+  not grants; workflow roles or metadata admission do not confer data admission.
+- `CertificateObo.acquire` supplies a request-local context-managed mock lease,
+  bound to the same caller/assertion, protected profile and certificate version.
+  No actual OBO/token acquisition or MI/SP/password/CLI fallback exists.
+- `ReadAuthority.check` supplies independent clear generation, watermark,
+  fence revision and status fingerprint; generation equality alone is insufficient.
+- `SyntheticReadFactory.open` supplies an immutable in-memory `ReadSnapshot`
+  with descriptors, projections, selected status and separate current status.
+  It is not I2's SQL abstraction, SQLite or a delegated adapter.
+- `FormatRegistry` supplies exact retained schema bytes/identity, existing
+  catalog and I1 operational validation, registered source declarations and
+  conjunctive record program scope; no discovery or patched schemas.
+- `ReadAudit.attempt/complete` requires attempt acknowledgement before reading
+  and completion acknowledgement before success. It receives safe references,
+  digest/stamp/epoch and fixed results, not raw identity/assertions/rows.
+- `CursorProtector.issue/resolve` owns opaque-state integrity/expiry under mocks.
+  Clock, cancellation, correlation UUID source, diagnostics and transport facts
+  are also injected. No qualified production implementation is supplied.
+
+Ordering is transport/syntax → caller verification → current operation admission
+→ independent authority → audit attempt → mock OBO lease → synthetic snapshot.
+Before projection, the complete descriptor closure must be admitted, including
+actual prior/new pins, releases, sources, datasets, endpoints and exact linked
+record revision/segment inputs. Metadata descriptors cannot substitute for
+record/input descriptors. Exact retained bytes/hashes, source snapshot-column
+and declaration equalities, manifests, contracts and lineage must agree.
+Canonical hashing is consistency checking against supplied trusted artifacts,
+not storage authenticity or tamper-proof history.
+
+Pages filter before payload/cursor construction and scan at most 200 candidate
+descriptors. Every reported gap, including null-ended redaction/disposition,
+requires protected `GapProvenance` matching route, operation, selectors, stamp,
+policy epoch and limit, plus its registered target's fully admitted closure and
+explicit gap-disclosure decision. A hidden or unattributed gap cannot become
+public, silently disappear into “complete” history, or yield a cursor-only page;
+failure to establish safe coverage suppresses the page.
+
+Historical selections keep their own revisions, pin and health at the selected
+checkpoint, separately from current publication/assignment/binding/dataset health.
+A historical binding can retain its old pin after valid rebind/reassignment;
+current binding health is checked against the **current binding's own target**.
+Current stale pins fail. Retired/withdrawn historical data requires explicit
+current history/data admission and remains inspection-only; this does not
+broaden I2's current-withdrawal denial. Preserve null targets, independent
+counters, unknown content revisions, mock-import facts, actual event times,
+gaps and stored segment numbers. No effective carry-forward, fabricated
+pre-baseline history, latest dataset or generation remapping is supplied.
+
+The whole result is buffered. Current policy, reader status and independent
+authority are rechecked around audit acknowledgement and cleanup, with caller/
+lease expiry, deadline and cancellation checks. Acquired snapshot/lease resources
+close once; cleanup failure discards success. These observations are not an
+atomic transaction with HTTP delivery or proof against every concurrent change.
+
+Opaque cursors bind subject/tenant/workspace/route, normalized query/limit,
+policy epoch, generation, fixed checkpoint, relevant status fingerprint and last
+admitted stable key. Lifetime is at most five minutes and caller/lease validity;
+each continuation reacquires a request-local lease and current admission.
+Tamper/replay/expiry mocks do not qualify cursor cryptography or persistent state.
+
+### Synthetic wire examples (not activation instructions)
+
+These are illustrative test-harness messages, not requests to a running service.
+Bearer assertions are deliberately omitted; the harness injects mock trust only.
+
+```http
+GET /ontology/v1/capabilities HTTP/1.1
+Host: ontology.example.invalid
+```
+
+Illustrative 200 body:
+
+```json
+{
+  "contract": "ontology-v1-proposed",
+  "mode": "authenticated-synthetic-proposal",
+  "stamp": {
+    "store_generation": "00000000-0000-4000-8000-000000000001",
+    "recorded_checkpoint": 25
+  },
+  "correlation_id": "00000000-0000-4000-8000-000000000002",
+  "catalog_schema_versions": ["1.0.0"],
+  "registered_tools": []
+}
+```
+
+A bodyless `GET /ontology/v1/catalogs?limit=1&cursor=mock-cursor` mixes exclusive
+page alternatives and returns 422, without verifier/reader access:
+
+```json
+{
+  "code": "selector-invalid",
+  "message": "Invalid selector.",
+  "request_id": "00000000-0000-4000-8000-000000000003",
+  "correlation_id": "00000000-0000-4000-8000-000000000004",
+  "retryable": false,
+  "outcome": "not-applicable",
+  "issues": [],
+  "issues_truncated": false,
+  "detail": null
+}
+```
+
+### Safe errors, limits and troubleshooting
+
+Every guarded-prefix HTTP response, including failures, carries
+`Cache-Control: no-store`, fresh server `X-Correlation-ID` and
+`X-Ontology-Contract: ontology-v1-proposed`. Errors use the strict `Error`
+envelope above, never reflected values, raw framework `detail` or tracebacks.
+The HTTP guard currently emits `detail=null`; typed bounded history-detail DTOs
+do not establish that gap/stub details are delivered.
+
+| Safe failure | Handling in mock development |
+| --- | --- |
+| 400 `request-invalid`; 413 `request-too-large`; 415 `media-type-unsupported` | Keep GET body empty; inspect bounded synthetic syntax/media settings, not real credentials. |
+| 401 authentication/reauthentication; 403 scope/delegation/origin denial | Check injected verifier, lease, policy and transport fixtures. Never bypass denial or substitute an identity. |
+| 404 `resource-unavailable` / `operation-unavailable`; 405 `operation-unavailable` | Hidden targets disclose no existence detail. Unsupported methods advertise only `Allow: GET`; no reader access for unmatched routes/methods. |
+| 409 generation/pin/binding conflict or `cursor-stale` | Reconcile explicit mock state; no automatic retry, fresh page or rebind. |
+| 410 history/effective-state/format unavailable | Preserve unavailable history; no older/latest timeline, dataset or old-generation remapping. |
+| 422 `selector-invalid` / `storage-format-unsupported` | Fix explicit selectors or version grammar/storage bound, never trim or repair values. |
+| 502 `integrity-mismatch` / `evidence-invalid` | Check exact retained artifacts, descriptor closure and source/lineage proofs; no hash repair or fixture fallback. |
+| 503 audit/authority/capacity/storage/delegation unavailable | Stop delivery; missing fence, unacknowledged audit or unresolved safe page coverage is not success. |
+| 504 `deadline-exceeded`; 500 `internal-error` | Check injected clock/cancellation and cleanup behavior; never release buffered success or raw exceptions. |
+
+Version strings require the catalog grammar **and a separate 128-character
+storage bound**, including nested pins and collaborator outputs. A 129-character
+path version returns 422 `storage-format-unsupported` with exactly
+`issues=[{"path":["catalog_version"],"code":"range"}]`; no submitted value or
+private field name is reflected. Corrupt output is a safe server-side failure,
+not a client validation disclosure.
+
+Request/serialized success are bounded to 1 MiB; Error to 8 KiB, fixed messages
+to 256 characters and issues to 20. Configured mock deadlines cannot exceed
+60 seconds total / 15 seconds reading. No streaming, retries, SQL driver,
+network/credential use, storage activation, mutations, UI or hosted changes
+are delivered. Protected mock permits cannot prove collaborators incapable
+of I/O. Real authentication, OBO, TLS, SQL permissions/locking, durable audit,
+recovery fences and cursor cryptography remain unqualified. I4 and live gates
+are not authorized or closed.
+
+### I3 supplied independent evidence and review status
+
+Evidence applies to the **then-current uncommitted working-tree bytes, including
+untracked I3 files, based on HEAD
+`03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`**. HEAD identifies the baseline,
+not the tested I3 contents or a merged I3 commit. These are not
+documentation-author runs. Unit Tester independently authored
+`test_authenticated_contract.py`, `test_authenticated_boundary.py`,
+`test_authenticated_reads.py` and `test_authenticated_http.py` under `ontology/api/`.
+Backend authored the four implementation modules above.
+
+Reported commands from the repository root (Python 3.13, isolated uv project,
+API extra and `api-test` group for API suites) and observations:
+
+| Command | Unit Tester-reported result |
+| --- | --- |
+| `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_authenticated_*.py'` | 85 PASS |
+| `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'` | 114 PASS |
+| `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'` | 146 PASS |
+| `uv run --project ontology --locked python ontology/contracts/validate.py` | PASS |
+| `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_authenticated_reads.py' -k test_record_and_record_history_reject_registered_snapshot_column_mismatch` | 1 PASS; one method covers record and record-history registered snapshot-column mismatch rejection; subset, not an additional disjoint total |
+| `git --no-pager diff --check` | PASS; tracked whitespace only |
+| `git --no-pager diff --no-index --check /dev/null ontology/api/test_authenticated_contract.py` | PASS |
+| `git --no-pager diff --no-index --check /dev/null ontology/api/test_authenticated_boundary.py` | PASS |
+| `git --no-pager diff --no-index --check /dev/null ontology/api/test_authenticated_reads.py` | PASS |
+| `git --no-pager diff --no-index --check /dev/null ontology/api/test_authenticated_http.py` | PASS |
+
+The exact whitespace commands above were supplied by the original tester;
+the tracked check alone does not cover untracked files.
+The original tester confirms that the targeted 1, focused 85, full API 114,
+contracts 146, validator and whitespace results were all obtained **after both
+the validated-history snapshot fixture and positive gap-provenance fixture
+edits**, against those then-current working-tree bytes, including untracked
+files. No later test edits or implementation changes were reported.
+Two unclosed SQLite `ResourceWarning`s occurred in the contracts suite without
+failures; their pre-existing origin is **not established**. Counts describe
+that run, not permanent targets. No installs/tests/commits/pushes were performed
+by this documentation author; no browser test is required by this no-UI slice.
+
+**Review dispositions:** Architect conformance **APPROVED**; final Code Reviewer
+verdict **APPROVED all eight implementation/test artifacts, no blocking
+findings**, per the updated handoff. The final snapshot-column-validated history
+fixture is closed; gap-provenance fixture alignment preserves negative assertions.
+These approvals are separate from Unit Tester's reported 85/114/146 evidence.
+They do not approve these newly authored docs: **Architect reviews technical
+accuracy next; Unit Tester verifies commands/evidence.** No I3 merge, I4
+authorization, human policy approval or live qualification is claimed.
 
 ## Offline dependency proof
 

@@ -23,8 +23,10 @@ An optional Government SDK transport is mock-verified only and remains unwired
 from every runtime entry point; no live inference has been qualified or performed.
 Its governed library wrapper now reuses the same async planning core as the mock
 workspace, with the complete SDK path tested using mocked clients and credentials.
-The approved I1 offline operational core adds a proposed synthetic row contract
-and injectable revision/history library; it has no startup or runtime wiring.
+The merged I1 offline operational core adds a proposed synthetic row contract
+and injectable revision/history library. Reviewed I2 adds a disabled SQL
+repository/history library, authored schema artifacts and pure offline checks;
+neither slice has startup or runtime wiring or real SQL qualification.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -61,18 +63,24 @@ superseding earlier pending-review labels in the linked artifacts:
 - [S6 validation strategy](../docs/architecture/fabric-sql-ontology-validation.md):
   **APPROVED by Unit Tester and Architect**; proposed coverage, not SQL results.
 
-**I1's offline core is implemented and code-approved; next is checkpoint
-readiness review, then optional I2 only with explicit user authorization**
-under [Planner's plan](../docs/plan.md#tasks-table). Planner updates it separately;
-neither forced persistent SQLite setup nor more general availability proof is a
-prerequisite. Proposal approval is not implemented schema, implementation/cutover
-authorization, platform qualification or human security/retention approval.
+**I1 merged in PR #53; the user authorized I2, whose disabled library and
+authored SQL artifacts are implemented and independently reviewed.** This I7
+documentation update records that bounded slice under
+[Planner's plan](../docs/plan.md#tasks-table); Planner updates the plan separately.
+Next is independent documentation review and the user-review checkpoint, not
+I3 implementation. Neither forced persistent SQLite setup nor more general
+availability proof is a prerequisite. Design/code approval is not schema
+execution, cutover authorization, platform qualification or human
+security/retention approval.
 Exact Government profile/capacity, permissions/OBO, governed writes,
 history/integrity and recovery still require qualification; SQL is not
 automatically tamper-proof history. Hosted Fabric reads retain per-user
 certificate-backed OBO with no managed-identity/service-principal SQL fallback.
-No Fabric SQL persistence adapter, schema or migration is implemented by these
-approvals. The mock-verified delegated read adapter is not that implementation.
+I2's SQL repository and schema artifact are **disabled/offline implementations**,
+not an installed Fabric SQL schema or completed migration. There is no DDL
+runner, driver/identity import, environment discovery or SQL execution in this
+slice's validation. The separate mock-verified delegated read adapter is not
+the persistence implementation.
 Current SQLite and separate hosted synthetic Lakehouse/Gold behavior are unchanged.
 
 All SQLite setup/run/export commands below remain **local prototype** options,
@@ -84,7 +92,7 @@ expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
 **Current handoff (next: Architect):** Independently review this I7 documentation;
-Unit Tester independently reviews commands/evidence. The I1 results below are
+Unit Tester independently reviews commands/evidence. The I1/I2 results below are
 supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
@@ -126,7 +134,8 @@ SQL schema or HTTP envelope. Catalog Schema **1.0.0 is unchanged**.
   it does not read a fixture, publish, approve, create a pin or initialize a store.
   This is a callable constructor, **not a demo CLI**.
 - Supply `GroupRepository` and `GroupAudit` implementations explicitly to
-  `apply_group`. The library supplies neither repository nor storage engine.
+  `apply_group`. I1 itself supplies neither repository nor storage engine;
+  [I2](#i2-disabled-sql-persistence-library) adds explicit synthetic SQL collaborators.
   `GroupCommand` requires the exact generation and all six expected record heads
   (zero for creation); corrections replace the entire group and link revisions.
   The repository's transactional clock, not the command, allocates checkpoints.
@@ -178,9 +187,11 @@ must remain unknown, not be treated as rollback or retried automatically.
 
 Repository state, clock and authoritative audit must stage/commit in the same
 injected transaction and roll back on precommit failure. **This is a collaborator
-protocol, not a storage/atomicity or tamper-proof guarantee.** No driver, storage
-implementation, external authority journal/fence, durable receipt/replay service,
-API/UI route, launcher mode, live access or identity authority is added.
+protocol, not a storage/atomicity or tamper-proof guarantee.** I1 adds no driver,
+storage implementation, external authority journal/fence, durable receipt/replay
+service, API/UI route, launcher mode, live access or identity authority.
+I2 supplies a bounded repository and injected fence contract, not a durable
+external authority implementation.
 Existing UI, SQLite and hosted flows are unchanged; no persistent-store setup or
 user `npm test` run is needed for this pure-library slice.
 
@@ -195,16 +206,189 @@ uv run --project ontology --locked python -m unittest discover -s ontology/contr
 uv run --project ontology --locked python ontology/contracts/validate.py
 ```
 
-The supplied final Unit Tester handoff reports **33 focused tests, 120 full
+The historical final I1 Unit Tester handoff reports **33 focused tests, 120 full
 contract tests, catalog validation, diff and all-16-untracked-file whitespace
 checks PASS** on `feat/ontology-operational-core`, baseline
-`aec56324792e6f38c67282b29e0673dd974290fb`, with I1 changes uncommitted.
+`aec56324792e6f38c67282b29e0673dd974290fb`, then with I1 changes uncommitted.
+I1 subsequently merged in PR #53; these counts describe that earlier run.
 Code Reviewer approved all six I1 artifacts after exact role/kind, bool/int
 equality and bounded integer parsing fixes; the final read-only review did not
 rerun tests. Architect approved conformance of the original fixes.
 These are offline/mock results, not SQL platform qualification or business
 approval. No tests were run by this documentation author; independent I7 docs
-reviews remain pending. No commit/push or later implementation is authorized.
+reviews remain pending. I2's separate authorization and evidence follow below.
+
+## I2 disabled SQL persistence library
+
+Reviewed checkout: `feat/ontology-sql-persistence`, baseline
+`4904e45b2b4393b86b71de5757fde9232f47ee0f`, following the user's
+merged-PR-#53/proceed-I2 instruction. This is library/artifact implementation,
+**not live Fabric SQL acceptance**. Catalog Schema **1.0.0**, I1's proposed
+operational schema **0.1.0**, canonical hashing, local SQLite and hosted synthetic
+Gold behavior remain unchanged. No DB, API, UI, launcher or startup changes exist.
+
+### Supported scope
+
+- [`sql_contract.py`](sql_contract.py) closes the capability set to
+  `append-direct-dependency-group`, `inspect-direct-dependency`,
+  `lookup-direct-dependency-receipt` and `rehearse-synthetic-manifest`.
+- [`sql_repository.py`](sql_repository.py) implements I1's injected repository
+  and audit protocols for the same six-record group only. A first append can
+  explicitly import an already-published **synthetic mock** revision-1 release
+  and make the first assignment; this is not publication or approval.
+  Each whole-group append registers/seals an exact dataset and explicitly
+  binds/rebinds it, retaining immutable release, snapshot, revision, segment,
+  endpoint, evidence-link, audit and receipt bytes.
+- Exact source-qualified identities, typed complete keys, release/source
+  declarations and dataset/snapshot manifests must match retained bytes and
+  their relational projections. Heads have independent expected revisions.
+  Bounded dataset membership readback normalizes UUID-string order rather than
+  assuming SQL `uniqueidentifier` order is lexical; missing, duplicate, extra
+  and overflow rows still fail.
+- Inspection requires explicit generation, recorded checkpoint and effective
+  instant; optional dataset selection requires both UUID and manifest hash.
+  Current heads/admission and the persisted as-of assignment/binding are checked
+  together, without substituting the current dataset for an exact historical
+  selection. Current dataset withdrawal denies historical inspection and
+  receipt disclosure, even when the old checkpoint was sealed; state is checked
+  again before delivery. Retired-history inspection requires explicit current
+  history admission and never grants execution permission.
+- History remains bounded to 64 groups and 8 MiB total, with I1's per-document
+  limits and explicit completeness/gaps. No paging, latest/default fallback or
+  invented pre-baseline history is supplied. The 10/25 example checkpoints come
+  from an injected test clock; `SqlClock` increments transactionally by one.
+
+### Explicit construction and callable usage
+
+This is a Python collaborator contract, **not a CLI or HTTP endpoint**.
+Construct `SqlDependencies` explicitly with a synthetic client, validated
+Government profile and immutable exact host/database allowlist, I1 validator,
+matching `RetainedFormat`, current admission policy, independent authority fence
+and transactional clock. There are no defaults, environment lookups, connection
+strings or credential chains. Do not supply private connection identifiers in
+examples or adapt SQLite/the delegated live connector into this boundary.
+
+`GovernmentDatabaseProfile.validate` in
+[`adapters/sql_profile.py`](adapters/sql_profile.py) requires an exact allowlisted
+pair, the Government Fabric database suffix, Government authority/SQL scope,
+encryption and hostname validation with server-certificate trust bypass disabled.
+Its `begin` calls only injected `begin_synthetic` with `SERIALIZABLE` and a
+15-second timeout; these are mock transport requirements, not verified isolation
+or authentication. `SqlSession` must bound fetch allocation and normalize UUIDs,
+bytes, counters and bits at the injected boundary.
+
+Illustrative calls below assume explicitly constructed synthetic inputs and
+collaborators; they do not load files, initialize storage or authorize a client:
+
+```python
+from sql_repository import append_group, SqlHistoryRepository
+from sql_migrations import check_artifact, check_upgrade
+from sql_rehearsal import rehearse
+
+result = append_group(command, selection=selection, dependencies=dependencies)
+reader = SqlHistoryRepository(dependencies=dependencies)
+inspection = reader.inspect(
+    store_generation=generation, actor_ref=mock_actor_ref,
+    selection=current_selection, group_uid=group_uid,
+    checkpoint=checkpoint, effective_at=effective_at, record_uid=record_uid,
+)
+receipt_bytes_or_none = reader.lookup_receipt(command, selection=selection)
+artifact = check_artifact(sql_bytes=sql_bytes, manifest_bytes=manifest_bytes)
+reconciliation = rehearse(source_inventory, target_inventory, validator=validator)
+```
+
+`Selection` carries namespace/use-case/binding UUIDs and the expected catalog,
+assignment and binding revisions; the command separately carries generation and
+all six record heads. First import uses `import_release=True`, catalog revision
+1 and assignment/binding heads 0. A correction uses `import_release=False`,
+assignment revision 1 and the exact preceding binding head. Use a new
+command-bound repository per mutation; `append_group` constructs one and calls
+unchanged I1 `apply_group` with `SqlGroupAudit`.
+
+`CurrentAdmission.admit` must check current catalog/source/history, program/data,
+publisher selection and current/proposed target scope inside the locked
+transaction and before delivery. Stored handles grant nothing.
+`AuthorityFence` must independently check a gap-free current watermark, retain
+canonical intent before SQL commit and acknowledge the verified outcome before
+success. The mock fence proves neither durability nor permissions; no external
+journal, recovery coordinator or real governed routines are supplied.
+
+### Artifact checks and rehearsal, not migration
+
+[`0001_i2_direct_dependency.sql`](migrations/0001_i2_direct_dependency.sql) and
+its [manifest](migrations/0001_i2_direct_dependency.manifest.json) are authored
+physical format `i2-direct-dependency-1` artifacts only. They supply no
+StoreState seed, grants or transaction-owning routines. Do not execute them.
+[`check_artifact`](sql_migrations.py) checks caller-supplied bytes/checksum and
+manifest claims without parsing/executing SQL; execution and activation remain
+false. `check_upgrade` accepts explicit generation/version, retained-before/after
+formats, active format IDs and an unchanged-history claim. It only assesses
+same-version reader preservation: changed/dropped readers, validator/canonicalizer
+drift, rewrites, other versions and downgrades fail closed. It permits no writes
+or activation and does not independently inspect a database.
+
+[`rehearse`](sql_rehearsal.py) compares caller-supplied `SyntheticInventory`
+source and independently supplied target: exact counts, full keys, revisions,
+segments, hashes, selections, audit envelopes, receipts, provenance and gaps.
+The result is an inspection-only canonical manifest/hash, not an import permit
+or durability/permissions proof. It reads no SQLite, Delta, SQL, files or
+environment and moves no data. Comparing an inventory with itself does not
+prove migration; legacy history conversion is refused.
+
+### Errors, limits and troubleshooting
+
+| Safe result/error | Required handling |
+| --- | --- |
+| `profile-denied` | Check protected exact allowlist, Government authority/scope and TLS flags; never broaden to wildcard/commercial settings. |
+| Generation/revision/assignment/binding conflict | Reconcile explicit expected state; no automatic retry, reassignment or target substitution. |
+| `source-declaration-mismatch`, `integrity-mismatch`, `release-unavailable` | Compare retained exact bytes, normalized projections, declarations and manifests; do not repair hashes or replace with fixtures. |
+| `admission-denied`, `authority-unavailable`, `binding-unavailable` | Stop disclosure/mutation; current denial, withdrawal or unresolved fence cannot be bypassed with historical state. |
+| `audit-unavailable`, `storage-unavailable`, `capacity-unavailable` | Return no success; do not truncate history or substitute another store. |
+| `commit-outcome-unknown` | Keep **UNKNOWN**; no replay/retry or assumption of rollback. Exact same-generation/request/input receipt lookup is inspection only. `None` also means UNKNOWN, not rollback. |
+| `migration-artifact-invalid`, `schema-incompatible` | Stop at the pure check; do not rewrite old bytes, regenerate hashes or activate a schema. |
+
+Broader lifecycle editing/review/publication/retirement, reassignment/unassignment,
+unbind, withdrawal mutations, deletion/redaction, arbitrary graphs/SQL, external
+payloads, partial writes, bootstrap, replay, recovery/unfencing and actual
+migration/schema activation are refused. Authenticated/live transport, OBO,
+permissions, direct-DML denial, SQL syntax/constraints/locking/collation and
+recovery remain unqualified. Synthetic `mock-import` provenance is not domain
+approval or human security/privacy/retention/holds/deletion policy approval.
+
+### I2 supplied independent validation
+
+For optional independent reproduction (not run by this author):
+
+1. Use the repository root, Python 3.13 and uv; no SQL/cloud/identity approval
+   or credentials are needed for these synthetic/static suites. Prepare only
+   the isolated environment with `uv sync --project ontology --locked`.
+2. From that same root, run:
+
+   ```bash
+   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_sql_*.py'
+   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+   uv run --project ontology --locked python -m unittest discover -s ontology/adapters -p 'test_sql_profile.py'
+   uv run --project ontology --locked python ontology/contracts/validate.py
+   ```
+
+3. Expect passing unittest summaries and catalog validation. Report the failing
+   command and safe error/traceback with private identifiers removed; do not
+   connect to SQL to troubleshoot these mocks.
+
+The final Unit Tester handoff reports **26 SQL-focused / 146 full contract /
+2 profile tests**, catalog validator and whitespace checks **PASS**. The full
+suite emitted two unclosed SQLite `ResourceWarning`s without failures; no
+unrelated fix is included. Counts are observations, not permanent targets.
+No npm tests are needed: this slice makes no UI changes.
+
+Code Reviewer **APPROVED all 11 artifacts** (seven implementation/artifact files
+and four test files). Architect conformance **APPROVED** after current-withdrawal
+denial, current/historical binding and source-projection checks; the nonlexical
+UUID ordering issue is fixed. These approvals and static/mock runs are not
+SQL execution, live acceptance or review of this I7 documentation.
+Architect and Unit Tester independently review these docs next. Reviewed
+checkpoints have standing commit/push/PR permission with user notification and
+**no merge**; no new PR is claimed here. I3 is later and not authorized.
 
 ## Offline dependency proof
 

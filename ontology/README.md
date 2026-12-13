@@ -734,11 +734,67 @@ The normal contract suite and CI discover these tests automatically. Existing
 workspace, CLI, API and delegated SQL behavior remain unchanged, and no running
 preview needs to be restarted for this library/test-only addition.
 
-The proposed
+### Default-off async mock transport
+
+[`mock_planning.py`](mock_planning.py) implements the **local-only adapter test
+boundary**, independently of the unchanged synchronous callable. Its entry point
+is `await plan_question_with_mock_transport(store, actor, access, *,
+use_case_id, question, transport, count_tokens, enabled=True)`.
+Without explicit boolean opt-in it rejects the request before metadata reads,
+transport calls or token counting. No SDK, credential factory, endpoint,
+environment-variable configuration, API or UI is implemented.
+
+An explicitly injected async transport receives a detached Responses-shaped
+request and `connect_timeout` / `read_timeout` keyword arguments; tests inject
+`AsyncMock`, not a network client. An injected synchronous token counter sees the
+entire serialized request contract, including instructions and schema, and must
+return an integer within 8,192 input tokens. Mock counts are not model-qualified
+token measurements. Requests specify `store=False`, `tool_choice="none"` and
+1,024 maximum output tokens, with no tools, history or model-selected settings.
+
+Allowlisted projection retains logical source descriptions, supported operations,
+snapshot **values**, logical entity/property definitions and keys, and relationship
+endpoints/cardinality. It excludes assignment/catalog identifiers, caller policy,
+physical bindings, join/snapshot columns and connection/authentication settings.
+Free-text descriptions are still untrusted and may mention sensitive or physical
+details; structural projection is **not** content review or export authorization.
+
+Wire schemas use required root-object fields with nullable inactive values.
+Responses must contain exactly one completed assistant message and one text item,
+decoded as one finite, duplicate-key-free JSON object. Mixed outcomes, unknown
+fields/items, refusals, incomplete responses and dependency failures stop without
+repair/retry. Normalization then uses the original strict local validators.
+The adapter retains the two-call/two-metadata-read bounds, trusted assignment
+attachment and final authoritative pin check; it never executes evidence.
+
+For this mocked slice, only the narrow question shape
+`Which programs depend on DEMO-SUP-001?` (with one valid synthetic supplier ID)
+is admitted. Other wording, missing/multiple IDs, additional filters, dates,
+forecasts and writes return clarification **without a transport call** rather
+than risk silently dropping conditions. A proposed supplier must equal the
+explicit question identifier. This conservative template gate is not a general
+natural-language parser or proof of model interpretation quality.
+
+Default limits are 5-second connect, 20-second per-call and 45-second overall
+deadlines; `PlanningLimits` may tighten, not increase, them. Each call is clamped
+to remaining time. Cooperative async transport work is canceled on timeout or
+caller cancellation; a returned result after suppressed cancellation is rejected.
+Blocking token counters/local SQLite operations are not made preemptible, and a
+transport that never yields or ignores cancellation indefinitely is outside this
+contract. This boundary cannot revoke remote processing or charges.
+
+Run both planning suites (also included in normal contract discovery/CI):
+
+```bash
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*planning.py'
+```
+
+The
 [planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)
-defines the next adapter's minimized metadata boundary, Government configuration,
+defines the live adapter's minimized metadata boundary, Government configuration,
 strict wire-to-local schema normalization, request controls and approval gates.
-It is a design, not a wired model client or permission to make live requests.
+Only the mock boundary above is implemented; the live adapter remains a design,
+not a wired model client or permission to make live requests.
 Existing local root-`oneOf` schemas must not be passed unchanged to provider
 structured outputs; local semantic validation remains authoritative.
 

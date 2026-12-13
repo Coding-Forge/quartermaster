@@ -17,7 +17,7 @@ from publication import LocalPublicationStore, WorkflowActor, WorkflowConflict
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class LocalPlanningTests(unittest.TestCase):
+class PublishedPlanningFixture:
     def setUp(self):
         self.enterContext(patch("socket.create_connection", side_effect=AssertionError("Network is forbidden")))
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("Network is forbidden")))
@@ -58,6 +58,8 @@ class LocalPlanningTests(unittest.TestCase):
             self.actors["publisher"], self.use_case, self.catalog_id, version, expected_revision=revision,
         )
 
+
+class LocalPlanningTests(PublishedPlanningFixture, unittest.TestCase):
     def run_plan(self, planner, **changes):
         parameters = {
             "store": self.store, "actor": self.actors["reviewer"], "access": self.access,

@@ -100,3 +100,18 @@ jobs:
         run: uv sync --project ontology --locked --extra delegated-sql
       - name: Test delegated identity and SQL with all network access mocked
         run: uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_*.py'
+
+  planning-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: ontology/uv.lock
+      - name: Install optional Government planning SDK dependencies
+        run: uv sync --project ontology --locked --extra planning-sdk
+      - name: Test Government planning transport with mocked SDK, network and tokens
+        run: uv run --project ontology --locked --extra planning-sdk python -m unittest discover -s ontology/planning_sdk -p 'test_*.py'

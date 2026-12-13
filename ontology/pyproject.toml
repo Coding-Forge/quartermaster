@@ -12,6 +12,12 @@ api = [
     "fastapi>=0.115,<1",
     "uvicorn>=0.34,<1",
 ]
+planning-sdk = [
+    "azure-ai-projects>=2.11,<3",
+    "azure-identity>=1.25,<2",
+    "aiohttp>=3.11,<4",
+    "httpx>=0.28,<1",
+]
 delegated-sql = [
     "azure-identity>=1.25,<2",
     "azure-keyvault-secrets>=4.10,<5",

@@ -18,6 +18,9 @@ routing or a live Fabric query. A separate tool walkthrough exposes explicit
 source discovery, semantic inspection and plan review/execution.
 An offline injectable planning contract now tests bounded source selection and
 plan proposals with mocked responses; it has no model client or UI/API entry point.
+The separate default-off mock planning workspace uses deterministic responses.
+An optional Government SDK transport is mock-verified only and remains unwired
+from every runtime entry point; no live inference has been qualified or performed.
 
 ## Validate locally
 
@@ -850,12 +853,94 @@ sanitized dependency failures. Five browser cases cover the review flow and
 stale-state/locking behavior, with version namespace `8.x`. Playwright explicitly
 enables the mock flow only on its owned temporary-store server at port 8772.
 
+### Government planning SDK transport (mock-verified only)
+
+[`planning_sdk/adapter.py`](planning_sdk/adapter.py) adds `PlannerSettings` and
+the async callable `GovernmentPlanningTransport`. **It is an unwired library,
+not live-inference approval or a new launcher/API mode.** The existing
+`--allow-mock-planning` panel always uses deterministic mocks, even if SDK
+configuration values exist. No real credentials, tokens, inference, grants,
+provisioning, deployment or live Fabric operations were used for this slice.
+
+`PlannerSettings()` defaults disabled. `PlannerSettings.from_environment(mapping,
+approved_project_endpoints=frozenset(...))` reads an **explicitly provided**
+trusted mapping, not process settings automatically. `ONTOLOGY_PLANNER_ENABLED`
+must be exactly `true` or `false` (default `false`); enabled settings require
+`ONTOLOGY_PLANNER_PROJECT_ENDPOINT`, `ONTOLOGY_PLANNER_DEPLOYMENT` and
+`ONTOLOGY_PLANNER_AUTH_MODE` (`government-developer` or `managed-identity`).
+The project URL must be exact, operator-allowlisted HTTPS Government project
+syntax with no userinfo, port, query, fragment, encoded path or trailing slash.
+There is no suffix-only admission, model-selected endpoint/deployment or fallback.
+
+Constructing the transport creates no SDK client or credential. Disabled calls
+stop before SDK imports, token counting or credential factories. Enabled calls
+require an explicitly supplied async credential-context factory and a token
+counter qualified for the selected model. **No credential implementation or
+automatic credential chain is provided.** The factory receives the declared
+auth mode and Government authority `login.microsoftonline.us`; actual principal,
+tenant/cloud, role and processing approval remain operator-owned qualification,
+not facts established by a mode string or mock. Managed identity here could
+invoke Foundry only, never replace per-user Fabric OBO.
+
+The transport accepts only the existing minimized planning request, fixed
+instructions/wire schemas and stateless controls. A local schema derived from
+the catalog contract rejects nested physical bindings, columns, assignments,
+identity, grants and extra settings. The synthetic question-template gate
+remains; structure cannot certify that free text is safe to export. It serializes
+only the allowlisted projection to the SDK and supplies the deployment from
+trusted settings. Token counting covers the full final SDK request, including
+instructions/schema/deployment, with the 8,192-token and 128-KiB limits. No
+tokenizer is guessed; mock counts do not qualify a real model.
+
+Each call owns fresh async credential, Project, HTTP and OpenAI contexts, all
+closed on success/failure/cancellation. The Government scope
+`https://ai.azure.us/.default` overrides both SDK credential scopes and the
+OpenAI bearer provider; alternate scope requests and string API keys fail.
+The Project API is explicitly `v1`, preview and SDK request logging are disabled,
+both SDK retry counts are zero, and requests use `store=False`, no tools/history,
+`tool_choice="none"` and 1,024 maximum output tokens. HTTP environment proxies
+are disabled, redirects are rejected and a request hook permits only POST to
+the exact approved project's `/openai/v1/responses` URL. No other SDK operation
+is called. SDK/library logging and retention still require live qualification;
+these controls do not establish zero retention.
+
+Connect/read bounds are at most 5/20 seconds, passed from the caller's remaining
+deadline. The transport also bounds the complete async call, including token
+acquisition/context setup, by that read deadline. It rejects late results even
+when a dependency suppresses cancellation; blocking imports/token counters and
+noncooperative dependencies are not made preemptible. It returns the complete
+SDK response envelope only after existing strict wire normalization accepts it,
+preserving refusal/incomplete/unknown-item rejection rather than flattening
+`output_text`. SDK failures are sanitized without repair or retry.
+
+The transport alone does **not** resolve source permissions, attach/recheck
+ontology pins or orchestrate two model stages. Any future integration must
+preserve the existing governed planning boundary, 45-second overall deadline,
+separate explicit execution and operator-reviewed synthetic corpus. The
+qualification manifest, exact deployment/version/upgrade policy, Government
+identity/API compatibility, tokenization, privacy/residency/retention and spend
+approval remain pending; no live test or runtime wiring is authorized here.
+
+Install/test the isolated optional extra; all SDK clients, network and token
+operations are mocked, including the SDK's import-time platform probe:
+
+```bash
+uv sync --project ontology --locked --extra planning-sdk
+uv run --project ontology --locked --extra planning-sdk python -m unittest discover -s ontology/planning_sdk -p 'test_*.py'
+```
+
+The `planning-sdk` CI job runs this separate suite; base contract/API/workspace
+commands do not require the extra. The SDK's async client and Government defaults
+were checked against [Microsoft's SDK reference](https://learn.microsoft.com/en-us/python/api/azure-ai-projects/azure.ai.projects.aio.aiprojectclient?view=azure-python)
+and the locked package implementation. This is local compatibility evidence,
+not qualification against an actual Government endpoint/model.
+
 The
 [planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)
 defines the live adapter's minimized metadata boundary, Government configuration,
 strict wire-to-local schema normalization, request controls and approval gates.
-Only the mock boundary above is implemented; the live adapter remains a design,
-not a wired model client or permission to make live requests.
+The mock workspace and mock-verified SDK library are implemented; live inference
+and SDK runtime integration remain unqualified and unwired.
 Existing local root-`oneOf` schemas must not be passed unchanged to provider
 structured outputs; local semantic validation remains authoritative.
 

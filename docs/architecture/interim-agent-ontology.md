@@ -226,7 +226,10 @@ clarification/unsupported outcomes or a strict dependency proposal, attaches the
 pin in trusted code and rechecks publication before returning a plan. It never
 executes evidence or sends rows/identity/grants to the planner. This is a bounded
 contract/test harness, not proof of natural-language understanding or a live
-agent. No model client or new UI/API entry point is wired.
+agent. This synchronous contract has no model client or UI/API entry point.
+A separate default-off deterministic mock planning panel now supports explicit
+review and fixture execution; the optional mock-verified Government SDK transport
+remains unwired. See the implementation and qualification boundary in section 14.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,
@@ -484,8 +487,8 @@ the orchestration or expanding across workspaces.
 
 ### Planning-only live-model pilot (proposed)
 
-**Design reviewed against public documentation December 12, 2026. Not
-implemented, invoked or approved for live processing.** The offline
+**Design reviewed against public documentation December 12, 2026. Live pilot
+not integrated, invoked or approved for live processing.** The offline
 [`plan_question` contract](../../ontology/README.md#offline-bounded-planning-contract)
 has mocked-response tests; those tests do not prove natural-language quality,
 Government model compatibility, credential access or retention behavior.
@@ -496,9 +499,14 @@ This design adds no resource, role assignment, model client, endpoint or UI.
 now tests minimized structural projection, wire-to-local normalization and
 cancellable async orchestration using injected mock transport/token counting.
 It is default-off and admits only a conservative synthetic question template;
-it neither implements Government SDK/configuration/credentials nor qualifies
-tokenization, natural-language quality, live inference or retention. The live
-configuration, deployment and acceptance requirements below remain proposals.
+it does not qualify tokenization, natural-language quality, live inference or
+retention. A separately approved, optional
+[Government SDK transport](../../ontology/README.md#government-planning-sdk-transport-mock-verified-only)
+now implements strict settings, minimized request validation, Government scope
+overrides, exact request/redirect guards and request-local async cleanup, tested
+with mocked SDK/network/token access only. It requires an injected credential
+factory and qualified token counter; there is no automatic sign-in or runtime
+integration. Deployment and live acceptance requirements remain pending.
 Async cancellation assumes cooperative transport; synchronous metadata/token
 work is not made preemptible. The separately approved
 [opt-in mock planning workspace](../../ontology/README.md#opt-in-mock-planning-workspace)
@@ -636,15 +644,18 @@ still needs human-reviewed expected outcomes.
 
 #### Configuration and identity proposal
 
-Future settings belong to the isolated ontology runtime, not existing hosted
-settings. These names are **proposals, not implemented environment variables**:
+Settings belong to the isolated ontology library, not existing hosted settings.
+The SDK's manual `PlannerSettings.from_environment` parser now implements the
+four names below against an explicitly provided trusted mapping and endpoint
+allowlist. No launcher, API or hosted runtime reads them automatically. The
+qualification manifest and live credential/deployment acceptance remain proposals:
 
 | Setting | Proposed rule |
 |---|---|
 | `ONTOLOGY_PLANNER_ENABLED` | Defaults false; no client creation or token acquisition while disabled |
 | `ONTOLOGY_PLANNER_PROJECT_ENDPOINT` | Explicit approved Government project URL; HTTPS, exact host/path allowlist, no userinfo/query/fragment |
 | `ONTOLOGY_PLANNER_DEPLOYMENT` | One operator-approved deployment name; no model-selected name or fallback |
-| `ONTOLOGY_PLANNER_AUTH_MODE` | One explicit approved Government developer credential for a local pilot, or managed identity in separately approved Azure hosting; no automatic credential chain or API-key fallback |
+| `ONTOLOGY_PLANNER_AUTH_MODE` | `government-developer` or `managed-identity`; requires an explicitly injected async credential factory matching separately approved identity/cloud/tenant. A mode string does not verify a principal; no automatic chain or API-key fallback |
 | Pilot qualification manifest | Record model/version, deployment type/region, upgrade policy, SDK/API compatibility, prompt/wire/projection versions and approval evidence; invalidate qualification when these change |
 
 The documented project URL shape is
@@ -714,7 +725,7 @@ services are available in Government.
 | Gate | Required evidence / scope |
 |---|---|
 | Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
-| Local adapter implementation | Local-only mock boundary implemented after separate approval; tests cover outbound structural projection, schema normalization, disabled behavior, refusals, timeouts/cancellation and unchanged offline contracts. No SDK, token acquisition, endpoint or integration |
+| Local adapter implementation | Local mock boundary and optional Government SDK transport implemented after separate approvals, with SDK/network/token operations mocked; tests cover strict configuration, projection/normalization, scope/destination controls, failures and cleanup. No actual token acquisition, inference or SDK runtime integration |
 | Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
 | Isolated integration | Separately approved default-off deterministic mock API/workspace implemented with explicit review and separate fixture execution; preserve existing flows/test-identity isolation. Live-model integration still requires separate approval and qualification; no public deployment |
 | Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |
@@ -741,6 +752,7 @@ the operator backlog.
   This proposal extends their semantic foundation with an explicit agent,
   discovery and governed execution plane.
 - Planning-only pilot references: [Government platform/API availability][pilot-gov],
+  [async Project SDK and default-scope behavior][pilot-sdk],
   [structured-output schema subset][pilot-schema],
   [model data processing][pilot-privacy] and
   [Government deployment/residency and abuse-monitoring scope][pilot-deployments].
@@ -762,6 +774,7 @@ features already available or approved in this Government deployment.
 [ontology-generation]: https://learn.microsoft.com/en-us/fabric/iq/ontology/how-to-generate-from-semantic-models
 [ontology-graph]: https://learn.microsoft.com/en-us/fabric/iq/ontology/how-to-use-ontology-graph
 [pilot-gov]: https://learn.microsoft.com/en-us/azure/foundry/concepts/foundry-azure-government
+[pilot-sdk]: https://learn.microsoft.com/en-us/python/api/azure-ai-projects/azure.ai.projects.aio.aiprojectclient?view=azure-python
 [pilot-schema]: https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/structured-outputs
 [pilot-privacy]: https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy
 [pilot-deployments]: https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/deployment-types-gov

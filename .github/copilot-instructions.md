@@ -222,6 +222,17 @@ existing fixture execution tool; planning alone reads metadata, not rows.
 Share pending locks and pin refresh/clearing across all three flows, and use
 distinct sibling keys. Preserve loopback/test identities and independent fixture
 policy; mocks are not model qualification or live-inference authorization.
+`planning_sdk/` is an optional, default-off Government Responses transport library,
+not a local API/launcher mode. Install `--extra planning-sdk` and run
+`python -m unittest discover -s ontology/planning_sdk -p 'test_*.py'` through uv
+with that extra. Mock SDK/network/token operations and the import-time platform
+probe. Require exact operator-allowlisted Government settings, an explicitly
+injected async credential factory and a qualified token counter; never choose a
+credential chain or reuse hosted settings. Override both SDK/bearer token scopes
+to `https://ai.azure.us/.default`; retain strict minimized requests, zero retries,
+no redirects/history/tools and request-local async cleanup. Keep the workspace
+deterministic; live inference/integration and identity/model/retention qualification
+require separate approval. The library alone does not confer catalog/data access.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

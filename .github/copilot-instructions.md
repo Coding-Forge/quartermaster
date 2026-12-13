@@ -263,6 +263,21 @@ not expected-outcome-driven responses. Qualification records bind the corpus and
 evaluator bytes and require the exact content-addressed corpus review reference.
 Passing mocks do not approve the proposed expectations, establish natural-language
 quality or cover multiple eligible physical sources.
+`planning_sdk/qualification_run.py` is a default-off mock-only library contract,
+not a live runner or CLI/API/UI mode. Require a separate mock-authorized permit
+binding the qualification, current pin, exact dry-run stage input hashes, fixed
+smoke subset, UTC window and non-replenishing attempt cap. Mock approval handles
+are not signed permission and do not prove dependencies are mocked. Preserve
+optional synchronous metadata/submission hooks without changing the existing
+mock wrapper/runtime. Reserve before SDK imports/credentials/clients in an
+explicit-path `run_ledger.py` SQLite file separate from publication storage.
+Run IDs are single-use even after cancellation, failure or process death;
+never resume, reset, refund or silently replace a ledger. Stop at first mismatch,
+recheck final qualification/window/pin after scoring, and require durable redacted
+evidence before normal return. Persist only safe IDs/hashes/counters/fixed codes,
+never raw inputs/results/errors/credentials. Reserved attempts/token bounds are
+not actual deliveries, usage or monetary enforcement. No live-authorized state,
+promotion, real cloud calls or customer isolation claim follows from these mocks.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

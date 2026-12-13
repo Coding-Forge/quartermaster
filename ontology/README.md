@@ -1131,6 +1131,75 @@ no sign-in, service call, spend or runtime enablement.
 Existing local root-`oneOf` schemas must not be passed unchanged to provider
 structured outputs; local semantic validation remains authoritative.
 
+### Mock qualification-only run contract
+
+[`planning_sdk/qualification_run.py`](planning_sdk/qualification_run.py) adds
+`run_mock_qualification`, a **default-off library contract tested only with mocked
+SDK, credential, token and network operations**. There is no live permit state,
+CLI, API/UI/launcher wiring or automatic qualification promotion. The existing
+workspace stays deterministic. A mock label cannot prove an injected dependency
+is mocked; this library is not a process-wide network sandbox.
+
+`draft_mock_run_permit(qualification, *, run_id, expected_assignment,
+projected_inputs, case_ids=SMOKE_CASE_IDS, max_attempts=6)` returns an in-memory
+draft with no approval or file writes. Supply separately inspected dry-run logical
+inputs from `project_planner_input` for both `select_source` and `plan` for every
+selected case. The permit binds their canonical JSON SHA-256 fingerprints, the
+whole mock qualification record, the exact trusted assignment and a single-use
+opaque run ID. Hashing does not review or release free text.
+
+Only `local-mocked-qualification-run` scope and `draft` / `mock-authorized` states
+exist. An explicitly supplied mock-authorized permit needs UTC `not_before` and
+exclusive `expires_at` values, plus opaque nonsecret `run_approval_ref` and
+`synthetic_release_ref` handles under `approval`. Its window cannot outlive the
+qualification review. These are mock approval labels, not authenticated or signed
+permission. Both the enabled SDK settings and runner `enabled=True` are required,
+along with the existing qualification/target, explicitly injected dependencies,
+trusted local actor/access and an explicit durable ledger.
+
+Select one to three unique cases from `known-supplier`,
+`unknown-fixture-supplier` and `metadata-without-program-access`. The runner
+processes them serially, at most two submissions per case in selection/plan order
+and six total, with no retries, repairs, alternate sources or evidence execution.
+The metadata-only case removes program scope; it never grants metadata or data
+access. Before SDK imports or credential/client work, each admission rechecks
+the current permit/pin, exact logical input hash, stage order and remaining
+attempt budget. Final SDK controls, schema/instructions, deployment and full
+request token counting remain governed by the qualification-bound transport.
+
+[`QualificationRunLedger`](planning_sdk/run_ledger.py) takes an explicit local
+SQLite file, separate from the publication database; use ignored
+`ontology/.local/` for operator-owned artifacts. Its fresh-connection
+`BEGIN IMMEDIATE` transactions durably claim the run ID and reserve each attempt
+**before** credential/client work. Reservations are never refunded, including
+credential failures, cancellation, deadline expiry and incomplete process exits.
+Reopening the same file cannot reclaim any existing ID. A crash or failed final
+evidence write can leave a `running` row with spent reservations and no report:
+that is incomplete, not success, and requires a separately approved new run ID.
+No automatic resume/reset exists. Ledger loss, replacement or manual edits are
+operator-controlled and defeat continuity; this is not authentication, tamper
+protection, a cloud monetary cap or customer concurrent-user isolation acceptance.
+
+The runner stops the entire run at the first mismatch or admission/dependency
+failure. Final qualification, permit/deadline and current-pin checks must pass
+after scoring. It persists only IDs/fingerprints, case/tool names, fixed failure
+codes, status and conservative reserved counts, never questions, metadata,
+plans, model output, exception messages or credentials. A normal return requires
+successful report persistence; external cancellation is propagated after an
+attempt to save redacted evidence. Local synchronous persistence is not
+preemptible and can finish after the run window. Reports describe completed
+pre-commit checks, not continuing authority when later read.
+
+Reserved input/output bounds are attempts multiplied by 8,192 / 1,024; six
+attempts therefore reserve 49,152 / 6,144. They are **not actual token usage,
+billed charges, delivery receipts or total HTTP-request counts**. The scorer uses
+these conservative admission counts and observed metadata-tool attempts; row
+access is forbidden by the orchestration, not measured by independent provider
+telemetry. Guarded tests separately assert that evidence/network hooks remain
+unused. All reports keep `live_model_quality_verified: false`. Live execution,
+target/identity verification, export/tokenizer/privacy/spend decisions and
+customer-owned acceptance remain pending; passing mocks authorizes none of them.
+
 ## Delegated SQL adapter (mock-verified only)
 
 From the repository root:

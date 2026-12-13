@@ -19,6 +19,8 @@ from async_planning import (
 
 GOVERNMENT_AUTHORITY = "login.microsoftonline.us"
 GOVERNMENT_SCOPE = "https://ai.azure.us/.default"
+PROJECT_API_VERSION = "v1"
+RESPONSES_API_VERSION = "v1"
 _PROJECT_URL = re.compile(
     r"https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.services\.ai\.azure\.us"
     r"/api/projects/[A-Za-z0-9_][A-Za-z0-9_-]{0,127}"
@@ -192,7 +194,8 @@ class GovernmentPlanningTransport:
         stage, arguments = _sdk_arguments(self.settings, payload)
         self._count_input_tokens(arguments)
         endpoint = self.settings.project_endpoint
-        response_url = f"{endpoint}/openai/v1/responses"
+        base_url = f"{endpoint}/openai/{RESPONSES_API_VERSION}"
+        response_url = f"{base_url}/responses"
 
         async def approve_request(request):
             if request.method != "POST" or str(request.url) != response_url:
@@ -228,13 +231,13 @@ class GovernmentPlanningTransport:
                         raise PlanningTransportError("An async Government bearer provider is required; no API keys.")
                     async with project_factory(
                         endpoint=endpoint, credential=scoped, credential_scopes=[GOVERNMENT_SCOPE],
-                        api_version="v1", allow_preview=False, retry_total=0, logging_enable=False,
+                        api_version=PROJECT_API_VERSION, allow_preview=False, retry_total=0, logging_enable=False,
                         connection_timeout=limits.connect_seconds, read_timeout=limits.read_seconds,
                     ) as project, http_factory(
                         timeout=client_timeout, follow_redirects=False, trust_env=False,
                         event_hooks={"request": [approve_request], "response": [reject_redirect]},
                     ) as http_client, project.get_openai_client(
-                        base_url=f"{endpoint}/openai/v1", api_key=provider,
+                        base_url=base_url, api_key=provider,
                         timeout=client_timeout, max_retries=0, http_client=http_client,
                     ) as client:
                         response = await client.responses.create(**arguments)

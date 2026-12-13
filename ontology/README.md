@@ -923,8 +923,8 @@ The transport alone does **not** resolve source permissions, attach/recheck
 ontology pins or orchestrate two model stages. The governed library wrapper below
 adds those checks; any future runtime integration must
 preserve the existing governed planning boundary, 45-second overall deadline,
-separate explicit execution and operator-reviewed synthetic corpus. The
-qualification manifest, exact deployment/version/upgrade policy, Government
+separate explicit execution and operator-reviewed synthetic corpus. A local
+mock-qualification record is implemented below; actual deployment/version/upgrade policy, Government
 identity/API compatibility, tokenization, privacy/residency/retention and spend
 approval remain pending; no live test or runtime wiring is authorized here.
 
@@ -946,10 +946,12 @@ not qualification against an actual Government endpoint/model.
 
 [`planning_sdk/planning.py`](planning_sdk/planning.py) adds
 `await plan_question_with_sdk(store, actor, access, *, use_case_id, question,
-settings=None, credential_factory=None, count_tokens=None, limits=None)`.
+settings=None, credential_factory=None, count_tokens=None, limits=None,
+qualification=None, qualification_target=None)`.
 Defaults reject the call before store reads, token counting or client creation.
 An explicitly enabled `PlannerSettings`, approved injected async credential
-factory and model-qualified token counter are required. **No API, UI, launcher,
+factory, model-qualified token counter and matching local mock-qualification
+record/target declaration are required. **No API, UI, launcher,
 automatic credential chain or live qualification entry point is added.** The
 existing mock workspace stays deterministic.
 
@@ -979,7 +981,7 @@ access. Catalog actors/policies are still local test records, not production
 authentication. Any later fixture execution remains a separately reviewed action
 through the existing tool and fresh pin/program-policy checks.
 
-Ten integration regressions use published local catalogs and mocked SDK/network/
+Integration regressions use published local catalogs and mocked SDK/network/
 token access, alongside the 12 SDK transport tests, in the existing `planning-sdk`
 CI suite. They verify the complete two-stage boundary, authority/empty admission,
 source/supplier rejection, terminal/refused/malformed outcomes, final token bounds
@@ -987,6 +989,67 @@ and timeout/cancellation cleanup. The synchronous offline planner, mock wrapper
 contract and default-off API/workspace remain unchanged apart from their shared
 core implementation. These mocks still do not qualify a real model, identity,
 retention policy or spend boundary.
+
+### Local planning qualification record (mock-only)
+
+[`planning_sdk/qualification.py`](planning_sdk/qualification.py) adds an explicit
+local compatibility gate to the SDK planning wrapper. Missing records now fail
+closed rather than allowing an enabled library call to proceed. Neither the
+deterministic mock wrapper/workspace nor the low-level SDK transport primitive
+loads a qualification record or changes behavior.
+
+`draft_qualification_manifest(settings, target, limits=None)` returns an in-memory
+**draft**, with `review: null`. It never writes a file or automatically marks tests
+as approval. `target` must be a complete trusted dictionary of nonsecret labels:
+`model_name`, `model_version`, `deployment_type`, `region`, `upgrade_policy`,
+`credential_profile_ref` and `token_counter_ref`. Supply it separately to the
+SDK wrapper as `qualification_target`; never derive the current target from the
+record being checked, browser input or model output.
+
+The version `1.0.0` record contains:
+
+| Field | Local check |
+|---|---|
+| `scope` / `status` | Only `local-mocked-sdk-only`; only `draft` or `mock-verified` are recognized, and drafts cannot pass |
+| `profile.settings` / `profile.target` | Exact Government endpoint, deployment, auth mode, authority/scope, Project/Responses API versions and separately supplied target declarations |
+| `profile.runtime` | Exact installed Python and relevant SDK/HTTP/identity/validator package versions |
+| `profile.contracts` | Prompt/wire version and hashes; SHA-256 fingerprints of the projection/orchestration, SDK/qualification code, publication/tools/catalog validators, schema, dependency manifest and lockfile |
+| `profile.limits` | Exact connect/read/overall deadlines and existing call, character, byte and token bounds |
+| `review` | UTC `reviewed_at` and exclusive `expires_at`, plus nonempty `test_report_ref`, `synthetic_corpus_ref` and `boundary_review_ref` handles |
+
+After separately reviewing the **mock-only** evidence, a caller may supply a
+`mock-verified` record with those review fields. The references are opaque
+nonsecret identifiers, not credentials, personal identities, URLs or evidence
+contents. No approved record is checked into this repository; tests construct
+synthetic records only. Use ignored `ontology/.local/` for operator-owned local
+artifacts, never secrets or live approval claims.
+
+`load_qualification_manifest(path)` reads only the explicitly supplied JSON path,
+bounded to 64 KiB, rejecting duplicate keys, nonfinite values and malformed JSON.
+Loading is not validation. `validate_qualification(manifest, settings, target,
+limits=None)` rejects unknown/missing fields, future/expired reviews and any
+profile drift. Changing even a qualified file's bytes or tightening a deadline
+requires a new record; validation never silently refreshes it. Missing installed
+packages or implementation files fail closed without leaking dependency errors.
+
+The SDK wrapper snapshots the supplied record/target and checks compatibility
+before store access, before and after each qualified token count, around each
+SDK stage and before returning. A changed implementation or expiry therefore
+prevents further SDK work or an accepted result; these checks do not revoke
+already submitted provider processing or charges. The record and evidence
+references never enter the model payload. Local file/version checks are
+synchronous and do not make blocking work preemptible. The wrapper's overall
+deadline also covers these checks and rejects late results after blocking work.
+
+**This is not signed approval, credential verification, a network sandbox or
+live qualification.** A self-authored `mock-verified` status does not establish
+evidence authenticity or that an injected dependency is actually mocked. Target
+labels do not inspect the remote model/version, upgrade policy, region, actual
+principal or tokenizer. No `live-qualified` state, cloud lookup, live runner or
+runtime integration exists. Actual identity/permissions, synthetic export review,
+quality, deployment/residency/retention, quota and spend acceptance remain
+separately approved work; a deployment alias or local record cannot pin a remote
+model or grant permission.
 
 The
 [planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)

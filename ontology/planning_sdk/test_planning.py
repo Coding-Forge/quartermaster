@@ -1,8 +1,10 @@
 import asyncio
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sys
+import time
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -13,8 +15,10 @@ from local_catalog import CatalogAccess
 from local_tools import call_tool
 from planning_sdk.adapter import PlannerSettings
 from planning_sdk.planning import plan_question_with_sdk
+from planning_sdk.qualification import QualificationError, validate_qualification
 from publication import WorkflowActor, WorkflowConflict
 from test_adapter import MockSdkFixture, response
+from test_qualification import TARGET, mock_qualification
 
 
 def sdk_response(outcome):
@@ -32,13 +36,17 @@ class GovernedSdkPlanningTests(PublishedPlanningFixture, MockSdkFixture, unittes
         self.client.responses.create = AsyncMock(side_effect=[
             sdk_response(self.select), sdk_response(self.plan),
         ])
+        self.qualification = mock_qualification(self.settings)
 
     async def run_plan(self, **changes):
         parameters = {
             "store": self.store, "actor": self.actors["reviewer"], "access": self.access,
             "use_case_id": self.use_case, "question": "Which programs depend on DEMO-SUP-001?",
             "settings": self.settings, "credential_factory": self.credentials, "count_tokens": self.counter,
+            "qualification": self.qualification, "qualification_target": TARGET,
         }
+        if "limits" in changes:
+            parameters["qualification"] = mock_qualification(self.settings, limits=changes["limits"])
         return await plan_question_with_sdk(**(parameters | changes))
 
     async def test_two_stage_sdk_planning_preserves_current_pin_and_never_reads_evidence(self):
@@ -67,6 +75,7 @@ class GovernedSdkPlanningTests(PublishedPlanningFixture, MockSdkFixture, unittes
             '"assignment"', '"expected_assignment"', '"binding"', '"key_columns"', '"catalog_version"',
             '"connection_ref"', '"authentication"', '"program_ids"', '"rows"', '"evidence"',
             "demo-reviewer", "DEMO-PROG-001", "qm_gold_exposure_evidence",
+            '"qualification"', '"test_report_ref"', '"credential_profile_ref"', '"token_counter_ref"', '"model_version"',
         ):
             self.assertNotIn(forbidden, json.dumps(arguments))
         for call in self.counter.call_args_list:
@@ -125,6 +134,92 @@ class GovernedSdkPlanningTests(PublishedPlanningFixture, MockSdkFixture, unittes
         self.counter.assert_not_called()
         metadata_only = CatalogAccess(self.access.metadata_policy_refs, self.access.source_ids, frozenset())
         self.assertEqual((await self.run_plan(access=metadata_only))["status"], "planned")
+        self.assert_closed()
+
+    async def test_missing_stale_and_incompatible_qualifications_stop_before_store_tokens_or_sdk(self):
+        store = Mock()
+        invalid = [
+            None, {}, {**self.qualification, "status": "draft"},
+            {**self.qualification, "status": "live-qualified"},
+            mock_qualification(self.settings, now=datetime.now(timezone.utc) - timedelta(days=3)),
+        ]
+        changed = deepcopy(self.qualification)
+        changed["profile"]["target"]["model_version"] = "changed-version"
+        invalid.append(changed)
+        for record in invalid:
+            with self.subTest(record=record), self.assertRaises(QualificationError):
+                await self.run_plan(store=store, qualification=record)
+        with self.assertRaises(QualificationError):
+            await self.run_plan(store=store, qualification_target=None)
+        self.assertEqual(store.mock_calls, [])
+        self.counter.assert_not_called()
+        self.credentials.assert_not_called()
+        self.projects.assert_not_called()
+
+    async def test_qualification_expiry_between_stages_or_during_final_cleanup_returns_no_plan(self):
+        now = datetime.now(timezone.utc)
+        expired = now + timedelta(days=2)
+        for expire_at in ("selection", "cleanup"):
+            current = now
+
+            async def responses(**arguments):
+                nonlocal current
+                if "sources" in json.loads(arguments["input"]):
+                    if expire_at == "selection":
+                        current = expired
+                    return sdk_response(self.select)
+                return sdk_response(self.plan)
+
+            async def close(*arguments):
+                nonlocal current
+                if expire_at == "cleanup" and self.client.responses.create.await_count == 2:
+                    current = expired
+
+            self.client.responses.create.reset_mock(side_effect=True)
+            self.client.responses.create.side_effect = responses
+            self.client.__aexit__.side_effect = close
+            with patch("planning_sdk.qualification._utc_now", side_effect=lambda: current):
+                with self.subTest(expire_at=expire_at), self.assertRaises((QualificationError, PlanningTransportError)):
+                    await self.run_plan()
+            self.assertEqual(self.client.responses.create.await_count, 1 if expire_at == "selection" else 2)
+            self.assert_closed()
+
+    async def test_qualification_expiring_during_either_token_check_stops_before_credentials(self):
+        now = datetime.now(timezone.utc)
+        for expire_at_count in (1, 2):
+            current = now
+
+            def count(arguments):
+                nonlocal current
+                if self.counter.call_count == expire_at_count:
+                    current = now + timedelta(days=2)
+                return 100
+
+            self.counter.reset_mock(side_effect=True)
+            self.counter.side_effect = count
+            with patch("planning_sdk.qualification._utc_now", side_effect=lambda: current):
+                with self.subTest(expire_at_count=expire_at_count), self.assertRaises(PlanningTransportError):
+                    await self.run_plan()
+            self.assertEqual(self.counter.call_count, expire_at_count)
+            self.credentials.assert_not_called()
+            self.projects.assert_not_called()
+            self.client.responses.create.assert_not_awaited()
+
+    async def test_blocking_final_qualification_check_cannot_return_a_plan_after_the_overall_deadline(self):
+        checks_after_second_call = 0
+
+        def delayed_review(*arguments, **keywords):
+            nonlocal checks_after_second_call
+            validate_qualification(*arguments, **keywords)
+            if self.client.responses.create.await_count == 2:
+                checks_after_second_call += 1
+                if checks_after_second_call == 2:
+                    time.sleep(1.05)
+
+        with patch("planning_sdk.planning.validate_qualification", side_effect=delayed_review):
+            with self.assertRaises(TimeoutError):
+                await self.run_plan(limits=PlanningLimits(overall_seconds=1))
+        self.assertEqual(self.client.responses.create.await_count, 2)
         self.assert_closed()
 
     async def test_terminal_sdk_outcomes_remain_metadata_only_and_do_not_trigger_followup(self):
@@ -233,7 +328,7 @@ class GovernedSdkPlanningTests(PublishedPlanningFixture, MockSdkFixture, unittes
 
         self.client.responses.create.side_effect = pending
         with self.assertRaises(TimeoutError):
-            await self.run_plan(limits=PlanningLimits(overall_seconds=.3))
+            await self.run_plan(limits=PlanningLimits(overall_seconds=1))
         self.assertTrue(closed.is_set())
         self.assertEqual(self.client.responses.create.await_count, 2)
         self.assert_closed()

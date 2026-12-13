@@ -242,6 +242,16 @@ model calls, metadata-only admission and authoritative pin checks. Preserve type
 refusal/incomplete failures, deadlines and separate execution. No SDK API/UI or
 launcher mode is configured; never replace the deterministic mock workspace with
 SDK calls or treat library tests as live qualification.
+`planning_sdk/qualification.py` adds a required local mock-compatibility record
+and separately supplied trusted target declaration to that SDK wrapper. Drafts,
+missing/stale records and mismatched settings/model declarations, SDK/code/prompt/
+wire fingerprints or limits fail closed before further SDK work or a result.
+Keep record/target snapshots out of model requests; do not auto-promote a draft,
+load files/environment implicitly or treat evidence reference strings as signed
+approval. Only `local-mocked-sdk-only` scope and draft/mock-verified states exist.
+These records do not inspect cloud model versions, actual principals/tokenizers,
+residency or retention and never authorize live inference. Keep local artifacts
+in ignored `.local/`, with synthetic test records only in code.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

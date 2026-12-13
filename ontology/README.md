@@ -734,6 +734,14 @@ The normal contract suite and CI discover these tests automatically. Existing
 workspace, CLI, API and delegated SQL behavior remain unchanged, and no running
 preview needs to be restarted for this library/test-only addition.
 
+The proposed
+[planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)
+defines the next adapter's minimized metadata boundary, Government configuration,
+strict wire-to-local schema normalization, request controls and approval gates.
+It is a design, not a wired model client or permission to make live requests.
+Existing local root-`oneOf` schemas must not be passed unchanged to provider
+structured outputs; local semantic validation remains authoritative.
+
 ## Delegated SQL adapter (mock-verified only)
 
 From the repository root:

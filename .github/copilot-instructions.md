@@ -205,6 +205,13 @@ use distinct sibling component keys. Lock both flows during tool requests,
 refresh the pin afterward and hide mismatched context/plans/answers. Clear
 dependent state on input/context changes and failures; never auto-select a
 replacement source or retry a stale plan. Render returned metadata as text.
+`local_planning.py` is an offline injectable contract, not a model client or new
+UI/API path. Limit it to two planner calls and discovery/context tools only.
+Validate strict outcomes, offered/inspected source identity and input/output size;
+attach the expected assignment in trusted code and recheck it before returning.
+Clarification/unsupported text is not evidence or an answer. Never execute plans,
+send rows/identity/grants to the planner, retry failures or substitute sources.
+Mocks do not establish natural-language understanding or live-model acceptance.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

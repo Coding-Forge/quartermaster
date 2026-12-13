@@ -220,6 +220,13 @@ execution. It refreshes the pin after tool calls, hides mismatched context/resul
 and clears dependent state on source/supplier or workspace-context changes.
 Reviewing the plan is local and does not query data or approve publication.
 The original fixed synthetic-question action remains available unchanged.
+An offline injectable planning contract now exercises up to two mocked planner
+responses over those discovery/context tools. It accepts source selection,
+clarification/unsupported outcomes or a strict dependency proposal, attaches the
+pin in trusted code and rechecks publication before returning a plan. It never
+executes evidence or sends rows/identity/grants to the planner. This is a bounded
+contract/test harness, not proof of natural-language understanding or a live
+agent. No model client or new UI/API entry point is wired.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,

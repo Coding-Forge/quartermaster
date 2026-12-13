@@ -16,6 +16,8 @@ lifecycle controls over that same local API. Use-case pins can also drive the
 fixed synthetic dependency question in that workspace; this is not live agent
 routing or a live Fabric query. A separate tool walkthrough exposes explicit
 source discovery, semantic inspection and plan review/execution.
+An offline injectable planning contract now tests bounded source selection and
+plan proposals with mocked responses; it has no model client or UI/API entry point.
 
 ## Validate locally
 
@@ -663,6 +665,74 @@ unsupported/empty sources and narrow JSON display.
 No existing application server is reused.
 Chromium also requires Linux runtime libraries; coordinate system-package installation
 on shared machines. CI installs them only on its disposable runner.
+
+## Offline bounded planning contract
+
+[`local_planning.py`](local_planning.py) adds
+`plan_question(store, actor, access, planner, *, use_case_id, question)`.
+The `planner` is an explicitly injected callable, used only with mocked
+responses in this slice. **There is no model client, HTTP endpoint, UI change,
+natural-language parser, live discovery or automatic execution.** Questions
+are passed as data; tests supply the proposed interpretation rather than proving
+that a real model can interpret them correctly.
+
+The trusted orchestration follows this fixed, bounded sequence:
+
+1. Invoke `discover_sources` against the current published pin and independent
+   metadata policy. Offer only admitted sources supporting the fixture operation.
+   If none are available, return unsupported without calling the planner.
+2. Call the planner with stage `select_source`, the question, admitted candidate
+   metadata and a strict response schema. Accept source selection, clarification
+   or unsupported. A selection must name an offered source.
+3. Invoke `get_semantic_context` for that source and require the same assignment.
+   Call the planner once more, with stage `plan`, the question, inspected context
+   and a strict proposal schema. Accept a structured dependency proposal,
+   clarification or unsupported; the proposal must retain the inspected source.
+4. Attach the expected assignment in trusted code, validate against the existing
+   `execute_query_plan` contract, and recheck the active pin before returning.
+   No evidence is queried. Executing later still requires explicit review and the
+   existing execution tool's fresh publication, scope and evidence checks.
+
+Each callable receives a detached dictionary with `stage`, fixed `instructions`,
+untrusted `data` and `response_schema`. Caller identities, role/program grants,
+credentials and evidence rows are never supplied. Metadata descriptions cannot
+alter allowed outcomes, sources or operations. Callables cannot supply SQL,
+permissions, an ontology pin or a factual answer through the response schema.
+
+Source-selection responses are
+`{"outcome":"select_source","source_id":"quartermaster-gold"}`.
+A proposal is
+`{"outcome":"plan","operation":"supplier_dependencies","source_id":"quartermaster-gold","supplier_id":"DEMO-SUP-001"}`.
+Either stage can instead return
+`{"outcome":"clarification","message":"Specify the supplier."}` or
+`{"outcome":"unsupported","message":"This operation is not supported."}`.
+These messages are planner text, not checked factual answers. No clarification
+conversation is resumed automatically.
+
+Bounds are two planner calls, two metadata-tool calls, 2,000 question characters,
+128 KiB per serialized planner input and 16 KiB per output. Unknown fields,
+nonfinite/non-JSON values, malformed outcomes, hidden-source selection and
+changed pins fail without retries or alternative-source searches. A metadata-only
+caller may obtain a proposal but does not thereby receive program/data access.
+Planning returns a request-local snapshot, not continuing authorization.
+
+Successful results distinguish `planned`, `clarification` and `unsupported`,
+retain the checked assignment and call counts, and set `evidence_executed` to
+false. Only planned results contain a governed plan; none contain an answer.
+Publication/scope conflicts and dependency failures propagate without retry.
+No model-time deadline/cancellation guarantee is claimed for an arbitrary injected
+synchronous callable. A live adapter, model/data boundary, timeout design and
+production authentication require a separately approved slice.
+
+Run the network/CLI/execution-blocked planning regressions:
+
+```bash
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_local_planning.py'
+```
+
+The normal contract suite and CI discover these tests automatically. Existing
+workspace, CLI, API and delegated SQL behavior remain unchanged, and no running
+preview needs to be restarted for this library/test-only addition.
 
 ## Delegated SQL adapter (mock-verified only)
 

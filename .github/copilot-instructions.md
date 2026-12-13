@@ -212,6 +212,16 @@ attach the expected assignment in trusted code and recheck it before returning.
 Clarification/unsupported text is not evidence or an answer. Never execute plans,
 send rows/identity/grants to the planner, retry failures or substitute sources.
 Mocks do not establish natural-language understanding or live-model acceptance.
+`mock_planning.py` adds a separately opted-in cancellable async mock boundary,
+not a live client. The local API's `--allow-mock-planning` / `allow_mock_planning`
+flag defaults off; `/mock-planning` reports capability and the use-case planning
+POST route exists only when enabled. Use deterministic `api/mock_planner.py`
+responses and placeholder token counts, never SDK/credentials or request-selected
+transport settings. The workspace requires explicit local review before the
+existing fixture execution tool; planning alone reads metadata, not rows.
+Share pending locks and pin refresh/clearing across all three flows, and use
+distinct sibling keys. Preserve loopback/test identities and independent fixture
+policy; mocks are not model qualification or live-inference authorization.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

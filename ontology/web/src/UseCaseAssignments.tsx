@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, request, useApi } from "./api";
-import type { Assignment, AssignmentEvent, Catalog, Identity, Version } from "./api";
+import type { Assignment, AssignmentEvent, Catalog, Identity, MockPlanningSettings, Version } from "./api";
 import { Choice } from "./FormFields";
 import { OfflineQuestion } from "./OfflineQuestion";
 import { ToolWalkthrough } from "./ToolWalkthrough";
+import { MockPlanning } from "./MockPlanning";
 
 function AssignmentEditor({ actor, identity, assignment, path, onSaved, onClose }: {
   actor: string; identity: Identity; assignment: Assignment; path: string;
@@ -100,6 +101,7 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
   const [proofReset, setProofReset] = useState(0);
   const assignment = useApi<Assignment>(path ? `${path}/assignment` : null, actor, refresh);
   const history = useApi<{ events: AssignmentEvent[] }>(path ? `${path}/history` : null, actor, refresh);
+  const mockPlanning = useApi<MockPlanningSettings>("/mock-planning", actor, 0);
   const error = assignment.error || history.error;
   const loading = assignment.loading || history.loading;
   const current = !error && !loading && history.data ? assignment.data : null;
@@ -194,6 +196,11 @@ export function UseCaseAssignments({ actor, identity, onClose }: {
         onRefresh={() => setRefresh(value => value + 1)} />}
       {!editing && path && <ToolWalkthrough key={`tools:${useCaseId}:${actor}:${proofReset}`} actor={actor}
         path={path} assignment={current} disabled={pending || !current}
+        onBusy={busy => { setPending(busy); if (busy) setNotice(""); }}
+        onRefresh={() => setRefresh(value => value + 1)} />}
+      {mockPlanning.error && <p className="hint">Mock planning configuration is unavailable. Existing fixture flows remain available.</p>}
+      {!editing && path && mockPlanning.data?.enabled && <MockPlanning key={`mock:${useCaseId}:${actor}:${proofReset}`}
+        actor={actor} path={path} assignment={current} settings={mockPlanning.data} disabled={pending || !current}
         onBusy={busy => { setPending(busy); if (busy) setNotice(""); }}
         onRefresh={() => setRefresh(value => value + 1)} />}
       <button className="secondary" disabled={locked || loading} onClick={reload}>Reload assignment</button>

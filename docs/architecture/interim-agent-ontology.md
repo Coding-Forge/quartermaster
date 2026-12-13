@@ -516,6 +516,11 @@ token tests. It preserves discovery/context admission, at most two model calls,
 trusted assignment attachment, final publication/pin checks and the overall
 deadline. The existing deterministic mock wrapper retains its contract; no SDK
 API/UI/launcher mode is configured.
+The [local qualification record](../../ontology/README.md#local-planning-qualification-record-mock-only)
+now gates that SDK wrapper using exact settings/declared target, installed
+dependency versions, prompt/wire/implementation fingerprints, limits and
+time-bounded mock-evidence references. Only drafts and mock-verified records are
+recognized; no live-qualified status or authenticating approval service exists.
 Async cancellation assumes cooperative transport; synchronous metadata/token
 work is not made preemptible. The separately approved
 [opt-in mock planning workspace](../../ontology/README.md#opt-in-mock-planning-workspace)
@@ -657,7 +662,8 @@ Settings belong to the isolated ontology library, not existing hosted settings.
 The SDK's manual `PlannerSettings.from_environment` parser now implements the
 four names below against an explicitly provided trusted mapping and endpoint
 allowlist. No launcher, API or hosted runtime reads them automatically. The
-qualification manifest and live credential/deployment acceptance remain proposals:
+local mock-qualification manifest is implemented; live credential/deployment
+acceptance remains proposed:
 
 | Setting | Proposed rule |
 |---|---|
@@ -665,7 +671,7 @@ qualification manifest and live credential/deployment acceptance remain proposal
 | `ONTOLOGY_PLANNER_PROJECT_ENDPOINT` | Explicit approved Government project URL; HTTPS, exact host/path allowlist, no userinfo/query/fragment |
 | `ONTOLOGY_PLANNER_DEPLOYMENT` | One operator-approved deployment name; no model-selected name or fallback |
 | `ONTOLOGY_PLANNER_AUTH_MODE` | `government-developer` or `managed-identity`; requires an explicitly injected async credential factory matching separately approved identity/cloud/tenant. A mode string does not verify a principal; no automatic chain or API-key fallback |
-| Pilot qualification manifest | Record model/version, deployment type/region, upgrade policy, SDK/API compatibility, prompt/wire/projection versions and approval evidence; invalidate qualification when these change |
+| Pilot qualification manifest | Local mock-only record now binds model/version, deployment type/region, upgrade policy and credential/tokenizer-profile declarations, exact SDK/code/prompt/wire/projection fingerprints, limits and expiring evidence references. The SDK wrapper rejects missing/stale/incompatible records. This does not inspect remote facts or authenticate approval; live qualification is still pending |
 
 The documented project URL shape is
 `https://{resource-name}.services.ai.azure.us/api/projects/{project-name}`.
@@ -735,6 +741,7 @@ services are available in Government.
 |---|---|
 | Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
 | Local adapter implementation | Local mock boundary, optional Government SDK transport and shared governed SDK library orchestration implemented after separate approvals, with SDK/network/token operations mocked; tests cover configuration, projection/normalization, authority/pin checks, scope/destination controls, failures and cleanup. No actual token acquisition, inference or SDK API/UI/runtime integration |
+| Local qualification record | Separately approved mock-only manifest/validation implemented; drafts, unknown live claims, expired reviews and profile drift fail closed, including between SDK stages and before returning. Evidence handles and target declarations are not verified cloud facts, signed approval or permission for live inference |
 | Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
 | Isolated integration | Separately approved default-off deterministic mock API/workspace implemented with explicit review and separate fixture execution; preserve existing flows/test-identity isolation. Live-model integration still requires separate approval and qualification; no public deployment |
 | Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |

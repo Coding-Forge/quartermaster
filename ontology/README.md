@@ -23,6 +23,8 @@ An optional Government SDK transport is mock-verified only and remains unwired
 from every runtime entry point; no live inference has been qualified or performed.
 Its governed library wrapper now reuses the same async planning core as the mock
 workspace, with the complete SDK path tested using mocked clients and credentials.
+The approved I1 offline operational core adds a proposed synthetic row contract
+and injectable revision/history library; it has no startup or runtime wiring.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -59,8 +61,9 @@ superseding earlier pending-review labels in the linked artifacts:
 - [S6 validation strategy](../docs/architecture/fabric-sql-ontology-validation.md):
   **APPROVED by Unit Tester and Architect**; proposed coverage, not SQL results.
 
-**Next: the bounded SQL schema/store implementation backlog in
-[Planner's plan](../docs/plan.md#tasks-table).** Planner updates it separately;
+**I1's offline core is implemented and code-approved; next is checkpoint
+readiness review, then optional I2 only with explicit user authorization**
+under [Planner's plan](../docs/plan.md#tasks-table). Planner updates it separately;
 neither forced persistent SQLite setup nor more general availability proof is a
 prerequisite. Proposal approval is not implemented schema, implementation/cutover
 authorization, platform qualification or human security/retention approval.
@@ -80,11 +83,11 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review this docs-only
-reconciliation. No new tests were executed. Prior backend validation and the
-user-reported 35 browser passes remain historical evidence as recorded in the
-[roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished), not fresh runs,
-human acceptance or SQL qualification.
+**Current handoff (next: Architect):** Independently review this I7 documentation;
+Unit Tester independently reviews commands/evidence. The I1 results below are
+supplied independent results, not documentation-author runs. Earlier backend
+validation and user-reported 35 browser passes remain separate historical
+evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
 
 ## Validate locally
 
@@ -99,6 +102,109 @@ uv run --project ontology --locked python -m unittest discover -s ontology/contr
 
 uv manages a separate `ontology/.venv` and committed `uv.lock`. It does not
 migrate the existing application's requirements files or root environment.
+
+## I1 offline operational core (proposed synthetic contract)
+
+[`operational_records.py`](operational_records.py),
+[`operational_history.py`](operational_history.py) and
+[`operational_example.py`](operational_example.py) are pure, explicitly invoked
+library modules. Imports/default startup perform no I/O or activation.
+The separately versioned
+[`operational-direct-dependency.schema.json`](contracts/operational-direct-dependency.schema.json)
+is **proposed synthetic version 0.1.0**, not a domain-approved row model,
+SQL schema or HTTP envelope. Catalog Schema **1.0.0 is unchanged**.
+
+### Usage and oracle
+
+- Construct `OperationalValidator(operational_schema, catalog_schema,
+  catalog_check)` with explicit retained schema dictionaries and the existing
+  `contracts.validate.validate_catalog` check. Schema references must be local;
+  the library does not load or fetch schemas.
+- Call `synthetic_scenario(released_catalog, validator=...,
+  store_generation=...)` with an **explicit already-published synthetic catalog**.
+  It returns baseline/correction `GroupCommand` values and illustrative stamps;
+  it does not read a fixture, publish, approve, create a pin or initialize a store.
+  This is a callable constructor, **not a demo CLI**.
+- Supply `GroupRepository` and `GroupAudit` implementations explicitly to
+  `apply_group`. The library supplies neither repository nor storage engine.
+  `GroupCommand` requires the exact generation and all six expected record heads
+  (zero for creation); corrections replace the entire group and link revisions.
+  The repository's transactional clock, not the command, allocates checkpoints.
+- Inspect retained `HistoryState` using `inspect_record` with explicit generation,
+  checkpoint, effective instant and record UUID. Optional dataset selection
+  requires both exact dataset UUID and manifest hash. Results are inspection-only,
+  not execution permission; callers must enforce current disclosure/data admission.
+
+The closed group is three entities (`supplier`, `part`, `program`), two
+relationships (`supplies`, `requires`) and one `direct-dependency` evidence
+record with null definition identity. Validation requires exact role/kind,
+tenant/workspace/source-qualified identity, ordered complete typed composite keys,
+full endpoint keys and evidence input revision/segment links. Strings, integers
+and booleans are distinct; `true` is not integer `1`. Exact published release
+bytes/hash, released source date/dataset/calculation declarations, contract/schema
+hashes, source-snapshot and dataset manifests, and provenance must agree.
+Canonical hashing preserves array order and exact values; it is not RFC 8785.
+
+For the constructor's synthetic `2026-12-01T12:00:00Z` inspection instant:
+
+| Recorded checkpoint | Quantity in `requires` and evidence |
+| --- | --- |
+| Before 10 | Unavailable; no earlier history invented |
+| 10–24 | 2, baseline revision 1 |
+| 25 | 3, linked correction revision 2; old bytes retained |
+
+These results require an injected clock supplying the example's checkpoints 10
+and 25. Effective intervals are half-open, within the synthetic December 1 day;
+they are not inferred source history. Missing effective state, exact dataset
+misses and history gaps never fall back to an older timeline or latest dataset.
+`baseline-only`, `partial` and `unavailable` completeness/gaps remain explicit:
+unavailable is not “no dependency.”
+
+### Limits and failure handling
+
+Only this fixed topology, inline upserts and string/integer/boolean properties
+are supported; no delete, external payload or general graph executor exists.
+Inputs are bounded to 1 MiB, integers to ±9007199254740991, UTC instants to
+microseconds, segments to 32 per record and retained groups to 64.
+Duplicate JSON keys, floats/nonfinite numbers and oversized integers (including
+5,000-digit tokens) fail with fixed safe errors, not raw parser diagnostics.
+
+`store-generation-conflict` / `revision-conflict` require explicit reconciliation,
+not automatic retry. For `source-declaration-mismatch` / `integrity-mismatch`,
+check exact retained declarations, bytes and manifests; do not silently repair
+hashes or substitute fixtures. `contract-unsupported` means the variant is outside
+this slice. `audit-unavailable` returns no mutation success; `commit-outcome-unknown`
+must remain unknown, not be treated as rollback or retried automatically.
+
+Repository state, clock and authoritative audit must stage/commit in the same
+injected transaction and roll back on precommit failure. **This is a collaborator
+protocol, not a storage/atomicity or tamper-proof guarantee.** No driver, storage
+implementation, external authority journal/fence, durable receipt/replay service,
+API/UI route, launcher mode, live access or identity authority is added.
+Existing UI, SQLite and hosted flows are unchanged; no persistent-store setup or
+user `npm test` run is needed for this pure-library slice.
+
+### I1 validation evidence
+
+Optional reproduction uses Python 3.13 and the isolated uv environment above.
+From the repository root, after `uv sync --project ontology --locked`:
+
+```bash
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_operational*.py'
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+uv run --project ontology --locked python ontology/contracts/validate.py
+```
+
+The supplied final Unit Tester handoff reports **33 focused tests, 120 full
+contract tests, catalog validation, diff and all-16-untracked-file whitespace
+checks PASS** on `feat/ontology-operational-core`, baseline
+`aec56324792e6f38c67282b29e0673dd974290fb`, with I1 changes uncommitted.
+Code Reviewer approved all six I1 artifacts after exact role/kind, bool/int
+equality and bounded integer parsing fixes; the final read-only review did not
+rerun tests. Architect approved conformance of the original fixes.
+These are offline/mock results, not SQL platform qualification or business
+approval. No tests were run by this documentation author; independent I7 docs
+reviews remain pending. No commit/push or later implementation is authorized.
 
 ## Offline dependency proof
 

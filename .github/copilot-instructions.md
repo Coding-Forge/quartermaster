@@ -395,6 +395,14 @@ MCP, native Fabric IQ ontology or broad workspace discovery as deployed features
 
 ## Documentation and operational authority
 
+At each coherent, independently reviewed and tested checkpoint of authorized
+work, commit only the scoped changes, push the branch and open a pull request,
+then notify the user to review progress. This standing permission requires no
+repeated authorization; preserve unrelated work and never force-push. It does
+not authorize merging, additional implementation scope (including I2), live
+setup or cloud operations, and an explicit task-specific prohibition takes
+precedence.
+
 Use the root README for the current overview,
 `foundry/service/README.md` for runtime configuration/contracts,
 `docs/customer-deployment.md` for deployment approvals, acceptance and rollback,

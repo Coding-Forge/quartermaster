@@ -21,6 +21,8 @@ plan proposals with mocked responses; it has no model client or UI/API entry poi
 The separate default-off mock planning workspace uses deterministic responses.
 An optional Government SDK transport is mock-verified only and remains unwired
 from every runtime entry point; no live inference has been qualified or performed.
+Its governed library wrapper now reuses the same async planning core as the mock
+workspace, with the complete SDK path tested using mocked clients and credentials.
 
 ## Validate locally
 
@@ -748,6 +750,10 @@ Without explicit boolean opt-in it rejects the request before metadata reads,
 transport calls or token counting. The library creates no SDK, credential factory,
 endpoint, environment-variable configuration, API or UI. The separate local
 integration below explicitly wires deterministic mocks, not a live client.
+Projection, wire normalization, deadlines and governed orchestration now live in
+[`async_planning.py`](async_planning.py), which has no SDK dependency. The mock
+wrapper preserves its signature, result mode and fixture behavior. Shared errors
+use transport-neutral wording; there is no automatic SDK selection.
 
 An explicitly injected async transport receives a detached Responses-shaped
 request and `connect_timeout` / `read_timeout` keyword arguments; tests inject
@@ -914,7 +920,8 @@ preserving refusal/incomplete/unknown-item rejection rather than flattening
 `output_text`. SDK failures are sanitized without repair or retry.
 
 The transport alone does **not** resolve source permissions, attach/recheck
-ontology pins or orchestrate two model stages. Any future integration must
+ontology pins or orchestrate two model stages. The governed library wrapper below
+adds those checks; any future runtime integration must
 preserve the existing governed planning boundary, 45-second overall deadline,
 separate explicit execution and operator-reviewed synthetic corpus. The
 qualification manifest, exact deployment/version/upgrade policy, Government
@@ -935,12 +942,58 @@ were checked against [Microsoft's SDK reference](https://learn.microsoft.com/en-
 and the locked package implementation. This is local compatibility evidence,
 not qualification against an actual Government endpoint/model.
 
+### Governed SDK planning library (mock-verified only)
+
+[`planning_sdk/planning.py`](planning_sdk/planning.py) adds
+`await plan_question_with_sdk(store, actor, access, *, use_case_id, question,
+settings=None, credential_factory=None, count_tokens=None, limits=None)`.
+Defaults reject the call before store reads, token counting or client creation.
+An explicitly enabled `PlannerSettings`, approved injected async credential
+factory and model-qualified token counter are required. **No API, UI, launcher,
+automatic credential chain or live qualification entry point is added.** The
+existing mock workspace stays deterministic.
+
+The wrapper uses the dependency-neutral `plan_question_async` core rather than
+duplicating the publication/policy checks. It discovers admitted sources from the
+exact current published pin, obtains one source-scoped semantic context, accepts
+at most two SDK proposals, then attaches the trusted expected assignment and
+rechecks authoritative publication/assignment before returning. The model receives
+only minimized logical metadata; it cannot choose a pin, permissions or SQL.
+No evidence executes, no factual answer is returned and no alternative source,
+retry, repair or clarification conversation is attempted.
+
+The SDK's `count_input_tokens` preflight translates the same minimized payload
+into final SDK arguments before counting. The counter therefore always sees the
+deployment and serialized SDK input, including instructions/schema. It is checked
+again at submission: up to four token checks for two model calls, not additional
+model requests. The 45-second overall deadline encloses both stages; each SDK
+call's connect/read limits are clamped to remaining time. Invalid sources,
+invented supplier IDs, denied metadata, reassignment/retirement, malformed/refused
+output and cancellations produce no executable plan. Known SDK response-error
+types remain distinct from sanitized dependency failures.
+
+Results use `mode: government-sdk-planning-prototype`, with the checked assignment,
+plan or clarification/unsupported message, call counts and `evidence_executed:
+false`; none contain an answer. Metadata-only callers may plan but gain no row
+access. Catalog actors/policies are still local test records, not production
+authentication. Any later fixture execution remains a separately reviewed action
+through the existing tool and fresh pin/program-policy checks.
+
+Ten integration regressions use published local catalogs and mocked SDK/network/
+token access, alongside the 12 SDK transport tests, in the existing `planning-sdk`
+CI suite. They verify the complete two-stage boundary, authority/empty admission,
+source/supplier rejection, terminal/refused/malformed outcomes, final token bounds
+and timeout/cancellation cleanup. The synchronous offline planner, mock wrapper
+contract and default-off API/workspace remain unchanged apart from their shared
+core implementation. These mocks still do not qualify a real model, identity,
+retention policy or spend boundary.
+
 The
 [planning-only live-model pilot](../docs/architecture/interim-agent-ontology.md#planning-only-live-model-pilot-proposed)
 defines the live adapter's minimized metadata boundary, Government configuration,
 strict wire-to-local schema normalization, request controls and approval gates.
-The mock workspace and mock-verified SDK library are implemented; live inference
-and SDK runtime integration remain unqualified and unwired.
+The mock workspace and mock-verified governed SDK library are implemented; live
+inference and SDK API/UI/runtime integration remain unqualified and unwired.
 Existing local root-`oneOf` schemas must not be passed unchanged to provider
 structured outputs; local semantic validation remains authoritative.
 

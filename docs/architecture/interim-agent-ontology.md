@@ -230,6 +230,8 @@ agent. This synchronous contract has no model client or UI/API entry point.
 A separate default-off deterministic mock planning panel now supports explicit
 review and fixture execution; the optional mock-verified Government SDK transport
 remains unwired. See the implementation and qualification boundary in section 14.
+The mock and SDK library wrappers now share one governed async orchestration core;
+only the mock wrapper is configured in the local API/workspace.
 The map can expand to a near-full-window view; node boxes can be rearranged
 temporarily without saving layout or changing definitions.
 Draft forms can append entity types, mapped properties and relationships,
@@ -507,6 +509,13 @@ overrides, exact request/redirect guards and request-local async cleanup, tested
 with mocked SDK/network/token access only. It requires an injected credential
 factory and qualified token counter; there is no automatic sign-in or runtime
 integration. Deployment and live acceptance requirements remain pending.
+The separately approved
+[governed SDK planning library](../../ontology/README.md#governed-sdk-planning-library-mock-verified-only)
+now connects that transport to the shared async core under mocked SDK/network/
+token tests. It preserves discovery/context admission, at most two model calls,
+trusted assignment attachment, final publication/pin checks and the overall
+deadline. The existing deterministic mock wrapper retains its contract; no SDK
+API/UI/launcher mode is configured.
 Async cancellation assumes cooperative transport; synchronous metadata/token
 work is not made preemptible. The separately approved
 [opt-in mock planning workspace](../../ontology/README.md#opt-in-mock-planning-workspace)
@@ -725,7 +734,7 @@ services are available in Government.
 | Gate | Required evidence / scope |
 |---|---|
 | Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
-| Local adapter implementation | Local mock boundary and optional Government SDK transport implemented after separate approvals, with SDK/network/token operations mocked; tests cover strict configuration, projection/normalization, scope/destination controls, failures and cleanup. No actual token acquisition, inference or SDK runtime integration |
+| Local adapter implementation | Local mock boundary, optional Government SDK transport and shared governed SDK library orchestration implemented after separate approvals, with SDK/network/token operations mocked; tests cover configuration, projection/normalization, authority/pin checks, scope/destination controls, failures and cleanup. No actual token acquisition, inference or SDK API/UI/runtime integration |
 | Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
 | Isolated integration | Separately approved default-off deterministic mock API/workspace implemented with explicit review and separate fixture execution; preserve existing flows/test-identity isolation. Live-model integration still requires separate approval and qualification; no public deployment |
 | Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |

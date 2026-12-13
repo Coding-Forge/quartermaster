@@ -233,6 +233,15 @@ to `https://ai.azure.us/.default`; retain strict minimized requests, zero retrie
 no redirects/history/tools and request-local async cleanup. Keep the workspace
 deterministic; live inference/integration and identity/model/retention qualification
 require separate approval. The library alone does not confer catalog/data access.
+`async_planning.py` owns the shared projection, response classes/normalization and
+governed async orchestration. Keep `mock_planning.py` as the compatibility wrapper
+with its existing signature/result mode and no SDK imports. The default-off
+`planning_sdk/planning.py` library uses that same core with explicit settings,
+credential factory and qualified final-SDK-request token counting, retaining two
+model calls, metadata-only admission and authoritative pin checks. Preserve typed
+refusal/incomplete failures, deadlines and separate execution. No SDK API/UI or
+launcher mode is configured; never replace the deterministic mock workspace with
+SDK calls or treat library tests as live qualification.
 
 The optional delegated SQL adapter lives under `ontology/adapters/`. Install
 its extra and run its separate network-blocked suite with:

@@ -49,9 +49,10 @@ class MockPlanningTests(PublishedPlanningFixture, unittest.IsolatedAsyncioTestCa
     async def test_projected_two_call_plan_keeps_authority_local_and_never_reads_evidence(self):
         transport = self.transport()
         before = self.store.assignment_history(self.actors["reviewer"], self.use_case)
-        with patch("mock_planning.call_tool", wraps=call_tool) as tools:
+        with patch("async_planning.call_tool", wraps=call_tool) as tools:
             result = await self.run_plan(transport)
         self.assertEqual(result["status"], "planned")
+        self.assertEqual(result["mode"], "mock-transport-planning-prototype")
         self.assertEqual((result["planner_calls"], result["metadata_tool_calls"]), (2, 2))
         self.assertFalse(result["evidence_executed"])
         self.assertNotIn("answer", result)
@@ -172,7 +173,7 @@ class MockPlanningTests(PublishedPlanningFixture, unittest.IsolatedAsyncioTestCa
             return envelope({"outcome": "select_source", "source_id": "hidden"})
 
         transport = AsyncMock(side_effect=inject)
-        with patch("mock_planning.call_tool", wraps=call_tool) as tools, self.assertRaises(PermissionError):
+        with patch("async_planning.call_tool", wraps=call_tool) as tools, self.assertRaises(PermissionError):
             await self.run_plan(transport)
         self.assertEqual(tools.call_count, 1)
         transport = AsyncMock(side_effect=[
@@ -241,7 +242,7 @@ class MockPlanningTests(PublishedPlanningFixture, unittest.IsolatedAsyncioTestCa
             use_case_id=self.use_case, name="discover_sources", arguments={},
         )
         discovery["sources"][0]["description"] = "x" * MAX_PLANNER_INPUT_BYTES
-        with patch("mock_planning.call_tool", return_value=discovery), self.assertRaisesRegex(ValueError, "input"):
+        with patch("async_planning.call_tool", return_value=discovery), self.assertRaisesRegex(ValueError, "input"):
             await self.run_plan(transport)
         transport.assert_not_called()
         transport = AsyncMock(return_value=envelope({"outcome": "unsupported", "message": "x" * MAX_PLANNER_OUTPUT_BYTES}))

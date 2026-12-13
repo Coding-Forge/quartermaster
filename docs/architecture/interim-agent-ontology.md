@@ -491,6 +491,17 @@ has mocked-response tests; those tests do not prove natural-language quality,
 Government model compatibility, credential access or retention behavior.
 This design adds no resource, role assignment, model client, endpoint or UI.
 
+**Local implementation status:** the separately approved
+[`mock_planning.py` boundary](../../ontology/README.md#default-off-async-mock-transport)
+now tests minimized structural projection, wire-to-local normalization and
+cancellable async orchestration using injected mock transport/token counting.
+It is default-off and admits only a conservative synthetic question template;
+it neither implements Government SDK/configuration/credentials nor qualifies
+tokenization, natural-language quality, live inference or retention. The live
+configuration, deployment and acceptance requirements below remain proposals.
+Async cancellation assumes cooperative transport; synchronous metadata/token
+work is not made preemptible. Existing offline and workspace paths are unchanged.
+
 #### Scope and deployment approach
 
 The next implementation proposal is an isolated, default-off model adapter that
@@ -697,7 +708,7 @@ services are available in Government.
 | Gate | Required evidence / scope |
 |---|---|
 | Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
-| Local adapter implementation | Separately approve code; mock all SDK/network/token access, test outbound projection and schema normalization, disabled-mode behavior, refusals, timeouts/cancellation and unchanged offline/workspace behavior |
+| Local adapter implementation | Local-only mock boundary implemented after separate approval; tests cover outbound structural projection, schema normalization, disabled behavior, refusals, timeouts/cancellation and unchanged offline contracts. No SDK, token acquisition, endpoint or integration |
 | Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
 | Isolated integration | Separately approve a default-off local planning entry point and plan-review UX; preserve existing flows and test-identity isolation; no public deployment |
 | Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |

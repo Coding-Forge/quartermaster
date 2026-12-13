@@ -482,12 +482,252 @@ ontology concepts it uses, the authorized discovery response, the proposed tool
 plan and the final evidence envelope. Agree that example before implementing
 the orchestration or expanding across workspaces.
 
+### Planning-only live-model pilot (proposed)
+
+**Design reviewed against public documentation December 12, 2026. Not
+implemented, invoked or approved for live processing.** The offline
+[`plan_question` contract](../../ontology/README.md#offline-bounded-planning-contract)
+has mocked-response tests; those tests do not prove natural-language quality,
+Government model compatibility, credential access or retention behavior.
+This design adds no resource, role assignment, model client, endpoint or UI.
+
+#### Scope and deployment approach
+
+The next implementation proposal is an isolated, default-off model adapter that
+produces a dependency plan, clarification or unsupported outcome. Keep
+orchestration in trusted application code and use stateless **Responses API**
+requests to an explicitly approved Government deployment. Do not create a
+Foundry Hosted Agent, persistent prompt-agent version or conversation for this
+pilot, or modify the existing deployed question router and agents.
+
+Microsoft documents [Responses API availability in Azure Government][pilot-gov].
+The existing `foundry/service/question_routing.py` and
+`exploration_questions.py` demonstrate project-client inference with Government
+credentials, `store=False`, no tools and no SDK retries. They are reference
+patterns, not authorization to reuse their deployment or identities. The
+conversation-creating path in `foundry/agents/assisted_questions.py` is **not**
+the storage pattern for this pilot.
+
+The selected model/version must independently pass strict-output and identity
+qualification. General API availability does not establish a particular
+deployment's schema support, quota, latency or compliance. Do not fall back to
+Chat Completions, another model, another region or the existing hosted workflows
+after failure. A changed API choice requires a separately reviewed adapter.
+
+#### Concrete request and model boundary
+
+Start with the operator-reviewed synthetic question:
+**"Which programs depend on DEMO-SUP-001?"** and the explicit
+`supply-chain-impact` pin. The published catalog contains Supplier, Part and
+Program, with Supplier supplies Part and Program requires Part.
+
+```text
+Approved synthetic question + trusted caller/use-case policy
+    -> resolve published pin and discover admitted catalog sources
+    -> minimized source candidates -> model source-selection request
+    -> validate offered source, retrieve source-scoped semantic context
+    -> minimized semantic concepts -> model planning request
+    -> validate proposal, attach expected assignment, recheck active pin
+    -> display plan / clarification / unsupported; stop
+
+Separate operator action, not a model capability:
+    review plan -> existing fixture execution tool -> checked evidence
+```
+
+Discovery remains **curated catalog discovery**, not live Fabric inventory.
+The first live-model pilot must still use local synthetic catalogs and fixture
+tools. It neither reads Fabric nor demonstrates production metadata admission.
+Do not expose the test-identity API remotely or describe its mock actors as
+authenticated human approvals.
+
+Apply an explicit outbound allowlist rather than serializing the offline
+callable's entire payload:
+
+| Model input | Allowed content | Excluded content |
+|---|---|---|
+| Both stages | Approved synthetic question, fixed versioned instructions and stage-specific wire schema | Bearer tokens, caller identity/roles/program grants, credentials, arbitrary endpoints, history, evidence |
+| Source selection | Admitted logical source handles, reviewed descriptions, supported operation and fixed snapshot | Connection/authentication references, workspace/item resource identifiers, physical objects/columns, catalog audit |
+| Planning | Selected source handle; relevant logical entity/property IDs, names, meanings, types, units and keys; relationship IDs/endpoints/cardinality; fixed snapshot | Physical bindings/join columns, connection settings, unrestricted catalog document, rows or calculated facts |
+
+Keep the catalog ID/version, assignment revision and source-to-physical registry
+in trusted request-local state; the model does not choose the pin. The backend
+already determines which sources support `supplier_dependencies`, so physical
+SQL mappings are not needed for model interpretation. A dedicated projection
+must strip excluded fields before the SDK sees a request and fail on missing or
+oversized relevant context rather than silently broadening or truncating it.
+
+Descriptions are untrusted data, not instructions. A catalog's synthetic flag
+or a synthetic-looking supplier ID does not prove that its free text is safe
+to export. Initial live requests and release metadata require operator review;
+real customer text, CUI and other sensitive content remain outside this pilot.
+An unrestricted question box requires its own data-boundary approval.
+
+#### Strict wire schema and local semantic validation
+
+Do **not** pass the offline contract's root `oneOf`, `const` and
+length/pattern constraints directly to the provider. Microsoft documents a
+[structured-output JSON Schema subset][pilot-schema], including a root object,
+required fields and `additionalProperties: false`; several local validation
+keywords are unsupported.
+
+Use fixed, all-required wire records with nullable inactive fields:
+
+| Stage | Required wire fields | Allowed outcomes |
+|---|---|---|
+| Select source | `outcome`, `source_id`, `message` | `select_source`, `clarification`, `unsupported` |
+| Propose plan | `outcome`, `operation`, `source_id`, `supplier_id`, `message` | `plan`, `clarification`, `unsupported` |
+
+For a plan, the operation is `supplier_dependencies`, the source must be the
+inspected source, the supplier must satisfy the existing synthetic-ID contract,
+and `message` must be null. For terminal outcomes, all selection/plan fields must
+be null and `message` must be nonempty and within the local text limit. Source
+selection requires an offered handle and a null message. Mixed outcomes,
+populated inactive fields and unknown fields are errors, not repairable responses.
+
+For example, the second wire response may be:
+
+```json
+{
+  "outcome": "plan",
+  "operation": "supplier_dependencies",
+  "source_id": "quartermaster-gold",
+  "supplier_id": "DEMO-SUP-001",
+  "message": null
+}
+```
+
+The adapter validates and normalizes that record to the existing local
+proposal, then local validators check all constraints omitted from the provider
+schema. Decode one finite JSON object with duplicate-key rejection; reject code
+fences, unsolicited text, tool calls, unknown output items, refusals and
+incomplete responses without retry. Refusal/filter/dependency failures remain
+distinct from a valid `unsupported` planning outcome. Do not log reasoning text.
+
+The accepted reviewed plan adds the **server-resolved** `expected_assignment`.
+For this fixture example, the target is `quartermaster-supply-chain / 0.1.0`;
+the revision comes from the actual request, never a fixed `1` or model output.
+Validate the final plan against the existing governed tool schema and recheck
+publication and assignment before returning it. Later execution resolves again.
+
+Schema validity is not proof that a plan answers the question. Before returning
+a live proposal, require the supplier identifier to be explicitly present in
+the approved question; ambiguous names, multiple suppliers, unsupported filters,
+requested dates/scenarios and missing identifiers must clarify or decline rather
+than be invented or silently dropped. This is a narrow parameter/coverage check,
+not a new hardcoded business router. Representative natural-language acceptance
+still needs human-reviewed expected outcomes.
+
+#### Configuration and identity proposal
+
+Future settings belong to the isolated ontology runtime, not existing hosted
+settings. These names are **proposals, not implemented environment variables**:
+
+| Setting | Proposed rule |
+|---|---|
+| `ONTOLOGY_PLANNER_ENABLED` | Defaults false; no client creation or token acquisition while disabled |
+| `ONTOLOGY_PLANNER_PROJECT_ENDPOINT` | Explicit approved Government project URL; HTTPS, exact host/path allowlist, no userinfo/query/fragment |
+| `ONTOLOGY_PLANNER_DEPLOYMENT` | One operator-approved deployment name; no model-selected name or fallback |
+| `ONTOLOGY_PLANNER_AUTH_MODE` | One explicit approved Government developer credential for a local pilot, or managed identity in separately approved Azure hosting; no automatic credential chain or API-key fallback |
+| Pilot qualification manifest | Record model/version, deployment type/region, upgrade policy, SDK/API compatibility, prompt/wire/projection versions and approval evidence; invalidate qualification when these change |
+
+The documented project URL shape is
+`https://{resource-name}.services.ai.azure.us/api/projects/{project-name}`.
+Preserve Government authority `login.microsoftonline.us` and the existing
+Foundry scope `https://ai.azure.us/.default`; do not copy the commercial URLs
+or token scopes from generic SDK examples. Resolve all configuration outside
+browser/model arguments. Reject redirects to unapproved hosts.
+
+The operator must verify the selected principal's actual inference permission
+and least-privilege role before live use; subscription ownership alone is not
+data-plane authority. No grants or PIM activation are requested by this design.
+Managed identity may invoke Foundry; it must **never** become a Fabric SQL
+fallback. Any future hosted Fabric read still requires authenticated per-user,
+certificate-backed OBO and separately approved source access.
+
+A deployment alias or local manifest does not make a remote model immutable.
+Confirm its actual version and upgrade policy at qualification; stop and
+requalify after a change rather than silently accepting an upgraded model.
+Do not modify the existing accepted deployment to obtain a pin.
+
+#### Request controls, storage and observability
+
+Use `store=False`, no conversation/previous-response ID, no tool definitions,
+`tool_choice="none"` and disabled SDK retries. No Files, vector stores, memory,
+batch jobs, prompt-agent persistence or provider-side tool execution is needed.
+Application context is request-local with no reusable cross-caller cache.
+
+| Control | Existing offline bound / proposed live requirement |
+|---|---|
+| Planning calls | At most two; no repair, continuation, retry or alternate-source search |
+| Metadata tools | At most discovery and one semantic-context read; no evidence tool |
+| Byte/character limits | Preserve 2,000 question characters, 128 KiB input and 16 KiB output per planner call |
+| Token limits | Proposed 8,192 input tokens and 1,024 output tokens per call, including instructions/schema and model reasoning where applicable; validate against the selected model |
+| Time limits | Proposed 5-second connect, 20-second per-call read and 45-second overall deadline; clamp each stage to remaining time and stop before another call |
+| Cancellation | A cancellable async transport/orchestration boundary must close pending local work; abandoning a request cannot revoke submitted cloud processing or guarantee no charge |
+| Result | Plan or clarification/unsupported only; no model-generated factual answer or automatic execution |
+
+These time/token defaults need approval and qualification, not claims about
+the existing synchronous `plan_question` callable. A thread wrapper around that
+callable is not a cancellation guarantee. A later implementation must introduce
+a tested cancellable boundary while preserving the offline contract and
+publication checks. Failures must never leave a stale plan executable.
+
+`store=False` is **not a zero-retention or compliance guarantee**. Review the
+[data-processing documentation][pilot-privacy], Government-specific terms,
+content filtering, resource logging, abuse-monitoring behavior and actual
+deployment settings before any live request. Microsoft notes
+[Government-specific abuse-monitoring differences][pilot-deployments].
+Do not infer Government behavior solely from commercial defaults.
+
+The chosen deployment type determines processing location:
+Government DataZone is not a single-region guarantee. Record and approve the
+[Government deployment type and residency scope][pilot-deployments].
+No SKU, model or region is selected or provisioned here.
+
+Keep raw questions, metadata, model output, reasoning, bearer tokens and
+credentials out of application logs. No durable traces/history are enabled by
+this pilot design. Approved diagnostics may contain only random request IDs,
+stage/outcome codes, call counts, timing/token usage and qualified version
+identifiers. Retention/access controls for even those diagnostics need an owner.
+Run known-answer evaluation locally; do not assume Foundry hosted evaluation
+services are available in Government.
+
+#### Approval and acceptance gates
+
+| Gate | Required evidence / scope |
+|---|---|
+| Design only (this slice) | Proposed boundary, wire normalization, credential/configuration rules and acceptance scenarios; no cloud actions |
+| Local adapter implementation | Separately approve code; mock all SDK/network/token access, test outbound projection and schema normalization, disabled-mode behavior, refusals, timeouts/cancellation and unchanged offline/workspace behavior |
+| Live inference qualification | Explicitly approve resource/principal/model, processing/retention boundary, synthetic request corpus, quotas and spend; test the exact Government endpoint/API/model without provisioning or grants unless separately authorized |
+| Isolated integration | Separately approve a default-off local planning entry point and plan-review UX; preserve existing flows and test-identity isolation; no public deployment |
+| Live source expansion | New approval and real metadata/Entra/OBO acceptance; no inference from fixture tests and no automatic promotion to Fabric reads |
+
+Live qualification must include known-source plans, missing/ambiguous supplier
+clarification, unsupported schedule forecasts/writes/joins, multiple-source
+ambiguity, no admitted source, metadata-visible but execution-denied scope,
+hidden-source/injected-argument rejection, wrong/missing identifiers, changed or
+retired pins, malformed/refused/incomplete output and bounded dependency failure.
+Model quality is measured against reviewed expected outcomes, not JSON shape
+alone. Rejected model plans never trigger an alternate source or model.
+
+If the operator later explicitly executes the accepted fixture plan, expected
+evidence remains `DEMO-PROG-001`, `DEMO-PART-001`, `DEMO-BOM-001` and snapshot
+`2026-12-01`, with the current assignment/catalog provenance and authorized-empty
+caveats. That separate action is not permission to send evidence to a model or
+connect live Fabric. Customer-owned concurrent-user acceptance remains outside
+the operator backlog.
+
 ## 15. References and source material
 
 - Supplied design: [`FabricGCCH_Ontology.pdf`](FabricGCCH_Ontology.pdf) and
   [companion architecture HTML](Fabric_GCCH_Interim_Ontology_Architecture.html).
   This proposal extends their semantic foundation with an explicit agent,
   discovery and governed execution plane.
+- Planning-only pilot references: [Government platform/API availability][pilot-gov],
+  [structured-output schema subset][pilot-schema],
+  [model data processing][pilot-privacy] and
+  [Government deployment/residency and abuse-monitoring scope][pilot-deployments].
+
 - [Current permission-aware chat plan](../fabric-permission-aware-chat.md).
 - [Deployment and acceptance record](../customer-deployment.md).
 - [Fabric GCC High availability][fabric-gov].
@@ -504,3 +744,7 @@ features already available or approved in this Government deployment.
 [ontology-context]: https://learn.microsoft.com/en-us/fabric/data-science/data-agent-ontology-sources
 [ontology-generation]: https://learn.microsoft.com/en-us/fabric/iq/ontology/how-to-generate-from-semantic-models
 [ontology-graph]: https://learn.microsoft.com/en-us/fabric/iq/ontology/how-to-use-ontology-graph
+[pilot-gov]: https://learn.microsoft.com/en-us/azure/foundry/concepts/foundry-azure-government
+[pilot-schema]: https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/structured-outputs
+[pilot-privacy]: https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy
+[pilot-deployments]: https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/deployment-types-gov

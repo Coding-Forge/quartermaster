@@ -83,6 +83,125 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Mock-only SQL validation harness checkpoint
+
+**Checkpoint date: 2026-12-14.** This is bounded internal C/D mock evidence for
+[`ontology/sql_validation_harness.py`](../ontology/sql_validation_harness.py),
+not hosted execution or whole-row S6 qualification. See
+[explicit-injection usage and troubleshooting](../ontology/README.md#mock-only-sql-validation-harness)
+and [contract §15](api-contract.md#15-mock-only-sql-validation-harness-internal-library-contract).
+The current handoff records Architect approval of the plan, separate Planner +
+Backend approval of §15, and independent Code Reviewer approval of code/tests
+and H6 scope. Those dispositions do not approve these newly authored docs.
+I5 PR #57 is merged; recovery verified baseline HEAD
+`15f497d29e95dea585a45af07efae54cc2b8c869`, per the supplied recovery record.
+That HEAD alone does not identify the harness candidate bytes below.
+
+#### Evidence matrix: exactly 24 serial cases
+
+All case IDs below are independently exercised by
+`SqlValidationHarnessTests.test_all_24_schedules_actual_repository_calls_rows_faults_and_safe_codes`
+in [`test_sql_validation_harness.py`](../ontology/contracts/test_sql_validation_harness.py).
+That is one unittest method with 24 case subtests, not 24 additional tests.
+The independent oracle reads actual modeled rows and hashes cells without using
+the runner's summary/hash helpers. It checks real repository calls, detached
+pre/boundary/post images, reached/fired fault witnesses, counters and cleanup.
+The separate `test_control_counts_heads_old_bytes_audit_receipt_and_checkpoint_oracles`
+checks control counts, old bytes, audit and receipts.
+
+B/C mean baseline/correction append; I10/I25 mean explicit checkpoint inspection
+at `2026-12-01T12:00:00Z`; L means exact original baseline receipt lookup.
+Setup is observed separately. PASS below means the independent mock assertions
+passed in the final full-suite execution, not that an injected failure succeeded
+or that physical SQL was qualified.
+
+| Matrix | Exact case ID | Bounded modeled evidence | Status |
+| --- | --- | --- | --- |
+| TX03 | `tx03-baseline-control` | B; I10 quantity 2, checkpoint 10 | PASS |
+| TX03 | `tx03-correction-control` | B; C; I10/I25 quantities 2/3, checkpoint 25, retained old bytes | PASS |
+| TX03 | `tx03-baseline-audit` | B ChangeSet insert failure: `audit-unavailable` | PASS |
+| TX03 | `tx03-correction-audit` | Setup B; C ChangeSet failure preserves baseline | PASS |
+| TX03 | `tx03-baseline-projection` | B RecordSegment insert failure: `storage-unavailable` | PASS |
+| TX03 | `tx03-correction-projection` | Setup B; C RecordSegment failure preserves baseline | PASS |
+| TX03 | `tx03-baseline-receipt` | B MutationReceipt insert failure: `storage-unavailable` | PASS |
+| TX03 | `tx03-correction-receipt` | Setup B; C receipt failure preserves baseline | PASS |
+| TX03 | `tx03-baseline-closure` | Remove actual staged DatasetMember before readback: `integrity-mismatch` | PASS |
+| TX03 | `tx03-correction-closure` | Setup B; remove C's staged member, not B's; baseline retained | PASS |
+| TX04 | `tx04-append-old-generation` | Setup B; stale C rejected at first locked StoreState read | PASS |
+| TX04 | `tx04-inspect-old-generation` | Setup B; stale I10 rejected before admission/selection | PASS |
+| TX04 | `tx04-receipt-old-generation` | Setup B with receipt; stale L rejected before receipt interpretation | PASS |
+| TX05 | `tx05-unknown-not-published` | B commit returns None without publication; outcome stays unknown | PASS |
+| TX05 | `tx05-unknown-published` | B publishes then returns None; separate L present, inspection only | PASS |
+| TX05 | `tx05-acknowledgement-lost` | B publishes; acknowledgement False cannot undo committed rows | PASS |
+| TX05 | `tx05-missing-then-unavailable` | Nonpublishing unknown B; separate L missing then L `storage-unavailable`; neither proves rollback | PASS |
+| TX10 | `tx10-append-first-fence` | First fence refusal: `authority-unavailable`, no target commit | PASS |
+| TX10 | `tx10-append-precommit-fence` | Precommit refusal: `authority-unavailable`, staged work discarded | PASS |
+| TX10 | `tx10-append-postcommit-fence` | Postcommit refusal: `commit-outcome-unknown`, publication retained | PASS |
+| TX10 | `tx10-inspect-first-fence` | Setup B; first I10 fence refusal, no payload | PASS |
+| TX10 | `tx10-inspect-final-fence` | Setup B; final I10 fence refusal, no payload | PASS |
+| TX10 | `tx10-receipt-first-fence` | Setup B; first L fence refusal, no receipt released | PASS |
+| TX10 | `tx10-receipt-final-fence` | Setup B; final L fence refusal, no receipt released | PASS |
+
+The eight TX03 failures leave actual committed counts/heads/audit/receipt/clock/
+hashes unchanged, discard staging and close sessions without a target commit.
+TX04 returns `store-generation-conflict` before authority, allocation or writes.
+TX05 and postcommit TX10 preserve `commit-outcome-unknown` regardless of observed
+publication; cleanup rollback calls cannot establish nonpersistence. Only the
+two declared post-unknown L sequences use explicitly supplied synthetic receipt
+authority; there is no automatic retry, receipt lookup, reconciliation or unfencing.
+
+Within the same registry, adversarial tests also cover observation/capacity/
+cleanup/control failures and both terminal cancellation boundaries; these do
+not add cases or matrix IDs. The two focused final regressions are
+`test_cancel_after_final_postcommit_admission_raises_unknown_and_retains_commit`
+and
+`test_invalid_control_after_final_postcommit_admission_raises_unknown_and_retains_commit`.
+They verify raised `commit-outcome-unknown`, actual publication, delegate
+disposition, cleanup and suppression of later steps. The full suite also
+includes
+`test_cancel_after_post_capture_withholds_result_but_retains_returned_outcome`:
+after actual repository success, cancellation preserves returned/null operation
+code, withholds the result and marks evidence unavailable, without undoing rows.
+
+#### Final actual independent execution (supplied record)
+
+The final independent execution ran **2026-12-14T12:01:23Z–2026-12-14T12:03:46Z**
+with **Python 3.13.11 and uv 0.10.3**, from repository root
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, using the
+existing isolated environment without sync. These are executor results supplied
+in the handoff, not documentation-author runs or new verification.
+
+| Exact command | Final result |
+| --- | --- |
+| `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p test_sql_validation_harness.py -k after_final_postcommit_admission` | PASS — 2 tests, OK, 2.921s |
+| `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'` | PASS — 241 tests, OK, 131.849s |
+| `uv run --project ontology --locked --no-sync python -B ontology/contracts/validate.py` | PASS — valid draft catalog `quartermaster-supply-chain` 0.1.0 |
+| `git diff --check` | PASS — exit 0 during that execution, before this documentation edit |
+
+Before/after SHA-256 values were identical in that execution:
+
+| Path | SHA-256 |
+| --- | --- |
+| `ontology/sql_validation_harness.py` | `64dce102298338f17b7ece2184e87e8640059779de95c4bfc34b6bddef9a8a24` |
+| `ontology/contracts/test_sql_validation_harness.py` | `2eb864c6969f70975ed00708aee6be3354f274ac3c0313a7095bcb3837345f00` |
+| `docs/plan.md` | `1bc3a29ec8e4f9056007063e7572010e0d4330ac2c46daca5f4eeb06a606626a` |
+| `docs/api-contract.md` | `e77a6722464f700748d375a41a662962cbe092c7bece4abbecf6cd5db7c364a5` |
+
+Two unclosed SQLite `ResourceWarning`s were emitted at
+`operational_records.py:92`. Their origin is unproven; no failure was reported.
+They are not live SQL qualification or proof that this slice introduced them.
+Earlier **41/239/240** passes are historical, **not final evidence** and not
+additive to 241. No separate final focused-file or SQL-subset count is inferred.
+
+Status vocabulary: PASS/FAIL describe an executed assertion/check; BLOCKED
+means a required dependency prevents execution; NOT RUN means no execution
+evidence; N/A means outside this bounded slice. No final command above failed
+or was blocked. Physical SQL atomicity/locks/isolation, network and Government
+identity/OBO, durable recovery and live **Q/S/R/H are NOT RUN** here, not PASS.
+TX06, HTTP routes and browser qualification are N/A to this Python-only scope.
+Independent technical review of these docs remains pending; publication is not
+automatic. No tests, self-review, commits or pushes accompany this docs edit.
+
 ### Latest complete hosted run
 
 The linked CI baseline passed **269 tests: 206 Python tests and 63 Playwright

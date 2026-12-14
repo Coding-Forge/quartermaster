@@ -2640,3 +2640,884 @@ authored UI spec. Any required Backend fixture adapter gets a separate
 Backend-authored task, never an authenticated runtime activation. Baseline
 verification remains separately owned; no self-review, implementation, tests,
 commands, commits, live qualification or I6 authorization is claimed.
+
+## 15. Mock-only SQL validation harness: INTERNAL LIBRARY contract
+
+**Status: Architect-authored design; pending separate Planner + Backend
+review of the interface clarifications below.** Planner approved the earlier
+§15; Backend requested clarification of instrumentation registration and exact
+evidence DTOs before build. That earlier approval is not approval of this
+revision. Architect **APPROVED** the latest mock-only `docs/plan.md` scope,
+subject to the user's controlling artifact instruction: this section is the
+**only new contract artifact**, superseding that plan's proposed
+`docs/architecture/mock-sql-validation-harness.md` path. Do not create the
+second document. This is not self-approval of §15 or implementation approval.
+
+### 15.1 Review basis, honest gap and limits of evidence
+
+The existing S6 matrix §4.2 actually defines **TX03 atomic aggregate/audit,
+TX04 universal generation, TX05 receipt/ambiguous commit, and TX10
+invalidation/final delivery**. They are not invented IDs. This slice covers
+only serial, I2-supported modeled portions of those rows. It excludes HTTP
+422/409 behavior, the other mutation kinds in TX04, the wider invalidations
+in TX10 and all Q/S/R/H qualification. TX06 is not selected. Cancellation
+safety below is a runner resource bound, not added TX07 acceptance scope.
+
+Source inspection: `sql_contract.py` supplies Selection/retained-format and
+independent admission/fence ports; `sql_repository.py` supplies command-bound
+append, locked-first generation checks, readback, commit/fence ordering and
+exact receipt inspection. `operational_history.py` owns whole-group
+orchestration/history, `operational_records.py` owns canonical validation, and
+`operational_example.py` already constructs the quantity-2 → linked-3 example.
+The catalog JSON Schema/retained catalog validator remain authoritative;
+this section introduces no catalog, operational or Pydantic runtime schema.
+`ontology/README.md` distinguishes those disabled libraries from the local
+SQLite/API/React prototype and hosted application; none is wired here.
+
+`contracts/test_sql_repository.py` already has a staged-row TableClient/
+TableSession interpreter, rollback/receipt/audit tests, ambiguous persistence,
+lost acknowledgement, generation ordering and final-authority tests.
+`test_sql_rehearsal.py` independently constructs source inventories and reads
+modeled committed target rows; `sql_rehearsal.py` already reconciles their
+counts/keys/audit/receipts/hashes. Migration/default-off tests are existing
+regressions, not a missing migration deliverable.
+The narrow gap is **one reusable bounded case composition with detached,
+uniform pre/boundary/post modeled-state observations and reached-fault
+witnesses**, including projection/closure faults and postcommit uncertainty.
+Do not duplicate the interpreter, reconciliation exporter or history engine.
+No existing test execution result is inferred from reading source.
+
+The **24** cases in §15.4 are a sufficient bounded branch decomposition,
+**not a uniquely minimal number required by S6 or 24 new requirements**:
+2 success controls + 4 rollback sites × 2 starting states + 3 stale operations
++ 3 commit/ack variants + 1 additional receipt-uncertainty sequence
++ 7 first/final authority variants. Do not add a Cartesian product of faults,
+domains, schedulers or users. Correction is necessary only to observe retained
+baseline preservation; the existing six-record synthetic example suffices.
+
+All observations are **mock-only**, not evidence of physical SQL atomicity,
+crash recovery, isolation/locks, durable journal/fence reconciliation,
+Government authentication/OBO, permissions or live readiness.
+Supplied merge/CI facts in the plan remain attributed historical evidence.
+
+### 15.2 Ownership, injection and inert call boundary
+
+Backend authors only `ontology/sql_validation_harness.py`; Unit Tester
+independently authors adapters/tests in
+`ontology/contracts/test_sql_validation_harness.py`, including actual validation.
+Reuse the existing interpreter through test-only imports/composition, not a
+copy or production import of tests. Existing runtime modules are read-only.
+There is **no REST route, HTTP status contract, server, CLI, launcher, UI,
+network/driver/credential adapter, filesystem output, new storage, DDL/schema,
+dependency/configuration or capability-list change**.
+
+The following is interface notation, not executable code. DTOs are exact,
+deeply immutable records with tuples, strict scalar types and no arbitrary
+metadata/extra fields. Internal records containing collaborators, profiles,
+commands or raw state have no diagnostic repr/serialization.
+
+```text
+HarnessInput = {
+  synthetic_only: StrictBool = false, case_id: CaseId,
+  scenario: SyntheticScenario,
+  baseline_selection: Selection, correction_selection: Selection,
+  validator: OperationalValidator, retained_format: RetainedFormat
+}
+RunControl = {cancelled() -> StrictBool}
+SyntheticCaseFactory.create(input: HarnessInput) -> SyntheticCase
+SyntheticCase = {
+  model_identity: opaque in-process object,
+  dependencies: SqlDependencies, observer: ModelObserver,
+  faults: SerialFaultController,
+  receipt_authority: ReceiptAuthority | null,
+  dispose() -> None
+}
+ReceiptAuthority = {
+  admission: CurrentAdmission, fence: AuthorityFence,
+  generation: UUID, synthetic_reconciled: Literal[true]
+}
+ModelObserver = {
+  model_identity: opaque object,
+  capture() -> ModelSnapshot
+}
+SerialFaultController = {
+  model_identity: opaque object,
+  bind_step(context: StepContext, witness: (FaultNotice -> None)) -> None,
+  arm(spec: FaultSpec) -> None,
+  before_call(site: CallSite) -> None,
+  after_call(site: CallSite, disposition: "returned"|"raised") -> None,
+  disarm() -> None,
+  unbind_step() -> None
+}
+run_case(input: HarnessInput, *, factory: SyntheticCaseFactory,
+         control: RunControl) -> HarnessObservation
+```
+
+`SqlDependencies` signatures, protected profile/allowlist validation and existing
+repository contracts are unchanged. The injected client additionally exposes
+the identical `model_identity` object; observer/controller/client identities
+must match by **object identity**, not a caller string. Each factory call owns
+a fresh in-memory model, no shared sessions/store/global state. A marker and
+identity equality are collaborator assertions, not a sandbox or proof against
+a malicious factory; independent tests must verify their actual shared state.
+No live-capable/default factory ships with the library.
+
+The runner, not the fault controller, constructs **harness-local forwarding
+wrappers** for client/session, clock, admission and fence. They implement the
+unchanged runtime protocols and are installed in a detached SqlDependencies
+bundle passed only to this case's repository calls. The original bundle is
+not mutated. The wrapped clock receives the wrapped session, so any SQL it
+performs also crosses instrumentation. For test-only reuse of the existing
+direct-table Clock, the session wrapper exposes an internal, nonserialized
+`model_session` handle; an independently authored clock adapter may unwrap it
+solely to stage that existing model's clock update. It must not issue raw
+fetch/execute/commit calls through that handle. This is not a new runtime
+SqlSession member or a production transport escape hatch.
+
+For declared post-unknown receipt steps, the same runner wraps the separately
+supplied ReceiptAuthority admission/fence, labeling those calls
+`authority_source=receipt`; all other steps use `authority_source=original`.
+Client, observer, clock and state identity are unchanged. This source label
+appears in step context/counters, not as permission or a reconciled-state claim
+derived by the runner. No existing runtime interface is edited.
+
+Before any factory/collaborator work, require `synthetic_only is True`, an
+exact CaseId and a valid immutable input envelope; otherwise raise only fixed
+`harness-disabled` or `harness-input-invalid`. Do not retain unsafe inputs in
+errors. No imports perform setup, read files/environment, probe dependencies,
+discover configuration or construct a case. Absent opt-in makes zero calls.
+
+Validate actual supplied canonical proposal bytes, retained-format bytes and
+schema hashes with the unchanged validators. Require the existing one-group,
+six-stable-identity direct-dependency example, same published synthetic release,
+mock-import provenance and linked revisions 1/2, fixed source date
+**2026-12-01**, effective instant **2026-12-01T12:00:00Z**, quantity **2/3**
+and supplied transactional checkpoints **10/25**. Recorded timestamps remain
+the supplied example stamps, not the source date or today's clock.
+Selections share namespace/use-case/binding: baseline catalog=1,
+assignment=0, binding=0, import_release=true; correction catalog=1,
+assignment=1, binding=1, import_release=false.
+No new domain/Program-002 fixture is needed. Fingerprint actual input bytes,
+stamps, selections and retained-format encoding; never merely trust labels.
+Runtime limits remain I1's 1 MiB canonical value, safe integers and depth 32.
+
+The model starts with only StoreState/FormatRegistry preconditions as in the
+existing fake: generation matching the scenario, checkpoint 0, null audit head,
+correct physical/format version, restore_mode=0 and matching retained bytes.
+All business setup, heads, receipts and audit are produced by actual
+`append_group` calls. Initial observation must not silently admit prepopulated
+business state. Failed setup stops the case without arming its target fault.
+
+### 15.3 Runner semantics and independent instrumentation
+
+One case per call, serial execution only. The runner owns a closed step list,
+not caller-supplied SQL/actions/expected responses. Each append calls unchanged
+`append_group` with a fresh command-bound repository; reads use unchanged
+`SqlHistoryRepository.inspect` / `lookup_receipt`.
+Capture **pre**, any declared **boundary**, and **post** for every attempted
+repository operation, including setup and raised errors. Post is after the
+repository context has rolled back/closed, before case disposal. Record final
+disposal separately; never erase pre/post state to manufacture equality.
+
+#### Unconditional step registration and forwarding order
+
+These are harness-local exact records. Nonnegative counters below are strict
+integers, never bools; call/step/session numbers start at 1.
+
+```text
+Phase = "setup"|"first"|"stage"|"selected"|"precommit"|"postcommit"|"final"|"cleanup"
+Method = "begin"|"fetch"|"execute"|"commit"|"rollback"|"close"|
+         "clock"|"admit"|"check"|"prepare"|"acknowledge"|"aborted"
+SqlVerb = "select"|"insert"|"update"
+StepContext = {
+  step_no: StrictInt[1..6], role: "setup"|"target"|"inspection"|"receipt",
+  operation: "append"|"inspect"|"lookup-receipt",
+  selector: "B"|"C"|"I10"|"I25"|"L",
+  authority_source: "original"|"receipt",
+  target_dataset_uid: UUID, supplied_generation: UUID
+}
+CallSite = {
+  step_no: StrictInt[1..6], call_no: StrictInt[1..4128],
+  method: Method, phase: Phase, table: TableName|null,
+  verb: SqlVerb|null, occurrence: StrictInt[1..4128]
+}
+FaultNotice = {
+  call_no: StrictInt[1..4128],
+  kind: "reached"|"fired"|"unsupported"
+}
+```
+
+`bind_step` is mandatory **for every step, including setup and no-fault
+controls**; it is not conditional on arm. Context contains only the supplied
+selectors, not expected outcomes or result scripts. `before_call` and
+`after_call` receive every forwarded call, even when no fault is armed.
+They may operate only on the controller's injected synthetic model/fault
+settings, never substitute a SQL result tuple. A no-fault step must make no
+fault mutation. The test controller can configure the existing TableClient's
+one-shot failure/commit settings or mutate an actual staged membership row.
+The runner owns observations, counters, cancellation and call-site matching;
+fault notices cannot create a call or increment forwarding counters.
+
+Per step, the exact order is:
+
+1. Select the registry step and the original/receipt wrapper bundle; create
+   StepContext, zero all counters, register the active step in all wrappers.
+   Call `bind_step` once; capture/validate/summarize pre-state. Check
+   cancellation. Failure here leaves `outcome=not-started`, disarms/unbinds,
+   stops the case and performs disposal; it never invokes a repository method.
+2. If the registry step has a fault, call `arm` once and record armed. For an
+   old-generation case the runner changes only the declared generation
+   selector; no delegate receives a fabricated StoreState row.
+3. Invoke the real repository method once. Each wrapper allocates a CallSite
+   from the actual call (no SQL arguments escape), checks cancellation and
+   limits, then calls `before_call`. If allowed, increment its **forwarded
+   attempt** counter immediately before invoking the underlying collaborator.
+   Delegate begin once and wrap its returned session before handing it to the
+   repository. Preserve every runtime argument and return value unchanged.
+4. On underlying return/raise, record exactly one return/raise count, then call
+   `after_call` once with that disposition. A return means control returned
+   normally, **not** that commit/admission/fence succeeded. A non-True commit
+   is still a return. Preserve the returned value or original raised exception.
+   Run required synchronous boundary capture before releasing that value/
+   exception to the repository. No wrapper invents a rollback result.
+5. After repository context cleanup, record its actual top-level returned/
+   raised outcome and safe projection, capture post, disarm once if arm was
+   attempted, and unbind once if bind was attempted. These finally actions run
+   also on failure. Only then consider the next declared step. Final case
+   disposal is distinct from repository/session and step cleanup.
+
+`call_no` is runner-local, monotonically increasing across the case, allocated
+also for a suppressed attempted call. `occurrence` counts actual call sites
+within this step: by (method, table, verb) for fetch/execute, by method otherwise.
+Thus fence.check occurrences 1/2/3 are not reset by phase. SQL classification
+uses the unchanged module-owned statement vocabulary; a statement outside it
+increments unsupported and fails closed before forwarding. Internal SQL text
+is discarded, not hashed into evidence or exposed as diagnostics.
+
+Phase mapping is fixed from the reached calls, not the expected outcome:
+begin/control reads/first check/first admission = first; clock and append DML/
+readback/second admission = stage; append third admission/check occurrence 2/
+prepare = precommit; commit/ack/check occurrence 3/fourth admission =
+postcommit. Read selected-group admission = selected; read final fence/checks/
+last admission = final. Rollback/close/aborted are cleanup. Role=setup does not
+change those port phases. Raw controller bind/arm/unbind use phase=setup.
+For L, classify the second admission as final when the actual MutationReceipt
+fetch returned no row, otherwise selected; its third admission is final.
+
+The witness callback accepts notices **synchronously only during the matching
+active before/after hook**, validates call_no against that real CallSite, and
+never exposes observer/cancellation objects to collaborators. Reached/fired
+must match the runner's selected site and each occur at most once per armed
+fault. For an insert/fetch error or fence/ack denial, the controller emits
+reached then fired after applying its one-shot setting and before delegate
+invocation; fired triggers capture at that predelegate boundary. Membership
+removal emits fired **after** actual removal, before the genuine SELECT.
+Unknown commit emits reached before delegation and fired in after_call after
+the actual commit return; capture then observes publication or nonpublication.
+The old-generation selector fault is runner-owned: record reached/fired and
+capture after the genuine first locked StoreState fetch returns, before its
+unchanged rows reach the repository's generation comparison.
+No fault notice alone proves its effect; independent tests inspect state/calls.
+
+The runner also captures a boundary after **every** actual commit return or
+raise, including successful no-fault B/C setup/control, before releasing it
+to repository code. That boundary and a coincident fault boundary are one
+image with both labels. Thus controls/setup have the same instrumentation
+and synchronous observation path without needing an armed fault.
+
+Observer/counter/event/witness validation exceptions are caught at that
+boundary and latched as fixed evidence failures; they never replace an
+underlying return/exception or interrupt repository cleanup. Capture is
+nonrecursive: observer and controller bookkeeping calls are not forwarded
+SQL/authority calls and cannot generate observations of themselves.
+A controller hook exception is instead a control failure
+`harness-fault-invalid`: before delegation suppress that noncleanup delegate
+call and raise a private fixed local stop signal; after delegation preserve
+the already observed return/exception and request stop at the next safe
+boundary. Count this as suppressed only if delegation did not start.
+Cleanup delegates always run despite cancellation or any evidence/control
+latch; broken fault hooks are disabled for the remaining cleanup.
+
+Fault adapters instrument **actual** `begin_synthetic`, SqlSession fetch/
+execute/commit/rollback/close, clock.allocate, admission.admit and fence
+check/prepare/acknowledge/aborted calls. Attribute SQL calls to their actual
+allowlisted verb/table and ordinal, parsing only the unchanged repository's
+closed statements internally. Never accept caller SQL, substitute canned
+SELECT tuples or derive table contents from an expected verdict, proposal,
+receipt/result object or desired totals. Unsupported statements must remain
+observable even if repository exception normalization yields an expected code.
+
+`FaultSpec` is a closed tagged union: insert-error(table=ChangeSet|
+RecordSegment|MutationReceipt), remove-staged-member, old-generation,
+unknown-commit(publish=false|true), acknowledge-false, fence-false(phase),
+or receipt-fetch-error. The runner selects the spec from CaseId only.
+The controller receives the spec, **not an expected code/state/PASS oracle**.
+One fault may be armed per repository operation. The receipt-uncertainty
+sequence arms its commit fault and later lookup fault on separate steps.
+
+Events have exact shape
+`{step_no, ordinal, kind, edge, phase, table, occurrence}`.
+step_no is 1..6, ordinal is 1..512 across the case,
+table is TableName|null, occurrence is a positive call occurrence or null,
+and edge is attempt|return|raise|notice.
+Kind is armed|reached|fired|disarmed|begin|clock|admit|fence-check|
+prepare|commit-attempt|commit-return|acknowledge|aborted|rollback|close|
+unsupported; phase is Phase as defined above.
+They contain no arbitrary collaborator text. Occurrences start at 1 per
+step and semantic site. Record attempts separately from returns.
+Matching a real call emits reached; only applying the specified mutation/
+failure emits fired. A no-op controller, unreached fault, wrong site/ordinal
+or duplicated firing yields `fault_status=unreached|invalid`, not coverage.
+No assertion of SQL success follows from an execute acknowledgement.
+
+Boundary capture is synchronous in the injected adapter, before an insert
+error, after member removal/before its read, after modeled commit publication/
+before returning its outcome, or at the selected authority call before denial.
+A boundary snapshot must come from the observer, never an event's claimed
+effect. At most two boundary images per operation; capture an event that serves
+both purposes once. Observer/event failures are latched as evidence failures,
+not thrown into the repository to fabricate a different operational outcome.
+After normal repository unwinding, stop further business steps on such failure.
+
+`BoundaryObservation = {labels: tuple["fault"|"commit", min=1, max=2],
+call_no: StrictInt[1..4128], image: Evidence[SnapshotSummary]}`.
+Labels use this order with no duplicates. Pre/post images have no boundary
+labels. At a predelegate fired notice, the fault boundary is captured before
+the delegate attempt counter increments; after-return boundaries include that
+call's attempt and return/raise counters. These timing rules do not move the
+actual fault or replace any SQL operation.
+
+Maintain per-step actual-call counters by verb/table, clock/admission/fence
+phase, commits, acknowledgements, aborts, rollbacks, close attempts/returns,
+sessions opened/still open, unsupported statements and first storage read.
+Do not emit every SQL statement as a lifecycle event. Admission call ordinals
+are append first/stage/precommit/postcommit = 1/2/3/4; successful selected
+inspection and present-receipt lookup first/selected/final = 1/2/3; missing
+receipt lookup first/final = 1/2. Counters witness existing checks, not new hooks.
+
+### 15.4 Exact CaseId registry and selectors
+
+Notation: **B** = baseline append with baseline Selection; **C** = correction
+append with correction Selection. **I10/I25** inspect the scenario evidence
+record at the explicit checkpoint/effective instant and exact corresponding
+dataset UID/manifest hash. Their current Selection is catalog=1,
+assignment=1, binding=1 after B or 2 after C, import_release=false.
+**L** looks up the **original B command and original baseline Selection**,
+not refreshed heads or a reconstructed request. Setup is observed separately.
+All target append uncertainty/authority cases below use B; no unused C setup.
+
+| CaseId (matrix ID) | Observed repository steps; exact injection |
+| --- | --- |
+| `tx03-baseline-control` (TX03) | B; I10. No fault. |
+| `tx03-correction-control` (TX03) | setup B; C; I10; I25. No fault. |
+| `tx03-baseline-audit` (TX03) | B; fail first ChangeSet INSERT before insertion. |
+| `tx03-correction-audit` (TX03) | setup B; C; same target INSERT fault. |
+| `tx03-baseline-projection` (TX03) | B; fail first RecordSegment INSERT before insertion. |
+| `tx03-correction-projection` (TX03) | setup B; C; same target INSERT fault. |
+| `tx03-baseline-receipt` (TX03) | B; fail first MutationReceipt INSERT before insertion. |
+| `tx03-correction-receipt` (TX03) | setup B; C; same target INSERT fault. |
+| `tx03-baseline-closure` (TX03) | B; remove the lexicographically first staged DatasetMember of B immediately before B's membership verification SELECT, then evaluate the real SELECT from staged rows. |
+| `tx03-correction-closure` (TX03) | setup B; C; same mutation for C's dataset, **not** the earlier baseline-verification SELECT in C.snapshot. |
+| `tx04-append-old-generation` (TX04) | setup B; C with only expected_store_generation changed to a distinct well-formed fixed synthetic UUID. |
+| `tx04-inspect-old-generation` (TX04) | setup B; I10 with only store_generation changed likewise. |
+| `tx04-receipt-old-generation` (TX04) | setup B, retaining an actual receipt; L with only command.expected_store_generation changed likewise. |
+| `tx05-unknown-not-published` (TX05) | B; session.commit returns None without publishing staged tables. No receipt step. |
+| `tx05-unknown-published` (TX05) | B; session.commit publishes staged tables, then returns None; separately L under supplied receipt authority. |
+| `tx05-acknowledgement-lost` (TX05) | B; session.commit publishes and returns True; first fence.acknowledge returns False. No receipt step or automatic unfencing. |
+| `tx05-missing-then-unavailable` (TX05) | B with nonpublishing commit returning None; separately L (missing); separately L with exception at its first MutationReceipt SELECT, under supplied receipt authority. |
+| `tx10-append-first-fence` (TX10) | B; fence.check occurrence 1 returns False. |
+| `tx10-append-precommit-fence` (TX10) | B; fence.check occurrence 2 returns False, before prepare/SQL commit. |
+| `tx10-append-postcommit-fence` (TX10) | B; fence.check occurrence 3 returns False, after confirmed commit and acknowledgement. |
+| `tx10-inspect-first-fence` (TX10) | setup B; I10; fence.check occurrence 1 returns False. |
+| `tx10-inspect-final-fence` (TX10) | setup B; I10; fence.check occurrence 2 returns False. |
+| `tx10-receipt-first-fence` (TX10) | setup B; L; fence.check occurrence 1 returns False. |
+| `tx10-receipt-final-fence` (TX10) | setup B; L; fence.check occurrence 2 returns False. |
+
+This table defines schedules, **not runtime expected-result scripts**. The
+independent Unit Tester owns the following oracles:
+
+* Controls: six stable identities, 6→12 record revisions, 1→2 groups/datasets/
+  snapshots/receipts/ChangeSets, record/binding heads 1→2, catalog/assignment
+  heads remain 1, checkpoint 10→25; I10 quantity 2 and I25 quantity 3.
+  Baseline canonical bytes remain unchanged; history remains honestly
+  baseline-only, not complete.
+* Audit/segment/receipt/member faults: `audit-unavailable`,
+  `storage-unavailable`, `storage-unavailable`, `integrity-mismatch`
+  respectively; no target commit attempt/result, actual committed tables,
+  heads, audit, receipts and clock unchanged, staged work discarded and session
+  closed. Correction rollback preserves actual baseline bytes.
+* Stale: first storage read is the locked StoreState generation gate;
+  `store-generation-conflict` before FormatRegistry, receipt interpretation,
+  fence/admission, clock allocation or writes. No new unlocked final-generation
+  query is invented. TX10 uses the independent generation-sensitive fence.
+* Commit/ack uncertainty and postcommit append fence denial:
+  `commit-outcome-unknown`, exactly one target commit attempt, no append success.
+  Persisted/not-persisted are separate **observed model facts**, never a
+  reclassification of the unknown operation. Cleanup rollback may occur after
+  attempted commit; it is not proof of rollback. No fence.aborted after a
+  commit attempt. Lost acknowledgement cannot undo committed state.
+* First/precommit fence denials: `authority-unavailable`, no target commit.
+  Final inspection/receipt fence denial: `authority-unavailable`, no released
+  payload/receipt. Failures never return execution authority.
+* L after persisted unknown is receipt **inspection only**, not a new append
+  success. Missing L is still unknown; injected receipt fetch failure yields
+  the existing `_fetch` code `storage-unavailable`, not a fabricated HTTP code
+  or proof of nonpersistence.
+
+Only the two registry sequences explicitly containing post-unknown L receive
+a non-null `receipt_authority`. It is independently supplied up front by the
+synthetic factory, bound to the same generation/model and explicitly asserting
+currently admitted/reconciled synthetic authority. For those L steps alone,
+replace admission/fence in the otherwise identical dependencies. Preserve
+original append-fence state/events, including unresolved intents. The runner
+does not reconcile, clear, reopen or manufacture authority. The declaration
+does not implement durable reconciliation; tests must distinguish it from
+the original unresolved fence. No other case obtains this alternate authority.
+No automatic L, replay/retry, request-ID replacement, generation refresh,
+latest/default/source fallback or additional mutation is permitted.
+
+### 15.5 Actual-state DTOs, hashing and safe returned evidence
+
+Observer-only raw DTOs (never returned/logged):
+
+```text
+Cell = null | StrictBool | StrictInt[-9007199254740991..9007199254740991]
+       | StrictString[<=16384 code points] | bytes[<=1048576]
+TableRows = {table: TableName, columns: tuple[ColumnName,...],
+             rows: tuple[tuple[Cell,...],...]}
+StateImage = tuple[TableRows,...]
+ActiveImage = {session_no: StrictInt, closed: StrictBool, tables: StateImage}
+ModelSnapshot = {model_identity: opaque object, committed: StateImage,
+                 active: tuple[ActiveImage,...]}
+```
+
+TableName is exactly the 27 tables in `sql_repository._COLUMNS` plus
+**StoreState** and **FormatRegistry**. Column order/names are exactly that
+existing mapping; StoreState columns are singleton, store_generation,
+last_change, last_audit_hash, physical_schema_version, format_id, restore_mode;
+FormatRegistry columns are format_id, format_bytes, format_hash.
+No DDL introspection/execution or schema expansion is needed.
+Every image explicitly enumerates all **29** tables once, including zero-row
+tables. The test adapter enumerates actual model keys, rejects unknown keys,
+and represents genuinely absent empty modeled tables as zero rows; it cannot
+omit a populated table. Unknown/missing/extra columns, wrong row arity,
+duplicate table labels or unsupported scalar types invalidate observation.
+Do **not** deduplicate rows, collapse duplicate identities into dictionaries,
+coerce bool/int/float, normalize strings or repair corruption.
+
+`capture` detaches actual committed model rows and separately labels the
+currently open session's staged rows. Closed sessions' historical buffers are
+not active state. Raw immutable bytes may be shared; mutable containers may
+not alias model or other captures. The runner validates and copies bounded
+tuples at the boundary. Boundary captures expose staged effects; post captures
+show actual committed state after cleanup. Model identity is checked but is
+never serialized. No expected inventory or return object supplies these rows.
+
+Hash encoding is harness-local, not a new I1 canonical/hash format:
+use ASCII-escaped UTF-8 compact JSON **arrays only**, fixed field order,
+`ensure_ascii=true`, no whitespace, floats, normalization or object key rules.
+Encode cells as `["null"]`, `["bool",value]`, `["int",decimal-string]`,
+`["str",value]`, or `["bytes",length,SHA256(raw-bytes)]`.
+Encode a row as its ordered encoded-cell array. Sort encoded row byte strings
+lexicographically **retaining duplicates**. A table hash is SHA-256 of
+`["ontology-mock-sql-table-v1",table,columns,sorted-encoded-rows]`;
+sorted-encoded-rows here contains the row arrays, not quoted JSON strings.
+A state hash is SHA-256 of
+`["ontology-mock-sql-state-v1",[[table,count,table-hash],...]]`,
+with all tables sorted by ASCII table name. Committed and staged state use
+the same content encoding and separate DTO labels, so equal contents can be
+compared without conflating their persistence. Hash incrementally under bounds;
+do not apply I1's 1 MiB document encoder to a whole raw snapshot.
+
+This covers **every actual cell**: canonical identities, revisions/content,
+release/contract, dataset/snapshot, audit envelopes/links and receipt bytes,
+not just their stored digest columns. Binary length/digest is calculated from
+actual bytes, never copied from a row's advertised hash.
+Input fingerprint is SHA-256 of
+`["ontology-mock-sql-input-v1",SHA256(baseline.proposal),
+SHA256(correction.proposal),baseline-command-metadata-hash,
+correction-command-metadata-hash,baseline-selection-hash,
+correction-selection-hash,stamps-hash,SHA256(retained_format.encoded())]`.
+The metadata hashes use I1 canonical encoding of the actual GroupCommand
+metadata object with exactly `expected_store_generation`, `expected_revisions`,
+`request_id`, `actor_ref`, `reason`, excluding proposal.
+**Convert expected_revisions explicitly to a JSON list of JSON lists**:
+`[[record_uid, expected_revision], ...]` in the supplied sorted tuple order,
+as in I2's request-hash representation. Passing the tuple or nested tuples to
+`canonical_bytes` is invalid; do not change that function or stringify tuples.
+Selection hashes encode their actual field dictionaries. stamps-hash encodes
+`{"baseline":{"change_seq":...,"recorded_at":...},
+"correction":{"change_seq":...,"recorded_at":...}}` with actual stamp values.
+All hash-domain arrays above are JSON lists when encoded. Only this explicit
+structural tuple-to-list conversion is allowed: no scalar coercion, sorting
+of expected revisions beyond their existing validation, new hash format or
+change to I2 request hashes. No actor/reason text escapes through these hashes'
+preimages. CaseId is reported separately.
+
+Returned immutable DTOs:
+
+```text
+Evidence[T] = {availability: "available", value: T}
+            | {availability: "unavailable", code: HarnessCode}
+TableDigest = {table: TableName, count: StrictInt, hash: Hash}
+Head = {table: "CatalogVersion"|"UseCase"|"ExecutionBinding"|"ManagedRecord",
+        uid: UUID, revision: StrictInt|null}
+StateSummary = {
+  tables: tuple[TableDigest,...], state_hash: Hash,
+  heads: tuple[Head,...],
+  control: {generation: UUID, checkpoint: StrictInt,
+            last_audit_hash: Hash|null},
+  audit_count: StrictInt, receipt_count: StrictInt,
+  receipt_bytes: tuple[{request_id: UUID, length: StrictInt, sha256: Hash},...]
+}
+SnapshotSummary = {
+  committed: StateSummary,
+  active: tuple[{session_no: StrictInt, state: StateSummary},...]
+}
+Tally = {attempts: Count, returns: Count, raises: Count}
+Count = StrictInt[0..9007199254740991]
+SqlTally = {verb: SqlVerb, table: TableName, tally: Tally}
+PortTally = {method: "clock"|"admit"|"check"|"prepare"|"acknowledge"|"aborted",
+             phase: Phase, tally: Tally}
+StepCounters = {
+  begin: Tally, commit: Tally, rollback: Tally, close: Tally,
+  sql: tuple[SqlTally,...], ports: tuple[PortTally,...],
+  first_storage_read: TableName|null,
+  sessions_opened: Count, sessions_open_after: Count,
+  unsupported_statements: Count, suppressed_calls: Count,
+  authority_source: "original"|"receipt"
+}
+AppendProjection = {
+  kind: "append", store_generation: UUID, recorded_checkpoint: Count,
+  request_id: UUID, revisions: tuple[tuple[UUID,Count], exactly=6],
+  change_hash: Hash
+}
+InspectProjection = {
+  kind: "inspect", availability: "available"|"unavailable",
+  recorded_checkpoint: Count, record_revision: Count|null,
+  segment_no: Count|null, segment_length: Count|null,
+  segment_sha256: Hash|null, quantity: StrictInt[0..9007199254740991]|null
+}
+ReceiptProjection = {kind: "receipt", presence: "present"|"missing",
+                     length: Count|null, sha256: Hash|null}
+ResultProjection = AppendProjection | InspectProjection | ReceiptProjection
+OperationCode = "validation-failed"|"request-too-large"|"contract-unsupported"|
+  "duplicate-json-key"|"store-generation-conflict"|"revision-conflict"|
+  "capacity-unavailable"|"checkpoint-conflict"|"recorded-time-conflict"|
+  "request-id-conflict"|"immutable-reference-conflict"|"identity-mismatch"|
+  "identity-collision"|"integrity-mismatch"|"history-unavailable"|
+  "source-declaration-mismatch"|"release-unavailable"|"lineage-mismatch"|
+  "effective-state-unavailable"|"selector-invalid"|"audit-unavailable"|
+  "commit-outcome-unknown"|"transaction-state-invalid"|"schema-incompatible"|
+  "authority-unavailable"|"admission-denied"|"assignment-conflict"|
+  "binding-conflict"|"binding-unavailable"|"storage-unavailable"|
+  "receipt-unavailable"|"profile-denied"|"harness-operation-failed"
+StepObservation = {
+  step_no: StrictInt, role: "setup"|"target"|"inspection"|"receipt",
+  operation: "append"|"inspect"|"lookup-receipt",
+  selector: "B"|"C"|"I10"|"I25"|"L",
+  outcome: "returned"|"raised"|"not-started",
+  operation_code: OperationCode|null,
+  result: ResultProjection|null,
+  pre: Evidence[SnapshotSummary],
+  boundaries: tuple[BoundaryObservation, max=2],
+  post: Evidence[SnapshotSummary], events: tuple[Event,...],
+  counters: StepCounters,
+  fault_status: "none"|"armed"|"unreached"|"fired"|"invalid"
+}
+CleanupDetail = {
+  disarm: "not-needed"|"returned"|"raised",
+  unbind: "not-needed"|"returned"|"raised",
+  dispose: "not-needed"|"returned"|"raised",
+  extra_close: "not-needed"|"returned"|"raised",
+  sessions_open_after: Count|null
+}
+ObservationHeader = {
+  mode: "mock-sql-only", case_id: CaseId, matrix_id: "TX03"|"TX04"|"TX05"|"TX10",
+  input_hash: Hash, retained_format_hash: Hash,
+  completion: "complete"|"stopped"|"cancelled",
+  evidence_code: HarnessCode|null,
+  cleanup: "closed"|"uncertain", cleanup_detail: CleanupDetail
+}
+DetailedObservation = ObservationHeader + {
+  kind: "detailed",
+  steps: tuple[StepObservation,...],
+  stopped_steps: tuple[StepTerminal,...]
+}
+StepTerminal = {
+  step_no: StrictInt[1..6], selector: "B"|"C"|"I10"|"I25"|"L",
+  outcome: "returned"|"raised"|"not-started",
+  operation_code: OperationCode|null,
+  result_state: "projected"|"withheld"|"none",
+  commit: Tally, rollback: Tally, close: Tally,
+  evidence: "available"|"unavailable",
+  fault_status: "none"|"armed"|"unreached"|"fired"|"invalid"
+}
+CapacityObservation = ObservationHeader + {
+  kind: "capacity", steps: tuple[StepTerminal, max=6],
+  detail_availability: "unavailable", detail_code: "harness-capacity"
+}
+HarnessObservation = DetailedObservation | CapacityObservation
+```
+
+`+` means exact field composition, not arbitrary extension. Detailed steps plus
+stopped_steps total at most six and contain each allocated step once in
+step_no order; stopped_steps holds only not-started steps whose bind/pre/arm
+failed and whose normal evidence record could not be constructed. Do not
+allocate records for unattempted future registry steps. Global CleanupDetail
+aggregates all attempted step disarm/unbind actions: raised dominates returned,
+which dominates not-needed. Dispose/extra_close describe only final disposal.
+The original fields are retained even when cleanup fails.
+
+Every `sql` tuple enumerates all 3 × 29 verb/table keys once, including zero,
+ordered by verb ASCII then table ASCII; every `ports` tuple enumerates all
+6 × 8 method/Phase keys once, ordered by method ASCII then phase ASCII.
+These are the **only** counter keys; there is no free-form map. An attempted
+delegate contributes one attempt and exactly one return or raise when its
+call finishes; returns+raises=attempts in completed evidence. Observations
+inside a still-running delegate may have one outstanding attempt. A failed
+begin returning normally but with invalid session still counts as a return;
+validation separately fails evidence/model admission. Only a valid returned
+session increments sessions_opened. Close return marks a session closed;
+close raise keeps it outstanding/uncertain. SQL/port attempts plus the four
+lifecycle tallies account for forwarded calls once each, not twice.
+Suppressed calls have no delegate attempt/return/raise. Unsupported is counted
+once per classified-unsupported attempted SQL call or distinct underlying
+unsupported-statement notice, never twice for one call_no.
+
+first_storage_read is set at the first **forwarded** fetch with verb=select;
+begin is not a storage read. Commit/rollback/close are their actual delegate
+calls, not inferred persistence events; commit.returns includes None/False.
+Counters/trace from original and alternate authority never merge across steps.
+An observer/control latch is not a repository operation result.
+
+Returned operation has operation_code=null and either a correctly typed
+projection or result=null if projection evidence failed; the latter latches
+`harness-observation-unavailable`. Raised operation has result=null and its
+allowlisted safe code (unknown error → harness-operation-failed).
+Not-started has both null. A private cancellation/control stop that the
+unchanged repository normalizes is recorded with its **actual normalized
+code**, not relabeled by the observer; completion/evidence_code separately
+identify the harness reason. No raw exception or in-process stop object escapes.
+
+AppendProjection uses the actual result fields and sorted six revisions;
+it contains no mode/inspection-only token. InspectProjection records actual
+result availability; for available, all nullable segment/revision/quantity
+fields are non-null, length/hash come from actual segment bytes and quantity
+is the strict integer from the actual evidence payload. An unexpected type/
+missing payload/quantity invalidates projection, not the underlying method's
+returned outcome. For unavailable, segment length/hash/quantity are null;
+record_revision/segment_no retain the actual nullable values.
+Receipt missing requires null length/hash; present requires actual length/hash.
+These are observational result variants, not assertions that bytes/quantities
+equal the independent expected oracle.
+
+StepTerminal is a small **explicitly incomplete** summary, never a successful
+substitute for detailed evidence. result_state is projected only if a validated
+projection is retained in a DetailedObservation step; in a CapacityObservation
+it is withheld for a returned operation, otherwise none. No projection is
+retained in a capacity envelope. evidence is unavailable there for every step,
+including previously captured steps whose detail cannot be returned.
+
+Heads are derived from actual head rows, preserving duplicate rows in sorted
+tuples, not overwriting them in maps. Control requires exactly one valid
+StoreState row; corrupt/missing control makes that summary unavailable.
+Counts include ChangeSet and MutationReceipt; all-table hashes cover audit
+targets, chain links and receipt fields. Safe projected IDs must belong to
+the admitted synthetic scenario/selections (or the fixed old-generation UUID);
+unexpected text/IDs do not escape. Invalid heads/control make the summary
+unavailable, never silently default to zero/null. No equality claim can be
+made from unavailable evidence.
+
+Safe result projection is append stamp/request/revisions/change hash only;
+inspection availability/checkpoint/revision/segment number, segment byte
+length/SHA-256 and exact integer `bom-quantity` extracted from the **actual**
+returned evidence segment; receipt present/missing plus actual byte length/
+SHA-256 only. No raw segment, receipt or MutationResult authority is returned.
+Do not compare quantities with 2/3 in the runner to assign PASS.
+
+HarnessCode is the closed set `harness-disabled`, `harness-input-invalid`,
+`harness-factory-unavailable`, `harness-model-invalid`,
+`harness-observation-unavailable`, `harness-capacity`, `harness-fault-invalid`,
+`harness-cancelled`, `harness-cleanup-uncertain`, `harness-operation-failed`.
+Allowlist repository codes explicitly from the inspected I2 safe-code set;
+unknown/secret-bearing exception codes map to `harness-operation-failed`.
+Never emit exception messages/reprs/chains, raw rows/proposals, SQL/parameters,
+actor/policy data, profiles/host/database, tickets or collaborator strings.
+No logging/console/file sink is added. There is no built-in expected-results
+table, PASS/matched boolean, automatic qualification or execution token.
+
+### 15.6 Finite bounds, cancellation and cleanup
+
+Hard ceilings per call: one case, six repository operations including setup/
+inspection/receipt steps (registry maximum is four), two retained groups,
+six stable identities, one open session; at most 4,096 total instrumented
+session/authority/clock calls plus a reserved **32 cleanup-only forwarded
+calls**, and 512 sanitized lifecycle events. No budget exception starts a new
+business call. Cleanup reserve covers rollback/close/aborted only, including
+one extra close during disposal; disarm/unbind/dispose are each invoked at most
+once per applicable step/case and perform no new SQL/authority operation.
+Per capture, committed plus active images together allow 2,048 rows, 1 MiB
+per binary cell and 32 MiB total **typed encoding input** (count binary cells
+at raw length, not digest size). Check size while copying, not after unbounded
+materialization. At most pre + two boundaries + post per operation.
+Process/discard raw images sequentially after summarization; never accumulate
+raw history. Returned observation encoding is at most 256 KiB.
+
+Overflow/unknown vocabulary fails closed, without truncating into apparently
+complete evidence. The following precedence and fallback are exact:
+
+1. Invalid input/disabled fails before the factory as specified in §15.2;
+   no observation is promised for invalid input. Once fingerprints exist,
+   factory failure returns DetailedObservation with steps/stopped_steps empty,
+   completion=stopped, evidence_code=harness-factory-unavailable and cleanup
+   uncertain (factory partial cleanup is not independently observed).
+2. An in-limit invalid/failed snapshot produces unavailable evidence with
+   harness-model-invalid or harness-observation-unavailable respectively;
+   unknown vocabulary is harness-model-invalid. It never counts as equality.
+   Capture overflow or event/call/row/byte/serialized-return overflow latches
+   harness-capacity. Retain the underlying operation outcome independently,
+   unwind cleanup, then stop; no more registry steps run.
+3. Serialize the returned record using compact ASCII-escaped UTF-8 JSON with
+   named DTO fields, tuples recursively represented as JSON lists, nulls
+   retained, keys sorted, no nonfinite numbers/scalar conversion. Count bytes
+   incrementally. If detailed output exceeds 262,144 bytes, discard **all**
+   detailed steps/images/events/results from the returned record and emit
+   CapacityObservation, never a prefix of detailed evidence. Also use this
+   variant for any latched harness-capacity, with the allocated StepTerminal
+   summaries retained. This fixed ≤6-step envelope must fit within **16 KiB**
+   and is reserved before accumulating any detail. No unsafe dynamic strings
+   or variable-size payload can enter it.
+4. Final cleanup is attempted before choosing the final envelope. Any failed
+   disarm/unbind/dispose/close or unaccounted open session makes cleanup=uncertain;
+   otherwise cleanup=closed. A null sessions_open_after is unknown, not zero.
+   evidence_code precedence is harness-cleanup-uncertain > harness-capacity >
+   harness-fault-invalid > harness-model-invalid >
+   harness-observation-unavailable > harness-factory-unavailable >
+   harness-cancelled; use the highest actually latched code. Cancellation sets
+   completion=cancelled even if a higher evidence code wins, otherwise any
+   evidence/control failure sets stopped; complete requires neither.
+   CapacityObservation.detail_code remains harness-capacity even if cleanup
+   uncertainty takes evidence_code precedence. Operation codes/results are
+   never overwritten by this evidence-code precedence.
+
+The terminal summaries are populated as operations finish, including raised/
+not-started outcomes and actual commit/rollback/close tallies, in a separate
+fixed-size slot array, not reconstructed from truncated evidence or expected
+effects. Factory failure has no allocated step. No later failure can convert
+unknown into rollback or returned into raised. If a valid result was not
+released because of cancellation/late evidence failure, retain outcome=returned
+but withhold its result and mark unavailable evidence.
+An observer is required to produce bounded snapshots, not fetch-all then slice.
+
+`RunControl` is an explicit cooperative synchronous cancellation port, checked
+before factory work/each step, at instrumented boundaries and before normal
+return. Collaborators must finish in finite local work; there are no threads,
+async jobs, sleeps, polling, performance timer or wall-clock qualification.
+The existing synthetic begin timeout_seconds=15 remains unchanged; it is not
+proof that arbitrary injected Python code can be preempted. A hanging or
+malicious collaborator cannot be contained by this in-process library.
+
+The wrappers check RunControl before each noncleanup forwarding attempt and
+after each delegate return/raise, including no-fault steps and alternate
+authority calls. Check again after each capture and before top-level result
+release. Cancellation or an exception/non-bool from RunControl latches
+harness-cancelled or harness-fault-invalid respectively. Before delegation it
+suppresses that call and raises the same private fixed stop signal; after a
+delegate completes it first records the actual disposition and required
+boundary image, then stops at the next noncleanup boundary **within the current
+repository normalization window**, preserving the recorded delegate disposition.
+If there is no later noncleanup call in that window, raise the private stop
+signal at the current after-call boundary before returning to repository code;
+do not wait for a nonexistent next call. This is the cancellation-specific
+exception to forwarding the delegate value unchanged in §15.3, not permission
+to rewrite its observed disposition. Observer-only evidence failure does not inject a stop signal
+into the current repository operation. Cleanup bypasses RunControl/hooks that
+have failed, but still records its actual attempts/returns/raises.
+
+Cancellation before commit must unwind the current repository context,
+discard staged effects and close resources. For cancellation first observed
+at/after an append's commit attempt, distinguish these two boundaries:
+
+1. **Repository can still normalize the stop:** while the append's
+   commit/postcommit exception-normalization window is active, deliver the
+   private stop signal within that window and retain the repository's actual
+   raised outcome and `operation_code=commit-outcome-unknown`. In particular,
+   cancellation observed in the terminal postcommit `admit` after-call must
+   stop there, after recording its actual disposition and any required
+   boundary image, before that wrapper returns to the repository. There is
+   no next noncleanup call to wait for. A successful session commit or final
+   admission delegate return alone is not a returned repository success.
+2. **Repository has actually returned success:** if cancellation is first
+   observed only after the repository operation has returned successfully
+   (for example during post capture or before top-level result release),
+   preserve `outcome=returned` and `operation_code=null`; withhold the result,
+   mark evidence unavailable and set completion=cancelled with
+   evidence_code=harness-cancelled unless the existing precedence selects a
+   higher latched code. Do not retroactively inject a stop or relabel that
+   success as `commit-outcome-unknown`.
+
+In both cases capture actual persistence and actual cleanup; never claim
+cancellation rolled back published state. The instrumented adapter must record
+the actual commit disposition and required modeled-publication boundary before
+delivering a post-delegate stop. Once latched,
+cancel suppresses new business/receipt steps, not cleanup. No retries/fallback.
+Do not swallow SystemExit/KeyboardInterrupt or other process-termination
+BaseExceptions; finally cleanup is best effort, with no manufactured report
+promised after process death.
+
+Unit Tester must independently test **both** boundaries, not infer one from
+the other: cancellation in the terminal postcommit admission after-call must
+produce the repository-normalized raised/`commit-outcome-unknown` outcome
+without requiring a later business call; cancellation first observed after
+actual repository success must retain returned/null operation code, withhold
+the result and report cancelled/unavailable evidence. Each test must separately
+verify actual published modeled rows, delegate disposition, resource cleanup
+and suppression of subsequent registry steps using independent observations.
+
+Always disarm faults and dispose the owned case exactly once in finally.
+The repository owns transaction rollback/close; disposal only releases remaining
+synthetic resources, never reverses published modeled state or acknowledges/
+aborts an uncertain authority intent. If a session is still open, attempt its
+close once during disposal and report uncertain cleanup; no hidden second
+business transaction. Factory creation must clean partial allocation on error.
+Disarm/dispose/capture failures use fixed safe codes, mark evidence unavailable/
+cleanup uncertain, and cannot turn an operation failure/unknown into success
+or a missing snapshot into equality. Report operation and evidence failures
+separately, including postcommit cleanup failure.
+
+### 15.7 Independent gates and design choice
+
+Options considered: extend individual repository tests only (no common
+observer boundary); build another emulator/exporter (duplicate scope and
+tautological evidence risk); or a small injected serial library composition.
+Choose the third, retaining ADRs 0001–0005's boundaries and unchanged I1/I2
+semantics. Consequence: adapters and a trustworthy independent oracle remain
+test-owner responsibilities; no new persistence/security decision or live
+authority is established, and no separate ADR/contract artifact is needed.
+
+Planner and Backend separately review this section before code. Backend authors
+the library, **not its tests or validation**. Unit Tester independently wraps
+the existing fake, verifies all 24 schedules/sites/codes, compares summaries/
+hashes against a separate direct-row oracle and executes validation. Tests must
+detect no-op/wrong-site faults, unsupported SQL, missing/duplicate/extra rows,
+mutated identity/revision/head/content/dataset/snapshot/audit/receipt bytes,
+bad types, omitted tables, snapshot aliasing/overflow, false model identity,
+secret-bearing errors and cleanup/cancel failures. Unknown commits that
+published must remain published even if cleanup calls rollback.
+Passing expected codes without reached/fired witnesses or complete evidence
+is not coverage. Tests never use this runner's summaries/hash helper as their
+sole oracle or script SQL responses from expected outcomes.
+
+Architect and Code Reviewer subsequently review implementation independently;
+Architect does not review this authored contract. No commands, tests,
+installations, commits or pushes accompany this design. Preserve all ten
+unrelated files; only this existing contract file is edited. No new CLI,
+network/live-capable adapter, storage, schema or runtime changes are authorized.
+
+**HANDOFF:** Planner + Backend: independently review **docs/api-contract.md
+§15** for scope/evidence and implementability respectively. Reconcile only the
+plan's contract path to this user-selected artifact; do not create a duplicate.
+After both approvals, Backend authors the isolated harness library and Unit
+Tester owns independent fakes/tests/validation. Return any unreachable phase
+or required runtime change as a blocker, not an implementation workaround.

@@ -1477,3 +1477,504 @@ reconciliation; no Architect self-review. After contract review, hand the
 bounded plan/contracts to Backend Dev and independent Unit Tester, with
 Frontend read-only compatibility review. Runtime mounting, real collaborators,
 SQL integration and all human/live gates remain outside I3.
+
+## 13. Bounded offline I4: INTERNAL LIBRARY contract only
+
+### 13.1 Disposition, authority and closed scope
+
+**Plan verdict: APPROVED.** Architect independently reviewed the corrected
+current I4 section of `docs/plan.md`, including I4-G0, its six proposed files,
+phase-specific proofs and final-delivery invariant. Preparation no longer
+requires evidence closure or quantity validation. This verdict reviews
+Planner's plan, **not this Architect-authored §13**; §13 awaits independent
+Planner and Backend review.
+
+The user explicitly approves the existing synthetic operational contract and
+Supplier→Part→Program **2026-12-01, baseline quantity 2 → corrected 3**
+offline oracle for this slice only. This is neither live nor domain-wide policy
+approval. Earlier pending-I4/oracle statements in this document's historical
+context do not override that approval. Supplied merged I1/I2/I3 dispositions
+are not I4 implementation or test results.
+
+This section narrows §§6.1–6.4 and 9 to manually constructed, default-disabled,
+in-process Python contracts. It adds **no HTTP path/method/status, router,
+Pydantic runtime model, application mount, launcher flag or UI**. In particular,
+§6.4's future POST routes remain proposals; I3's thirteen-GET allowlist and
+`registered_tools=[]` remain unchanged. HTTP authentication, headers, CORS and
+token requirements are not implemented or simulated as deployed security here.
+There is no network, SQL driver, auth/credential integration, model/SDK,
+runtime/hosted change, DDL/schema execution, migration, mutation or new domain.
+
+Only the following future implementation boundary is approved by the plan:
+
+| Owner | New files / responsibility |
+|---|---|
+| Backend | `ontology/dependency_resolution.py`: immutable pin/proof/context/plan records and pure phase-aware verification. |
+| Backend | `ontology/dependency_execution.py`: disabled settings, explicit mock-only dependencies/permit, orchestration, bounded validated results and safe failures. |
+| Backend | `ontology/adapters/synthetic_dependency_sql.py`: separate driver-free reader over injected I2-shaped synthetic SQL sessions. |
+| Independent Unit Tester | `ontology/contracts/test_dependency_resolution.py`, `ontology/contracts/test_dependency_execution.py`, `ontology/adapters/test_synthetic_dependency_sql.py`. |
+
+These are proposed files, not a claim of implementation or a fresh checkout
+inventory. Preserve unrelated work and stop on collisions. Existing modules,
+schemas, storage capabilities, dependencies/extras and fixtures are read-only.
+If these boundaries cannot meet the contract, return the concrete gap for
+review; do not extend a capability or silently add a shared-file change.
+No new architectural decision supersedes ADRs 0001–0005: the chosen separate
+offline reader retains their proposed boundaries. Reusing the fixture executor,
+live delegated Gold connector or historical inspector as execution authority
+is rejected because none proves this exact current managed selection.
+
+### 13.2 Internal records and call contract
+
+The following is **schema notation, not executable code or wire DTOs**.
+Use strict immutable/detached records, forbid unknown fields, copy nested
+mutable inputs, enforce §3 canonical identifiers/safe integers/hash rules and
+retained I1 schema limits. I1 supports UTC microseconds only; do not silently
+accept a seventh fractional digit or coerce strings/bools into quantities.
+
+```text
+DependencyExecutionSettings = {enabled: StrictBool = false}
+DependencyPin = {catalog_pin: CatalogPin, bound_dataset: BoundDataset}
+ProofPhase = metadata | execution | final-delivery
+PayloadValidation = not-performed | complete-selected-group-validated
+DependencyClaims = {
+  purpose: source-context | dependency-plan,
+  subject_binding: protected opaque binding,
+  tenant_uid: UUID, workspace_uid: UUID, policy_epoch: protected revision,
+  issued_at: UtcInstant, expires_at: UtcInstant
+}
+SourceContext = {
+  pin: DependencyPin, semantics: SourceSemantics,
+  context_fingerprint: Hash, claims: DependencyClaims,
+  stamp: Stamp, payload_validation: not-performed
+}
+PreparedDependencyPlan = {
+  operation: supplier_dependencies, source_id: Id, supplier_id: SupplierId,
+  expected_pin: DependencyPin, context_fingerprint: Hash,
+  fingerprint_domain: ontology-dependency-plan-v1,
+  plan_fingerprint: Hash, claims: DependencyClaims,
+  stamp: Stamp, payload_validation: not-performed
+}
+ResolutionProof = metadata proof (§13.3) |
+                  complete selected execution proof (§13.4)
+```
+
+These names are local to §13: the internal `PreparedDependencyPlan` is **not**
+§6.4's wire object or a compatibility alias. No `context_token`, `plan_token`,
+bearer assertion, secret or production token protection is introduced.
+Claims are an injected in-process mock binding, not authenticated identity,
+a transferable capability or permission by possession. Trusted construction/
+comparison must reject fabricated or altered records; fingerprints alone
+are not a signature. The mock permit binds this offline purpose/registration
+and cannot authorize a live client.
+
+`DependencyExecutionDependencies` explicitly injects the protected registry,
+profile/exact allowlist, synthetic reader, current authority, audit, retained
+validators, clock and cancellation/deadline collaborators. No environment,
+filesystem, credentials or implicit policy lookup. Disabled construction
+makes **zero collaborator calls**, including profile/client probing; disabled
+operations return `operation-unavailable` without reads. Enabled construction
+requires the complete explicit mock-only bundle; no real-mode option exists.
+
+| Separate Python call on `DependencyExecutionService` | Input / result contract |
+|---|---|
+| `discover_sources` | Explicit use-case handle and trusted call context → bounded admitted source offers/current catalog pin/stamp, no rows. At most eight registered offers; empty is valid. Never auto-select even a sole source. |
+| `get_semantic_context` | Explicit previously offered source identity/use case → admitted released semantics and binding availability; `SourceContext` only for a currently valid compatible bound selection and admitted execution context. Otherwise metadata-only semantics may be returned with no executable context. |
+| `prepare_dependency_plan` | Detached inspected context, exact expected pin, operation/source/supplier → detached `PreparedDependencyPlan`; metadata proof only. No raw question, mapping, SQL, date selector, grants or program list. |
+| `execute_query_plan` | Exact detached prepared plan after explicit local review, trusted current call context/cancellation → buffered internal dependency result or safe failure; no execute-on-prepare or automatic retry. |
+
+Caller-facing arguments never supply subject, policy, authority status, registry
+entries or proof phase. `DependencyAuthority.capture/recheck` owns independent
+current admission, subject/epoch/generation/watermark/fence and relevant status
+revisions. `DependencyReader.resolve_current/read_evidence/recheck_current`
+owns exact persisted resolution and bounded reads, never permission issuance.
+`DependencyReadAudit.attempt/complete` must succeed at the required boundaries.
+Audit/authority ports are mock contracts, not actual identity/durable services.
+Reader sessions are request-local, not carried inside plans or contexts.
+
+Source identity must agree with the exact protected registration:
+`quartermaster-gold`, logical object `dbo.qm_gold_exposure_evidence`,
+operation `supplier_dependencies`, exact source/tenant/workspace UUIDs and
+released mappings. That object is **logical evidence provenance**, not the
+physical table queried by I4. Only the registered compatible five definitions
+and six-record canonical group are supported. Use `LocalCatalog`'s detached
+`from_published_document`/`describe_source` after release and metadata checks,
+then compatible pure `dependency_plan`/`checked_projection` validation.
+Reject unsupported/composite mappings not supported by this executor rather
+than weakening those helpers; preserve complete typed keys in the group proof.
+Do not invoke the fixture result wrapper or change `local_tools.py`.
+
+Use §6.4's exact context/plan fingerprint domains, input field names,
+canonical serialization and sorted unique contract references, recomputed in
+trusted code. `DependencyPin` has the same canonical field structure as
+ExecutionPin. Claims separately bind purpose/subject/tenant/workspace/epoch/
+expiry; lifetime is at most five minutes and no later than context/admission
+validity. Local review displays the exact prepared values, reads no rows and
+creates no persistent authority. It is an explicit caller workflow requirement,
+**not server-proven human review**; a boolean or detached plan is never trusted
+permission. Any argument/source/pin change needs fresh preparation and review.
+
+### 13.3 Metadata-only resolution and preparation
+
+Discovery, source context and preparation may read only currently admitted
+release/declaration, assignment/binding, manifest/member-reference, retained
+contract, available lineage-reference and current status/fence metadata.
+Preparation additionally checks current program/data eligibility without
+reading data; metadata admission alone never confers execution eligibility.
+
+Verify canonical release bytes/hash/domain against the trusted retained catalog
+validator and protected registry. Resolve exact use-case/catalog/source UUIDs
+and logical IDs, assignment/publication/binding revisions, active publication,
+sealed/nonwithdrawn dataset, Dataset/SourceSnapshot UIDs and both manifests.
+Recompute both manifest hashes from their bounded metadata; validate selected
+member references and contract UID/version/schema hashes. Check all §6.2
+equalities against canonical released declarations, specifically:
+
+* `binding.release = assignment.release = Dataset.release`;
+* all binding/Dataset/Snapshot/released-source identities agree;
+* `Dataset.snapshot_uid = SourceSnapshot.snapshot_uid`;
+* snapshot date is **2026-12-01**, dataset version
+  **quartermaster-starter-v1**, calculation version **direct-dependency-v1**,
+  equal to the exact released source declarations.
+
+Include admitted available ingest/calculation/input-manifest references,
+retained format/hash identities, captured stamp, publication/dataset/status
+revisions, subject/policy epoch, generation, independent authority watermark
+and clear fence. A reference/hash proves declared selection only.
+Check current admission/status and deadline through audit/session cleanup
+before returning context or plan, including the post-cleanup authority check.
+
+Every context/preparation result explicitly reports
+`payload_validation=not-performed` (**payload not validated**). Quantity
+agreement, typed-key payload agreement, effective-segment coverage and evidence
+input closure remain unverified. Missing metadata/reference availability
+stays explicit and cannot be promoted to proof of execution compatibility.
+**No `GroupHistory.group_bytes`, record/segment payload bytes, evidence rows,
+preloaded group cache or embedded operational payload is read to prepare a
+plan.** Do not fetch a canonical group and call it a metadata projection.
+Partial preparation proof cannot satisfy execution even if every hash matches.
+
+### 13.4 Separately reviewed execution and final delivery
+
+Trusted orchestration selects the proof phase; callers cannot request a
+metadata downgrade. Required order is:
+
+1. Validate operation, source, supplier grammar, detached plan provenance/
+   purpose/expiry/subject, full pin and recomputed fingerprints. Capture and
+   check current independent metadata/source/provenance **and program/data**
+   admission/fence. Empty or missing program scope is denial before any
+   evidence/group-payload query; malformed/foreign/unprepared plans also fail
+   before that query.
+2. Record required read attempt; resolve the exact **current** selection.
+   Repeat §13.3 checks freshly. Only now load the bounded complete selected
+   six-record canonical group, not current record heads or another dataset.
+3. Reuse unchanged `OperationalValidator` with trusted retained schemas on the
+   complete group: release/contracts, all records and typed keys, full selected
+   timelines/segments and payloads, endpoints, input links, manifests, ingest/
+   calculation and change/provenance material. Recompute retained hashes and
+   cross-check persisted projections, exact membership and current pin.
+   Validate effective coverage at the registered synthetic oracle instant
+   `2026-12-01T12:00:00Z`; no request-selected historical instant or inferred
+   generic date-to-validity rule. Validate quantity agreement between `requires`
+   and direct-dependency evidence, exact selected input revisions/segments,
+   input-manifest closure and calculation UID/code hash; never current-head
+   lineage. This is the first full payload proof, not a preparation assertion.
+4. Read/project only bounded authorized matching evidence. Recheck all returned
+   scope, supplier, synthetic ID/type/null/property facts, positive exact
+   integer quantity, fixed date/versions, `IsSynthetic=true`,
+   `ScheduleImpactCalculated=false`, registered source/object and exact
+   record/revision/segment lineage against the validated selected group.
+   Collapse identical duplicates only under the released registered rule;
+   conflicting facts/identities invalidate the whole result.
+5. Before delivery repeat **full selected-payload verification**, connection
+   to returned evidence, and fresh current resolution/admission/status/fence
+   checks. Retained immutable selected bytes may be revalidated without another
+   evidence fetch; cached authority/status may not. Complete mandatory audit,
+   roll back/close every request-local session, then perform a final independent
+   authority/current-status recheck **after cleanup and before releasing the
+   buffered output**. Keep status/revision coverage through audit and cleanup,
+   not merely up to the evidence read. Failure anywhere suppresses all output.
+
+The full proof must distinguish metadata-only and complete selected-group
+validation structurally; neither a phase label nor an asserted hash/boolean is
+sufficient. Current checks re-read release bytes/declarations, assignment,
+publication, exact binding and dataset status, not just a generation/fingerprint.
+Post-cleanup checks must use an independent explicitly injected authority
+capable of attesting the covered current state; a closed session or its cached
+snapshot cannot supply them. If that guarantee is unavailable, fail closed.
+These mocks demonstrate ordering, not distributed live revocation guarantees.
+
+Revocation, unassignment, retirement, unbind/rebind, withdrawal, assignment
+away-and-back, changed policy/generation/watermark/fence, cancellation, expiry,
+missing proof, audit failure or cleanup failure invalidates the plan/result.
+There is no refresh-and-retry, latest/default selection, replacement source,
+historical execution or fixture fallback. Read rollback/close does not establish
+a mutation receipt, rollback outcome or recovery claim.
+
+### 13.5 Separate adapter over actual I2 canonical storage
+
+`SyntheticDependencySqlReader` uses only explicitly injected
+`SyntheticSqlClient`/`SqlSession` and protected `GovernmentDatabaseProfile`
+with exact host/database allowlist from `adapters/sql_profile.py`.
+Retain explicit Government authority/scope/TLS fields without credentials or
+network implementation. Static bounded parameterized **SELECTs only**;
+no DML/DDL, stored mutation, autocommit, connector or credential helper.
+All opened sessions roll back and close on success/failure/cancellation,
+including failed proof/audit/rechecks; cleanup errors are not swallowed.
+
+The implemented I2 projection inventory in `sql_repository.py`, not the fuller
+proposed architecture table schema, is the physical read authority. Examples:
+`Release.canonical_bytes`, `ReleaseSource.declaration_bytes`,
+`RecordContract.contract_bytes`, `SourceSnapshot.snapshot_bytes`,
+`Dataset.dataset_bytes`, `DatasetRecord`/`DatasetMember`,
+`RecordRevision.record_bytes`, `RecordSegment.segment_bytes`,
+`GroupHistory.group_bytes`, and existing provenance/status projections.
+I2 does **not** persist scalar `SupplierId`, `ProgramId`, `BOMQuantity`,
+`AsOfDate` or Gold rows. Never invent these columns, query the live Gold object
+or silently substitute a new view/schema.
+
+Constrain exact dataset/member revision/segment, supplier, fixed date and trusted
+program scope **in the synthetic storage selection before payload delivery**,
+using static predicates over the existing canonical representation where
+necessary. JSON extraction/projection, if needed, uses only fixed registered
+paths and actual persisted encodings; values remain parameters, never SQL or
+path interpolation. This is bounded canonical storage selection, not arbitrary
+business joins. Do not fetch all groups/rows and filter unauthorized payloads
+in Python. Complete closure loads must independently admit every included input;
+a permitted program cannot unlock a multi-program payload. If a safe bounded
+complete admitted group cannot be selected with existing projections, return
+unsupported/unavailable and bring the concrete gap back to review.
+
+Fetch at most **201 evidence rows** as a **200-row** overflow sentinel and at
+most **16 evidence columns** in the registered logical projection. The 201st
+row, 17th column, projection drift or unbounded allocation fails the whole
+result **before deduplication**, never truncates. A binary group envelope does
+not evade logical row/column limits. Metadata/group loads independently retain
+I1/I2 limits: 1 MiB per canonical value, six records per supported group,
+at most 64 retained groups/8 MiB history allocation where history is needed;
+no unbounded `fetchall` then slice. Enforce 1 MiB bounded input/output,
+15-second per-read ceiling and 60-second total mock deadline with injected
+clock/cancellation, without claiming measured SQL capacities.
+
+`delegated_sql.py` provides only the scope/bounds/recheck design pattern:
+do not import/invoke its live `DelegatedSqlEvidence`/identity/driver path.
+`SqlHistoryRepository.inspect` remains inspection-only; do not promote its
+output, call private mutation transaction methods, change `SUPPORTED_OPERATIONS`
+or reuse I3's in-memory reader as a SQL execution bridge.
+
+### 13.6 Results, gaps, outcomes and review handoff
+
+Internal successful results carry a fixed **offline synthetic I4** mode
+(never `offline-fixture` or authenticated/live), operation/supplier,
+exact pin/stamp, answered programs/parts and bounded evidence, plus:
+
+* exact record UID/revision/stored segment number and validated quantity;
+* source/object identity, snapshot/date/manifest, dataset/manifest/version,
+  ingest and calculation UID/version/code-hash/input-manifest provenance;
+* retained origin, history completeness, admitted bounded gaps and limitations.
+
+Quantity remains inspectable in the internal validated proof/result for the
+oracle; this adds **no member to §6.4's `DependencyEvidenceRef` wire schema**.
+Preserve `mock-import` and inspection-only origin annotations in retained
+canonical artifacts; an internal successful execution does not rewrite those
+artifacts into authenticated facts. Expose provenance/gaps only when currently
+admitted, no hidden counts/totals, subjects, grants or profile details.
+Baseline-only/partial history is not fabricated as complete. Nonessential
+historical gaps may accompany a valid selected proof; missing required selected
+payload/closure is unavailable, never an empty no-match success.
+
+Distinct internal outcomes (not HTTP statuses) are:
+
+| Outcome | Meaning / fixed safe code family |
+|---|---|
+| `answered` | Complete valid scoped selected evidence; all final checks passed. |
+| `no_matching_authorized_evidence` | Retained overall contract outcome, **unsupported by this I4 adapter** under the user-approved narrowing in §13.7; not emitted for zero selected groups or empty rows. |
+| `access_denied` | `scope-denied`/`resource-unavailable`; do not disclose hidden target existence. |
+| `unsupported` | `operation-unavailable`/`contract-unsupported`; never repair/broaden mappings. |
+| `stale_conflict` | `pin-conflict`/`binding-conflict`/`store-generation-conflict`; no retry. |
+| `evidence_unavailable` | `selection-unproven`/`history-unavailable`/`effective-state-unavailable`; selection cannot be proven or required payload/lineage is unavailable. Not verified absence. |
+| `invalid_evidence` | `evidence-invalid`/`integrity-mismatch`; persisted declarations/facts/closure mismatch. |
+| `capacity_exceeded` | `request-too-large`/`capacity-unavailable`; no partial result. |
+| `backend_failure` | `storage-unavailable`/`audit-unavailable`/`authority-fenced`/`internal-error`; buffered data suppressed. |
+| `cancelled` / `deadline_exceeded` | Fixed cancellation/deadline code; cleanup and no late delivery. |
+| `invalid_request` | `validation-failed`; strict submitted argument/record rejection, not stored-evidence disclosure. |
+
+Use a bounded failure record with safe generated correlation ID, fixed code and
+message, no raw collaborator exception, SQL, rows or secrets. Admission denial
+takes precedence over integrity disclosure. Diagnostic/audit sinks receive only
+approved opaque IDs/hashes/closed operations/codes and bounded safe timings/
+counts, never payloads, raw SQL, questions, credentials, policy lists or hidden
+counts. Missing required audit/authority/configuration fails closed; no HTTP
+error wrapper or auth credential integration is added.
+
+The approved oracle uses `synthetic_scenario`, independently arranged existing
+I1/I2 mock release/binding fixtures and transactional checkpoints **10/25**:
+exact D1/S1 selection returns quantity **2** at the fixed noon instant; corrected
+D2/S2 returns **3** only after explicit binding revision and new preparation/
+review. Merely storing a correction selects nothing. The old plan fails after
+rebind, including away-and-back; admitted old checkpoint inspection remains 2
+and never authorizes execution. Changed released date/version declarations need
+new release, assignment and matching binding, never relabeling.
+
+No commands, tests, code, commits or independent review of §13 were performed
+by its author. Independent Planner and Backend review must establish contract
+scope/feasibility before implementation; inability to satisfy existing-I2
+selection or post-cleanup authority proof is a stop-and-report gap, not approval
+to expand scope. Independent Unit Tester owns future adversarial phase/order,
+oracle, scope, bounds, gap/provenance and late-failure evidence. Nothing here
+qualifies real authentication/OBO, SQL semantics/locking, audit durability,
+live revocation, recovery, production policy or customer isolation.
+
+### 13.7 User-approved narrowing and required conformance corrections
+
+**Amendment status: Architect-authored; pending independent Planner and Backend
+review.** The user explicitly approved the recommended narrowing after the
+supplier-filtered selection gap was reported: continue the verified fixed-date
+baseline-2 → corrected-3 offline oracle; unproven selection means **unable to
+determine**, never “no dependencies found.” This subsection controls any
+conflicting empty-result interpretation above. It does not approve the
+concurrently revised Planner plan or claim implementation conformance.
+
+#### Narrowed outcome, not a fabricated absence proof
+
+The overall contract retains `no_matching_authorized_evidence` for separately
+scoped implementations able to prove it. **This adapter does not support or emit
+that outcome.** Metadata manifests, identities, counts, hashes, predicates or
+`NOT EXISTS` do not substitute for full selected payload/quantity/effective-
+segment/input-closure validation. There is no existing persisted validation or
+absence attestation, and this amendment invents none.
+
+* Zero groups from the supplier-filtered, scope-safe storage selection yield
+  `outcome=evidence_unavailable`, fixed code `selection-unproven`, with bounded
+  safe message **“Unable to determine dependencies from the approved selection.”**
+  This does not distinguish absent supplier, missing/corrupt group or
+  inaccessible closure, confirm nonexistence, or disclose hidden scope.
+* Independently established current denial, stale pin or safely admitted
+  integrity failure retains its existing distinct outcome; do not erase those
+  findings merely because a later selection is empty. Error precedence still
+  prevents integrity/existence disclosure to an unadmitted caller.
+* After a complete valid matching selected-group proof establishes expected
+  evidence, an empty/missing evidence projection is invalid/unavailable evidence
+  as established by the admitted checks, **not successful no-match**.
+* Successful results in this adapter are `answered` only, with the verified
+  matching supplier and quantity. Failure records contain no empty answer
+  disguised as successful evidence.
+
+Do not fetch another supplier's payload to enable the old empty-result branch,
+relax the supplier predicate, select a different group, or add storage,
+materialized proof, validation receipt or new capability. Genuine no-match
+support remains separately scoped. No SQL/Gold/runtime integration is added.
+
+#### Execution-only retained history and physical closure
+
+The complete proof in §§13.4–13.5 includes a bounded **retained `HistoryState`**,
+not just the selected correction's self-consistent group and ChangeSet.
+Load required retained predecessors only after reviewed execution and current
+data/provenance/history admission. Metadata preparation still reads **zero**
+group, record, segment, historical envelope or evidence payloads.
+
+1. Reuse unchanged `operational_history.validate_history` over the required
+   admitted canonical retained sequence through the selected group. Establish
+   baseline record revision **1** and null initial `previous_hash`; validate
+   each correction's prior/correction revision links, stable qualified
+   identities/contracts and transition rules against the actual predecessor.
+   The selected group must be the exact bound dataset/member selection, not an
+   inferred current head. Predecessors use their own exact historical manifests
+   and selected revisions/segments, not the current dataset's membership.
+2. Verify `previous_hash` against the preceding retained group's `change_hash`,
+   strictly increasing recorded checkpoints and nondecreasing recorded times.
+   Global checkpoints need **not** be consecutive: 10 then 25 is valid.
+   Cross-check generation, group/source/release identities, request hashes,
+   snapshot/dataset/calculation lineage and canonical bytes for every required
+   group. No unexplained missing transition is repaired by matching labels.
+3. Cross-check full physical closure for every required retained group:
+   managed identities, record revisions and segment bytes, endpoints,
+   evidence input links, contracts, snapshots/datasets and their membership,
+   ingest/calculation provenance and the corresponding ChangeSet envelope.
+   Verify envelope canonical bytes/hash, group linkage, registered namespace/
+   use-case/binding selection and applicable expected-revision relationships.
+   Neither a selected envelope nor its self-recomputed hash proves predecessor
+   continuity by itself.
+4. Verify applicable audit predecessor/hash continuity against actual retained,
+   currently admitted references. The group-local `previous_hash` chain and
+   global `previous_audit_hash` chain are distinct: do not equate them, assume
+   adjacent group changes are adjacent global changes, or claim a complete
+   global chain from a group-local subset. Required cross-group references need
+   their own safe admitted proof; this grants no broader payload read. A required
+   link that cannot safely be verified is a stop/unavailable condition.
+5. Preserve truthful bounded `HistoryStatus` completeness/gaps. An annotation
+   cannot excuse a missing required baseline/predecessor or replace validation.
+   Required history missing, corrupt or inaccessible fails closed under the
+   appropriate safe denial/unavailable/integrity outcome. Nonessential gaps
+   remain explicit, never promoted to complete history.
+
+Apply the **64-group/8-MiB** retained-history allocation limits and existing
+per-value/proof bounds during bounded retrieval, not after unbounded loading;
+each canonical value remains at most 1 MiB. No partial sequence or truncated
+proof is successful. Independently admit every historical payload/input before
+retrieval; a presently admitted program does not unlock other programs' history.
+If existing projections cannot provide the required proof within these bounds,
+report the concrete gap without changing storage or weakening the validator.
+
+At final delivery repeat full retained-history/selected-group/physical-envelope
+proof validation and its connection to returned evidence. Immutable retained
+bytes may be reused, but current admission, policy, authority watermark/fence,
+release/assignment/binding/dataset status and revisions must be freshly covered
+through audit and rollback/close, including independent post-cleanup recheck.
+Any late failure suppresses the entire buffered answer.
+
+#### Scope-safe pre-read role and identity gate
+
+**Before returning any group/history payload from storage**, establish all six
+distinct protected registered roles: supplier, part, program, supplies,
+requires and direct-dependency. Resolve roles through the protected definition/
+contract registration and persisted canonical managed identity/kind/definition/
+evidence-kind information, cross-checked with exact dataset membership and
+record revision. Require six distinct record identities and exactly one of
+each registered role. Envelope role labels alone are not scope authority.
+
+The pre-read gate must cross-check envelope claims against those persisted
+canonical identities and exact record/segment representations. Apply supplier,
+fixed-date and all-required-program predicates according to those independently
+established roles to **every** included timeline/input, including predecessors.
+Relabeling a program record as a part must reject before any containing
+operational payload is returned, not merely fail `OperationalValidator` later.
+Fail closed on absent, ambiguous, duplicated or mismatched identities.
+
+This gate uses only actual I2 projections and fixed registered paths with bound
+values. It is not a new identity/permission service or persisted validation
+attestation. Pre-read admission is necessary but does **not** validate quantity,
+typed-key agreement, effective segments or input closure; full pure validation
+after admitted retrieval remains mandatory. Neither phase substitutes for the
+other. No unauthorized payload may be fetched and then filtered in Python.
+
+#### Canonical encoding, issuance bounds and safe classification
+
+* Retain I2's canonical ASCII-escaped UTF-8 bytes exactly. SQL JSON functions
+  returning `nvarchar` must convert through `varchar` **before** binary comparison
+  with these bytes; direct `nvarchar`→binary yields UTF-16 and is not equivalent.
+  Compare actual canonical representations without trimming, normalization,
+  reordering, re-encoding requests or changing persisted I2 data. Unsupported
+  encodings/representations fail closed; this specifies no driver execution
+  or target SQL qualification.
+* Bound in-process context/plan issuance tables. Reclaim expired entries using
+  the injected clock before enforcing capacity, without renewing expiry,
+  recreating authority, silently reissuing plans or evicting valid entries to
+  avoid a capacity failure. Submitted expired/removed records still fail closed;
+  capacity exhaustion remains a distinct fixed safe failure. Reclamation loads
+  no evidence and does nothing during disabled construction.
+* Expected incompatibility from the reused pure semantic/mapping helper,
+  including its unsupported-mapping `ValueError`, maps at that known boundary
+  to fixed `unsupported` / `contract-unsupported`, not an unclassified backend
+  failure. Do not expose exception text, blanket-classify arbitrary `ValueError`
+  as unsupported, or relabel corrupt persisted evidence as a caller mistake.
+
+No code, tests, validation commands, commits or live actions accompany this
+amendment. Earlier conformance findings are not closed by specification text.
+
+**HANDOFF:** Planner and Backend: independently review §13.7 and its §13.6
+outcome reconciliation before implementation resumes. Architect will separately
+review Planner's revised plan, not this Architect-authored amendment. Backend
+must preserve zero-payload preparation, narrowed unproven-selection behavior,
+pre-read scope safety and execution/final retained-history proof within existing
+I2 storage; any remaining feasibility gap returns for review, not scope expansion.

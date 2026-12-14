@@ -395,10 +395,22 @@ The existing private final receipt may also contain one validated
 `diagnostic_context`: task-bound `phase`, triggering ODBC `call`, permitted
 `attribute` (or `null`), five-character `sqlstate`, signed `native_code` and
 triggering `return_code`. See the [closed private contract](../docs/plan.md#closed-private-context).
-Only a completely validated first record can supply these fields; raw message
-text is never retained. Every unexpected record, including warnings, still
-stops execution. No new diagnostic CLI mode, flag or live authority is added.
+Only a completely validated first unexpected record can supply these fields;
+raw message text is never retained. Every unexpected record, including warnings,
+still stops execution, except for the narrow connection-context notice policy
+below. No new diagnostic CLI mode, flag or live authority is added.
 Legacy receipts remain unchanged when no valid context is available.
+
+For DBC-handle `SQLDriverConnectW` returning `SQL_SUCCESS_WITH_INFO` only,
+SQLSTATE `01000` with native code `5701`/`5703` is an admitted informational
+database/language-context notice, not target/permission evidence. Accept one to
+eight fully validated notices only after terminal `SQL_NO_DATA`; a ninth record,
+any other diagnostic, truncation or malformed record fails. The entire chain
+shares the existing 1,024-byte UTF-8 text limit and remaining envelope allowance.
+An unexpected complete record after admitted notices may supply private failure
+context; admitted notices themselves are not retained. All postconnection and
+metadata target/admission checks remain mandatory. See the
+[bounded notice contract](../docs/plan.md#narrow-exception-to-unexpected-diagnostic-rejection).
 
 The first validated context survives later cleanup faults without changing the
 primary public error or closure/UNKNOWN rules. A first context with `phase=close`

@@ -83,6 +83,71 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Bounded connection-context notices - offline correction
+
+The separately approved correction admits only known informational context
+notices from a DBC-handle `SQLDriverConnectW` returning
+`SQL_SUCCESS_WITH_INFO`. It requires a complete bounded chain before proceeding;
+the exact SQLSTATE/native-code allowlist, eight-record cap, terminal probe and
+shared existing byte bounds are specified in
+[the reviewed contract](plan.md#narrow-exception-to-unexpected-diagnostic-rejection).
+It does not accept arbitrary warnings, infer the target from notice text or
+skip postconnection/metadata checks.
+
+From the repository root, using the existing isolated environment:
+
+```bash
+uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'
+git diff --check
+```
+
+**150 adapter tests passed in 16.737 s**, including nine new mocked regressions.
+The 80-test operator subset also passed in 14.580 s and is not additional.
+Cases cover complete chains, unexpected/malformed later records, terminal
+overflow, shared text/envelope limits, exact call/handle/return scope, empty
+diagnostics, cancellation and retained postconnection checks. Whitespace checks
+passed. The independent Code Reviewer approved implementation, tests, contract
+and README without substantive findings, and separately passed 27 diagnostic
+and 18 native tests. Those subsets are not additional to the 150-test total.
+The inherited virtual-environment warning was benign.
+
+Correction validation used mocked native/token/network boundaries and harmless
+owned process tests only. No live retry, identity request, driver load or SQL
+followed the consumed attempt below. No schema artifacts, queries, permits,
+operational budgets, public result fields or hosted application wiring changed.
+
+### Diagnostic-enabled read - stopped on an informational connection notice
+
+**2026-12-14; directly observed, merged source `ae3e1da` (PR #68).**
+All seven PR checks passed. After separate user approval and merge verification,
+the local process-protection, installed-manager provenance, Driver 18 registration
+and environment-only ABI checks passed in **0.043 s**. Existing Government CLI
+user/tenant/subscription context matched private configuration. A fresh owner-only
+read permit used the previously bound user ID and a 900-second window; no new
+Graph lookup, login, account switch or installation occurred.
+
+Exactly one authorized read-mode attempt ran from `21:37:07Z` to `21:37:14Z`.
+It returned exit `1`, `BLOCKED_BEFORE_DDL`, `code=diagnostic`,
+`closure_confirmed=true`, `capture_complete=false`, zero confirmed DDL and no
+in-flight DDL ordinal. Private custody contained a durable final receipt and
+**zero metadata-query intents/completions**. Private inspection validated the
+complete retained context and its consumed-permit linkage without sharing its
+fields, raw messages, principals or physical target.
+
+The captured diagnostic identifies an informational database/language-context
+notice during connection negotiation; the tool's blanket warning rejection
+stopped before Q1. This is not proof of target-database match, permissions or
+read readiness; the complete diagnostic chain was not inspected by that
+implementation. Confirmed client closure is not proof of server cancellation
+or rollback. The first attempt's missing diagnostics remain unrecoverable.
+
+The fresh permit is consumed. Its file is mode `0600`; custody is `0700`; both
+remain ignored by Git. No retry, permit reset, guard bypass, metadata query,
+business-row query, DDL, seed, grant or activation followed. The user separately
+approved the offline-only bounded connection-notice correction described in
+`docs/plan.md`; another live attempt still requires new explicit approval and a
+fresh permit. No additional sudo or installation action is currently identified.
+
 ### Bounded private diagnostic context - offline checkpoint
 
 Following merged PR #67 (`3c22cc7`), the operator tool retains an optional,

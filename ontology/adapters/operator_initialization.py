@@ -27,6 +27,7 @@ import subprocess
 import sys
 import time
 from typing import Any, Literal
+from types import MappingProxyType
 from uuid import UUID, uuid4
 
 # Private subprocess entry runs with -I, which deliberately drops sibling paths.
@@ -65,6 +66,22 @@ CODES = frozenset({
     "eligibility-denied", "verification-failed", "closure-unconfirmed",
     "internal-failed", "capture-incomplete",
 })
+NATIVE_DIAGNOSTIC_ATTRIBUTES = MappingProxyType({
+    "SQLSetEnvAttr": frozenset({200}),
+    "SQLSetConnectAttrW": frozenset({102, 103, 1256}),
+    "SQLGetConnectAttrW": frozenset({102}),
+    "SQLSetStmtAttr": frozenset({0, 27}),
+    "SQLGetStmtAttr": frozenset({0, 27}),
+    **dict.fromkeys((
+        "SQLAllocHandle", "SQLFreeHandle", "SQLDriverConnectW", "SQLDisconnect",
+        "SQLExecDirectW", "SQLBindParameter", "SQLNumResultCols",
+        "SQLDescribeColW", "SQLFetch", "SQLGetData", "SQLMoreResults", "SQLGetInfoW",
+    )),
+})
+NATIVE_DIAGNOSTIC_KEYS = frozenset({
+    "call", "attribute", "sqlstate", "native_code", "return_code",
+})
+DIAGNOSTIC_PHASES = frozenset({"connect", "execute", "close"})
 CAVEATS = (
     "Administrative coordination is not atomic exclusion.",
     "No rollback, reconnect, retry, adoption or automatic cleanup.",
@@ -78,11 +95,34 @@ CAVEATS = (
 
 
 class InitializationError(Exception):
-    """Only these closed, redacted codes cross role or CLI boundaries."""
+    """Closed public error codes; optional validated diagnostics stay private."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, *, native_diagnostic: dict | None = None,
+                 diagnostic_context: dict | None = None):
         self.code = code if code in CODES else "internal-failed"
+        self._native_diagnostic = None
+        self._diagnostic_phase = None
+        if native_diagnostic is not None or diagnostic_context is not None:
+            require(self.code == "diagnostic" and
+                    not (native_diagnostic is not None and diagnostic_context is not None))
+        if native_diagnostic is not None:
+            self._native_diagnostic = validate_native_diagnostic(native_diagnostic)
+        if diagnostic_context is not None:
+            context = validate_diagnostic_context(diagnostic_context)
+            self._diagnostic_phase = context.pop("phase")
+            self._native_diagnostic = context
         super().__init__(self.code)
+
+    @property
+    def native_diagnostic(self) -> dict | None:
+        return (dict(self._native_diagnostic)
+                if self._native_diagnostic is not None else None)
+
+    @property
+    def diagnostic_context(self) -> dict | None:
+        if self._diagnostic_phase is None:
+            return None
+        return {"phase": self._diagnostic_phase, **self._native_diagnostic}
 
 
 def require(condition: bool, code: str = "ipc-invalid") -> None:
@@ -93,6 +133,35 @@ def require(condition: bool, code: str = "ipc-invalid") -> None:
 def exact(value: Any, keys: set[str]) -> dict:
     require(type(value) is dict and set(value) == keys)
     return value
+
+
+def validate_native_diagnostic(value: Any) -> dict:
+    exact(value, NATIVE_DIAGNOSTIC_KEYS)
+    call = value["call"]
+    require(type(call) is str and call in NATIVE_DIAGNOSTIC_ATTRIBUTES)
+    attributes = NATIVE_DIAGNOSTIC_ATTRIBUTES[call]
+    attribute = value["attribute"]
+    require(attribute is None if attributes is None else
+            type(attribute) is int and attribute in attributes)
+    require(type(value["sqlstate"]) is str and
+            re.fullmatch(r"[A-Z0-9]{5}", value["sqlstate"], re.ASCII) is not None)
+    for key, bits in (("native_code", 32), ("return_code", 16)):
+        require(type(value[key]) is int and -(2 ** (bits - 1)) <= value[key] < 2 ** (bits - 1))
+    return dict(value)
+
+
+def validate_diagnostic_context(value: Any) -> dict:
+    exact(value, NATIVE_DIAGNOSTIC_KEYS | {"phase"})
+    require(type(value["phase"]) is str and value["phase"] in DIAGNOSTIC_PHASES)
+    return {"phase": value["phase"], **validate_native_diagnostic(
+        {key: value[key] for key in NATIVE_DIAGNOSTIC_KEYS})}
+
+
+def error_control(exc: BaseException) -> dict:
+    message = {"error": exc.code if isinstance(exc, InitializationError) else "internal-failed"}
+    if isinstance(exc, InitializationError) and exc.diagnostic_context is not None:
+        message["diagnostic_context"] = validate_diagnostic_context(exc.diagnostic_context)
+    return message
 
 
 def control_matches(value: Any, expected: dict) -> bool:
@@ -270,9 +339,14 @@ class Channel:
 
     def control(self, deadline: float) -> dict:
         value = strict_json(self.receive(deadline))
-        if set(value) == {"error"}:
+        if "error" in value:
+            require(set(value) in ({"error"}, {"error", "diagnostic_context"}))
             require(type(value["error"]) is str and value["error"] in CODES)
-            raise InitializationError(value["error"])
+            context = None
+            if "diagnostic_context" in value:
+                require(value["error"] == "diagnostic")
+                context = validate_diagnostic_context(value["diagnostic_context"])
+            raise InitializationError(value["error"], diagnostic_context=context)
         return value
 
     def close(self) -> None:
@@ -819,7 +893,14 @@ def custody_role(channel: Channel) -> None:
         while True:
             message = channel.control(time.monotonic() + 1860)
             if message.get("type") == "final":
-                exact(message, {"type", "result"})
+                exact(message, {"type", "result"} |
+                      ({"diagnostic_context"} if "diagnostic_context" in message else set()))
+                require(type(message["result"]) is dict and
+                        "diagnostic_context" not in message["result"])
+                context = {}
+                if "diagnostic_context" in message:
+                    context["diagnostic_context"] = validate_diagnostic_context(
+                        message["diagnostic_context"])
                 # Extend the EXISTING private terminal receipt, not the public
                 # OperatorResult or a new qualification/evidence layer.
                 private_receipt = {
@@ -827,6 +908,7 @@ def custody_role(channel: Channel) -> None:
                     "started_utc": start["started_utc"],
                     "observed_startup_utc": observed_startup,
                     "observed_final_utc": utc_text(channel.runtime.utc()),
+                    **context,
                 }
                 write(attempt, "final.json", canonical(private_receipt, ENVELOPE_LIMIT))
                 channel.send_control({"ack": "final"}, time.monotonic() + 2)
@@ -1081,6 +1163,7 @@ def run_initialization(
     closed = True
     complete = False
     code = None
+    diagnostic_context = None
     writer_ready = False
     sequence = ()
     try:
@@ -1219,6 +1302,7 @@ def run_initialization(
         code = "cancelled"
     except InitializationError as exc:
         code = exc.code
+        diagnostic_context = exc.diagnostic_context
     except BaseException:
         code = "internal-failed"
     finally:
@@ -1246,7 +1330,10 @@ def run_initialization(
                             worker.channel.receive(close_end, ENVELOPE_LIMIT)
                 if not connected:
                     closed = True  # no driver connection has been authorized
-            except BaseException:
+            except BaseException as exc:
+                if (diagnostic_context is None and isinstance(exc, InitializationError)
+                        and exc.diagnostic_context is not None):
+                    diagnostic_context = exc.diagnostic_context
                 if connected:
                     closed = False
             try:
@@ -1284,9 +1371,14 @@ def run_initialization(
             if writer_ready:
                 try:
                     end = min(final_end - 1, runtime.clock() + 2)
-                    writer.channel.send_control({"type": "final",
-                                                 "result": strict_json(result.to_json().encode(),
-                                                                       ENVELOPE_LIMIT)}, end)
+                    final_message = {
+                        "type": "final",
+                        "result": strict_json(result.to_json().encode(), ENVELOPE_LIMIT),
+                    }
+                    if diagnostic_context is not None:
+                        final_message["diagnostic_context"] = validate_diagnostic_context(
+                            diagnostic_context)
+                    writer.channel.send_control(final_message, end)
                     receipt_ok = control_matches(writer.channel.control(end), {"ack": "final"})
                 except BaseException:
                     pass
@@ -1333,8 +1425,7 @@ def role_main() -> int:
     except BaseException as exc:
         if channel is not None and sys.argv[1] != "cli":
             try:
-                channel.send_control({"error": exc.code if isinstance(exc, InitializationError)
-                                      else "internal-failed"}, time.monotonic() + 0.2)
+                channel.send_control(error_control(exc), time.monotonic() + 0.2)
             except BaseException:
                 pass
         return 1

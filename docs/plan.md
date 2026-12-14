@@ -1,4 +1,104 @@
-# Current successor: bounded operator initialization tool — offline implementation
+# Current successor: bounded private diagnostic context — offline scope
+
+## Goal and boundary
+
+Following merged PR #67 (`3c22cc7`), add enough **private, bounded** diagnostic
+context to distinguish a future native failure without retaining raw messages.
+The recorded connection/setup failure is not diagnosed by this change.
+Work is offline only: no token acquisition, Graph lookup, native driver loading,
+connection, SQL, installation, permit generation/reuse or retry is authorized.
+The reviewed baseline below remains normative except for these narrowly
+specified error-frame/private-finalization extensions.
+
+Architect approved this contract after all six required clarifications were
+incorporated. Implementation, independent mocked tests and independent Code
+Reviewer approval are complete. All 141 adapter tests and 291 contract tests
+passed; catalog validation and whitespace checks passed. Publication remains
+pending. Preserve all unrelated/private work and consumed evidence.
+
+## Closed private context
+
+One first validated native diagnostic may reach the existing private `final.json`.
+It never enters `OperatorResult`, exception text/repr, public CLI JSON or shared
+summaries. The complete closed object has exactly six fields:
+
+| Field | Exact admission |
+| --- | --- |
+| `phase` | `connect`, `execute` or `close`, bound to the task at launch. |
+| `call` | Triggering ODBC function from the matrix below, never the diagnostic retrieval function. |
+| `attribute` | Exact integer from that call's matrix entry, excluding booleans; otherwise JSON `null`. |
+| `sqlstate` | Five native SQLWCHAR units individually in ASCII `A-Z`/`0-9`, followed by a native-written NUL. |
+| `native_code` | Signed 32-bit integer, excluding booleans. |
+| `return_code` | Triggering call's actual signed 16-bit SQLRETURN, excluding booleans; not diagnostic retrieval's result. |
+
+| Admitted triggering call | Allowed `attribute` |
+| --- | --- |
+| `SQLSetEnvAttr` | `200` |
+| `SQLSetConnectAttrW` | `102`, `103`, `1256` |
+| `SQLGetConnectAttrW` | `102` |
+| `SQLSetStmtAttr`, `SQLGetStmtAttr` | `0`, `27` |
+| `SQLAllocHandle`, `SQLFreeHandle`, `SQLDriverConnectW`, `SQLDisconnect`, `SQLExecDirectW`, `SQLBindParameter`, `SQLNumResultCols`, `SQLDescribeColW`, `SQLFetch`, `SQLGetData`, `SQLMoreResults`, `SQLGetInfoW` | `null` |
+
+`SQLGetInfoW`'s fixed information type `7` is not an attribute and is not retained.
+Do not capture parameter ordinals, handle types/values, pointers, SQL, connection
+strings, row values or arbitrary function/attribute names. `SQLCancelHandle`
+and `SQLGetDiagRecW` are not admitted triggering-call labels.
+
+## Native validation and phase provenance
+
+Preserve the existing one-record bounded diagnostic inspection and fatal stop
+on **every** unexpected record, including warnings. Only `SQL_NO_DATA` means no
+record. Retain codes only after the complete first record passes
+`SQLGetDiagRecW == SQL_SUCCESS`, existing message-length/UTF-16/UTF-8/aggregate
+bounds and message termination. Initialize the SQLSTATE terminator nonzero so
+an unwritten terminator cannot pass. Truncation, invalid lengths/encoding/state
+or missing terminators fail without partial context; never inspect a later
+record for a replacement. The deliberate environment ABI probe remains outside
+this unexpected-diagnostic mechanism.
+
+Pass the triggering call, actual return code and permitted attribute explicitly
+through `checked`, `allocate` and `free`, including parent-handle inspection
+after allocation failure. Never inspect a successfully freed handle.
+An internal exception may carry a validated five-field native record before
+phase binding; only a complete six-field context crosses a process boundary.
+Its exception string/repr remains the existing closed error code.
+
+Bind phase immutably when launching each serialized native task. `_thread_call`
+copies validated primitive metadata with that captured phase **before** its
+completion event. Execute finishing after a close request remains `execute`;
+statement freeing inside execute is also execute. Only the separate teardown
+task is `close`. No shared mutable current-phase/current-call attribution.
+Cancellation remains raw and diagnostic-free; an observation during overlapping
+cancellation does not establish causation.
+
+## IPC, custody and failure precedence
+
+Admit exactly legacy `{"error": code}` or error-plus-complete-context frames.
+The latter requires the existing `diagnostic` error code and the exact validated
+context. Reject null/partial/extra/malformed context. Apply the same optional,
+non-null context rule to the existing finalization request, with independent
+validation at the controller and custody writer. When absent, preserve legacy
+receipt shape. The existing final acknowledgment remains `{"ack":"final"}`.
+
+Keep the first validated diagnostic independently of the primary public error.
+Later teardown cannot overwrite earlier context or alter existing primary-code,
+closure, confirmed-prefix or UNKNOWN precedence. If the primary error has no
+diagnostic and close supplies the first one, retain it as `phase=close`: this
+describes teardown, not the original cause. Close-task errors must preserve
+context through the role boundary and controller cleanup catch. Neither context
+nor a closed acknowledgment replaces actual closure/death confirmation.
+
+No new acknowledgment, file, flag, query, permit, retry or fallback; no increase
+in frame/envelope/custody limits, deadlines or reservations. Optional context is
+charged to existing encoding/IPC/final-receipt caps. Old summaries/receipts remain
+readable. Tests must cover provenance, complete-record rejection, typed enums,
+IPC/custody rejection, first-context/cleanup precedence and public redaction,
+using mocked native/token/network operations only. Any subsequent live attempt
+still requires fresh explicit approval and fresh, non-reused permits.
+
+---
+
+# Reviewed baseline: bounded operator initialization tool — offline implementation
 
 ## Goal
 

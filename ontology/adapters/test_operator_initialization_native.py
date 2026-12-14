@@ -390,13 +390,13 @@ class WorkerProtocolTests(OfflineCase):
 
         native.execute.side_effect = execute
 
-        def immediate(function):
-            event = threading.Event()
-            try:
-                cell = {"value": function()}
-            except BaseException as exc:
-                cell = {"error": exc.code if isinstance(exc, oi.InitializationError) else "native-failed"}
-            event.set()
+        real_thread_call = odbc._thread_call
+        phases = []
+
+        def immediate(function, *, phase=None):
+            phases.append(phase)
+            event, cell = real_thread_call(function, phase=phase)
+            self.assertTrue(event.wait(2), "mock-native task did not finish")
             return event, cell
 
         with patch.object(odbc, "load_snapshots", return_value=snapshots), \
@@ -417,6 +417,7 @@ class WorkerProtocolTests(OfflineCase):
             self.assertEqual(invocation.args, (operation, expected_sql, "SyntheticDatabase"))
         native.connect.assert_called_once_with(config.config.profile, token)
         native.close.assert_called_once()
+        self.assertEqual(phases, ["connect"] + ["execute"] * len(sequence) + ["close"])
         self.assertEqual(channel.send_control.call_args.args[0], {"type": "closed"})
 
 

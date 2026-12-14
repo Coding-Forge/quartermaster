@@ -16,10 +16,11 @@ import threading
 import time
 
 from adapters.operator_initialization import (
-    AdmissionState, Channel, CONTROL_LIMIT, ENVELOPE_LIMIT, InitializationError,
-    QUERIES, Runtime, SEQUENCES, TEXT_LIMIT, canonical, child_environment, exact,
+    AdmissionState, Channel, CONTROL_LIMIT, DIAGNOSTIC_PHASES, ENVELOPE_LIMIT,
+    InitializationError, NATIVE_DIAGNOSTIC_ATTRIBUTES,
+    QUERIES, Runtime, SEQUENCES, TEXT_LIMIT, canonical, child_environment, error_control, exact,
     load_snapshots, read_snapshot, require, secure_open, sha256, strict_json,
-    utc_value, validate_token,
+    utc_value, validate_diagnostic_context, validate_token,
 )
 from adapters.operator_initialization_queries import CONTROLS
 
@@ -243,12 +244,15 @@ class NativeODBC:
         require(len(raw) <= 65534, "result-invalid")
         return (self.wide * (len(raw) // 2 + 1)).from_buffer_copy(raw + b"\0\0")
 
-    def diagnostic(self, kind: int, handle) -> None:
+    def diagnostic(self, kind: int, handle, *, call: str | None = None,
+                   return_code: int | None = None, attribute: int | None = None) -> None:
         """One unexpected record already fails; never drain an arbitrary chain."""
         c = self.c
         state = (self.wide * 6)()
         text = (self.wide * 1025)()
-        native, length = self.integer(), self.small()
+        c.memset(state, 0xA5, c.sizeof(state))
+        c.memset(text, 0xA5, c.sizeof(text))
+        native, length = self.integer(), self.small(-1)
         result = self.lib.SQLGetDiagRecW(kind, handle, 1, state, c.byref(native),
                                          text, 1025, c.byref(length))
         if result == 100:
@@ -263,24 +267,37 @@ class NativeODBC:
             require(text[length.value] == 0, "diagnostic")
         except UnicodeError:
             raise InitializationError("diagnostic") from None
-        # Text is transient; no serialization/logging or parent IPC.
-        raise InitializationError("diagnostic")
+        require(all(48 <= state[i] <= 57 or 65 <= state[i] <= 90 for i in range(5))
+                and state[5] == 0, "diagnostic")
+        diagnostic = None
+        if call is not None:
+            diagnostic = {
+                "call": call, "attribute": attribute,
+                "sqlstate": "".join(chr(state[i]) for i in range(5)),
+                "native_code": native.value, "return_code": return_code,
+            }
+        # Text stays transient. Even a complete, retained code remains fatal.
+        raise InitializationError("diagnostic", native_diagnostic=diagnostic)
 
     def checked(self, function: str, kind: int, handle, *args,
                 no_data: bool = False) -> int:
         if function != "SQLDisconnect":  # teardown remains allowed after expiry
             self.guard()
         result = getattr(self.lib, function)(*args)
+        attribute = (args[1] if NATIVE_DIAGNOSTIC_ATTRIBUTES.get(function) is not None
+                     else None)
         if function == "SQLDriverConnectW" and result in (0, 1):
             self.connected = True  # close even if a subsequent diagnostic fails
         if result == 100 and no_data:
             # SQL_NO_DATA is a terminal result, not a diagnostic exemption.
             # Inspect before accepting end-of-rows or end-of-results, under the
             # same independent submission watchdog and bounded native buffers.
-            self.diagnostic(kind, handle)
+            self.diagnostic(kind, handle, call=function, return_code=result,
+                            attribute=attribute)
             return result
         if result in (0, 1, -1):
-            self.diagnostic(kind, handle)
+            self.diagnostic(kind, handle, call=function, return_code=result,
+                            attribute=attribute)
         require(result == 0, "native-failed")
         return result
 
@@ -290,10 +307,10 @@ class NativeODBC:
         result = self.lib.SQLAllocHandle(kind, parent, self.c.byref(handle))
         if result != 0:
             if parent:
-                self.diagnostic(kind - 1, parent)
+                self.diagnostic(kind - 1, parent, call="SQLAllocHandle", return_code=result)
             raise InitializationError("native-failed")
         setattr(self, {1: "env", 2: "dbc", 3: "stmt"}[kind], handle)
-        self.diagnostic(kind, handle)
+        self.diagnostic(kind, handle, call="SQLAllocHandle", return_code=result)
         return handle
 
     def free(self, kind: int, handle) -> None:
@@ -301,7 +318,7 @@ class NativeODBC:
         with self._handle_lock:
             result = self.lib.SQLFreeHandle(kind, handle)
             if result != 0:
-                self.diagnostic(kind, handle)
+                self.diagnostic(kind, handle, call="SQLFreeHandle", return_code=result)
                 raise InitializationError("native-failed")
             # Clear under the same lock used by cancellation.
             if kind == 3:
@@ -528,8 +545,9 @@ class NativeODBC:
         self.token_buffer = None
 
 
-def _thread_call(function):
+def _thread_call(function, *, phase: str | None = None):
     """Result cell bounded by the native function's contract; no Future.join."""
+    require(phase is None or type(phase) is str and phase in DIAGNOSTIC_PHASES)
     ready = threading.Event()
     cell = {}
 
@@ -538,6 +556,13 @@ def _thread_call(function):
             cell["value"] = function()
         except BaseException as exc:
             cell["error"] = exc.code if isinstance(exc, InitializationError) else "native-failed"
+            if isinstance(exc, InitializationError) and exc.native_diagnostic is not None:
+                try:
+                    cell["diagnostic_context"] = validate_diagnostic_context({
+                        "phase": phase, **exc.native_diagnostic,
+                    })
+                except InitializationError:
+                    cell["error"] = "ipc-invalid"
         finally:
             ready.set()
 
@@ -599,7 +624,8 @@ def worker_role(channel: Channel) -> None:
     prefix = 0
     state = AdmissionState()
     task, cell = _thread_call(
-        lambda token=token: native.connect(snapshots.config.config.profile, token))
+        lambda token=token: native.connect(snapshots.config.config.profile, token),
+        phase="connect")
     token = None
     task_kind = "connect"
     operation = None
@@ -611,11 +637,15 @@ def worker_role(channel: Channel) -> None:
         if task is not None and task.is_set():
             error = cell.get("error")
             if task_kind == "close":
-                require(error is None, error or "native-failed")
+                if error is not None:
+                    raise InitializationError(
+                        error, diagnostic_context=cell.get("diagnostic_context"))
                 channel.send_control({"type": "closed"}, time.monotonic() + 1)
                 return
             if error is not None:
-                channel.send_control({"error": error}, time.monotonic() + 1)
+                channel.send_control(error_control(InitializationError(
+                    error, diagnostic_context=cell.get("diagnostic_context"))),
+                    time.monotonic() + 1)
                 stopping = True
             elif task_kind == "connect":
                 channel.send_control({"type": "connected"}, time.monotonic() + 1)
@@ -644,14 +674,14 @@ def worker_role(channel: Channel) -> None:
             cell = {}
             if closing:
                 task_kind = "close"
-                task, cell = _thread_call(native.close)
+                task, cell = _thread_call(native.close, phase="close")
         now = time.monotonic()
         if now >= min(connected_end, expiry_mono):
             stopping = closing = True
             native.stop.set()
             if task is None:
                 task_kind = "close"
-                task, cell = _thread_call(native.close)
+                task, cell = _thread_call(native.close, phase="close")
         ready, _, _ = select.select([channel.read_fd], [], [], 0.01)
         if not ready:
             continue
@@ -667,7 +697,7 @@ def worker_role(channel: Channel) -> None:
             native.stop.set()
             if task is None:
                 task_kind = "close"
-                task, cell = _thread_call(native.close)
+                task, cell = _thread_call(native.close, phase="close")
             continue
         exact(command, {"type", "index", "operation"})
         require(not stopping and task is None and next_index < len(sequence) and
@@ -693,4 +723,5 @@ def worker_role(channel: Channel) -> None:
         native.dispatch_deadline = min(connected_end, expiry_mono, time.monotonic() + 10)
         task, cell = _thread_call(
             lambda sql=sql, operation=operation: native.execute(
-                operation, sql, snapshots.config.config.profile.database))
+                operation, sql, snapshots.config.config.profile.database),
+            phase="execute")

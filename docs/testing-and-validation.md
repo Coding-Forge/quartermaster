@@ -83,6 +83,62 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Post-merge local native gate - stopped before SQL
+
+**2026-12-14; directly observed operator evidence.** PR #65 merged as
+`600cc40281c948989ccf185dd8351ad85cc16cae`, with all seven checks successful.
+The user then explicitly approved local native checks and, only on success,
+one metadata-only read against the previously approved target.
+
+The bounded local check used the merged implementation's existing helpers,
+under worker resource/protection limits and an outer 15-second timeout.
+Installed manager provenance passed. Driver-registration validation stopped
+with `snapshot-invalid`, before constructing the native ODBC wrapper or running
+its environment-only ABI-width probe. No credentials were requested, private
+target configuration read, permits/custody created, SQL connection opened or
+query submitted.
+
+Further local filesystem/registration diagnostics were separately approved.
+They identified the four paths below as root:root, mode `0775`: group-writable
+paths correctly rejected by the existing admission guard. The system registration
+file passed its checked path/ownership/mode/link-count guards. This is a local
+installation-policy blocker, not evidence that the driver's ABI is incompatible.
+
+After explicit host-owner-coordination/hardening approval, one noninteractive
+`sudo -n chmod g-w` command targeted only those four paths. It failed; subsequent
+mode checks confirmed **all four remained `0775`**. No permission changed.
+No native check or read was retried, no package was installed and no guard
+was relaxed. The noninteractive command's underlying denial was not diagnosed.
+The inherited `VIRTUAL_ENV` warning appeared; uv used `ontology/.venv`.
+
+**Host-admin prerequisite, not permission to rerun SQL:**
+
+1. **Purpose/prerequisites:** only an authorized host administrator, after
+   coordinated maintenance approval for this shared host, may remove group-write
+   from the exact observed installation paths. Working directory:
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+   In that administrator's own approved shell:
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   sudo chmod g-w -- /opt/microsoft /opt/microsoft/msodbcsql18 /opt/microsoft/msodbcsql18/lib64 /opt/microsoft/msodbcsql18/lib64/libmsodbcsql-18.7.so.1.1
+   ```
+   Expected: exit 0, normally no output; no recursion or file-content changes.
+   On failure stop and report only the exit status and sanitized permission
+   error. Never share administrator credentials.
+2. **Purpose:** verify only the prerequisite, from the same explicit directory:
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   stat -c '%a %U:%G %n' -- /opt/microsoft /opt/microsoft/msodbcsql18 /opt/microsoft/msodbcsql18/lib64 /opt/microsoft/msodbcsql18/lib64/libmsodbcsql-18.7.so.1.1
+   ```
+   Expected: all four entries `755 root:root`. Report whether that expectation
+   holds and the exit status; if not, stop rather than broadening permissions.
+   These paths/version are observations for this host, not a discovery rule.
+   Do not repeat the native check or invoke the SQL tool automatically:
+   a fresh bounded native/read attempt requires renewed explicit approval.
+
+The schema remains uninstalled. No DDL, seeding, grants, activation or hosted
+OBO qualification was authorized or performed by this phase.
+
 ### Operator initialization tool offline checkpoint
 
 **2026-12-14; supplied parent and independent Code Reviewer evidence, not

@@ -17,11 +17,12 @@ wording in Turn 4 and independently **APPROVED** this consolidation (lines
 **APPROVED** all four implementation fixes, including the deadline claim.
 Offline implementation, independent tests and implementation review are
 complete: final Code Reviewer **APPROVED** all four production files, all four
-test files and the current plan (lines 1–390 at review). Documentation,
-documentation review and publication remain in progress; PR creation is not
-confirmed. These offline approvals do not qualify or authorize live work.
-No tests, installation, authentication, connection or SQL execution accompanied
-this update.
+test files and the current plan (lines 1–390 at review). Documentation review's
+sole wording correction was applied before publication. PR #65 merged as
+`600cc40281c948989ccf185dd8351ad85cc16cae`; all seven checks passed.
+These offline approvals do not qualify or authorize live work. Subsequent
+limited approvals and the blocked local prerequisite are recorded below;
+no credentials were requested and no SQL was attempted in that phase.
 
 ## Scope / Out of scope
 
@@ -329,8 +330,8 @@ another attempt need their own reviewed authority, never implicit continuation.
 All 29 tables, including FormatRegistry/StoreState, remain empty; activation,
 authenticated store use, hosted OBO and permission qualification remain false.
 
-No current authorization permits live access. Later explicit read/DDL permits
-and operations/security/evidence acceptance must separately qualify ABI/driver,
+Offline implementation approval does not permit live access. Later explicit
+read/DDL permits and operations/security/evidence acceptance must separately qualify ABI/driver,
 TLS/private routing, identity, SQL syntax/types/index compatibility, metadata
 projections, effective timeouts, capture budgets, ownership, cancellation and
 server uncertainty. Mocks establish none of these. No installation, login,
@@ -345,7 +346,7 @@ connection or SQL follows automatically from offline implementation approval.
 | OI3 | Complete: bounded native worker and ABI checks, reviewed for offline conformance. | Backend | OI1–OI2 | **Given** verified supported ABI and admitted identifiers, **when** exercising mocked native boundaries, **then** select the real transport path, retain pinned execution bytes and enforce exact projections/rows/bytes/diagnostics/results without arbitrary SQL or driver-allocation overclaims. |
 | OI4 | Complete: watchdog, custody writer, launcher and finite lifecycle accounting; Architect Turn 7 approved all four fixes. | Backend | OI2–OI3 | **Given** hangs, expiry, custody failure or cancellation during any supervised phase after untimed precredential setup, **when** supervising, **then** meet the declared mock-clock bounds without claiming total CLI wall-clock enforcement, stop dispatch, preserve consumption/prefix/UNKNOWN and never block the watchdog on filesystem/native I/O or resume/retry. |
 | OI5 | Complete: independent offline unittest validation; results below. | Unit Tester; independent Test Executor | OI2–OI4 | **Given** synthetic fixtures and mocked native/token/network boundaries, **when** testing default-off, malformed permits/ABI/IPC, mutation, exact dispatch, byte/row/diagnostic edges, both clocks, hangs at every phase, custody durability failures, consumption/replay, redaction and real-path selection, **then** demonstrate closed failure behavior and unchanged preflight/schema contracts; record actual results without live/qualification claims. |
-| OI6 | Implementation/evidence review complete: final Code Reviewer APPROVED. Documentation, documentation review and publication in progress; Docs Writer updating README/testing-validation guidance. | Code Reviewer; Architect; Docs Writer | OI5 | **Given** exact implementation and offline results, **when** reviewing, **then** confirm scope, enforcement and qualified claims; preserve separate live gates and historical SI2, with no new Markdown or automatic live task. |
+| OI6 | Complete: implementation/evidence and documentation reviews completed; sole wording correction applied. PR #65 merged; all seven checks passed. | Code Reviewer; Architect; Docs Writer | OI5 | **Given** exact implementation and offline results, **when** reviewing, **then** confirm scope, enforcement and qualified claims; preserve separate live gates and historical SI2, with no new Markdown or automatic live task. |
 | OI-FE | Preserve isolated frontend/API and hosted boundaries; no implementation. | Frontend / Backend reviewers | OI2–OI6 | **Given** this operator-only slice, **when** checking changed paths, **then** leave all frontend/API/hosted/data/infra paths listed above unchanged and add no replacement trees. |
 
 ### Offline evidence — supplied execution results
@@ -362,8 +363,23 @@ connection or SQL follows automatically from offline implementation approval.
   custody authorization/time bindings,   CLI cleanup's own two-second maximum,
   and the qualified supervised-deadline boundary. Final Code Reviewer approved
   four production files, four test files and plan lines 1–390 at review.
-- Documentation/review/publication remain in progress; no PR creation or live
-  qualification is claimed.
+- Documentation/review/publication completed in merged PR #65. This remains
+  offline evidence, not live qualification.
+
+### Post-merge local prerequisite — blocked before credentials
+
+On 2026-12-14, the user separately approved local native checks followed, only
+on success, by one metadata-only read. Installed manager provenance passed;
+driver-registration validation stopped with `snapshot-invalid`. No ABI-width
+probe, identity/token request, permit preparation, connection or SQL followed.
+
+Separately approved local diagnostics identified four root:root Microsoft ODBC
+installation paths at mode `0775`, rejected by the existing group-write guard.
+The user explicitly approved coordinated, nonrecursive group-write removal and
+one fresh gated attempt. The noninteractive permission command failed; all four
+paths remained `0775`. The fresh native check/read was therefore not attempted.
+No guard was weakened, package installed or permission changed. See the
+[execution record and host-admin prerequisite](testing-and-validation.md#post-merge-local-native-gate---stopped-before-sql).
 
 Offline validation procedure retained for repeat checks:
 
@@ -397,20 +413,20 @@ Offline validation procedure retained for repeat checks:
 
 ## Open questions
 
-- Offline implementation, independent tests and implementation review are
-  complete, including Architect Turn 7 and final Code Reviewer approvals.
-  Documentation, documentation review and publication remain in progress;
-  actual PR creation/publication is not yet confirmed.
+- Offline implementation, independent tests, reviews and publication are
+  complete in merged PR #65. The subsequent local native prerequisite is
+  blocked on installation permissions; no SQL read was attempted.
 - Trusted installed manager/driver provenance and effective native/live behavior
   remain qualification dependencies, not reasons to inspect private files now.
 - Later operations/security/evidence owners must approve actual target permits,
   custody storage, change window, numeric live settings and `dbo`/CONTROL policy.
   No live task is assigned or approved by this successor.
 
-**HANDOFF:** Offline implementation/testing/review are complete. Docs Writer
-continues README/testing-validation updates, followed by documentation review
-and confirmed publication status; do not claim a PR before actual creation.
-No live authentication, connection or SQL execution is authorized.
+**HANDOFF:** An authorized host administrator must resolve the documented
+installation-permission prerequisite through coordinated maintenance. Stop
+here: do not weaken guards, install packages, repeat checks or request tokens
+implicitly. A fresh native/read attempt requires renewed explicit approval;
+DDL, seeding, grants and activation remain unauthorized.
 
 ---
 

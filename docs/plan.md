@@ -1,4 +1,60 @@
-# Current checkpoint: preliminary Fabric reads passed — DDL pending
+# Current successor: preserve rejected private captures — offline correction
+
+## Initialization result and boundary
+
+PR #70 merged as `4d8ad48`, with both checks successful. The user separately
+approved one schema-only initialization and a coordinated 60-minute window.
+Fresh read/DDL permits bound `2026-12-14T21:54:08Z`–`22:54:08Z`.
+The single attempt ran from `21:54:16Z` to `21:54:23Z`: exit `1`,
+`BLOCKED_BEFORE_DDL`, `code=eligibility-denied`, confirmed client closure,
+incomplete capture, zero confirmed DDL and no in-flight DDL ordinal.
+
+Offline custody reconciliation confirmed six preliminary query captures and
+nine session-control completions, then an intent for the first Q14 session-state
+check. There were **zero DDL intents**. The first Q14 failed semantic admission;
+the implementation checked its values before durable custody, so those rejected
+values were not saved. Do not infer the mismatching option, lost result values
+or a permission fault. Rechecking a different session cannot recover that result.
+No schema or tables were created by this attempt.
+
+Both permits are consumed and remain preserved with all earlier custody.
+No retry, new live read, transaction repair, rollback, adoption, cleanup,
+installation, seeding, grant or activation follows. The user explicitly approved
+only the following offline evidence-retention correction. Any further live
+attempt needs fresh approval and new permits; the prior window is not reusable
+authority.
+
+## Evidence before semantic admission
+
+For each fixed query, retain existing canonical, bounded, closed-envelope
+validation before sending its existing private capture to custody. Custody
+must durably write/fsync the same `NNN-capture.json` and acknowledge completion
+**before** the controller applies exact projection/type/literal/eligibility
+checks through `AdmissionState`. A malformed/noncanonical envelope or nonempty
+diagnostic list still fails before capture submission.
+
+Preserve the same semantic checks: a rejected capture must stop before any next
+intent or SQL dispatch and keep `capture_complete=false`. A saved capture or
+completion ACK proves custody of a returned result, **not admission, successful
+verification or permission to continue**. Failed captures remain private;
+public result/error/CLI fields and legacy files are unchanged. Existing failed
+receipts cannot recover missing captures retroactively.
+
+Split parsing/canonical validation and semantic admission around the existing
+custody ACK, but charge their combined elapsed time to the **same one-second**
+local-validation allowance. Keep the existing two-second ACK deadline and
+15-second per-operation reservation, global/permit deadlines, cleanup/final
+budgets, frame/envelope/custody caps, protocol, operation order, confirmed-DDL/
+UNKNOWN precedence and no-retry behavior. No new file, flag, query, control,
+grant, default or live entry point.
+
+All 155 adapter tests pass, including five new regressions and the 85-test
+operator subset. Independent Code Reviewer approved implementation, tests,
+contract and README without substantive findings; publication remains pending.
+
+---
+
+# Historical checkpoint: preliminary Fabric reads passed — DDL pending
 
 PR #69 merged as `9584a19`, with all seven checks successful. Following separate
 explicit approval, one fresh metadata-only attempt ran on 2026-12-14 from

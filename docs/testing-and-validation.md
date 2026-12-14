@@ -83,6 +83,78 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Rejected private capture custody - offline correction
+
+The separately approved correction persists an existing bounded canonical query
+capture before unchanged semantic admission. A rejected capture remains private
+and does not authorize the next operation; malformed envelopes/nonempty
+diagnostic lists still fail before submission. The local parsing and semantic
+work share the same one-second allowance around the existing custody ACK, with
+no new file, protocol, size cap, query, permit or timing budget.
+
+From the repository root, using the existing isolated environment:
+
+```bash
+uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'
+git diff --check
+```
+
+**155 adapter tests passed in 16.838 s**, including five new regressions.
+The 85-test operator subset passed in 14.571 s and is not additional.
+Regressions cover rejected Q14 capture/ACK ordering with no DDL, rejected
+post-DDL emptiness capture with preserved confirmed prefix, lost-ACK admission
+blocking, malformed-envelope rejection and the shared validation-time budget.
+Whitespace checks passed; the inherited virtual-environment warning was benign.
+Independent Code Reviewer approved implementation, tests, contract and README
+without substantive findings, and separately passed all 25 lifecycle tests
+(a subset of the 155-test total).
+
+Correction validation used mocked native/token/network boundaries and harmless
+owned process tests only. It made no new live request or driver load. The lost
+Q14 result below cannot be recovered retroactively; no new live attempt,
+schema creation, guard relaxation, repair, seed, grant or activation is implied.
+
+### Schema-only initialization - stopped at session admission before DDL
+
+**2026-12-14; directly observed, merged source `4d8ad48` (PR #70).**
+Both PR checks passed. The user explicitly approved one pinned schema-only
+initialization, its fixed controls/verification and non-atomic failure policy,
+and confirmed a coordinated 60-minute schema-change window. Local protection,
+installed-manager provenance, Driver 18 registration and environment-only ABI
+checks passed in **0.010 s**; existing Government CLI user/tenant/subscription
+context matched. Fresh read/DDL permits bound exact artifacts/configuration and
+the window **`21:54:08Z`–`22:54:08Z`**. No Graph lookup, login, account switch or
+installation occurred.
+
+The one initialize-mode attempt ran from **`21:54:16Z` to `21:54:23Z`**:
+
+| Observed result | Value |
+| --- | --- |
+| Exit status / disposition / code | `1` / `BLOCKED_BEFORE_DDL` / `eligibility-denied` |
+| Confirmed closure / complete capture | `true` / `false` |
+| Confirmed DDL prefix / in-flight DDL ordinal | `0` / `null` |
+| Durable operation intents / query captures / control completions | `16` / `6` / `9` |
+| Last intended operation | First Q14 session-state check |
+| DDL intents | `0` |
+| Durable final receipt and both consumed-permit linkages | Present, reconciled |
+
+Offline inspection revalidated the six persisted preliminary captures and nine
+control completion records. **No DDL was dispatched and no schema/tables were
+created by this attempt.** Q14 rejected session-state values, but the controller
+then checked admission before saving the returned capture. The rejected Q14
+values are therefore absent; neither the mismatching field nor its value is
+known, and a different session cannot reconstruct it. This is not evidence that
+database identity/permissions failed: the preliminary checks passed first.
+Client closure is not proof of server cancellation or rollback.
+
+Both permits are consumed, mode `0600`; custody remains mode `0700`. All remain
+ignored and preserved with earlier attempts. No retry, new SQL connection,
+transaction repair, rollback, cleanup, guard bypass, seed, grant or activation
+followed. The temporary preparation/inspection script was removed. The user
+subsequently approved an **offline-only** failed-capture-retention correction;
+any new live attempt requires fresh approval and permits, not reuse of the
+previous window. The inherited virtual-environment warning was benign.
+
 ### Preliminary Fabric metadata read - passed before DDL
 
 **2026-12-14; directly observed, merged source `9584a19` (PR #69).**

@@ -182,6 +182,120 @@ class SupervisorTests(OfflineCase):
         self.assertNotIn("SyntheticDatabase", result.to_json())
         self.assertNotIn("offline-token", result.to_json())
 
+    def test_rejected_session_capture_is_acknowledged_before_admission_and_no_ddl(self):
+        runtime = FakeRuntime("initialize")
+        original_receive = ScriptChannel.receive
+        original_check = oi.AdmissionState.check
+        rejected = json.loads(envelope("Q14"))
+        rejected["rows"][0][0] = 1
+        raw = encode(rejected)
+
+        def receive(channel, deadline, limit):
+            return (raw if channel.last["operation"] == "Q14"
+                    else original_receive(channel, deadline, limit))
+
+        def admission(state, operation, value, *, after_ddl):
+            runtime.events.append(("parent", "admit", {"operation": operation}, None))
+            return original_check(state, operation, value, after_ddl=after_ddl)
+
+        with patch.object(ScriptChannel, "receive", receive), \
+             patch.object(oi.AdmissionState, "check", admission):
+            result, _, _ = self.run_attempt(runtime)
+        self.assertEqual(self.operations(runtime)[-1], "Q14")
+        self.assertFalse(any(op.startswith("D") for op in self.operations(runtime)))
+        self.assertEqual((result.code, result.disposition, result.capture_complete,
+                          result.confirmed_prefix, result.closure_confirmed),
+                         ("eligibility-denied", "BLOCKED_BEFORE_DDL", False, 0, True))
+        captured = next(i for i, (role, kind, value, _) in enumerate(runtime.events)
+                        if role == "custody" and kind == "capture" and value == raw)
+        admitted = next(i for i, (role, kind, value, _) in enumerate(runtime.events)
+                        if role == "parent" and kind == "admit"
+                        and value["operation"] == "Q14")
+        self.assertTrue(any(role == "custody" and kind == "ack"
+                            and value == {"ack": "complete", "index": 15}
+                            for role, kind, value, _ in runtime.events[captured:admitted]))
+        self.assertNotIn("rows", result.to_json())
+
+    def test_rejected_postddl_capture_preserves_all_ddl_and_never_continues(self):
+        runtime = FakeRuntime("initialize")
+        operation = "Q13:FormatRegistry"
+        rejected = json.loads(envelope(operation))
+        rejected["rows"] = [[1]]
+        raw = encode(rejected)
+        original_receive = ScriptChannel.receive
+
+        def receive(channel, deadline, limit):
+            return (raw if channel.last["operation"] == operation
+                    else original_receive(channel, deadline, limit))
+
+        with patch.object(ScriptChannel, "receive", receive):
+            result, _, _ = self.run_attempt(runtime)
+        self.assertEqual(self.operations(runtime)[-1], operation)
+        self.assertEqual((result.code, result.disposition, result.capture_complete,
+                          result.confirmed_prefix, result.inflight_ordinal),
+                         ("verification-failed", "CREATED_UNVERIFIED", False, 38, None))
+        self.assertTrue(any(role == "custody" and kind == "capture" and value == raw
+                            for role, kind, value, _ in runtime.events))
+        index = list(queries.SEQUENCES["initialize"]).index(operation)
+        self.assertIn(("custody", "ack", {"ack": "complete", "index": index}),
+                      [event[:3] for event in runtime.events])
+
+    def test_lost_capture_ack_prevents_semantic_admission_and_next_dispatch(self):
+        runtime = FakeRuntime()
+
+        def fault(role, kind, value):
+            if role == "custody" and kind == "ack-complete":
+                raise oi.InitializationError("custody-failed")
+
+        runtime.fault = fault
+        with patch.object(oi.AdmissionState, "check") as admission:
+            result, _, _ = self.run_attempt(runtime)
+        admission.assert_not_called()
+        self.assertEqual(self.operations(runtime), ["Q1"])
+        self.assertEqual(result.code, "custody-failed")
+        self.assertFalse(result.capture_complete)
+
+    def test_malformed_envelope_is_not_committed_as_a_capture(self):
+        runtime = FakeRuntime()
+        raw = encode({"columns": [], "rows": [], "diagnostics": [SECRET]})
+        with patch.object(ScriptChannel, "receive", return_value=raw), \
+             patch.object(oi.AdmissionState, "check") as admission:
+            result, _, _ = self.run_attempt(runtime)
+        admission.assert_not_called()
+        self.assertEqual(self.operations(runtime), ["Q1"])
+        self.assertEqual(result.code, "result-invalid")
+        self.assertFalse(any(role == "custody" and (kind == "capture" or (
+            kind == "send" and value["type"] == "complete"))
+            for role, kind, value, _ in runtime.events))
+        self.assertNotIn(SECRET, result.to_json())
+
+    def test_split_validation_shares_one_second_excluding_existing_ack_allowance(self):
+        for parse_seconds, expected in ((0.25, None), (0.75, "timeout")):
+            with self.subTest(parse_seconds=parse_seconds):
+                runtime = FakeRuntime()
+                original_parse = oi.validate_envelope
+                original_check = oi.AdmissionState.check
+
+                def parse(raw, operation):
+                    runtime.time += parse_seconds
+                    return original_parse(raw, operation)
+
+                def admission(state, operation, value, *, after_ddl):
+                    runtime.time += 0.5
+                    return original_check(state, operation, value, after_ddl=after_ddl)
+
+                def fault(role, kind, value):
+                    if role == "custody" and kind == "ack-complete":
+                        runtime.time += 1.5
+
+                runtime.fault = fault
+                with patch.object(oi, "validate_envelope", side_effect=parse), \
+                     patch.object(oi.AdmissionState, "check", admission):
+                    result, _, _ = self.run_attempt(runtime)
+                self.assertEqual(result.code, expected)
+                self.assertEqual(result.capture_complete, expected is None)
+                self.assertEqual(len(self.operations(runtime)), 6 if expected is None else 1)
+
     def test_bootstrap_failures_never_release_credentials_or_dispatch(self):
         phases = [("worker", "ack-snapshot"), ("custody", "ack-open"),
                   ("custody", "ack-consume"), ("worker", "ack-abi")]

@@ -1,4 +1,39 @@
-# Current successor: bounded connection-context notices — offline correction
+# Current checkpoint: preliminary Fabric reads passed — DDL pending
+
+PR #69 merged as `9584a19`, with all seven checks successful. Following separate
+explicit approval, one fresh metadata-only attempt ran on 2026-12-14 from
+`21:48:45Z` to `21:48:52Z`. It returned **`READ_CHECKS_PASSED`**, exit `0`,
+complete capture and confirmed client closure. No DDL was dispatched.
+
+Offline reconciliation of private custody validated all six ordered
+Q1–Q5/Q12b intents/captures, exact projections/types, artifact/query/config/
+permit hashes, consumed-permit linkage and the final receipt. Observations:
+exact configured database binding; database `VIEW DEFINITION`, `CONTROL` and
+`SELECT`; positive `dbo` principal ID; absent `ontology_i2`; zero visible
+non-Microsoft non-internal objects and database-level DDL triggers. Q12b
+separately captured **51 engine-internal rows**, not user objects. These are
+visibility-filtered, non-atomic preliminary observations, not proof of general
+emptiness, concurrency exclusion, schema compatibility or hosted OBO access.
+
+The new permit is consumed; preserve all permits and custody. No retry, DDL,
+seeding, grants, installation or activation is authorized by this success.
+The next step is a **separate explicit DDL approval** for the already reviewed,
+pinned schema-only candidate: 38 ordered statements (one schema owned by `dbo`,
+29 tables, three head foreign keys and five indexes), with the nine fixed session
+controls, repeated pre-DDL admission, Q14 session checks and fixed post-DDL
+metadata/zero-row verification. Create fresh read and DDL permits under a
+coordinated schema-change window; do not reuse this standalone read permit.
+
+The approved candidate's failure policy remains non-atomic: stop on the first
+error/uncertainty without retry, rollback, adoption, repair or cleanup; a committed
+prefix may remain. Refuse any existing `ontology_i2` schema. Full confirmed
+creation still yields `CREATED_UNVERIFIED` until independent offline semantic
+reconciliation; no permission grants, data loading or store activation follows.
+Detailed DDL authorization and custody requirements below remain unchanged.
+
+---
+
+# Reviewed baseline: bounded connection-context notices — offline correction
 
 ## Evidence and authorized scope
 
@@ -15,7 +50,8 @@ notices after this result. No further live attempt, token/Graph/SQL request,
 installation, login/account change, DDL, seeding or grant follows from it.
 The correction and nine mocked regressions pass all 150 adapter tests, including
 the 80-test operator subset. Independent Code Reviewer approved implementation,
-tests and contract without substantive findings; publication remains pending.
+tests and contract without substantive findings. Published in PR #69, merged as
+`9584a19`, with all seven checks successful.
 
 ## Narrow exception to unexpected-diagnostic rejection
 

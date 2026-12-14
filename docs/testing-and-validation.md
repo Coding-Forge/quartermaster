@@ -83,6 +83,45 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Preliminary Fabric metadata read - passed before DDL
+
+**2026-12-14; directly observed, merged source `9584a19` (PR #69).**
+All seven PR checks passed. With fresh explicit user approval, local protection,
+installed-manager provenance, Driver 18 registration and environment-only ABI
+checks passed in **0.012 s**. Existing Government CLI user/tenant/subscription
+context matched private configuration. A fresh owner-only read permit used the
+previously bound user ID and a 900-second window; no new Graph lookup, login,
+account switch or installation occurred.
+
+The single metadata-only attempt ran from `21:48:45Z` to `21:48:52Z` and
+returned exit **`0`**, **`READ_CHECKS_PASSED`**, `code=null`,
+`capture_complete=true`, `closure_confirmed=true`, zero confirmed DDL and no
+in-flight DDL ordinal. The six fixed preliminary queries completed:
+
+| Private capture | Observed preliminary result |
+| --- | --- |
+| Q1 | Exact configured database match; database `VIEW DEFINITION`, `CONTROL` and `SELECT`; positive `dbo` principal ID. |
+| Q2 | No `ontology_i2` schema returned. |
+| Q3 | Zero visible non-Microsoft objects, excluding engine-internal objects. |
+| Q4 | Zero non-Microsoft database-level DDL triggers. |
+| Q5 | Zero visible namespace objects. |
+| Q12b | 51 separately recorded engine-internal rows; these are not user objects. |
+
+Offline local reconciliation validated all six ordered intents/captures, exact
+projections/types, the final receipt, pinned artifact/query/config/permit hashes
+and consumed-permit linkage. No raw metadata, physical target, principals,
+tokens or diagnostic context are shared here. The permit is mode `0600`,
+custody is `0700`, and both remain ignored. The temporary preparation/inspection
+script was removed; consumed permits and custody remain preserved.
+
+These are visibility-filtered, non-atomic observations, **not general database
+emptiness, atomic exclusion, hosted-user OBO, full schema compatibility or
+write/activation qualification**. No schema or tables were created, no business
+rows were queried and no seed, grant, retry or activation followed. The
+standalone permit is consumed. Schema creation requires a separate explicit DDL
+approval, fresh read/DDL permits and repeated pre-DDL admission under the existing
+bounded non-atomic policy. The inherited virtual-environment warning was benign.
+
 ### Bounded connection-context notices - offline correction
 
 The separately approved correction admits only known informational context

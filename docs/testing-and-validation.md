@@ -83,6 +83,68 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Inert SQL integration preparation checkpoint
+
+**Checkpoint date: 2026-12-14.** The successor plan and API contract §16 are
+independently APPROVED; code/tests and H6 scope are independently Code Reviewer
+APPROVED; final CodeReviewer evidence re-review is APPROVED after explicit
+Delivery lead consolidation acceptance, closing the procedure-reporting gap.
+Earlier pending labels in the read-only
+plan/contract are superseded by those dispositions. These new docs still require
+independent Architect review. See [usage and safe failures](../ontology/README.md#inert-sql-integration-preparation).
+This is default-off request preparation/admission/mock evidence binding for
+eight existing TX03/04/05/10 cases, not a SQL runner, completed SQL integration
+or physical qualification. Prior harness evidence below remains historical.
+
+#### Final independent execution (supplied record; not documentation-author runs)
+
+Executor window: **2026-12-14T12:55:42Z–2026-12-14T13:03:22Z**.
+Environment: **Python 3.13.11, uv 0.10.3**, existing isolated dependencies.
+Working directory: `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Supplied branch: `feat/ontology-sql-integration-tooling`; HEAD `d3bc276`.
+HEAD alone does not identify candidate bytes.
+
+| Exact root command | Final result |
+| --- | --- |
+| `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_integration_tooling.py'` | PASS — 37 tests, OK, 8.875s, exit 0 |
+| `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'` | PASS — 278 tests, OK, 141.220s, exit 0 |
+| `uv run --project ontology --locked --no-sync python -B ontology/contracts/validate.py` | PASS — valid draft catalog `quartermaster-supply-chain` 0.1.0, exit 0 |
+| `git diff --check` | PASS — exit 0 **before this documentation patch**; not a check of untracked bytes |
+
+**Accepted procedure deviation / coverage:** the plan lists separate
+`test_sql_*.py` and `test_operational_*.py` discovery commands. The executor
+deliberately did **not** run those commands separately, consolidating their
+coverage into the single full 278-test run above. Delivery lead independently
+ACCEPTED this consolidation: the same `ontology/contracts` discovery root and
+`test_*.py` pattern include both subsets, and governing instructions avoid
+redundant suite repeats. This is accepted coverage consolidation, not evidence
+of separate subset executions. Final CodeReviewer evidence re-review is
+APPROVED after that explicit acceptance; the reporting gap is closed. No extra
+tests or plan/code changes accompany this reporting correction.
+
+Before/after SHA-256 values were identical:
+
+| Path | SHA-256 |
+| --- | --- |
+| `docs/plan.md` | `a3363e6040610d13c3d44aa714a34bcf1856a0c3f8fbe9d595e872efcef745be` |
+| `docs/api-contract.md` | `2b68c9e59909d737bde1387f08d020f80ee2d1d822a40b617668fb032c085a44` |
+| `ontology/sql_integration_tooling.py` | `926501235ea873b549075edf649ec0793f0ee23145aa2c993e14e7dbf069a094` |
+| `ontology/contracts/test_sql_integration_tooling.py` | `3bc256785372b8f9875c1a026e78b8c17a8e733867f454b3b5dccd29582174ed` |
+
+Diagnostics: uv warned that it ignores the root `VIRTUAL_ENV`; asyncio slow-task
+diagnostics and two unclosed SQLite `ResourceWarning`s surfaced at `copy.py:221`.
+Warning origins are unproven; no diagnostic reruns were performed.
+Prior failed candidates are **not final evidence**. Counts are not additive
+across focused/full or historical runs. No extra final subset result is inferred.
+
+PASS establishes local assertions only. Mock permits/hashes are not authenticated
+authority or attestation; evidence provenance and dispositions remain
+executor-reported. Execution/activation stay false with all seven blockers and
+Q/S/R/H open. Physical SQL/identity/network/DDL/storage/activation qualification
+is **NOT RUN**; API/UI/launcher/hosted and customer concurrency are outside this
+slice. This author ran no tests, installs, git commands, live operations or
+self-review. The publisher must stage/check the intended bytes separately.
+
 ### Mock-only SQL validation harness checkpoint
 
 **Checkpoint date: 2026-12-14.** This is bounded internal C/D mock evidence for

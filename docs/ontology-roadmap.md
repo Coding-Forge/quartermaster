@@ -140,6 +140,15 @@ application, grants, business reads, I2 activation or UI/API wiring follows. Sup
 results and prior browser evidence remain historical, not rerun or promoted to
 SQL/live acceptance.
 
+**Next plan:** The [current schema-initialization preparation plan](plan.md)
+is independently **Architect APPROVED (plan only)**. It proposes a separately
+source-bound schema-only SQL/manifest candidate and narrow offline tests for
+`ontology_i2` and its 29 empty tables, preserving the original I2 artifacts.
+Explicit offline implementation authorization is still required. There is no
+runner, seed, activation, grant or live execution in this slice; later reads
+and DDL need separate target-scoped permits. Client/batch, ownership,
+verification and partial-state details must be reviewed before any live work.
+
 ## Where we are
 
 - **We have a working local ontology-management and governed planning prototype.**

@@ -1,15 +1,22 @@
-# Current successor: schema-initialization preparation — PLAN ONLY
+# Current successor: schema-initialization preparation — offline scope
 
 ## Goal
 
 Prepare a separately reviewable, **schema-only initialization candidate**, not
-deploy the authored I2 artifact. User-supplied branch:
-`docs/ontology-schema-initialization-plan`; merged baseline `1fe0cf0`, PR #62
-live-preflight evidence approved/merged. These checkout facts are supplied, not
-independently git-verified here. This assignment changes only this successor
-section of `docs/plan.md`; it authorizes no implementation or execution.
-Independent Architect review is **APPROVED (plan only)**; Planner is the author,
-not the reviewer. Offline implementation still needs explicit authorization.
+deploy the authored I2 artifact. Implementation branch:
+`feat/ontology-schema-initialization-preparation`; merged baseline `ab6c47d`.
+The user approved/merged PR #63 and authorized offline preparation by
+“approved and merged. Proceed please.” Delivery independently verified the
+merged baseline and branch.
+Architect independently **APPROVED the plan**; Planner is its author, not its
+reviewer. The SI2 contract below is **Architect-authored, Planner APPROVED and
+Backend APPROVED** (exact original plus amendment, per supplied final review).
+Backend prepared the two SI3 SQL/manifest files; Unit Tester independently
+authored the SI4 static tests. Independent execution passed the focused and
+required regression checks recorded below. Code Reviewer **APPROVED** the SI5
+candidate, tests and consolidated contract. Final evidence/status is
+**Code Reviewer APPROVED** and independently **Architect APPROVED**.
+No live work or platform qualification is claimed.
 All prior plans below are preserved as historical, not executable backlogs.
 
 The 2026-12-14 preflight (evidence timestamp 15:45:48Z) matched the configured
@@ -33,15 +40,16 @@ target-specific collision/partial-state or verification procedure. Those are
 substantive preparation gaps; a second preflight, mock harness, migration
 framework or qualification runner is not needed.
 
-After independent plan review **and separate implementation authorization**,
-propose only:
+Within the now-authorized offline scope, after SI2 contract approvals, prepare
+only:
 
 - An offline, separately identified schema-only candidate at
   `ontology/migrations/i2_schema_initialization.sql` and
   `ontology/migrations/i2_schema_initialization.manifest.json`, plus narrow
   offline tests at `ontology/contracts/test_sql_schema_initialization.py`.
-  Architect must finalize the batch/transaction strategy and manifest contract
-  first. These are proposed future files, not authored by this assignment.
+  SI2 below defines the batch/transaction strategy and manifest contract.
+  These files are now prepared as offline candidates; none has been executed
+  against the target or admitted as an original I2 artifact replacement.
 - Bind candidate bytes to the immutable I2 source hash and explicit
   `absent -> i2-direct-dependency-1` intent; the separate filename is **not**
   an upgrade, accepted migration, or a bypass of `check_artifact`.
@@ -50,40 +58,23 @@ propose only:
   existing public validators unchanged. Any necessary structural change is a
   stop/review decision, not an incidental checksum update.
 - Specify bounded read-before/write/verify actions and failure dispositions in
-  this section when that future candidate is reviewed; no generic executor,
+  this section; no generic executor,
   new transport, dependency, runtime wiring or extra Markdown file.
 
 ### Exact intended object inventory
 
-The candidate is limited to schema **`ontology_i2`**, the following **29 empty
-tables**, and the existing artifact's PK/UQ/CHECK/FK definitions and indexes;
-no full future architecture schema is substituted:
-
-| Group | Tables (all in `ontology_i2`) |
-| --- | --- |
-| Format / change | `FormatRegistry`, `StoreState`, `ChangeSet` |
-| Catalog / source | `SourceIdentity`, `CatalogVersion`, `CatalogRevision`, `Release`, `ReleaseSource`, `RecordContract` |
-| Selection / provenance | `UseCase`, `AssignmentRevision`, `SourceSnapshot`, `Dataset`, `DatasetState`, `IngestRun`, `CalculationRun`, `ExecutionBinding`, `BindingRevision` |
-| Records / closure | `ManagedRecord`, `RecordRevision`, `RecordSegment`, `RelationshipEndpoint`, `EvidenceLink`, `DatasetRecord`, `DatasetMember` |
-| History / receipts | `GroupHistory`, `HistoryStatus`, `AuditTarget`, `MutationReceipt` |
-
-Explicit named constraints: `CK_I2_FormatBytes`, `FK_I2_CatalogHead`,
-`FK_I2_BindingHead`, `FK_I2_RecordHead`. Explicit indexes:
-`UX_I2_RecordDefinitionKey`, `UX_I2_RecordEvidenceKey`,
-`IX_I2_RecordCheckpoint`, `IX_I2_AssignmentCheckpoint`,
-`IX_I2_BindingCheckpoint`. Inline constraints and their backing indexes remain
-part of the source-bound inventory; server-generated constraint names are not
-stable identities. Review columns/types/collations/nullability, key order,
-filtered predicates, immediate NO ACTION FKs and cyclic-head creation order
-against the exact source. No additional application objects or persistent
-migration ledger; database-generated internals are recorded separately.
+The candidate is limited to schema **`ontology_i2`**, the **29 empty tables**
+and exact constraint/index inventory in SI2.3 below. No full future architecture
+schema, additional application objects or persistent migration ledger is
+substituted; database-generated internals are recorded separately.
 
 **No data initialization:** even `FormatRegistry` and `StoreState` remain empty.
 No generation allocation, seed, import, startup migration, activation, views,
 procedures/functions, triggers, grants/denies, roles/users, schema transfer,
 source-data objects, restore, drop/recreate, or automatic cleanup.
-Schema ownership must be explicitly selected without incidental privilege
-changes. This leaves an inert physical shell, not a usable I2 store.
+SI2 proposes explicit `dbo` schema ownership without a grant or transfer;
+later security/operator acceptance remains mandatory. This leaves an inert
+physical shell, not a usable I2 store.
 
 ### Operator boundary and separate live gates
 
@@ -101,9 +92,10 @@ Display names are insufficient; identifiers/configuration stay private.
 This human administrative boundary is not hosted authorization: all future
 hosted Fabric reads still require per-user certificate-backed OBO.
 
-1. **Offline gate:** Architect review, explicit implementation authorization,
-   independent candidate/test review and actual offline results. None permits
-   a connection. Do not inspect `ontology/.local/` for planning or testing.
+1. **Offline gate:** plan review, user authorization and both SI2 independent
+   contract approvals are complete. Candidate/test review and actual offline
+   results follow implementation. None permits a connection. Do not inspect
+   `ontology/.local/` for planning or testing.
 2. **Read permit (later, explicit):** name exact target/context, human operator,
    UTC window, fixed metadata/permission/schema-collision queries, bounds and
    evidence custody. The three-probe preflight cannot inventory schema,
@@ -130,26 +122,850 @@ certification**.
 
 On timeout, cancellation, disconnect, uncertain commit or partial creation:
 stop without replay; record last confirmed boundary and outcome UNKNOWN where
-appropriate. Rollback may be attempted only under the approved transaction
-policy; success is not presumed across `GO`, sessions or unsupported DDL.
+appropriate. The SI2 non-atomic policy promises and attempts **no rollback**.
 Later explicitly permitted reads reconcile exact residual objects. No automatic
 DROP, retry or continuation; cleanup/remediation needs its own reviewed permit.
 No rollback can be promised for committed DDL, collateral activity or populated
 objects; no backup/restore or production-recovery claim belongs to this slice.
+
+## SI2 — Bounded schema-initialization preparation contract
+
+Architect authored the original contract and review-reconciliation amendment;
+this is their consolidated, nonconflicting text. Planner and Backend independently
+**APPROVED the exact original plus amendment**; Backend's final re-review
+confirmed all four findings resolved and the 38-statement/29-table/
+126-constraint/41-index inventory. No live procedure is approved.
+
+### SI2.1 — Closed deliverable and source-to-candidate transformation
+
+SI3 may author only the two SQL/manifest paths listed above; SI4 owns the
+planned narrow test file. No runner, additional validator API, migration
+framework, harness, dependency, runtime integration or extra Markdown
+deliverable is introduced.
+
+Normative source: `ontology/migrations/0001_i2_direct_dependency.sql` and its
+existing companion manifest. Require source SQL SHA-256
+`e84e5c70bfb3174275ff2fd0d38ab623864249649c6ff24d0e3bc2c4158493d3`
+and the original `check_artifact` assessment before accepting candidate bytes.
+
+**Exact transformation, with no other changes:**
+
+1. Read the immutable source as bytes and verify it as above.
+2. Require exactly one occurrence of the following, using source LF endings:
+   ```sql
+   CREATE SCHEMA ontology_i2;
+   GO
+   ```
+3. Replace that occurrence with:
+   ```sql
+   CREATE SCHEMA ontology_i2 AUTHORIZATION dbo;
+   ```
+   Preserve the following blank line and all other source bytes.
+4. Save as the separately named candidate. Do not prepend, append, reformat,
+   reorder or otherwise normalize SQL.
+5. The candidate contains **no `GO`** and exactly **38 DDL statements**.
+   The first statement must be submitted as its own batch; absence of `GO`
+   does **not** make whole-file submission permissible.
+
+All source comments, including authored-only and activation-refusal warnings,
+remain intact. Client/session setup, queries, error handling and permissions
+are not inserted into the SQL candidate. The only intended semantic difference
+is explicit schema ownership by `dbo`; all 29 table definitions, inline
+constraints, three subsequent head-FK statements, five explicit indexes,
+source order and SQL expressions otherwise remain byte-preserved.
+
+Source mismatch or a necessary change to types, collation, keys, predicates,
+FKs, statement order or checker means **STOP for independent review**. Do not
+regenerate the original artifact, update its checksum or broaden the transform.
+
+**Attributed source-bound review evidence:** Backend review reference
+`f86f1ce0` reported an in-memory-only candidate of **16,932 bytes**, SHA-256
+`bdc0320aa30f64b885e42cc7c9a47d7532151643c7ce8e90eeb2e40f0771326c`,
+and original manifest raw-file SHA-256
+`cb5b925b41f25c0317425bf8f50b4d6ab3a7e2c2dceb4236ae3167686334fe08`.
+It confirmed 38 statements and the inventory below, plus **160 columns,
+81 FK column pairs, 155 table/constraint objects and 79 explicitly declared
+index-key columns**, before engine-implied index-column representation.
+These are attributed static results, not Planner/Architect execution or
+Fabric qualification. SI3/SI4 must reproduce them; mismatch stops preparation,
+not substitution of new expected hashes.
+
+### SI2.2 — Closed manifest, hashes and statement map
+
+The candidate manifest is not accepted input to `check_artifact`, an upgrade
+assessment, an execution permit or a persistent migration ledger.
+Use exactly these top-level fields:
+
+| Field | Required value/type |
+| --- | --- |
+| `manifest_version` | `"1"` |
+| `artifact` | `"i2_schema_initialization.sql"` |
+| `artifact_sha256` | Lowercase 64-character hexadecimal SHA-256 of exact candidate SQL bytes |
+| `source_artifact` | `"0001_i2_direct_dependency.sql"` |
+| `source_artifact_sha256` | Recorded immutable source SQL hash in SI2.1 |
+| `source_manifest` | `"0001_i2_direct_dependency.manifest.json"` |
+| `source_manifest_sha256` | SHA-256 of exact original manifest file bytes, reproduced during SI3 |
+| `transform` | `"i2-schema-shell-explicit-dbo-no-go-v1"` |
+| `from_version` | `"absent"` |
+| `to_version` | `"i2-direct-dependency-1"` |
+| `format_id` | `"i1-canonical-json-0.1.0"` |
+| `catalog_schema_version` | `"1.0.0"` |
+| `operational_schema_version` | `"0.1.0"` |
+| `canonicalizer` | `"i1-sorted-ascii-json-preserve-arrays-v1"` |
+| `schema` | `"ontology_i2"` |
+| `schema_owner` | `"dbo"` |
+| `supported_transition` | `"offline-schema-initialization-preparation-only"` |
+| `execution_permitted` | `false` |
+| `activation_permitted` | `false` |
+| `store_state_seeded` | `false` |
+| `authenticated_use_permitted` | `false` |
+| `permissions_qualified` | `false` |
+| `target_syntax_qualified` | `false` |
+| `transactional_ddl_qualified` | `false` |
+| `old_bytes_rewritten` | `false` |
+| `routine_deployment` | `"not-supplied-real-activation-refused"` |
+| `submission_policy` | `"ordered-38-single-statement-batches-autocommit-stop-v1"` |
+| `verification_contract` | `"si2-fixed-metadata-and-29-empty-checks-v1"` |
+| `inventory` | Exact closed object below |
+| `statements` | Exact ordered 38-entry statement map below |
+
+`inventory` has exactly:
+
+- `table_count: 29`
+- `primary_key_count: 29`
+- `unique_constraint_count: 7`
+- `check_constraint_count: 37`
+- `foreign_key_count: 53`
+- `explicit_index_count: 5`
+- `constraint_backed_index_count: 36`
+- `tables`: 29 entries in source creation order; each contains exactly `name`
+  (unqualified table-name string), `primary_keys`, `unique_constraints`,
+  `checks`, `foreign_keys` (nonnegative integers matching SI2.3).
+- `named_constraints`: the exact ordered array below.
+- `explicit_indexes`: the exact ordered entries specified below.
+
+`inventory.named_constraints` is exactly:
+
+```json
+[
+  {
+    "schema": "ontology_i2",
+    "table": "FormatRegistry",
+    "name": "CK_I2_FormatBytes",
+    "kind": "CHECK",
+    "columns": ["format_bytes"],
+    "expression": "DATALENGTH(format_bytes) <= 1048576"
+  },
+  {
+    "schema": "ontology_i2",
+    "table": "CatalogVersion",
+    "name": "FK_I2_CatalogHead",
+    "kind": "FOREIGN KEY",
+    "columns": ["version_uid", "head_revision"],
+    "referenced_schema": "ontology_i2",
+    "referenced_table": "CatalogRevision",
+    "referenced_columns": ["version_uid", "revision"],
+    "on_update": "NO ACTION",
+    "on_delete": "NO ACTION"
+  },
+  {
+    "schema": "ontology_i2",
+    "table": "ExecutionBinding",
+    "name": "FK_I2_BindingHead",
+    "kind": "FOREIGN KEY",
+    "columns": ["binding_uid", "head_revision"],
+    "referenced_schema": "ontology_i2",
+    "referenced_table": "BindingRevision",
+    "referenced_columns": ["binding_uid", "revision"],
+    "on_update": "NO ACTION",
+    "on_delete": "NO ACTION"
+  },
+  {
+    "schema": "ontology_i2",
+    "table": "ManagedRecord",
+    "name": "FK_I2_RecordHead",
+    "kind": "FOREIGN KEY",
+    "columns": ["record_uid", "head_revision"],
+    "referenced_schema": "ontology_i2",
+    "referenced_table": "RecordRevision",
+    "referenced_columns": ["record_uid", "revision"],
+    "on_update": "NO ACTION",
+    "on_delete": "NO ACTION"
+  }
+]
+```
+
+These are two closed entry variants distinguished by `kind`; fields from the
+other variant are not optional additions.
+
+Each `inventory.explicit_indexes` entry contains exactly `schema` (literal
+`"ontology_i2"`), `table` and `name` (unqualified strings), `columns` (nonempty
+ordered array of unique column-name strings), `unique` (boolean), and `filter`
+(string or JSON `null`). Exact entries in source order:
+
+| Table | Name | Ordered `columns` | `unique` | `filter` |
+| --- | --- | --- | --- | --- |
+| `ManagedRecord` | `UX_I2_RecordDefinitionKey` | `["source_uid","definition_uid","key_hash"]` | `true` | `"definition_uid IS NOT NULL"` |
+| `ManagedRecord` | `UX_I2_RecordEvidenceKey` | `["source_uid","evidence_kind","key_hash"]` | `true` | `"evidence_kind IS NOT NULL"` |
+| `RecordRevision` | `IX_I2_RecordCheckpoint` | `["record_uid","change_seq"]` | `false` | `null` |
+| `AssignmentRevision` | `IX_I2_AssignmentCheckpoint` | `["use_case_uid","change_seq"]` | `false` | `null` |
+| `BindingRevision` | `IX_I2_BindingCheckpoint` | `["binding_uid","change_seq"]` | `false` | `null` |
+
+Index identity is **`(schema, table, name)`**, not schema-qualified name alone.
+All five have ascending declared keys and no explicitly included columns, as
+established by byte-preserved SQL.
+
+Each `statements` entry contains exactly:
+
+- `ordinal`: integer 1 through 38.
+- `kind`: `"create-schema"`, `"create-table"`, `"add-head-foreign-key"` or
+  `"create-index"`.
+- `object`: string identity `ontology_i2` for schema,
+  `ontology_i2.<table>` for table,
+  `ontology_i2.<table>.<constraint>` for head constraint, or
+  `ontology_i2.<table>.<index>` for index. These are manifest identities,
+  **not executable SQL identifier syntax**.
+- `byte_offset`: zero-based integer offset into candidate SQL bytes.
+- `byte_length`: positive integer length through the terminating semicolon.
+- `sha256`: lowercase 64-character hexadecimal hash of precisely that slice.
+
+Slices start at `CREATE`/`ALTER` and end immediately after the terminating
+semicolon, excluding surrounding comments/whitespace. Offsets are ordered,
+non-overlapping and cover all non-comment executable SQL. This is a fixed map
+of this artifact, not permission to implement a general SQL splitter.
+
+**Encoding and strictness:**
+
+- All objects are closed; missing/extra fields fail. Strings are case-sensitive.
+  Integers must be JSON integers, not booleans, floats or numeric strings;
+  boolean fields require JSON booleans.
+- SQL hashes cover raw bytes, without newline conversion, BOM insertion,
+  trimming or decoding/re-encoding. Candidate SQL is UTF-8 without BOM and
+  retains source LF endings. Source and candidate files are nonempty and
+  at most 1 MiB each.
+- Manifest bytes use existing bounded canonical JSON: sorted object keys,
+  compact separators, ASCII escaping, UTF-8, preserved array order, no floats,
+  duplicate keys, extra fields or trailing newline. The candidate manifest is
+  nonempty and at most **65,536 bytes**.
+- No self-hash field is stored in either manifest. Review evidence records
+  candidate manifest raw-file SHA-256 externally. Do not confuse raw-file
+  fingerprints with the original checker's `manifest_hash`, which hashes the
+  decoded original manifest using its existing canonicalizer.
+- No target/principal identifiers, connection strings, approval tokens,
+  deployment-authorizing timestamps or live results in the candidate manifest.
+  A later permit references hashes; it never flips these inert flags.
+
+### SI2.3 — Exact physical inventory and preservation obligations
+
+All tables are in `ontology_i2`. Counts include unnamed inline constraints
+and the three subsequent head FKs.
+
+| Table, in source creation order | PK | UQ | CHECK | FK |
+| --- | ---: | ---: | ---: | ---: |
+| `FormatRegistry` | 1 | 0 | 1 | 0 |
+| `StoreState` | 1 | 0 | 2 | 1 |
+| `ChangeSet` | 1 | 1 | 3 | 0 |
+| `SourceIdentity` | 1 | 1 | 0 | 0 |
+| `CatalogVersion` | 1 | 0 | 1 | 1 |
+| `CatalogRevision` | 1 | 0 | 3 | 2 |
+| `Release` | 1 | 1 | 2 | 2 |
+| `ReleaseSource` | 1 | 0 | 0 | 2 |
+| `RecordContract` | 1 | 0 | 0 | 1 |
+| `UseCase` | 1 | 0 | 1 | 0 |
+| `AssignmentRevision` | 1 | 0 | 4 | 3 |
+| `SourceSnapshot` | 1 | 1 | 0 | 1 |
+| `Dataset` | 1 | 1 | 1 | 2 |
+| `DatasetState` | 1 | 0 | 2 | 2 |
+| `IngestRun` | 1 | 0 | 1 | 1 |
+| `CalculationRun` | 1 | 0 | 0 | 2 |
+| `ExecutionBinding` | 1 | 1 | 1 | 3 |
+| `BindingRevision` | 1 | 0 | 4 | 6 |
+| `ManagedRecord` | 1 | 0 | 3 | 2 |
+| `RecordRevision` | 1 | 0 | 1 | 6 |
+| `RecordSegment` | 1 | 0 | 1 | 4 |
+| `RelationshipEndpoint` | 1 | 0 | 1 | 2 |
+| `EvidenceLink` | 1 | 0 | 1 | 2 |
+| `DatasetRecord` | 1 | 1 | 0 | 2 |
+| `DatasetMember` | 1 | 0 | 0 | 2 |
+| `GroupHistory` | 1 | 0 | 1 | 2 |
+| `HistoryStatus` | 1 | 0 | 1 | 0 |
+| `AuditTarget` | 1 | 0 | 1 | 1 |
+| `MutationReceipt` | 1 | 0 | 1 | 1 |
+| **Total** | **29** | **7** | **37** | **53** |
+
+The four explicitly named constraints and five explicit indexes are bound
+exactly as in SI2.2. The seven UQs preserve these ordered keys:
+
+- `ChangeSet(request_id)`
+- `SourceIdentity(tenant_uid,workspace_uid,source_id)`
+- `Release(version_uid)`
+- `SourceSnapshot(snapshot_uid,source_uid,manifest_hash)`
+- `Dataset(dataset_uid,source_uid,release_uid,snapshot_uid,manifest_hash)`
+- `ExecutionBinding(use_case_uid,source_uid)`
+- `DatasetRecord(dataset_uid,record_uid,selected_revision)`
+
+Full inventory: **29 tables, 126 constraints and 41 declared/constraint-backed
+indexes**. The 36 backing indexes are not additional independently authored
+indexes. Generated constraint/backing-index names are not stable identities;
+compare their semantics, not invented names.
+
+Statement order is source order, including:
+
+- `FK_I2_CatalogHead` immediately after `CatalogRevision`;
+- `FK_I2_BindingHead` immediately after `BindingRevision`;
+- both filtered indexes immediately after `ManagedRecord`;
+- `FK_I2_RecordHead` immediately after `RecordRevision`;
+- the three checkpoint indexes at the end.
+
+Exact byte preservation is authoritative for every column, declaration order,
+length, collation, nullability, PK/UQ key order, CHECK expression, FK endpoint/
+column order and predicate. All 53 FKs retain immediate `NO ACTION` update/
+delete behavior; no cascade/deferred constraints. Nullable cyclic heads remain
+authored. Do not substitute the larger architecture schema or claim the empty
+shell enforces routine-level invariants. All 29 tables, **including
+`FormatRegistry` and `StoreState`**, remain empty: no generation, format
+registration, activation or operational initialization.
+
+### SI2.4 — Owner, client, session and non-atomic policy
+
+**Owner decision:** implicit operator ownership would make deployment identity
+an accidental schema decision. Alternatives considered were implicit ownership,
+an existing custom owner, and `dbo`. Bind the candidate literally to
+`AUTHORIZATION dbo`; no custom-owner substitution, principal creation, transfer
+or grant. `dbo` avoids another principal artifact but participates in database
+ownership-chain behavior; it is not runtime least-privilege qualification.
+Security/operator owners must independently accept it. A different owner
+requires revised contract/candidate/hash/review, not a runtime parameter.
+
+Require the operator to **already possess database `CONTROL`**, with usable
+metadata and SELECT access. This conservative administrative proposal is
+broader than application access; it permits no privilege expansion and does
+not design a new minimal-role permission system.
+
+**Client proposal, not an approved live procedure:** Python 3.13 interactive
+console, existing approved `pyodbc` and Microsoft ODBC Driver 18, one dedicated
+connection, manually submitting the 38 reviewed slices individually in order.
+Whole-file execution and a new runner were rejected. No automatic file
+execution, generic splitting, loop-driven continuation, reconnect or retry.
+Later permits bind exact installed versions/actions; missing prerequisites
+block, not authorize installation. This does not use or extend preflight,
+I2 synthetic clients or the delegated adapter.
+
+**Explicitly non-atomic:** `autocommit=True`, one statement per batch, no
+enclosing transaction. Target transactional-DDL behavior is unqualified.
+Earlier successful statements may remain committed after failure; explicit
+later acceptance of partial creation is mandatory. No rollback is promised
+or attempted. No `BEGIN`/`COMMIT`/`ROLLBACK`, `TRY/CATCH`, dynamic SQL,
+`XACT_ABORT` recovery wrapper or cleanup appears in the candidate.
+
+Under a later DDL permit only, allow these **nine exact session statements**,
+submitted individually in order, outside the candidate's 38-statement map:
+
+```sql
+SET IMPLICIT_TRANSACTIONS OFF;
+SET LOCK_TIMEOUT 5000;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+```
+
+No other session mutation is implied. Their success does not qualify filtered
+indexes. Q14 verifies SQL session state after setup, immediately before first
+DDL, and again after last DDL before metadata capture.
+
+Client-only controls, **not proved by Q14**:
+
+- Dedicated connection, `autocommit=True`, confirmed through the client.
+- ODBC `Encrypt=yes;TrustServerCertificate=no;ConnectRetryCount=0`.
+- Exact allowlisted Government target and approved identity boundary unchanged.
+- Explicit finite connection/login timeout supplied when connecting.
+- Explicit finite query timeout set on the connection before statements.
+- No application retry, reconnect, fallback or automatic continuation.
+- Independent monotonic connected-window deadline and bounded cancellation/
+  close behavior.
+
+The later procedure records package/driver versions and demonstrates effective
+timeout behavior; assigning a property does not prove enforcement. Do not rely
+on defaults. At each statement advance only after confirmed completion and
+inspection of all diagnostics/results. Any error, unexpected warning/result,
+timeout, cancellation, lost session or uncertain completion ends the attempt;
+never submit the next statement to discover whether an error was harmless.
+
+### SI2.5 — Fixed read-before/write/verify queries
+
+These are future permit definitions, **not commands authorized to execute
+now**. Fixed text only, except Q1's bound private database name and Q13's
+enumerated 29 literal expansions. No request/model/catalog-selected SQL,
+identifiers, filters or broad exports. A read permit allows no session mutation
+or DDL. Capture/deadline enforcement remains blocked on SI2.6.
+
+Scalar queries return exactly one row. Metadata queries use `TOP (513)`:
+row 513 is overflow/failure, leaving at most 512 accepted rows. Do not paginate,
+truncate to PASS or widen queries. SQL/client incompatibility blocks use
+pending review.
+
+**Q1 — exact database binding and required visibility/authority**
+
+```sql
+SELECT
+    CAST(CASE WHEN
+        DB_NAME() COLLATE Latin1_General_100_BIN2 =
+        CAST(? AS nvarchar(128)) COLLATE Latin1_General_100_BIN2
+        THEN 1 ELSE 0 END AS int) AS database_matches,
+    HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION') AS view_definition,
+    HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL') AS database_control,
+    HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'SELECT') AS database_select,
+    DATABASE_PRINCIPAL_ID(N'dbo') AS proposed_owner_id;
+```
+
+The private generated Initial Catalog is the sole parameter. Require all four
+flags exactly 1 and owner ID nonnull; keep that ID private and verify schema
+ownership against it. This does not replace host/identity/TLS admission.
+
+**Q2 — namespace absence/owner**
+
+```sql
+SELECT TOP (513)
+    schema_id, principal_id,
+    CAST(CASE WHEN name COLLATE Latin1_General_100_BIN2 =
+        N'ontology_i2' COLLATE Latin1_General_100_BIN2
+        THEN 1 ELSE 0 END AS int) AS exact_name
+FROM sys.schemas
+WHERE name = N'ontology_i2'
+ORDER BY schema_id;
+```
+
+Require zero rows before DDL; database-collation-equivalent spelling is also
+a collision, not adoptable/renameable. Afterward require exactly one exact-name
+row owned by Q1's `dbo` principal.
+
+**Q3 — visible database object boundary**
+
+```sql
+SELECT TOP (513)
+    object_id, schema_id, parent_object_id, type, is_ms_shipped
+FROM sys.objects
+WHERE is_ms_shipped = 0 AND type <> 'IT'
+ORDER BY schema_id, object_id;
+```
+
+Before DDL require zero rows for this absent-store proposal. Outside user
+objects require scope reconciliation, not cleanup or a baseline exception.
+Afterward every returned user object must map to the 29 tables and 126
+constraints; any other user object blocks success.
+
+**Q4 — database-level DDL triggers**
+
+```sql
+SELECT TOP (513)
+    object_id, parent_class, is_disabled
+FROM sys.triggers
+WHERE parent_class = 0 AND is_ms_shipped = 0
+ORDER BY object_id;
+```
+
+Require zero rows before/after. Do not disable/alter a trigger to proceed.
+
+**Q5 — namespace object identities**
+
+```sql
+SELECT TOP (513)
+    object_id, parent_object_id, name, type, principal_id
+FROM sys.objects
+WHERE schema_id = SCHEMA_ID(N'ontology_i2')
+  AND is_ms_shipped = 0 AND type <> 'IT'
+ORDER BY type, name, object_id;
+```
+
+Before DDL require zero rows. Afterward compare table names, parent
+relationships, constraint kinds and four explicit names against SI2.3.
+Match generated names through structural signatures.
+
+**Q6 — columns and unsupported additions**
+
+```sql
+SELECT TOP (513)
+    c.object_id, c.column_id, c.name,
+    SCHEMA_NAME(t.schema_id) AS type_schema, t.name AS type_name,
+    c.system_type_id, c.user_type_id, c.max_length,
+    c.precision, c.scale, c.collation_name, c.is_nullable,
+    c.is_identity, c.is_computed, c.is_rowguidcol, c.is_sparse,
+    c.default_object_id, c.rule_object_id, c.generated_always_type
+FROM sys.columns AS c
+JOIN sys.tables AS b ON b.object_id = c.object_id
+JOIN sys.types AS t ON t.user_type_id = c.user_type_id
+WHERE b.schema_id = SCHEMA_ID(N'ontology_i2')
+  AND b.is_ms_shipped = 0
+ORDER BY c.object_id, c.column_id;
+```
+
+Compare every declaration, accounting for catalog representations such as
+`nvarchar` byte lengths and `max_length=-1`. No additional columns, aliases,
+defaults, identities, computed/generated/sparse columns or legacy rules.
+
+**Q7 — PK/UQ identities**
+
+```sql
+SELECT TOP (513)
+    parent_object_id, object_id, name, type,
+    unique_index_id, is_system_named
+FROM sys.key_constraints
+WHERE schema_id = SCHEMA_ID(N'ontology_i2')
+ORDER BY parent_object_id, type, object_id;
+```
+
+Require 29 PKs/seven UQs; resolve ordered columns through Q11, not counts alone.
+
+**Q8 — CHECK definitions and enforcement state**
+
+```sql
+SELECT TOP (513)
+    parent_object_id, object_id, name, parent_column_id,
+    definition, is_disabled, is_not_trusted, is_not_for_replication,
+    uses_database_collation, is_system_named
+FROM sys.check_constraints
+WHERE schema_id = SCHEMA_ID(N'ontology_i2')
+ORDER BY parent_object_id, object_id;
+```
+
+Require all 37 source CHECKs, enabled/trusted, no replication exceptions.
+Server-added parentheses/whitespace are not missing constraints; whitespace-
+stripped hashes are not semantic proof. Ambiguous rendering requires
+independent SQL review, not automatic acceptance.
+
+**Q9 — FK endpoints and enforcement state**
+
+```sql
+SELECT TOP (513)
+    object_id, name, parent_object_id, referenced_object_id,
+    key_index_id, delete_referential_action, update_referential_action,
+    is_disabled, is_not_trusted, is_not_for_replication, is_system_named
+FROM sys.foreign_keys
+WHERE schema_id = SCHEMA_ID(N'ontology_i2')
+ORDER BY parent_object_id, object_id;
+```
+
+Require exactly 53 source FKs, enabled/trusted, both actions 0 (`NO ACTION`),
+no replication exception. Validate referenced candidate keys using the key/
+index metadata and ordered FK columns below.
+
+**Q10 — ordered FK columns**
+
+```sql
+SELECT TOP (513)
+    x.constraint_object_id, x.constraint_column_id,
+    x.parent_object_id, x.parent_column_id,
+    x.referenced_object_id, x.referenced_column_id
+FROM sys.foreign_key_columns AS x
+JOIN sys.foreign_keys AS f ON f.object_id = x.constraint_object_id
+WHERE f.schema_id = SCHEMA_ID(N'ontology_i2')
+ORDER BY x.constraint_object_id, x.constraint_column_id;
+```
+
+Compare every ordered local/referenced pair, including composite dataset,
+snapshot, revision and cyclic-head relationships.
+
+**Q11a — index definitions**
+
+```sql
+SELECT TOP (513)
+    i.object_id, i.index_id, i.name, i.type,
+    i.is_unique, i.is_primary_key, i.is_unique_constraint,
+    i.has_filter, i.filter_definition, i.is_disabled,
+    i.is_hypothetical, i.ignore_dup_key
+FROM sys.indexes AS i
+JOIN sys.tables AS b ON b.object_id = i.object_id
+WHERE b.schema_id = SCHEMA_ID(N'ontology_i2')
+  AND b.is_ms_shipped = 0
+ORDER BY i.object_id, i.index_id;
+```
+
+**Q11b — ordered index columns**
+
+```sql
+SELECT TOP (513)
+    x.object_id, x.index_id, x.index_column_id, x.column_id,
+    x.key_ordinal, x.is_descending_key, x.is_included_column
+FROM sys.index_columns AS x
+JOIN sys.tables AS b ON b.object_id = x.object_id
+WHERE b.schema_id = SCHEMA_ID(N'ontology_i2')
+  AND b.is_ms_shipped = 0
+ORDER BY x.object_id, x.index_id, x.index_column_id;
+```
+
+Require 36 PK/UQ backing indexes and five explicit indexes with correct key
+order, uniqueness and filters; no disabled/hypothetical indexes or
+`IGNORE_DUP_KEY`. Source-default clustering/index behavior remains part of
+target qualification; do not silently accept a changed physical design.
+Separate engine-implied physical columns from declared keys/includes.
+
+**Q12a — explicit permissions on the new namespace**
+
+```sql
+SELECT COUNT_BIG(*) AS explicit_permission_count
+FROM sys.database_permissions AS p
+WHERE (p.class = 3 AND p.major_id = SCHEMA_ID(N'ontology_i2'))
+   OR (p.class = 1 AND p.major_id IN
+       (SELECT object_id FROM sys.objects
+        WHERE schema_id = SCHEMA_ID(N'ontology_i2')));
+```
+
+Require zero. This checks only new namespace/object permissions, not inherited
+database security or hosted direct-DML denial.
+
+**Q12b — separately recorded engine internals**
+
+```sql
+SELECT TOP (513)
+    object_id, parent_id, internal_type
+FROM sys.internal_tables
+WHERE is_ms_shipped = 0
+ORDER BY parent_id, internal_type, object_id;
+```
+
+Record before/after separately, not as authored tables or silently suppressed.
+A new internal object without an understood relationship to approved objects
+blocks verification pending independent review. No content inspection.
+
+**Q13 — 29 fixed emptiness checks**
+
+For each table in SI2.3, in that exact order, expand only its literal reviewed
+name in this template:
+
+```sql
+SELECT CAST(CASE WHEN EXISTS
+    (SELECT 1 FROM ontology_i2.<table>)
+    THEN 1 ELSE 0 END AS int) AS has_rows;
+```
+
+These are exactly 29 fixed SELECT statements, not dynamic SQL, a general
+table selector or caller-provided identifiers. Each returns one integer
+exactly 0. `EXISTS` returns no business values and avoids full counting of an
+unexpectedly populated table. Null/missing/denied/1 fails verification.
+
+**Q14 — DDL-session state, only under the later DDL permit**
+
+```sql
+SELECT
+    @@TRANCOUNT AS transaction_count,
+    XACT_STATE() AS transaction_state,
+    @@LOCK_TIMEOUT AS lock_timeout_ms,
+    CAST(CASE WHEN (@@OPTIONS & 2) = 2
+        THEN 1 ELSE 0 END AS int) AS implicit_transactions,
+    CAST(CASE WHEN (@@OPTIONS & 32) = 32
+        THEN 1 ELSE 0 END AS int) AS ansi_nulls,
+    CAST(CASE WHEN (@@OPTIONS & 16) = 16
+        THEN 1 ELSE 0 END AS int) AS ansi_padding,
+    CAST(CASE WHEN (@@OPTIONS & 8) = 8
+        THEN 1 ELSE 0 END AS int) AS ansi_warnings,
+    CAST(CASE WHEN (@@OPTIONS & 64) = 64
+        THEN 1 ELSE 0 END AS int) AS arithabort,
+    CAST(CASE WHEN (@@OPTIONS & 4096) = 4096
+        THEN 1 ELSE 0 END AS int) AS concat_null_yields_null,
+    CAST(CASE WHEN (@@OPTIONS & 256) = 256
+        THEN 1 ELSE 0 END AS int) AS quoted_identifier,
+    CAST(CASE WHEN (@@OPTIONS & 8192) = 8192
+        THEN 1 ELSE 0 END AS int) AS numeric_roundabort;
+```
+
+Require projection-order values **`0, 0, 5000, 0, 1, 1, 1, 1, 1, 1, 0`**.
+Unexpected values stop; never repair unexpected transaction state with
+COMMIT/ROLLBACK. Client-only controls remain separately verified.
+
+**Required sequence, only after SI2.6's blocking gates are resolved:**
+
+1. Later explicit read permit: Q1–Q5/Q12b, requiring absent-store conditions.
+   No table reads, session mutation or DDL.
+2. Before a later DDL attempt: re-admit exact target/operator/Government
+   context; validate artifact hashes/slices locally and establish the
+   operator-coordinated schema-change window.
+3. DDL permit: establish only approved controls, Q14 after setup, repeat
+   Q1–Q5/Q12b, and Q14 immediately before statement 1. Schema/collision/outside
+   object, missing visibility or changed context stops.
+4. Submit 38 fixed statements individually under SI2.4; no reconnect/replay.
+5. After all 38 confirmed completions, Q14, then Q1–Q12b and all 29 Q13
+   checks. The DDL permit must include these verification reads.
+6. Confirmed DDL and complete capture initially yield CREATED_UNVERIFIED.
+   Only subsequent complete independent offline reconciliation may yield
+   VERIFIED_INERT_SHELL: exact ownership, source semantics, objects/indexes,
+   all 29 empty results and no unresolved diagnostics. Closing a connection
+   or counting 38 submissions is not success.
+
+The change window is administrative coordination, not atomic exclusion;
+a race/unexpected object fails, never permits adoption.
+
+### SI2.6 — Blocking live timing, capture and cancellation gates
+
+**No executable 120-second/manual-enforcement proposal remains.** Prior
+120-second overall and 10-second client-timeout proposals are withdrawn as
+finalized live settings. Human submission/inspection of at least 88 submissions
+plus controls/additional checks is not a qualified 120-second procedure.
+
+Separate connected capture (admission, setup, reads, DDL, diagnostics/result
+inspection and bounded verification capture) from detailed **offline
+reconciliation**, which needs no connection. Interrupted/inconclusive
+reconciliation remains CREATED_UNVERIFIED and never permits another
+initialization attempt.
+
+Before a live permit, operator/operations/evidence owners must approve explicit
+finite numeric values for:
+
+- Connection/login timeout and each statement's maximum duration.
+- Overall connected-capture duration.
+- Cancellation grace and connection-close grace.
+- Bounded human inspection/submission allowance.
+- Remaining verification-capture reserve.
+
+Retain proposed **5,000 ms lock timeout** unless independently amended; it is
+not an overall statement deadline. A realistic operator walkthrough/
+measurement must support the budget, not merely a larger number. Before each
+submission, remaining monotonic time must cover its maximum duration,
+inspection, cancellation/close and all mandatory remaining capture work.
+Before statement 1 reserve the entire remaining DDL sequence and required
+capture. Insufficient budget means do not submit the next statement.
+
+At the overall deadline submit nothing further; initiate approved bounded
+cancellation/close. Never wait indefinitely, reconnect, replay or continue.
+Preserve UNKNOWN for uncertain submitted statements or cleanup and record
+known committed prefix. If all DDL outcomes/closure are confirmed but capture/
+reconciliation is incomplete, retain CREATED_UNVERIFIED.
+
+**Blocking later-procedure gate:** manual Python/`pyodbc` is only a client
+proposal, not established unattended deadline, bounded capture, diagnostic
+handling or cancellation enforcement. A later independently reviewed operator
+procedure must demonstrate these properties using existing approved
+facilities; a human watching a clock is insufficient. No new runner/harness
+is authorized. If existing facilities cannot meet the requirements, live work
+stays blocked pending a separate decision. Offline SI3/SI4 may proceed after
+contract approvals while these gates remain explicitly blocking.
+
+**Exact logical capture envelope for each fixed SELECT:**
+
+```text
+{
+  "columns": [ordered column-name strings],
+  "rows": [ordered arrays of returned scalar values],
+  "diagnostics": []
+}
+```
+
+Account bytes using compact, sorted-key, ASCII-escaped UTF-8 JSON with no
+trailing newline. SQL integers become exact JSON integers; bits become
+booleans; strings remain unchanged; NULL becomes JSON null. Unexpected binary,
+floating, decimal or other uncontracted types fail, not stringify silently.
+
+Required limits:
+
+- **512 accepted metadata rows** maximum; observing row 513 fails.
+- **16,384 UTF-8 bytes** per textual cell or column-name value, without
+  trimming/truncation.
+- **65,536 encoded bytes** per complete query envelope, including column
+  names, punctuation, escaping and all rows.
+- **4,096 aggregate UTF-8 bytes** of raw diagnostic text per submission,
+  no individual diagnostic over **1,024 bytes**. Raw diagnostics are transient
+  inspection material, not shared evidence.
+- **65,536 bytes** for the final sanitized shared evidence summary, separate
+  from individual captures/separately approved private custody.
+
+For submission accounting charge encoded envelope **plus** transient raw
+diagnostic bytes against 65,536 bytes. Any unexpected diagnostic stops even
+within limits.
+
+Each SELECT permits exactly one tabular result set with its fixed projection.
+Controls/DDL permit no tabular sets. Unexpected sets, projections, diagnostics
+or data-bearing results fail: stop/cancel/close under approved policy, not
+drain an unbounded stream to find success. No cast, driver length setting,
+substring, truncated diagnostic or clipping may turn oversize data into PASS.
+Oversize, unknown length, invalid encoding or inability to detect truncation
+fails closed.
+
+`TOP (513)` bounds rows only, not cell size, driver allocation, diagnostics,
+extra result sets, server work or elapsed time. **Enforcement gate:** ordinary
+`fetchone`, `fetchall`, Python JSON serialization and `pyodbc` diagnostics do
+not establish these ceilings. The later procedure must demonstrate bounded
+retrieval/materialization and diagnostic/result-set handling first; post-fetch
+counting is not bounded-allocation proof. If existing facilities cannot do so
+without new implementation, stop for a separate decision, not a SI3 runner.
+
+Complete raw captures needed for offline reconciliation remain only in
+separately approved private evidence custody. Shared summaries contain safe
+counts/signatures and custody references, not private principals, unexpected
+object names, connection details or raw diagnostics. Missing captures block
+verification. Source cardinalities support the 512-row proposal, not byte
+bounds, engine cardinalities or runtime feasibility.
+
+### SI2.7 — Stop states, evidence and implementation handoff
+
+Bounded operator dispositions, not new HTTP/application statuses:
+
+- **BLOCKED_BEFORE_DDL:** eligibility, visibility, owner, authority, bounds,
+  client or collision prerequisite failed; no DDL submitted.
+- **CONFIRMED_DDL_PREFIX:** through ordinal N confirmed; processing stopped.
+  Preserve prefix without assuming no other residual effects.
+- **UNKNOWN:** a submitted outcome, cleanup or overall completion is uncertain.
+- **CREATED_UNVERIFIED:** all 38 completed but capture/reconciliation is
+  incomplete, failed, interrupted or over bounds; also the initial state after
+  complete capture pending independent offline reconciliation.
+- **VERIFIED_INERT_SHELL:** required capture and independent reconciliation
+  complete within their permits; no operational store/activation/permission
+  qualification.
+
+After any failure following DDL submission: stop immediately, no next DDL,
+retry, reconnect to continue, ordinal resume, adoption or file rerun. No DROP,
+rename, repair, seed, grant, ownership transfer or automatic rollback. Later
+successful reads do not erase original uncertainty. Residual-state reads need
+explicit permission; cleanup/remediation needs its own reviewed proposal/
+permit. Every fresh attempt still refuses any existing `ontology_i2` schema,
+including empty, complete-looking or partial.
+
+Evidence: supplied revision/branch, source/candidate/manifest hashes, permit
+reference, UTC boundaries, query/statement IDs, confirmed prefix, bounded
+counts, expected/observed safe signatures, disposition and sanitized custody
+references. No private host/catalog/principal values, tokens, connection
+strings, business rows or raw driver/CLI diagnostics in shared evidence.
+
+Offline checks establish exact transform/hash linkage, inventory, inert flags,
+prohibited additions, complete statement map and unchanged checker behavior.
+Demonstrate the original checker accepts only its original artifact, not this
+candidate as a replacement; retain existing reader behavior.
+
+They cannot establish Fabric parsing/applicability, supported types/collation/
+key widths/filtered indexes, actual FK/CHECK enforcement, metadata-view
+compatibility, ownership behavior, session-control support, lock/deadline
+effectiveness, durability or transactional DDL. Non-atomic policy avoids a
+cross-statement rollback assumption, not individual-statement qualification
+or ambiguity. Structural incompatibility stops use; no weakening schema,
+changing originals/checkers or adding compatibility routines/frameworks.
+
+**SI3/SI4:** after both independent contract approvals, reproduce actual
+hashes/offsets and author only proposed candidate/manifest/tests; no execution,
+runner, dependency or parser framework. Cover strict byte derivation, all
+38 slices, complete inventory/fields, inert flags, mutation negatives and
+original checker/reader behavior. Existing offline commands below apply.
+SI5 reviews exact candidate/test hashes/results and retains a safe checkpoint.
+Before SI6, a reviewed feasible procedure and separate human read/DDL permits
+must bind private target/context, operator, UTC window, hashes, `dbo` binding,
+versions, fixed queries/DDL/controls, realistic numeric bounds, change-window/
+stop owner and custody. No installation, new runner or live qualification is
+authorized by offline preparation.
 
 ## Tasks table
 
 | ID | Task | Owner agent | Depends on | Acceptance criteria |
 | --- | --- | --- | --- | --- |
 | SI1 | Independently review this plan against I2 and schema/validation contracts. | Architect | Supplied PR #62 closure | **Given** authored-only I2 and bounded preflight evidence, **when** reviewed, **then** return APPROVED or numbered CHANGES REQUESTED; confirm the new value is a schema-only preparation package, not deployment authority. |
-| SI2 | Finalize source-to-candidate manifest, object/constraint map, batch/transaction/error policy and bounded verification contract in this existing section. | Architect | SI1; explicit offline implementation authorization | **Given** the exact source inventory, **when** specifying the candidate, **then** retain inert flags and all 29 empty tables, resolve `GO`, schema ownership and partial-state policy, and distinguish unqualified target assumptions from offline facts. Structural incompatibility stops for a new decision. |
-| SI3 | Independently review Architect's SI2 contract, then author only the proposed SQL/manifest candidate after approval. | Backend reviewer/author; Planner reviews Architect output only | SI2 approvals | **Given** an approved offline contract, **when** preparing bytes, **then** preserve original I2 files/checker, add no runner or seed, and expose every allowed DDL statement and required later permit without claiming executability on Fabric. |
+| SI2 | Finalize source-to-candidate manifest, object/constraint map, batch/transaction/error policy and bounded verification contract in this existing section. Architect-authored contract plus amendment: Planner and Backend APPROVED. | Architect | SI1; user offline authorization after PR #63 | **Given** the exact source inventory, **when** specifying the candidate, **then** retain inert flags and all 29 empty tables, resolve `GO`, schema ownership and partial-state policy, and distinguish unqualified target assumptions from offline facts. Structural incompatibility stops for a new decision. |
+| SI3 | SQL/manifest candidate prepared by Backend and independently Code Reviewer APPROVED for offline conformance only. | Backend author; independent Code Reviewer | SI2 Planner + Backend approvals, complete | **Given** an approved offline contract, **when** preparing bytes, **then** preserve original I2 files/checker, add no runner or seed, and expose every allowed DDL statement and required later permit without claiming executability on Fabric. |
 | SI4 | Author narrow offline inventory/manifest/negative tests; independently execute affected and existing regressions. | Unit Tester; Test Executor independent of SI3 author | SI3 candidate | **Given** final candidate bytes, **when** statically checking hash linkage, exact inventory, inert flags, prohibited statements and unchanged I2 behavior, **then** detect drift and forbidden data/grant/routine/activation additions without credentials, SQL clients or network. Static tests are not SQL parser or transaction qualification. Record actual commands/results, not historical counts. |
 | SI5 | Review candidate/tests and retain safe preparation checkpoint in this section only. | Code Reviewer; Docs Writer; independent Architect technical reviewer | SI3–SI4 | **Given** exact hashes/results, **when** reviewing, **then** confirm no runtime/frontend/hosted changes, no accidental deployment approval, and identify all remaining read/DDL decisions. No live task starts automatically. |
 | SI6 | Future operator applicability read, then separately approved schema creation/verification; blocked, not assigned for execution now. | SQL operator + security/operations owners; independent evidence reviewer | SI5; separate read permit, then DDL permit | **Given** explicit scoped permits and a final reviewed procedure, **when** the operator acts, **then** refuse existing/partial state, reconcile bounded metadata and all 29 zero-row checks against the candidate, record exact observed outcomes, and leave activation/permissions/Q/S/R/H unqualified. Failure follows the stop/unknown policy, never automatic repair. |
 | SI-FE | Preserve frontend/API and hosted boundaries; no implementation task. | Frontend / Backend reviewers | SI3–SI5 | **Given** the schema-only slice, **when** checking scope, **then** leave `ontology/web/src/`, `ontology/api/`, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/` and `foundry/tools/` unchanged. Also exclude `fabric/notebooks/` and `infra/bicep/`; no replacement frontend/backend trees. |
 
-### Future offline validation commands (not executed here)
+### Offline validation procedure (actual execution recorded below)
 
 1. **Prerequisites/purpose:** after authorized candidate implementation, use the
    existing locked Python 3.13+ ontology uv environment; no install/sync or cloud
@@ -185,12 +1001,13 @@ objects; no backup/restore or production-recovery claim belongs to this slice.
   unqualified on this Fabric target; a source hash or offline PASS proves none
   of these. Incompatibility blocks candidate use, not permission to weaken it.
 - Metadata races/visibility and unsupported transactional DDL can leave partial
-  state. Absence observations and a successful rollback call are bounded
-  evidence, not guarantees of emptiness or recovery.
-- Verification must have fixed query/result/deadline limits before a permit.
-  Proposed ceilings for owner review: 512 metadata records/query, 64 KiB safe
-  evidence summary, 10 seconds/statement and 120 seconds/run; overflow/timeout
-  stops without truncated PASS. No unrestricted object exports/business reads.
+  state. Absence observations do not guarantee emptiness; the selected
+  non-atomic policy promises no rollback/recovery.
+- SI2 defines capture limits, but feasible enforcement and realistic finite
+  timing budgets remain blocking live-procedure decisions. The former
+  120-second/manual-execution and 10-second client-timeout proposals are not
+  operative. Overflow/timeout stops without truncated PASS; no unrestricted
+  object exports/business reads.
 - Retain only revision/hashes, permit reference, UTC boundaries, fixed object
   IDs/counts, expected/observed constraint signatures, completion/cleanup status
   and sanitized evidence references; no private host/catalog/principal/token,
@@ -198,33 +1015,95 @@ objects; no backup/restore or production-recovery claim belongs to this slice.
 
 ## Open questions
 
-1. Architect/SQL owner: which batch client and transaction/failure policy can
-   preserve this exact schema without assuming transactional DDL? Is an approved
-   disposable-target check needed? No target qualification is asserted.
-2. Operator/security: schema owner, minimal existing administrative authority,
-   exact future read/DDL permits, lock/deadline bounds and change-window owner?
-   No grants, sign-in or permission expansion is authorized to answer this.
-3. SQL/operations/evidence owners: approve verification ceilings, metadata
-   visibility requirements, zero-row checks, evidence custody/retention and
-   residual-state reconciliation/cleanup authority before any live attempt.
-4. Human scope owner: authorize offline implementation only after independent
-   plan review. Routines, seeds, activation, governed permissions, hosted OBO,
+1. SQL/operations owners: can existing approved facilities demonstrate SI2's
+   bounded capture, independent deadlines/cancellation and a realistic operator
+   budget without a new runner? Live work remains blocked otherwise. Is a
+   separately approved disposable-target check needed?
+2. Operator/security: independently accept literal `dbo`, already-held database
+   `CONTROL`/read authority and non-atomic partial-state policy; bind exact
+   read/DDL permits, finite time limits and change-window/stop owner. No grant,
+   sign-in or permission expansion is authorized.
+3. SQL/operations/evidence owners: approve capture custody/retention and
+   enforcement, metadata visibility, offline reconciliation and residual-state/
+   cleanup authority before live work. No target qualification is asserted.
+4. Routines, seeds, activation, governed permissions, hosted OBO,
    import/recovery and Q/S/R/H acceptance remain separate later decisions;
    customer concurrent-user/load certification is not a prerequisite here.
 
 **Independent review record:** Architect **APPROVED this plan only** after
 checking the source inventory, preparation value, Government/operator boundary,
-separate permits, partial-state policy and validation criteria. Batch/client,
-manifest and verification details remain SI2 technical proposals for separate
-review, not additional user prerequisites to approve this plan. Numeric limits
-remain proposed defaults, not platform guarantees.
+separate permits, partial-state policy and validation criteria. The user then
+approved/merged PR #63 and authorized offline preparation. Architect authored
+SI2 and its amendment; Planner and Backend independently **APPROVED that exact
+contract plus amendment**. Planner consolidated those texts here without
+self-review of the plan. These are preparation approvals, not candidate
+conformance reviews, target qualification, or read/DDL permits.
 
-**HANDOFF — human scope approval, then SI2:** Explicitly authorize offline
-preparation before contract/candidate implementation; live reads and DDL remain
-separately blocked. Planner authored and Architect independently reviewed the
-plan. Neither ran tests, SQL, live access or installs, changed code, or created
-extra Markdown files. Private configuration and the unrelated `.github/agents/`
-and `docs/architecture/InteractiveUIforOntology.md` were not inspected.
+## SI3–SI5 offline preparation checkpoint
+
+**2026-12-14.** The Backend author prepared only the two SQL/manifest artifacts;
+Unit Tester independently authored `test_sql_schema_initialization.py`.
+Delivery executed the checks below independently of both authors. This is
+static artifact acceptance, not Fabric syntax, permission, transaction or
+deployment qualification.
+
+The candidate applies only the approved explicit `dbo` schema owner and removal
+of the source's one `GO` separator. The remaining source bytes are preserved.
+The canonical manifest binds the immutable source/manifest, all 38 ordered
+statement slices and the complete 29-table inventory (126 constraints,
+41 explicit/constraint-backed indexes). It remains preparation-only with all
+execution, activation, seeding and qualification flags false. The original SQL,
+manifest and `sql_migrations.py` have no diff against baseline `ab6c47d`;
+their actual source hashes reproduce SI2's recorded values.
+
+| Candidate under `ontology/` | Bytes / SHA-256 |
+| --- | --- |
+| `migrations/i2_schema_initialization.sql` | 16,932 / `bdc0320aa30f64b885e42cc7c9a47d7532151643c7ce8e90eeb2e40f0771326c` |
+| `migrations/i2_schema_initialization.manifest.json` | 13,469 / `8e863d266f2ece7f14a22555da8e6217d8f69cc4553799dedcdc4414561bceb3` |
+| `contracts/test_sql_schema_initialization.py` | SHA-256 `dbb364b620c90b5e3cf1908e1b07f0d67badd4f218e9f2d2cd779dd819f38e08` |
+
+Working directory:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Existing isolated Python 3.13.11 / uv 0.10.3 environment; no installation or
+dependency changes. Regression window:
+**2026-12-14T16:21:20Z–16:23:42Z**; the focused nine-test run preceded that window.
+All commands below exited 0:
+
+| Command | Actual outcome |
+| --- | --- |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_schema_initialization.py' -v` | 9 tests passed. |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_migrations.py'` | 4 tests passed. |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'` | 291 tests passed, including the nine new tests; 138.227 seconds. |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'` | 70 mocked tests passed. |
+| `uv run --offline --project ontology --locked --no-sync python -B ontology/contracts/validate.py` | Valid synthetic draft catalog. |
+| `git diff --check` | Passed. |
+
+The new tests cover exact byte derivation, canonical/type-strict closed
+manifest, complete mapped statement hashes/identities/coverage, full inventory,
+mutation rejection and original-only checker behavior. Static checks do not
+parse or execute SQL on Fabric. The full contract run emitted two SQLite
+`ResourceWarning`s, as earlier checkpoints did. uv warned about the inherited
+root `VIRTUAL_ENV` and used the isolated ontology environment.
+
+Code Reviewer independently reproduced the five test/validator commands above
+with the same successful counts, verified the three candidate/test hashes and
+baseline preservation, and **APPROVED the artifacts/tests and consolidated
+contract** with no actionable findings. Code Reviewer approved the final
+evidence/status after its sole stale SI3 status finding was corrected; Architect
+independently approved Delivery's technical evidence after verifying the same
+correction. Neither approval nor these results closes a live gate.
+
+No live target access, authentication, deployment, SQL execution, permission
+changes, seed or activation occurred in this preparation checkpoint. The three
+new artifact/test paths and this current plan section are the only scoped
+changes. Private configuration and unrelated `.github/agents/` and
+`docs/architecture/InteractiveUIforOntology.md` remained unread and unchanged.
+
+**HANDOFF — human review of the offline checkpoint:** SI3–SI5 preparation,
+independent testing and review are complete. SI2's owner/authority acceptance,
+feasible client procedure, bounded retrieval/diagnostics, independent
+deadlines/cancellation, custody and separate target-scoped read/DDL permits
+remain blocking. No live task starts automatically.
 
 ---
 

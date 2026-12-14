@@ -1373,6 +1373,9 @@ planning-sdk = [
     { name = "azure-identity" },
     { name = "httpx" },
 ]
+sql-preflight = [
+    { name = "pyodbc" },
+]
 
 [package.dev-dependencies]
 api-test = [
@@ -1393,9 +1396,10 @@ requires-dist = [
     { name = "msal", marker = "extra == 'delegated-sql'", specifier = ">=1.39,<2" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'delegated-sql'", specifier = ">=2.10,<3" },
     { name = "pyodbc", marker = "extra == 'delegated-sql'", specifier = ">=5.2,<6" },
+    { name = "pyodbc", marker = "extra == 'sql-preflight'", specifier = ">=5.2,<6" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.34,<1" },
 ]
-provides-extras = ["api", "planning-sdk", "delegated-sql"]
+provides-extras = ["sql-preflight", "api", "planning-sdk", "delegated-sql"]
 
 [package.metadata.requires-dev]
 api-test = [{ name = "httpx", specifier = ">=0.28,<1" }]

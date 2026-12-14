@@ -83,6 +83,53 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Successful operator SQL metadata preflight
+
+**2026-12-14; evidence recorded at 15:45:48Z.** The user confirmed PR #61 was
+approved/merged and authorized the read-only rerun. GitHub confirmed merged
+commit `b68a4b7`; the executed preflight source tree matched that merge with no
+local execution-file edits. The existing ignored, owner-only configuration
+selected the previously approved target and expected Government CLI context.
+No target identifiers, principal details or tokens are retained here.
+
+From repository root
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, the single
+approved invocation was:
+
+```bash
+uv run --offline --project ontology --locked --no-sync python -B ontology/sql_preflight.py --allow-operator-preflight --config ontology/.local/preflight.local.json
+```
+
+`--offline` governs uv dependency resolution; it does not disable the explicitly
+approved Azure CLI token request or SQL connection made by this command.
+
+| Returned observation | Result |
+| --- | --- |
+| Process exit / `success` / `code` | `0` / `true` / `null` |
+| Completed probes | `connectivity`, `database-match`, `metadata-summary` |
+| `connected` / `database_matches` | `true` / `true` |
+| Visible non-Microsoft table / view / procedure counts | `0` / `0` / `0` |
+| Database `VIEW DEFINITION` | `true` |
+
+Normal success also requires resource cleanup to complete without error. The
+inherited-root-`VIRTUAL_ENV` warning appeared again; uv used the isolated
+ontology environment. No dependencies or drivers were installed, and no
+sign-in, account switching, schema application, business-row reads, writes or
+permission changes occurred.
+
+This establishes operator connectivity, configured physical database-name
+matching and these bounded metadata observations for this session. Counts
+remain permission-filtered and non-atomic: even with `VIEW DEFINITION`, they
+are not a universal proof of database emptiness. Workspace/display-name
+association, hosted OBO, governed writes, transaction/history/recovery behavior,
+schema readiness and production qualification remain unproven. No readiness
+blocker or execution permit is automatically closed or expanded.
+
+The read-only preflight is complete. Next is a separately reviewed
+schema-initialization scope and explicit approval before any SQL writes; no
+schema has been installed by this checkpoint. The failed attempt and offline
+compatibility correction below remain historical evidence.
+
 ### Operator preflight live attempt and result-set compatibility correction
 
 **2026-12-14, after PR #60 merged (`13459ec`).** The user authorized the
@@ -121,8 +168,8 @@ existing isolated environment:
 | `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_preflight.py'` | 4 tests passed. |
 | `git diff --check` | Passed. |
 
-**The corrected full preflight has not been run live.** Review/merge and
-separate approval to rerun remain next steps. Connectivity alone does not
+**At this historical checkpoint, the corrected full preflight had not been run
+live.** The later approved successful rerun is recorded above. Connectivity alone does not
 establish target-name verification, inventory/emptiness, hosted OBO, schema
 readiness or SQL qualification. The original implementation checkpoint below
 is historical offline evidence, not a record of this subsequent live attempt.

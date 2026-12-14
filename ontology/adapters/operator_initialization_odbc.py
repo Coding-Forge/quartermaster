@@ -16,7 +16,7 @@ import threading
 import time
 
 from adapters.operator_initialization import (
-    AdmissionState, Channel, CONTROL_LIMIT, DIAGNOSTIC_PHASES, ENVELOPE_LIMIT,
+    ADMISSION_CODES, AdmissionState, Channel, CONTROL_LIMIT, DIAGNOSTIC_PHASES, ENVELOPE_LIMIT,
     InitializationError, NATIVE_DIAGNOSTIC_ATTRIBUTES,
     QUERIES, Runtime, SEQUENCES, TEXT_LIMIT, canonical, child_environment, error_control, exact,
     load_snapshots, read_snapshot, require, secure_open, sha256, strict_json,
@@ -661,22 +661,32 @@ def worker_role(channel: Channel) -> None:
                 channel.send_control({"type": "connected"}, time.monotonic() + 1)
             elif not stopping:
                 raw = cell["value"]
+                admission_error = None
                 if raw is not None:
                     from adapters.operator_initialization import validate_envelope
                     try:
-                        state.check(operation, validate_envelope(raw, operation),
-                                    after_ddl=prefix > 0)
+                        envelope = validate_envelope(raw, operation)
                     except BaseException as exc:
                         channel.send_control(
                             {"error": exc.code if isinstance(exc, InitializationError)
                              else "result-invalid"}, time.monotonic() + 1)
                         stopping = True
-                if not stopping:
+                    if not stopping:
+                        try:
+                            state.check(operation, envelope, after_ddl=prefix > 0)
+                        except BaseException as exc:
+                            admission_error = (
+                                exc.code if isinstance(exc, InitializationError)
+                                and exc.code in ADMISSION_CODES else "result-invalid")
+                            stopping = True
+                if not stopping or admission_error is not None:
                     if operation.startswith("D"):
                         prefix = int(operation[1:])
-                    channel.send_control({"type": "completed", "index": next_index,
-                                          "operation": operation, "capture": raw is not None},
-                                         time.monotonic() + 1)
+                    completed = {"type": "completed", "index": next_index,
+                                 "operation": operation, "capture": raw is not None}
+                    if admission_error is not None:
+                        completed["admission_error"] = admission_error
+                    channel.send_control(completed, time.monotonic() + 1)
                     if raw is not None:
                         channel.send(raw, time.monotonic() + 1, ENVELOPE_LIMIT)
                     next_index += 1

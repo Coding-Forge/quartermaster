@@ -83,7 +83,82 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Worker-to-custody rejected capture handoff - offline completion
+
+This completes the earlier partial correction rather than relaxing Q14.
+Canonical bounded query results rejected by worker semantics carry a closed
+query-only private completion status and their existing raw capture. The worker
+already refuses further execution; the controller durably saves the result,
+independently checks it and honors either gate's rejection. Malformed results
+remain on the error-only path. Public fields, successful frames, ACKs, files,
+query/data scope and all size/time budgets remain unchanged.
+
+From the repository root, using the existing isolated environment:
+
+```bash
+uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'
+git diff --check
+```
+
+**159 adapter tests passed in 17.481 s**, including 89 operator tests and four
+new test methods. One new integration test runs the actual worker, controller
+and custody writer together over real anonymous pipes with owner-only temporary
+files, while mocking native/identity/filesystem-classification boundaries.
+It proves rejected Q14 and post-DDL emptiness captures reach disk, final receipts
+retain failure, and no next intent/SQL dispatch occurs. Other regressions cover
+worker refusal of a follow-up execute, malformed-result nonforwarding, strict
+status admission (including non-query rejection) and a worker rejection despite
+controller acceptance. These are synthetic tests, not actual DDL operations.
+
+Whitespace checks passed; the inherited virtual-environment warning was benign.
+Independent Code Reviewer approved the full handoff, both stop gates, tests
+and documentation without substantive findings; 47 affected tests passed
+independently (a subset of the 159-test total).
+No new live token, CLI identity, Graph or SQL request, driver load or retry was
+made after the consumed attempt below. Original missing results remain missing;
+the exact Q14 mismatch is still unknown. No schema creation, repair, seed,
+grant or activation follows from this offline completion.
+
+### Capture-enabled initialization - stopped at worker session admission
+
+**2026-12-14; directly observed, merged source `1bc3884` (PR #71).**
+All seven PR checks passed. The user explicitly authorized one fresh schema-only
+attempt and a newly coordinated 60-minute window. Local protection/provenance/
+registration/environment-only ABI checks passed in **0.010 s**; existing
+Government CLI user/tenant/subscription context matched private configuration.
+Fresh read/DDL permits bound the exact pinned artifacts and window
+**`22:06:12Z`–`23:06:12Z`**. No Graph lookup, login, account switch or
+installation occurred.
+
+The single initialize-mode attempt ran from **`22:09:38Z` to `22:09:45Z`**:
+exit `1`, `BLOCKED_BEFORE_DDL`, `code=eligibility-denied`,
+`closure_confirmed=true`, `capture_complete=false`, zero confirmed DDL and no
+in-flight DDL ordinal. Private custody contained **16 intents, six preliminary
+captures, nine control completions and zero DDL intents**, ending at first Q14.
+There was a durable final receipt. Both new permits are consumed, mode `0600`;
+custody remains `0700`. All remain ignored and preserved.
+
+The rejected Q14 capture is **still absent**. The previous correction moved
+only controller validation; the worker's own admission rejected the result
+before forwarding it. Prior controller-only regressions/review missed that
+boundary. Local inspection expecting the capture stopped on its absence;
+source tracing identified the incomplete fix without another connection.
+The exact rejected values remain unknown; do not infer which setting differs
+or present this as a permission failure or successful failure-capture retention.
+
+No schema or tables were created, and no retry, new connection, transaction
+repair, rollback, cleanup, guard bypass, seed, grant or activation followed.
+The temporary preparation/inspection script was removed. Completing the
+already-approved offline evidence-retention objective now covers the worker
+handoff and both independent stop gates. A new live attempt still requires
+fresh approval and permits; neither previous window authorizes reuse.
+The inherited virtual-environment warning was benign.
+
 ### Rejected private capture custody - offline correction
+
+**Historical partial correction:** these results cover controller ordering,
+not the worker-to-custody path. The later attempt above demonstrated that worker
+rejections still discarded captures; do not treat these tests as complete proof.
 
 The separately approved correction persists an existing bounded canonical query
 capture before unchanged semantic admission. A rejected capture remains private

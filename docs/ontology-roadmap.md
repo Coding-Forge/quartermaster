@@ -8,8 +8,12 @@ remains mock/preparation evidence, not completed physical SQL qualification.
 The next bounded slice is a standalone, default-off
 [operator metadata preflight](../ontology/README.md#operator-sql-metadata-preflight),
 implemented and tested offline. No sign-in, target connection or SQL execution
-is authorized by this implementation checkpoint. Earlier candidate results and
-pending-checkpoint language below are historical.
+was authorized by that implementation checkpoint. After PR #60 merged, a
+separately approved operator preflight connected but stopped at the first
+result-set compatibility check. An offline correction is ready for review;
+the full preflight and metadata inventory remain unverified. See the
+[limited live-attempt record](testing-and-validation.md#operator-preflight-live-attempt-and-result-set-compatibility-correction).
+Earlier candidate results and pending-checkpoint language below are historical.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
 
@@ -45,7 +49,8 @@ remain unchanged.
 Fabric SQL availability is **operator-confirmed**; do not reopen general
 availability investigation. The user confirmed workspace `ontology` and database
 display name `ontology_catalog`; display names are not physical connection
-identifiers. No agent connected to, provisioned or migrated a database.
+identifiers. The separately approved operator attempt above connected for a
+constant SELECT only; no database was provisioned or migrated.
 Full host/generated InitialCatalog strings are intentionally omitted.
 
 The supplied final handoff records these **independent proposal approvals**,

@@ -475,6 +475,23 @@ class OperatorExecutionTests(OfflineTests):
                     self.assertEqual(self.runner.call_count, 2 if token_stage else 1)
         self.connector.assert_not_called()
 
+    def test_none_and_false_result_set_terminators_allow_all_three_probes(self):
+        for terminator in (None, False):
+            with self.subTest(terminator=terminator):
+                self.rows(nextsets=[terminator] * 3)
+                self.runner.side_effect = [encoded(ACCOUNT), encoded(TOKEN_RESPONSE)]
+                result = self.run_probe()
+                self.assertTrue(result.success)
+                self.assertIsNone(result.code)
+                self.assertEqual(result.completed_probes, (
+                    "connectivity", "database-match", "metadata-summary",
+                ))
+                self.assertEqual(self.cursor.execute.call_count, 3)
+                self.cursor.close.assert_called_once_with()
+                self.assertEqual(self.connection.close.call_count, self.connector.call_count)
+                self.connection.commit.assert_not_called()
+                self.connection.rollback.assert_not_called()
+
     def test_projection_row_cardinality_width_and_extra_result_sets_are_rejected(self):
         for stage in range(3):
             completed = ("connectivity", "database-match")[:stage]
@@ -492,7 +509,7 @@ class OperatorExecutionTests(OfflineTests):
                     batches[stage] = bad_rows
                     self.cursor.fetchmany.side_effect = batches
                     self.assert_probe_invalid(completed)
-            for extra in (True, False):
+            for extra in (True, 0, 1, "", []):
                 with self.subTest(stage=stage, extra_set=extra):
                     sets = [None] * 3
                     sets[stage] = extra

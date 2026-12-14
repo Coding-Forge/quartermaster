@@ -83,6 +83,50 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Operator preflight live attempt and result-set compatibility correction
+
+**2026-12-14, after PR #60 merged (`13459ec`).** The user authorized the
+read-only preflight and explicitly approved creating private configuration from
+the previously supplied connection information and current Government CLI
+tenant/subscription. Existing Python ODBC and system Driver 18 were available;
+no dependency installation, sign-in or account switching was needed. The
+generated configuration is an ignored, owner-only file under `ontology/.local/`;
+no target identifiers or identity details are retained here.
+
+The preflight opened a SQL connection but returned `result-invalid` with no
+completed probes. It stopped without retrying. The user then separately
+authorized one connectivity-result-shape diagnostic: the same constant SELECT,
+not the full preflight or a metadata inventory. That diagnostic observed the
+expected single-column alias, one row, integer `1`, and a next-result marker
+that was neither `None` nor `True`; cursor and connection closure succeeded.
+No database-match or metadata-summary probe completed. No schema, business
+data, permissions or SQL state were changed.
+
+The installed pyodbc 5.5.0
+[implementation](https://github.com/mkleehammer/pyodbc/blob/5.5.0/src/cursor.cpp)
+returns the `False` singleton for `SQL_NO_DATA` in `Cursor_nextset`, despite its
+local docstring describing `True | None`. The preflight had incorrectly
+required `None`. The correction accepts **only `None` or `False`** as
+end-of-results sentinels. An additional result set (`True`) and malformed
+false-like values (`0`, `""`, `[]`) still fail closed.
+
+A new mocked regression failed on the original code with `terminator=False`
+and passed after the correction. From repository root
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, using the
+existing isolated environment:
+
+| Offline validation | Actual result |
+| --- | --- |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'` | 70 tests passed. |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_preflight.py'` | 4 tests passed. |
+| `git diff --check` | Passed. |
+
+**The corrected full preflight has not been run live.** Review/merge and
+separate approval to rerun remain next steps. Connectivity alone does not
+establish target-name verification, inventory/emptiness, hosted OBO, schema
+readiness or SQL qualification. The original implementation checkpoint below
+is historical offline evidence, not a record of this subsequent live attempt.
+
 ### Operator SQL metadata preflight checkpoint
 
 **Checkpoint date: 2026-12-14; final candidate recorded at 14:46:32Z.**

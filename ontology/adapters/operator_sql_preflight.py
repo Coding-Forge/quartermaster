@@ -331,7 +331,9 @@ def _row(cursor: Any, sql: str, parameters: tuple[Any, ...],
     rows = cursor.fetchmany(2)
     _require(len(rows) == 1 and len(rows[0]) == len(columns), "result-invalid")
     row = tuple(rows[0])
-    _require(cursor.nextset() is None, "result-invalid")
+    # ODBC builds can return either sentinel when no result sets remain.
+    next_set = cursor.nextset()
+    _require(next_set is None or next_set is False, "result-invalid")
     return row
 
 

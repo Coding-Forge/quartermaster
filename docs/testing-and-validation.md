@@ -83,6 +83,62 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Operator SQL metadata preflight checkpoint
+
+**Checkpoint date: 2026-12-14; final candidate recorded at 14:46:32Z.**
+Baseline: merged PR #59, `16632e2`; branch
+`feat/ontology-operator-preflight`. Backend authored the two production modules;
+Unit Tester independently authored the two test files. Code Reviewer approved
+production, tests, dependency changes and usage documentation after fixes for
+identity cancellation classification and incompatible Azure CLI token options.
+No live authentication, SQL connection/query, driver installation, schema
+application or permission changes occurred.
+
+The standalone CLI is default-off and separate from I2, the delegated adapter,
+the local workspace and the hosted application. Its optional `sql-preflight`
+extra supplies Python ODBC only; a separately approved operator run also needs
+an existing Government CLI user session and system ODBC Driver 18. See the
+[private configuration and approval-gated procedure](../ontology/README.md#operator-sql-metadata-preflight).
+This is a live-capable implementation with **offline-only acceptance**.
+
+Commands ran from
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, using the
+existing isolated ontology environment, Python 3.13.11 and uv 0.10.3. No
+dependency installation was needed. Final results:
+
+| Validation | Actual result |
+| --- | --- |
+| `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'` | 282 tests passed before the token-command fix; the 4 affected preflight CLI/default-off tests were rerun successfully on final bytes. |
+| `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'` | 69 tests passed after the final token-command fix, including 31 new preflight adapter tests. |
+| `uv run --project ontology --locked --no-sync python -B ontology/contracts/validate.py` | Valid synthetic draft catalog. |
+| `uv lock --project ontology --check --offline` | Passed; 66 packages resolved. |
+| `git diff --check` | Passed. |
+
+Code Reviewer also independently reran the focused suites: **4 + 31 passed**.
+The full contracts run reported two SQLite `ResourceWarning`s, as in the
+previous preparation checkpoint; no new preflight test opens SQLite. uv warned
+that the inherited root `VIRTUAL_ENV` differs from `ontology/.venv` and correctly
+used the isolated project environment.
+
+Final production/test candidate SHA-256 values:
+
+| File under `ontology/` | SHA-256 |
+| --- | --- |
+| `sql_preflight.py` | `01edb2c3fea4552f27d51258cf850494f261e09a1e78e70cc8c67c9a0dd957fe` |
+| `adapters/operator_sql_preflight.py` | `4d8e2479ee23e96d02bfa513b4773c8f52e5eb93c5af52213c3acf384aeda812` |
+| `contracts/test_sql_preflight.py` | `498d69ff099539bbd9c9ae0ed74537c1ea4121fb2aa688e3692fec425d93112c` |
+| `adapters/test_operator_sql_preflight.py` | `7dce6d6f3ae39fc0bc2f6b04673a6a84c190d41621e9b4833232b398ea669d32` |
+
+Mocks cover private configuration bounds, exact Government context, token
+packing/TLS/timeouts, fixed parameterized SELECTs, strict bounded result shapes,
+redaction, cancellation and independent resource cleanup. They do not prove
+real CLI/ODBC/network compatibility. Actual execution still requires separate
+target/access/read approval. Permission-filtered zero counts do not prove
+database emptiness; these probes do not qualify hosted OBO, writes, transaction
+atomicity, history, isolation or recovery. Existing integration readiness gates
+remain open. Unrelated untracked agent definitions and the ontology UI design
+document were preserved unread and unchanged.
+
 ### Inert SQL integration preparation checkpoint
 
 **Checkpoint date: 2026-12-14.** The successor plan and API contract §16 are

@@ -1,27 +1,15 @@
 # Ontology and governed planning roadmap
 
-**Current baseline:** I1 merged in PR #53; I2 in PR #54; I3 in PR #55; I4 in
-PR #56; I5 merged in PR #57; mock-only harness merged in PR #58, per the handoff.
-The preparation successor uses supplied branch
-`feat/ontology-sql-integration-tooling`, HEAD `d3bc276`. Earlier recovery verified HEAD
-`15f497d29e95dea585a45af07efae54cc2b8c869` (`15f497d`), per the supplied
-recovery handoff. I5's earlier candidate-byte evidence below remains historical.
-The bounded mock-only SQL harness code/tests and H6 scope are independently
-Code Reviewer APPROVED; plan Architect APPROVED; contract §15 Planner + Backend
-APPROVED, per the current handoff. Its final independent execution is recorded
-in [testing and validation](testing-and-validation.md#mock-only-sql-validation-harness-checkpoint).
-The successor plan and contract §16 are independently APPROVED; inert
-preparation code/tests and H6 scope are independently Code Reviewer APPROVED,
-per the current handoff, superseding pending labels in the read-only artifacts.
-Delivery lead independently accepted SQL/operational subset coverage consolidated
-into the full 278-test run; no separate subset execution is claimed.
-Final CodeReviewer evidence re-review is APPROVED after that explicit
-acceptance; the reporting gap is closed.
-Its [final independent evidence](testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
-is preparation-only, not completed SQL integration or physical qualification.
-This documentation checkpoint awaits independent Architect technical review.
-I1–I4's earlier working-tree results below remain historical.
-Earlier PR #51 results below remain historical evidence.
+**Current baseline:** I1–I5 merged in PRs #53–57; the mock-only harness merged in
+PR #58 and inert integration preparation merged in PR #59. Recovery verified
+the merged baseline `16632e2` on 2026-12-14. Their
+[recorded validation](testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
+remains mock/preparation evidence, not completed physical SQL qualification.
+The next bounded slice is a standalone, default-off
+[operator metadata preflight](../ontology/README.md#operator-sql-metadata-preflight),
+implemented and tested offline. No sign-in, target connection or SQL execution
+is authorized by this implementation checkpoint. Earlier candidate results and
+pending-checkpoint language below are historical.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
 
@@ -134,12 +122,14 @@ or assign a persistent SQLite store to unblock SQL work. Human expectation,
 exact-input/privacy/disclosure and live-inference approvals remain open;
 none is closed by target/design approval.
 
-**Current handoff (next: Architect):** Independently review the inert SQL
-preparation usage and final execution evidence checkpoint. No tests or
-self-review were performed by the documentation author. Supplied I1–I5 results
-are recorded separately below;
-prior backend and user-reported browser evidence remains historical, not rerun
-or promoted to SQL/live acceptance.
+**Current checkpoint:** Operator metadata preflight implementation, independent
+tests and Code Reviewer review are complete. Recorded offline validation is
+[282 contracts and 69 adapter tests](testing-and-validation.md#operator-sql-metadata-preflight-checkpoint).
+It may inspect connectivity and permission-filtered system
+metadata only after separate operator execution approval. No schema application,
+grants, business reads, I2 activation or UI/API wiring follows. Supplied I1–I5
+results and prior browser evidence remain historical, not rerun or promoted to
+SQL/live acceptance.
 
 ## Where we are
 
@@ -178,10 +168,9 @@ or promoted to SQL/live acceptance.
   - I5 adds initialization and explicit admitted current/history/provenance
     inspection using thirteen logical fixture reads and exactly zero tools.
     No target is selected automatically; missing selectors remain unavailable.
-- **Next is independent Architect review of this inert SQL preparation
-  documentation checkpoint, not further implementation or live activation.**
-  - I5 #57 and harness #58 are merged; preparation code/test/scope approval is separate from pending
-    review of these docs. Readiness gates remain open.
+- **Next is separately approved operator preflight, not schema installation.**
+  - I5 #57, harness #58 and preparation #59 are merged. The standalone preflight
+    has offline-only validation; target execution and readiness gates remain open.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.

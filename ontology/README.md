@@ -44,6 +44,9 @@ collaborators. Its 24 serial cases observe modeled state, not physical SQL.
 A separate default-off preparation library now binds an exact eight-case
 request, mock preparation admission and supplied evidence; it never runs cases
 or completes SQL integration.
+A separate default-off [operator metadata preflight](#operator-sql-metadata-preflight)
+provides a narrowly scoped live-capable CLI. Its tests use mocked identity and
+ODBC only; it is not wired into the local workspace or hosted application.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -130,8 +133,7 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review the inert SQL
-preparation usage and evidence checkpoint. The successor plan and contract §16
+**Previous checkpoint (merged in PR #59):** The inert SQL preparation plan and contract §16
 are independently APPROVED; code/tests and H6 scope are independently Code
 Reviewer APPROVED, per the supplied handoff. This supersedes their pending
 labels in those read-only artifacts, not any live gate. Delivery lead accepted
@@ -143,6 +145,104 @@ the reporting gap is closed. The I1–I5 results below and the
 are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
+
+## Operator SQL metadata preflight
+
+`sql_preflight.py` is a standalone, default-off operator check for a separately
+approved Fabric Government SQL database. It is not the delegated adapter, an I2
+transport, a schema installer or a qualification runner. The existing editor,
+offline inspection workspace, hosted OBO requirements and preparation blockers
+are unchanged. Workspace `ontology` and database display name `ontology_catalog`
+are context only; use the exact physical host and generated Initial Catalog
+from the operator's private connection information.
+
+The CLI checks an existing **AzureUSGovernment user** session against explicit
+tenant/subscription IDs. It never signs in, changes cloud/account, chooses a
+credential chain or falls back to a service identity. It requests a Government
+SQL token and uses ODBC Driver 18 with encryption, certificate validation and no
+connection retry. This is operator identity, **not hosted-user OBO**.
+
+Only three fixed SELECT probes are available: a connectivity constant, a bound
+database-name match, and counts of visible non-Microsoft tables/views/procedures
+plus the database `VIEW DEFINITION` permission. There are no business-row reads,
+object-name exports, caller-supplied SQL, writes, transaction methods, migration,
+grants or cleanup scripts. Counts are permission-filtered and not an atomic
+snapshot; **zero visible objects does not prove an empty database**. Denied or
+unknown metadata visibility does not trigger grants or wider discovery.
+
+### Offline validation
+
+1. **Use the repository root**, with Python 3.13, uv and the existing locked
+   ontology environment. These commands require no cloud approval or optional
+   driver installation:
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_sql_preflight.py'
+   uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/adapters -p 'test_operator_sql_preflight.py'
+   ```
+   Expect `OK` for both mocked suites. If either fails, report the failed command
+   and test failure, without private configuration or credentials.
+
+### Separately approved operator run (not performed for this checkpoint)
+
+1. **Obtain explicit target/access/read approval first.** From repository root
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, confirm the
+   intended existing Government CLI user session has approved access to the
+   physical database. Azure CLI, Python 3.13, uv and system ODBC Driver 18 are
+   prerequisites; system-package changes on shared hosts require coordination.
+   Do not sign in, switch accounts, install system drivers or grant permissions
+   implicitly. After approval to install the isolated Python extra:
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   uv sync --project ontology --locked --extra sql-preflight
+   ```
+   Expect successful dependency resolution. On failure report only the failed
+   command and sanitized package error.
+2. **Prepare private target configuration in the same repository root.** Create
+   `ontology/.local/preflight.local.json` using a local editor, owned by the
+   operator and inaccessible to group/other users:
+   ```bash
+   mkdir -p ontology/.local
+   chmod 700 ontology/.local
+   ```
+   Use this shape, replacing all placeholders privately; never commit or paste
+   the completed file. The examples below are placeholders, not target settings:
+   ```json
+   {
+     "profile": {
+       "host": "<exact-government-database-host>",
+       "database": "<exact-generated-initial-catalog>",
+       "authority": "https://login.microsoftonline.us",
+       "scope": "https://database.usgovcloudapi.net/.default",
+       "encrypt": true,
+       "trust_server_certificate": false,
+       "hostname_validation": true
+     },
+     "allowlist": [
+       {
+         "host": "<same-exact-host>",
+         "database": "<same-exact-initial-catalog>"
+       }
+     ],
+     "expected_tenant_id": "<canonical-lowercase-tenant-uuid>",
+     "expected_subscription_id": "<canonical-lowercase-subscription-uuid>"
+   }
+   ```
+   Then run `chmod 600 ontology/.local/preflight.local.json`. Expect a regular,
+   non-symlink file under the ignored directory, at most 16 KiB. Unknown or
+   duplicate fields and invalid Government/TLS settings are rejected. If this
+   step fails, report only the fixed validation code, not the file contents.
+3. **Run only within the approved scope**, still from that repository root:
+   ```bash
+   uv run --project ontology --locked --extra sql-preflight python ontology/sql_preflight.py --allow-operator-preflight --config ontology/.local/preflight.local.json
+   ```
+   Expect one bounded JSON result with completed probe IDs, booleans/counts and
+   caveats, or a fixed failure stage/code. Report that safe JSON and the exit
+   status; do not report tokens, raw driver/CLI diagnostics or connection details.
+   A failure stops without retry, SQL writes or a fallback identity. A successful
+   result establishes only these operator connectivity/metadata reads—not
+   workspace association, schema readiness, SQL history/atomicity/recovery,
+   hosted authorization or permission to apply the ontology schema.
 
 ## Validate locally
 

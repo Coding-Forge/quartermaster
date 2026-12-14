@@ -1287,9 +1287,9 @@ def run_initialization(
                 prefix = inflight
                 inflight = None
             local_started = runtime.clock()
-            if raw is not None:
-                state.check(operation, validate_envelope(raw, operation), after_ddl=prefix > 0)
-            require(runtime.clock() - local_started <= 1, "timeout")
+            envelope = validate_envelope(raw, operation) if raw is not None else None
+            validation_seconds = runtime.clock() - local_started
+            require(validation_seconds <= 1, "timeout")
             end = min(budget.end(), runtime.clock() + 2)
             writer.channel.send_control({"type": "complete", "index": index,
                                          "operation": operation, "capture": raw is not None}, end)
@@ -1297,6 +1297,11 @@ def run_initialization(
                 writer.channel.send(raw, end, ENVELOPE_LIMIT)
             require(control_matches(writer.channel.control(end),
                                     {"ack": "complete", "index": index}))
+            # Preserve rejected evidence without making custody acknowledgment admission.
+            if envelope is not None:
+                local_started = runtime.clock()
+                state.check(operation, envelope, after_ddl=prefix > 0)
+                require(validation_seconds + runtime.clock() - local_started <= 1, "timeout")
         complete = True
     except (KeyboardInterrupt, SystemExit, CancelledError, FutureCancelledError):
         code = "cancelled"

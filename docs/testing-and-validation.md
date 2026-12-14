@@ -83,7 +83,72 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Fresh operator read attempt - blocked during connection setup
+
+**2026-12-14; directly observed, merged source `32cde31`.** The operator performed
+the previously approved host-admin correction. Read-only verification confirmed
+all four installation paths at `755 root:root`. With renewed explicit approval,
+the local process-protection, installed-manager provenance, Driver 18
+registration and environment-only ABI-width checks passed in **0.019 s**.
+Those checks requested no credentials, loaded no SQL driver and opened no
+connection; the width probe used only the installed manager's environment API.
+
+Initial private-preparation attempts failed before CLI spawn because the
+session-only wrapper passed exactly ten seconds to a helper that requires ten
+seconds remaining after entry. The reported `timeout` was therefore not evidence
+of slow CLI startup. A separately approved, account-only timing diagnostic
+completed in **1.251 s**, confirmed the Government user context and process-group
+closure, and requested no token, Graph data or SQL.
+
+An offline mocked-boundary check reproduced the wrapper defect and verified
+its correction. No repository runtime code or production timeout changed.
+With renewed approval, corrected preparation succeeded: private target
+configuration and existing Government CLI context matched; a separately
+approved Government Graph `me?$select=id` lookup bound the user ID privately.
+Owner-only read-permit/custody inputs were created with a 900-second window.
+No target identifiers, user ID or credentials are recorded here.
+
+The **single approved SQL read-mode attempt**, from repository root
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, was:
+
+```bash
+uv run --offline --project ontology --locked --no-sync python -B ontology/operator_initialize.py --allow-operator-initialization --mode read --config /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/preflight.local.json --read-permit /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/operator-read-20261214.permit.json --custody-directory /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/operator-custody
+```
+
+This records an executed command, **not permission or instructions to repeat
+it**. `--offline` constrains uv resolution, not approved identity/SQL networking.
+
+| Observed result | Value |
+| --- | --- |
+| Exit status / mode | `1` / `read` |
+| Disposition / code | `BLOCKED_BEFORE_DDL` / `diagnostic` |
+| Attempt started / final observed UTC | `2026-12-14T18:56:27Z` / `2026-12-14T18:56:33Z` |
+| Confirmed closure / complete capture | `true` / `false` |
+| Confirmed DDL prefix / in-flight DDL ordinal | `0` / `null` |
+| Private custody metadata-query intents / completion records | `0` / `0` |
+| Durable final receipt | Present |
+
+Offline inspection of private custody established that **no fixed metadata
+query was dispatched**: the attempt stopped during connection/setup before Q1.
+It did not return `READ_CHECKS_PASSED`. Whether connection succeeded before the
+diagnostic is not established; neither its SQLSTATE/native code nor raw message
+was retained. The generic result does not identify a driver, token, server or
+permission fault. Confirmed client closure is not proof of server rollback or
+general cancellation/timeout behavior.
+
+The read permit remains consumed. No automatic retry, consumption reset, guard
+change, installation, business-row query, DDL, seed, grant or activation followed.
+Private inputs and custody remain ignored and must not be shared. The inherited
+`VIRTUAL_ENV` warning appeared; uv used `ontology/.venv`. Further live access
+requires separately reviewed diagnostic scope and renewed explicit approval.
+The earlier permission blocker below is resolved, not a request for more sudo
+changes. No additional installation or host-admin action is currently identified.
+
 ### Post-merge local native gate - stopped before SQL
+
+**Historical initial blocker; permissions subsequently corrected as recorded
+above.** Do not repeat the remediation commands merely because this record is
+retained.
 
 **2026-12-14; directly observed operator evidence.** PR #65 merged as
 `600cc40281c948989ccf185dd8351ad85cc16cae`, with all seven checks successful.

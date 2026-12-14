@@ -366,7 +366,7 @@ connection or SQL follows automatically from offline implementation approval.
 - Documentation/review/publication completed in merged PR #65. This remains
   offline evidence, not live qualification.
 
-### Post-merge local prerequisite — blocked before credentials
+### Post-merge local prerequisite — initial blocked attempt
 
 On 2026-12-14, the user separately approved local native checks followed, only
 on success, by one metadata-only read. Installed manager provenance passed;
@@ -380,6 +380,36 @@ one fresh gated attempt. The noninteractive permission command failed; all four
 paths remained `0775`. The fresh native check/read was therefore not attempted.
 No guard was weakened, package installed or permission changed. See the
 [execution record and host-admin prerequisite](testing-and-validation.md#post-merge-local-native-gate---stopped-before-sql).
+
+### Fresh read attempt — stopped before the first metadata query
+
+The operator subsequently corrected all four paths to `0755`; local verification
+confirmed root:root ownership. With renewed explicit approval, process protection,
+installed-manager provenance, Driver 18 registration and the environment-only
+ABI-width probe passed in **0.019 s**. This resolved the earlier filesystem
+blocker, not overall native/live qualification.
+
+Two private-preparation failures were traced to the session-only wrapper's
+deadline arithmetic, not slow CLI startup: it passed exactly ten seconds to a
+helper requiring ten seconds remaining after entry, rejecting before spawn.
+An explicitly approved account-context diagnostic succeeded in **1.251 s**.
+The wrapper defect was reproduced and corrected offline; production limits
+remained unchanged. A renewed approved preparation then validated private
+configuration and the existing Government CLI user, resolved only the user ID
+through separately approved Government Graph access, and created private read
+inputs with a 900-second permit window.
+
+The single approved read-mode invocation ran against merged `32cde31` from
+**2026-12-14T18:56:27Z to 18:56:33Z**. It returned
+`BLOCKED_BEFORE_DDL`, `code=diagnostic`, `closure_confirmed=true`,
+`capture_complete=false`, zero confirmed DDL and no in-flight DDL ordinal.
+Private custody contains a final receipt but **zero metadata-query intents or
+completions**: it stopped during connection/setup before Q1 dispatch.
+`READ_CHECKS_PASSED` was not obtained. The diagnostic's call, SQLSTATE and native
+code were not retained, so its cause and whether connection succeeded before
+the diagnostic are not established. The permit remains consumed; no retry,
+guard relaxation, package installation, business-row query or DDL followed.
+See the [read-attempt execution record](testing-and-validation.md#fresh-operator-read-attempt---blocked-during-connection-setup).
 
 Offline validation procedure retained for repeat checks:
 
@@ -414,18 +444,20 @@ Offline validation procedure retained for repeat checks:
 ## Open questions
 
 - Offline implementation, independent tests, reviews and publication are
-  complete in merged PR #65. The subsequent local native prerequisite is
-  blocked on installation permissions; no SQL read was attempted.
+  complete in merged PR #65; the initial host blocker was recorded in merged
+  PR #66. Host permissions and the local ABI gate are now resolved, but the
+  single renewed read attempt stopped during connection/setup with an
+  unexpected diagnostic before any metadata query.
 - Trusted installed manager/driver provenance and effective native/live behavior
   remain qualification dependencies, not reasons to inspect private files now.
 - Later operations/security/evidence owners must approve actual target permits,
   custody storage, change window, numeric live settings and `dbo`/CONTROL policy.
   No live task is assigned or approved by this successor.
 
-**HANDOFF:** An authorized host administrator must resolve the documented
-installation-permission prerequisite through coordinated maintenance. Stop
-here: do not weaken guards, install packages, repeat checks or request tokens
-implicitly. A fresh native/read attempt requires renewed explicit approval;
+**HANDOFF:** Preserve consumed inputs and private custody; do not retry or
+reuse/move/reset them. The next scope must review a bounded way to distinguish
+the connection/setup call and safe diagnostic codes without retaining raw
+messages or weakening the stop policy. No further live session is authorized;
 DDL, seeding, grants and activation remain unauthorized.
 
 ---

@@ -47,6 +47,9 @@ or completes SQL integration.
 A separate default-off [operator metadata preflight](#operator-sql-metadata-preflight)
 provides a narrowly scoped live-capable CLI. Its tests use mocked identity and
 ODBC only; it is not wired into the local workspace or hosted application.
+A separate default-off [operator initialization tool](#operator-schema-initialization-tool)
+now implements fixed-artifact reads/DDL with a real ctypes connector. Its
+acceptance is offline only; it has not authenticated, connected or applied DDL.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -250,6 +253,168 @@ unknown metadata visibility does not trigger grants or wider discovery.
    result establishes only these operator connectivity/metadata reads—not
    workspace association, schema readiness, SQL history/atomicity/recovery,
    hosted authorization or permission to apply the ontology schema.
+
+## Operator schema initialization tool
+
+`operator_initialize.py` is a standalone, default-off operator CLI, not an
+application/API entry point or an I2 runtime activation. Code Reviewer approved
+implementation/tests and the successor plan per the supplied handoff; live use
+is **not approved or qualified**. See the [strict permit contract](../docs/plan.md#oi-contract--closed-admission-and-executable-bytes)
+and [offline evidence](../docs/testing-and-validation.md#operator-initialization-tool-offline-checkpoint).
+The earlier successful metadata preflight does not authorize this tool.
+
+The immutable registry permits only preliminary Q1–Q5/Q12b in `read` mode.
+`initialize` repeats admission around nine fixed session controls and Q14,
+submits the 38 pinned candidate DDL slices individually, then captures fixed
+metadata/session checks and row-existence checks for all 29 tables. Any existing
+`ontology_i2` namespace blocks, even empty or matching. Outside user objects,
+unknown visibility, missing database CONTROL/SELECT/VIEW DEFINITION or owner
+mismatch also block. There is no arbitrary SQL, retry, reconnect, resume,
+adoption, repair, cleanup, rollback, seed, grants or activation.
+
+### Offline checks (no live approval needed)
+
+1. **Purpose:** validate mocked behavior and unchanged catalog contracts.
+   **Root:** `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+   **Prerequisites:** Python 3.13, uv and the existing locked ontology environment;
+   no installs are needed. If missing, stop and arrange environment setup
+   separately, rather than installing drivers or accessing cloud services.
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_operator_initialization*.py'
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'
+   uv run --offline --project ontology --locked --no-sync python -B ontology/contracts/validate.py
+   ```
+   Expect `OK` (53 focused tests **included in**, not additional to, 123 adapter
+   tests; 291 contracts) and `Valid draft catalog: quartermaster-supply-chain 0.1.0`.
+   Report a failed command, exit status and sanitized failing test IDs/tracebacks.
+2. **Purpose:** observe the safe default without reading private inputs.
+   Use the same root/environment; no cloud approval is needed.
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   uv run --offline --project ontology --locked --no-sync python -B ontology/operator_initialize.py
+   ```
+   Expected exit `1`, with exactly:
+   ```json
+   {"version":"1","disposition":"BLOCKED_BEFORE_DDL","code":"disabled"}
+   ```
+   Report only that output/exit status or sanitized launcher errors.
+
+### Future invocation reference — not instructions to execute now
+
+1. **Purpose/prerequisites/approvals:** before any future invocation, obtain
+   separate target-specific access, evidence-custody and read approval; for
+   initialization also obtain DDL/change-window approval explicitly accepting
+   existing database CONTROL and a non-atomic committed prefix. Work only from
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+   Require an existing AzureUSGovernment CLI **user** session matching the
+   configured tenant/subscription and permit-bound user OID: this is operator
+   user-role access, **not hosted OBO**. No sign-in, account switching or
+   permission changes are implicit.
+
+   The real connector supports only little-endian glibc Linux ARM64 (`aarch64`)
+   or x86_64, CPython 3.13, Debian/Ubuntu unixODBC 2.3.12 nonlegacy LP64
+   metadata/provenance and registered Microsoft ODBC Driver 18. Unsupported or
+   inconclusive ABI checks fail closed. It uses ctypes, not the preflight
+   pyodbc connector. Installed native behavior, private routing/TLS, SQL
+   compatibility and effective live timing need separate qualification.
+2. **Purpose:** privately prepare approved inputs, not generate approval.
+   Under the same root, use an owner-only editor to prepare the config beneath
+   `ontology/.local/` using the [preflight config shape](#separately-approved-operator-run-not-performed-for-this-checkpoint):
+   exactly `profile`, `allowlist`, `expected_tenant_id`,
+   `expected_subscription_id`; `profile` contains `host`, `database`,
+   `authority`, `scope`, `encrypt`, `trust_server_certificate`,
+   `hostname_validation`, and each allowlist entry contains `host`, `database`.
+   Bind the exact private physical target; never print its host/generated
+   catalog or the fixed-target snapshot. Require owner-only regular,
+   single-link, non-symlink input files (each at most 16 KiB), safe traversal
+   and a precreated owner-only custody directory on trusted local disk
+   (ext*, XFS, btrfs or ZFS; not network/FUSE/tmpfs).
+
+   Approvers must supply closed, hash-bound permits per the linked contract.
+   Common fields are `version`, `permit_id`, `mode`, `approval_reference`,
+   `operator_reference`, `config_sha256`, `expected_user_oid`,
+   `not_before_utc`, `expires_utc`, `query_set_sha256`, `limits_id`,
+   `custody_reference`. DDL also binds the read permit, source/candidate
+   SQL/manifests and statement map hashes, `owner: "dbo"`,
+   `schema_change_window_reference`, and literal-true
+   `accept_existing_database_control`, `accept_non_atomic_committed_prefix`,
+   `allow_session_controls`, `allow_verification_reads`. Windows are at most
+   3,600 seconds and must fit the remaining attempt.
+
+   **Optional standalone read** needs its own read permit. **Initialization**
+   needs a fresh read permit plus a distinct DDL permit binding that read
+   permit's exact bytes; a consumed standalone permit cannot be reused.
+   There is no permit autogeneration or implicit approval.
+   Expected result of preparation is private, reviewed inputs only, no SQL
+   change. Report only fixed validation codes on failure, never file contents.
+3. **Purpose:** reference the exact invocation for a separately approved future
+   attempt. The filenames below are illustrative private paths, not existing
+   permits. Choose only the approved mode; these are **not sequential steps**:
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   # Optional standalone read, only with its separate approval/permit:
+   uv run --offline --project ontology --locked --no-sync python -B ontology/operator_initialize.py --allow-operator-initialization --mode read --config "$PWD/ontology/.local/preflight.local.json" --read-permit "$PWD/ontology/.local/operator-read.permit.json" --custody-directory "$PWD/ontology/.local/operator-custody"
+   # Initialization instead, only with fresh read + DDL approval/permits:
+   uv run --offline --project ontology --locked --no-sync python -B ontology/operator_initialize.py --allow-operator-initialization --mode initialize --config "$PWD/ontology/.local/preflight.local.json" --read-permit "$PWD/ontology/.local/initialization-read.permit.json" --ddl-permit "$PWD/ontology/.local/initialization-ddl.permit.json" --custody-directory "$PWD/ontology/.local/operator-custody"
+   ```
+   All path arguments must be absolute. `read` rejects `--ddl-permit`.
+   `--offline` prevents uv dependency resolution online, **not** the tool's
+   approved CLI token request/network connection.
+
+   Expect one redacted JSON summary: `version`, `mode`, `disposition`, `code`,
+   `attempt_id`, `confirmed_prefix`, `inflight_ordinal`, `closure_confirmed`,
+   `capture_complete`, `artifact_hashes`, `custody_reference`, `caveats`.
+   Exit `0` requires no error code, complete capture and confirmed closure.
+   `READ_CHECKS_PASSED` is only a preliminary observation, not an emptiness
+   certificate or DDL permit. All 38 confirmed DDL completions yield
+   **`CREATED_UNVERIFIED`, not `VERIFIED_INERT_SHELL`**; even exit `0` needs
+   subsequent independent offline reconciliation, and never activates a store.
+
+### Custody, limits and failure handling
+
+Single-use reservation is durable **only within the selected custody directory**,
+not signed authority, SQL grants or global replay protection. Reservation precedes
+credentials; failure/crash after reservation consumes the permit without refund.
+Do not delete consumption records or move custody roots to retry.
+
+Private custody uses `.operator-initialization.lock`,
+`consumed-<permit_id>.json` and an attempt-UUID directory containing `pins.json`,
+zero-based `NNN-intent.json`, `NNN-capture.json` (SELECT) or
+`NNN-complete.json` (control/DDL), and `final.json` when durable finalization
+succeeds. The terminal receipt extends the safe summary with `authorizations`,
+`started_utc`, `observed_startup_utc`, `observed_final_utc`. Private authorization
+records retain `attempt`, `label`, `permit_id`, `permit_sha256`,
+`approval_reference`, `operator_reference`, `custody_reference`,
+`not_before_utc`, `expires_utc`, `schema_change_window_reference`, `observed_utc`.
+Keep snapshots, captures, physical names and private receipts out of shared
+output; never print tokens, principals, raw CLI/native diagnostics or config.
+
+The 1,860-second supervised phase (60 bootstrap + 1,800 connected capture)
+**excludes untimed imports/precredential protection setup**, so is not a total
+CLI wall-clock guarantee. Limits include 512 metadata rows, 16,384 UTF-8 bytes
+per text value, 65,536-byte capture/summary envelopes and 8 MiB aggregate
+private attempt files, not a bound on driver-internal allocation.
+Supervisor/worker disable dumpability; the CLI launcher does so before exec,
+but **post-exec Azure CLI nondumpability is not guaranteed**. Core limits do not
+guarantee protection from privileged inspection/collectors, swap or persistence;
+Azure CLI owns its cache, and complete token erasure is not guaranteed.
+
+On failure, stop: report only exit status and the safe summary, for example
+`disposition=BLOCKED_BEFORE_DDL, code=permit-invalid` or
+`disposition=UNKNOWN, code=timeout` (illustrative excerpts, not full receipts).
+`request-invalid` means check exact flags/absolute paths; `snapshot-invalid` or
+`config-invalid` means inspect ownership/traversal/schema privately;
+`permit-invalid`/`permit-expired`/`permit-consumed` require approval-owner
+resolution, not editing around admission. `platform-denied`/`abi-unverified`/
+`dependency-unavailable` require separate platform qualification, not bypasses
+or automatic installs. `eligibility-denied` forbids adopting an existing schema.
+Custody/capture/verification failures leave evidence incomplete.
+`CONFIRMED_DDL_PREFIX` preserves confirmed progress; `UNKNOWN` preserves
+in-flight/closure uncertainty. Process termination is **not server cancellation
+or rollback**. Residual-state reads, remediation or another attempt require
+separate reviewed authority; never retry/resume/clean up automatically.
 
 ## Validate locally
 

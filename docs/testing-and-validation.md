@@ -83,6 +83,57 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Operator initialization tool offline checkpoint
+
+**2026-12-14; supplied parent and independent Code Reviewer evidence, not
+documentation-author runs.** Code Reviewer APPROVED the new implementation/tests
+and `docs/plan.md` successor, per the handoff; this supersedes their earlier
+pending implementation/review labels without altering Planner-owned text.
+The standalone default-off tool now includes a **real ctypes/unixODBC connector**,
+not just an injectable mock path. It remains separate from the local workspace,
+I2 runtime, hosted API and hosted-user OBO.
+
+| Supplied validation | Result |
+| --- | --- |
+| Full adapter suite | 123 tests passed in 16.357 s, **including** the 53 new operator tests. |
+| Full contracts suite | 291 tests passed in 142.946 s. |
+| Catalog validator | `Valid draft catalog: quartermaster-supply-chain 0.1.0` |
+| Diff whitespace check | Passed. |
+| Independent Code Reviewer focused rerun | The same 53 operator tests passed in 14.086 s; not 53 additional tests. |
+
+Two existing SQLite `ResourceWarning`s and the inherited `VIRTUAL_ENV` ignored
+warning remain reported; uv used the isolated ontology environment. No
+dependencies were installed. **No authentication, network, ODBC/native connector
+execution, DDL or cloud commands ran for this checkpoint; the database is
+unchanged.** The earlier live metadata preflight below is separate historical
+evidence, not a qualification of this connector.
+
+For reproducible, numbered offline commands, prerequisites, expected outputs
+and redacted failure reporting, see
+[operator tool usage](../ontology/README.md#operator-schema-initialization-tool).
+These tests establish mocked admission, fixed dispatch, supervision/custody and
+capture behavior only. The ABI implementation uses Debian/Ubuntu unixODBC
+2.3.12 metadata/provenance and fails closed outside little-endian glibc Linux
+ARM64/x86_64 CPython 3.13 with Driver 18; installed native behavior and effective
+live timing remain separately unqualified.
+
+The 1,860-second supervised bound excludes untimed precredential setup/imports;
+it is not total CLI wall time. Post-exec Azure CLI nondumpability is not
+guaranteed. Local custody single-use records are neither signed approval nor
+global authorization. Private fixed-target snapshots, physical names and raw
+diagnostics must never be printed or shared.
+
+No live invocation is suggested now. Any optional future standalone `read`
+requires separate target-specific approval and its own read permit;
+`initialize` instead requires a **fresh read permit plus a distinct bound DDL
+permit**, with no autogeneration, reuse or implicit approval. This is operator
+user-role access, not hosted OBO. Any existing namespace blocks. No arbitrary
+SQL, retries, resume, seeds, grants or activation are provided. Client/process
+termination does not prove server rollback. All 38 confirmed completions mean
+`CREATED_UNVERIFIED`, never tool-conferred verification or operational readiness;
+independent offline reconciliation and separate live/security/evidence approvals
+remain necessary.
+
 ### Successful operator SQL metadata preflight
 
 **2026-12-14; evidence recorded at 15:45:48Z.** The user confirmed PR #61 was

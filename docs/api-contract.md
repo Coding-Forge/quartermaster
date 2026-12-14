@@ -1978,3 +1978,665 @@ review Planner's revised plan, not this Architect-authored amendment. Backend
 must preserve zero-payload preparation, narrowed unproven-selection behavior,
 pre-read scope safety and execution/final retained-history proof within existing
 I2 storage; any remaining feasibility gap returns for review, not scope expansion.
+
+## 14. Bounded offline I5: client and internal fixture-harness contract
+
+**Status: Architect-authored proposal; pending independent Planner and Frontend
+Dev review.** Architect **APPROVED** the bounded I5 plan's technical scope, not
+this section. Separately supplied baseline verification establishes #56 merged
+to main at `35ba66f09a2543cc5b26e91352017793f2bbff39`
+(`2026-12-14T01:37:46Z`), with seven PR and nine merge checks PASS.
+The local I4 branch remains `b711933` (the merge's second parent); cached
+origin/main at `8db4abb` is stale, not the merged baseline. Ten unrelated files
+were reported preserved. These are supplied verification results, not checks
+performed by this author; no new user baseline decision is required.
+Historical pending wording in §§12–13 is not a new activation or approval gate.
+
+### 14.1 Authority, isolation and component boundary
+
+This section specifies **offline synthetic initialization and read-only
+inspection only**. It specializes §12's thirteen-read vocabulary for an
+in-memory TypeScript client, not an HTTP deployment. No application, test,
+command, install, commit or live action accompanies this specification.
+Existing decisions in ADRs 0001–0005 retain their individual dispositions;
+this narrower client contract adopts no additional persistence/security policy.
+
+Observed implementation boundaries:
+
+* `ontology/web/src/main.tsx` mounts `App`; `api.ts` uses fetch, `X-Demo-Actor`,
+  legacy envelopes and `X-Ontology-Mode: local-test-identities`. Keep that client
+  and all existing actor/authoring/assignment/question/planning/tool components
+  unchanged. Do not reuse `request`, `useApi`, legacy pins or their error class.
+* `api/authenticated_contract.py` contains strict I3 DTOs; `authenticated_http.py`
+  has thirteen GET patterns and an empty default router. Existing Python HTTP
+  tests alone construct an ephemeral guarded ASGI application with injected
+  synthetic collaborators. That harness is **not a browser-accessible server**.
+* I4 is a separate driver-free internal Python library. Neither its execution
+  records nor I2 repository inspection is an I5 transport or HTTP service.
+* Existing Playwright runs tests under `ontology/web/tests/`, builds with the
+  existing TypeScript/Vite tooling, and owns loopback 8772 through the existing
+  legacy launcher. It can run pure imported TypeScript client/fixture checks
+  and explicit offline-entry browser cases without configuration/dependency
+  changes. In I5 that server supplies static assets only; its legacy API remains
+  available for legacy regression cases, never called by the I5 client.
+
+Entry is initial document load at `/?workspace=offline-i5`. Absent/empty
+workspace retains the existing legacy entry; any other nonempty value, or
+duplicate workspace values, produces a fixed unsupported-mode notice with no
+workspace mounted. There is no in-app mode switch, legacy-navigation link,
+session bridge or automatic downgrade. `scenario` is interpreted only after
+the explicit I5 mode is admitted, once at initialization; duplicate/unknown/
+empty supplied values fail closed, while absence selects `baseline`.
+
+Components and flow:
+
+```text
+main.tsx: explicit initial-load mode branch
+  -> I5Workspace: selection/state epochs, read-only escaped-text panels
+     -> i5Client: closed typed intents, strict byte/envelope/context validation
+        -> i5Fixtures: detached in-memory synthetic response scripts
+```
+
+`i5Client.ts`, `i5Fixtures.ts` and `I5Workspace.tsx` are new proposed modules,
+subject to the independent collision check; only small entry/scoped-style
+integration is needed. No new diagram, routing library, global store, parser
+dependency, manifest, launcher or shared legacy hook is needed. UI Designer
+subsequently owns `docs/ui-spec.md` under the caller's requested deliverable
+path; reconcile the plan's alternative UI-spec filename before that handoff.
+
+There is **no Backend implementation task in this design**: TypeScript
+fixture response descriptions are not a Python factory/repository/ASGI adapter.
+If independent review finds a test-only Backend adapter/harness necessary,
+stop and obtain a separately Planner-scoped, Backend-authored task and review
+before using it. Never solve a fixture gap by mounting the authenticated router
+in `app.py`, adding a launcher flag, weakening bearer checks or forwarding to
+the existing Python test harness.
+
+### 14.2 Closed typed client protocol and consumed DTO matrix
+
+The following is interface notation, not executable application code.
+All records are readonly/exact; `?` alone means optional. Required nullable
+wire members stay required. Callers cannot supply raw paths/query strings,
+methods, headers, body, origin, actor, identity or transport options.
+
+```text
+InspectionSelector = {kind: "current"} |
+  {kind: "checkpoint", store_generation: UUID, checkpoint: Checkpoint}
+FirstPageSelector = {kind: "first", selection: InspectionSelector,
+                     limit: StrictInt[1..100]}
+ContinuationSelector = {kind: "continue", cursor: OpaqueCursor}
+PageSelector = FirstPageSelector | ContinuationSelector
+RecordSelector = {kind: "timeline", store_generation: UUID,
+                  checkpoint: Checkpoint, effective_at: UtcInstant} |
+  {kind: "dataset", store_generation: UUID, checkpoint: Checkpoint,
+   effective_at: UtcInstant, dataset_uid: UUID, dataset_manifest_hash: Hash}
+RequestScope = {session_epoch: SafeInteger>=0, context_epoch: SafeInteger>=0,
+                request_epoch: SafeInteger>=0}
+ContextHandle = opaque client-issued readonly handle
+ReadTicket<K> = {scope: RequestScope, context: ContextHandle,
+                 result: Promise[ReadOutcome<K>]}
+I5FixtureTransport = {kind: "offline-i5-fixture",
+  respond(validatedIntent, scope: RequestScope, signal: AbortSignal)
+    -> Promise[FixtureEnvelope]}
+FixtureEnvelope = {status: StrictInt, headers: list[[string,string]],
+                   body: Uint8Array}
+createI5Client({transport: I5FixtureTransport, runtime: I5Runtime})
+  -> I5ReadClient
+I5ReadClient.currentContext() -> ContextHandle
+I5ReadClient.replaceContext(context_key: string) -> ContextHandle
+I5ReadClient.resetSession() -> ContextHandle
+I5ReadClient.isCurrent(context: ContextHandle) -> boolean
+I5ReadClient.read<K>(intent: ReadIntent<K>, context: ContextHandle,
+                     options?: {signal?: AbortSignal}) -> ReadTicket<K>
+I5ReadClient.cancel(ticket: ReadTicket<unknown>) -> void
+I5ReadClient.subscribe(listener: (ContextNotice) -> void)
+  -> (() -> void)
+I5ReadClient.dispose() -> void
+ContextNotice = {context: ContextHandle|null,
+                  reason: "context-replaced"|"session-reset"|"disposed"}
+ReadOutcome<K> =
+  {kind: "success", transport: "offline-i5-fixture", scope: RequestScope,
+   correlation_id: UUID, value: ResultOf<K>} |
+  {kind: "service-error", transport: "offline-i5-fixture", scope: RequestScope,
+   status: StrictInt, error: I3Error} |
+  {kind: "local-error", scope: RequestScope,
+   code: "protocol-invalid"|"fixture-unavailable"|"cancelled"|
+         "context-superseded"|"local-deadline"}
+```
+
+Transport instance identity is held internally, not a browser-supplied string.
+**The client alone allocates all three epochs.** UI/test code supplies neither
+RequestScope nor epoch values; the transport only receives a captured scope.
+Construction starts session=1, context=1, request=0 with an empty context key.
+Each read synchronously increments the lifetime request counter once and
+returns its ticket before transport work/Promise completion; request numbers
+never reset. replaceContext always increments context, including a same-key
+fresh read action; resetSession increments session and context and clears the
+key. Neither resets request. Keys are bounded canonical JSON strings (≤16 KiB)
+of the full selection context in §14.5, not permissions, URLs or cursor storage.
+Only handles issued by that client instance are accepted; matching numeric
+fields or a copied object cannot forge a handle. Counters never wrap; exhaustion
+closes the client with fixed local control-failure text, no transport call.
+
+replaceContext/resetSession synchronously install the new handle, invalidate
+and abort old pending work, clear client-owned continuation state, and notify
+subscribers before returning. dispose installs no current handle and notifies
+once after invalidation/abort. isCurrent checks instance/handle identity and
+disposal, not caller-provided epoch equality. subscribe is non-replaying;
+the UI obtains currentContext explicitly, and unsubscribe is idempotent.
+Listeners clear affected view state only; no reentrant read/context changes
+inside notification. Listener failure cannot prevent other listeners or abort/
+settlement and never escapes as raw diagnostics. There is no implicit
+notification from a transport field: the UI explicitly calls resetSession on
+401/generation conflict and replaceContext for other context invalidations.
+
+Outcome scope is captured by trusted client code, never read from JSON. A
+superseded/cancelled outcome exposes no decoded value or old service error.
+Local errors use fixed client-owned messages; they do not impersonate an HTTP
+status, correlation UUID, service error or authentication result.
+
+`ReadIntent<K>` is the discriminated union below: precisely the operation,
+listed required IDs and selector; no other fields. All descriptions represent
+logical GETs under `/ontology/v1`, with no request body. The client alone
+constructs the canonical logical resource from validated, unmodified IDs.
+Selectors translate exactly to §12.2 query names (not JSON sent over a socket).
+`kind` is a client discriminator and is not a wire query field.
+
+| Operation / required identity | Logical resource | Selector | ResultOf |
+| --- | --- | --- | --- |
+| `capabilities` / none | `/capabilities` | none | Capabilities |
+| `catalog-schema` / `schema_version` | `/catalog-schema` | exact offered SmallString as `schema_version` | SchemaView |
+| `catalogs` / none | `/catalogs` | PageSelector | Page[CatalogCapability] |
+| `use-cases` / none | `/use-cases` | PageSelector | Page[UseCaseCapability] |
+| `versions` / `catalog_id: Id` | `/catalogs/{id}/versions` | PageSelector | Page[VersionSummary] |
+| `catalog` / `catalog_id: Id, catalog_version: Version128` | `/catalogs/{id}/versions/{v}` | InspectionSelector | CatalogView |
+| `catalog-history` / same catalog/version | `/catalogs/{id}/versions/{v}/history` | PageSelector | Page[HistoryEvent] |
+| `assignment` / `use_case_id: Id` | `/use-cases/{id}/assignment` | InspectionSelector | AssignmentView |
+| `assignment-history` / same use case | `/use-cases/{id}/history` | PageSelector | Page[HistoryEvent] |
+| `binding` / `use_case_id: Id, source_id: Id` | `/use-cases/{id}/sources/{source_id}/binding` | InspectionSelector | BindingView |
+| `binding-history` / same use case/source | `/use-cases/{id}/sources/{source_id}/binding/history` | PageSelector | Page[HistoryEvent] |
+| `record-history` / `record_uid: UUID` | `/records/{uid}/history` | PageSelector | Page[RecordRevisionSummary] |
+| `record` / same record UID | `/records/{uid}` | RecordSelector, required | RecordView |
+
+No identity, discovery, candidate, published convenience, receipt, mutation,
+context/plan/token or tool intent is representable. `Version128` means existing
+ASCII semver grammar plus the separate 128-character storage-admission bound,
+not a changed catalog schema.
+
+**Field/schema source of truth:** the named strict models and their nested
+members in `api/authenticated_contract.py` are the implemented I3 wire shape;
+§12 specializes the broader §§2–9 proposal. Client DTOs must translate those
+models field-for-field, including the following closed decoder dependencies.
+Do not take the broader S4 action/error union or legacy TypeScript types.
+
+| Consumed model | Required nested decoder closure / special rule |
+| --- | --- |
+| Capabilities | Stamp, UUID; exact contract/mode; unique 1..8 schema versions; tools exactly `[]`. |
+| SchemaView | schema_version, schema_hash, format_uid, `schema`, stamp, correlation_id; `schema` is the wire alias, never `schema_`. |
+| CatalogCapability / UseCaseCapability | Id, Text; unique actions only `read`/`history`, 1..2 values. |
+| VersionSummary / CatalogView | Lifecycle, ReleaseRef, Stamp, HistoryGap; CatalogView has **no body correlation_id**. Catalog document is bounded catalog JSON, not the legacy Catalog projection. |
+| AssignmentView | CatalogPin or null, Stamp, UUID, Completeness; retain independent zero/positive assignment revision, state/current_state and required inspection flag. No invented `gaps` member. |
+| BindingView | ExecutionPin or null, Stamp, UUID, Completeness; required nullable binding_uid and target, independent revision; inspection_only exactly true. No invented `gaps` member. |
+| CatalogPin | all §6.1 generation/use-case/catalog/release IDs, version, assignment_revision, release_hash and hash_domain. |
+| ExecutionPin | CatalogPin + BoundDataset, SourceDeclaration/SnapshotDeclaration and 1..16 unique ContractRef identities; not execution authority. |
+| HistoryEvent | TargetRef tagged catalog-pin/execution-pin/record variants, nullable actor_ref/content_revision/prior_target/new_target, actual origin and time/checkpoint; inspection_only true. No `legacy_claim`. |
+| RecordRevisionSummary | EffectiveRange list ≤2000, required nullable content_hash; true origin and completeness, not a RecordView. |
+| RecordView | ReleaseRef, TypedKey, ReadOperationalSegment, Endpoint, InputLink, DatasetInspectionSelection or null, Stamp, HistoryGap; inspection_only true. |
+| Page[T] | exact §8.2 envelope, ≤100 items and ≤20 gaps; all fields including nullable next_cursor required. |
+| I3Error | Error/FieldIssue/HistoryUnavailableDetail and tagged unavailable stubs from the Python module; read outcome only `not-applicable`, retryable false. |
+
+Enforce model validators as well as field presence/types: complete iff no gaps
+for Page/CatalogView/RecordView; ordered nullable gap bounds; content_revision
+null or ≤revision (null CatalogView requires a gap); assignment target/state/
+UID/revision agreement; binding initial identity/revision/state and nested
+target/source/use-case agreement. VersionSummary retains required nullable
+release/content_revision. Published/retired catalog views need a release;
+retired and historical catalog/assignment views are inspection-only.
+
+Record variant requires exactly one definition_uid/evidence_kind consistent
+with record_kind; typed keys have 1..32 ordered triples of unique property IDs,
+only exact string/integer/boolean values and matching type tags. A successful
+RecordView has a nonnull segment, available/upsert or tombstoned/tombstone with
+matching payload nullability, ≤2 distinct endpoint directions and ≤200 unique
+input-link identities. Keep stored segment_no. Effective intervals/ranges are
+nonempty half-open intervals when bounded. Redacted/unavailable payloads require
+410, never a successful RecordView.
+
+Validate response resource identities against the intent, all nested version/
+UUID/hash/date/UTC formats, pin generation against response generation, history
+change_seq ≤ enclosing checkpoint, and unique page identities. For pages use
+catalog_id, use_case_id, catalog_version, change_ref or
+(record_uid,record_revision), respectively. Verify source snapshot/declaration/
+version and release/pin equalities wherever both operands are supplied.
+Do not infer missing source UUIDs from source names: catalog documents contain
+source IDs, not protected registry UUIDs.
+
+Catalog JSON Schema remains the catalog authority. Fixture SchemaView contains
+the exact supported schema 1.0.0, unchanged, with its actual format/hash
+declaration; catalog fixtures retain all required fields (including synthetic,
+source adapter/authentication and governance members omitted by legacy UI
+projections). Ship detached synthetic fixtures consistent with that schema and
+the existing reference/key validator, not imports of Python test modules or
+operational runtime code. Client checks the bounded fields it consumes using
+that schema's definitions and guards every property access; arbitrary schema/
+catalog/payload JSON remains inert data, not a second hand-maintained catalog
+authority or a claim that the browser reran the Python validator.
+Only explicitly supported schema 1.0.0 is consumed in I5; if it is not offered,
+stop with a safe unsupported-format notice. Fetching that supported format is
+protocol initialization, not selecting a catalog/version or operational target.
+Other offered formats are inert text, never dynamically loaded validators.
+
+### 14.3 Byte, header, error and rendering admission
+
+The transport returns raw UTF-8 bytes, not pre-parsed objects. Reject before
+render/exposure: >1 MiB success body, >8 KiB error body, invalid UTF-8/BOM,
+duplicate JSON keys (including escape-equivalent keys), malformed/trailing
+JSON, nonfinite numbers and unsafe integers. Use a bounded dependency-free JSON
+tokenizer/decoder with object-key tracking **before** any ordinary JSON.parse;
+a reviver cannot detect duplicate keys. Store object members without prototype
+mutation; `__proto__` and similar payload keys are inert data.
+
+I5-specific parser ceilings, not amendments to I3 storage/schema: container
+depth ≤32 (root=1), total value/member-name tokens ≤65536, numeric token ≤128
+ASCII bytes. Validate JSON numeric grammar and exact integral magnitude before
+Number conversion; finite nonintegral payload numbers may be displayed as
+numbers, but overflow, nonzero underflow-to-zero and integral values outside
+±9007199254740991 fail closed. No revision/checkpoint/key coercion or precision
+repair. Strings/arrays remain within the whole-body ceiling and their named
+model limits; Python string limits count Unicode code points, not UTF-16 units.
+UUID is lowercase canonical 8-4-4-4-12 hex; hash is 64 lowercase hex; Date is
+real Gregorian YYYY-MM-DD. UtcInstant is real Gregorian UTC with literal Z and
+0..7 fractional digits. Compare instants at that precision, not through
+millisecond-rounded Date values. No trim/case-fold/date inference.
+
+Envelope headers use case-insensitive names; reject duplicate names and
+CR/LF/NUL. Bound header list to 16 entries/8 KiB total. Required:
+
+* Content-Type `application/json`, optionally `; charset=utf-8`, no other media
+  type/encoding. No compressed/binary/bodyless result or 204/redirect handling.
+* Cache-Control exactly `no-store`.
+* X-Ontology-Contract exactly `ontology-v1-proposed`.
+* X-Correlation-ID canonical UUID, equal to body correlation_id wherever that
+  member exists. CatalogView uses the header only; do not add a wire field.
+
+The fixture emits only these four headers. Decoder additionally permits only
+an exact safe Bearer `WWW-Authenticate: Bearer` on 401 and `Allow: GET` on 405;
+all other headers, including legacy X-Ontology-Mode, cookies, redirect,
+credentials and CORS grants, are invalid fixture protocol. These are local
+fixture bounds, not a claim about a deployed proxy's full HTTP header set.
+
+200 alone uses the intent's success decoder. Errors use the exact fixed
+`ERRORS` code/status/message triples in `authenticated_contract.py`; 405
+`operation-unavailable` is the explicit §12.6 transport exception to its 404
+mapping, never a client-issued method. Do not broaden to §9's mutation-only
+codes. Require request_id/correlation_id UUIDs, fixed message ≤256 characters,
+≤20 issues, boolean issues_truncated, retryable=false and
+outcome=not-applicable. I3 FieldIssue.path permits only `$unknown`,
+`catalog_version` and bounded nonnegative integer indices, ≤16 components and
+≤256 characters in compact ASCII-escaped JSON. No raw detail strings/lists.
+Unknown code/message/status, malformed error or missing headers is
+protocol-invalid, not a partly trusted service error.
+
+Only a lawful 410 may carry required nullable typed detail: ≤5 gaps,
+history-availability discriminator and admitted record/catalog stub or null.
+Validate all detail fields, requested resource identity where supplied, gap
+ranges and nullable revision/segment; never treat it as data or global absence.
+No payload, key, invented digest or actor fields may occur. All other errors
+require detail=null. Display fixed local labels for denied (403), unavailable/
+existence-hidden (404), stale selection/cursor (409), history unavailable (410),
+budget/capacity/deadline, audit/fence unavailable, authentication unavailable
+(401; **not** a sign-in prompt), integrity failure and protocol failure.
+No automatic retry, first-page restart, reauthentication or fixture fallback.
+
+Keep the transport discriminator separate from wire mode:
+`authenticated-synthetic-proposal` never produces “signed in” or verified
+identity. Every panel, loading/error/empty/history state retains the visible
+**“Offline synthetic fixture — not authenticated / no live connection”**
+banner. Origins such as mock-import remain unmodified. Display revisions,
+clocks, release/source/snapshot/dataset/calculation identities and nullable
+unknowns separately; a source snapshot date is not an effective instant.
+Quantity 2/3 may be fixture inspection text, never an executed I4 answer or
+verified no-match demonstration.
+
+Render only escaped text, including schema/payload keys, metadata, messages,
+issues, gap codes and provenance. No HTML/Markdown, executable links or
+automatic endpoint/input navigation. Bound visible data to one ≤100-item page
+per resource; replace on continuation rather than accumulating pages.
+Use bounded explicit expansion for JSON: ≤100 visible members/elements per
+expanded container, ≤1000 visible scalar rows and ≤2000 code points per text
+fragment, with explicit local next-fragment/member controls and a “display
+window” label. Do not call local clipping a server history gap or hide supplied
+completeness. Keep the fully validated bounded value only for the active view;
+never dump a 1 MiB JSON string into the DOM. Cursors never appear in text,
+URL/history, DOM attributes, errors, traces or logs.
+
+### 14.4 Explicit selection and reachable minimum read flows
+
+1. **Initialize:** capabilities → exact supported schema → first admitted
+   catalog page → first admitted use-case page. Serial calls, at most four;
+   stop on failure. Different resources can capture different checkpoints;
+   show their stamps independently and require one generation throughout.
+   No catalog/version/use-case/source/record/dataset/temporal choice is set,
+   even for singleton or empty lists. Empty admitted handles remain empty.
+2. **Catalog:** explicit admitted catalog selection enables first version page;
+   explicit offered version selection enables its current view, labeled
+   Current inspection. Selecting History explicitly fetches its history page.
+   Selecting an event/checkpoint explicitly permits that exact historical
+   catalog read. Returning to Current is a user action with a fresh current
+   read, not a replacement assignment or automatic refresh.
+3. **Use case:** explicit admitted use-case selection reads its current
+   assignment; explicit History reads assignment history. A target reference
+   is text until the user asks to inspect it. Fresh target reads still require
+   currently offered catalog/version handles and current synthetic admission;
+   if not offered, show unavailable, never insert a hidden option. Null target
+   is unassigned, not permission to choose the first catalog.
+4. **Sources/bindings:** source options come only from an explicitly inspected
+   admitted catalog document. Explicit source selection is required. Current
+   binding inspection additionally requires an explicitly selected use case
+   whose fresh current assignment names that exact catalog/version/release.
+   One explicit Inspect binding action may perform the bounded chain:
+   current assignment → selected exact catalog at that assignment's stamp →
+   selected source binding at the same stamp. Compare full CatalogPin,
+   release UID/hash/catalog UID, use-case UID, source ID/declaration and binding
+   target; a mismatch suppresses the panel, not selects another release/source.
+   A null/unavailable binding remains labeled as such. History is separately
+   requested; historical assignment/binding target refs open inspection-only
+   views at the explicitly chosen event checkpoint with fresh admitted reads,
+   never replace the current assignment/binding or create an execution target.
+5. **Records:** only an admitted HistoryEvent record TargetRef offers an entry
+   to record history. Fixtures may supply such explicitly synthetic, scoped
+   events under §12; do not invent a record inventory/search endpoint or mine
+   free text/payload for IDs. Explicit Inspect record history reads that UID's
+   revision page. User then explicitly chooses a revision/checkpoint from that
+   page and enters a complete UTC effective instant within a supplied range.
+   No default effective instant, including the range start or source date.
+   Timeline inspection sends exactly that generation/change_seq/instant.
+   An offered historical ref's revision/segment must match the returned view
+   if that exact ref is being inspected; mismatch is not repaired with a
+   different revision/segment. A range is not a stored segment-number map.
+6. **Dataset record inspection:** available only when an independently
+   explicitly inspected/admitted execution-pin reference supplies an exact
+   dataset UID/hash in the same generation/source/release context as the
+   offered record. User selects that pair and explicitly enters checkpoint/
+   effective instant (or explicitly chooses an offered revision checkpoint).
+   No arbitrary dataset entry, inferred manifest or automatic pin following.
+   Verify selected_dataset matches the full requested UID/hash and any
+   independently supplied snapshot/declaration; timeline mode requires null.
+   If required handles/selectors cannot be lawfully offered, disable the
+   action with an unavailable explanation, not a synthetic success.
+
+All records stay within the registered synthetic I1 six-record group; fixture
+history describes synthetic change facts, never promoted SQLite events.
+Endpoint/input-link records are text provenance only, not additional offered
+navigation targets. There is no multi-source join, I4 flow, data execution,
+evidence answer, write control, natural-language question or live capability.
+
+### 14.5 Session, cancellation, paging and dirty-state rules
+
+Use transport-instance/scenario identity plus session/context/request epochs.
+Context includes chosen catalog/version/use case/source, inspection mode,
+generation/checkpoint, complete record/dataset/effective selector and all
+relevant assignment/binding/release identities. A render exposes data only
+when its complete captured key equals the active key **during that render**;
+effect cleanup alone is insufficient.
+
+At most one client ticket is pending; initialization and the explicit binding
+chain are serial. Starting another read terminates the older pending ticket
+as context-superseded before allocating/starting the new request. An explicit
+selection change, Cancel action or fresh-read action first calls
+replaceContext with its new/full key (same key permitted), and clears dependent
+UI state in the same event transition, before read. Unmount calls dispose.
+Request allocation is the read method's responsibility, never a UI increment.
+
+cancel(ticket) is idempotent for an issued ticket, aborts its internal signal
+and settles that pending ticket as cancelled; it changes no session/context
+counter and never cancels another ticket. An optional caller signal forwards
+only cancellation to that ticket; it is not the transport's authoritative
+signal. An already-aborted signal yields an immediately settled cancelled
+ticket and makes no transport call. A stale context yields a settled
+context-superseded ticket with no transport call. Foreign tickets/handles,
+new calls after dispose and invalid control inputs are fixed local programming
+faults, not service errors. Repeated dispose/unsubscribe are safe no-ops.
+
+Each ticket settles **exactly once**, without waiting for transport cooperation:
+explicit cancel/signal abort → cancelled; context/session invalidation, new
+read supersession or disposal → context-superseded; elapsed deadline →
+local-deadline. Invalidation first marks the ticket terminal, then aborts its
+internal controller, then resolves its result. Transport late resolve/reject
+is consumed without an unhandled rejection, decoding, state change or second
+settlement. The first terminal action wins; synchronous explicit invalidation
+already performed before scheduled work takes priority over that work.
+Normal transport rejection maps only to fixture-unavailable while current.
+
+The client checks context/cancellation/deadline before transport, before
+parsing, after decoding and immediately before settlement. Its runtime timer
+enforces a 60,000 ms ceiling from read allocation, including transport/decoding;
+at now >= deadline no service success/error may settle. A synchronous decoder
+cannot be preempted by a timer, so the final time check is mandatory.
+Termination cancels the ticket's timer and removes external-signal listeners.
+No abort-ignoring collaborator can hold result settlement open.
+
+The UI stores each view's expected ticket identity/scope and context handle,
+not just a global busy flag. Commit/render requires isCurrent(handle), that
+view's expected ticket, and its captured full key; an older result/finally
+handler cannot clear a newer spinner, error or selection. Prior successful
+resources in a serial chain may remain within the same context; a later
+request counter alone does not invalidate their context. A context notice
+synchronously invalidates dependent render keys before asynchronous completion
+handlers can commit. Stop a multiread action at first non-success and check its
+captured handle again before allocating the next serial read.
+
+Changing an ancestor clears descendant selections, pages/cursors, opened
+references, JSON expansions and provenance before starting another read.
+Fresh reads of the same handle clear the old value first. Relevant changed
+assignment/binding/release/status or admission response invalidates dependent
+inspection state; no polling or background revalidation is invented.
+Generation change or 401 clears the whole initialized session and requires
+explicit reinitialization with empty selections. Other failures clear the
+affected view and all descendants/cursors; 403/404 removes affected offered
+choices until explicit fresh admission. Unknown protocol context is likewise
+not retained as a trusted offered target. No persistent selections, browser
+storage, service worker, URL-encoded cursors, shared cache or auto-restore.
+
+First pages use explicit limit (UI uses 50) and current or paired historical
+selector. Continuation sends **cursor only** to the identical operation/
+canonical resource. Internally retain its issuing scope, limit, checkpoint/
+generation and last visible ordering key; do not send those as extra query
+fields. Validate identical page stamp/inspection mode/coverage across a
+continuation and strictly increasing admitted ordering with no repeated item
+identity. Stable ordering follows §§8.2/12.5; do not semver-sort into “latest.”
+Reject empty cursor-only pages, repeated cursors, changed checkpoint or foreign
+resource responses. No speculative next-page fetch or previous-page cache.
+The fixture rechecks synthetic current admission/status/expiry on every page;
+the browser cannot prove admission from an unchanged generation or cursor.
+409/denial/expiry clears the chain and stops; only a separate explicit new
+first-page action can begin again. Cursor expiry is at most five minutes,
+never renewed by the client.
+
+I5 has no authored/dirty catalog data. Selector edits do not create a save/
+discard workflow; cancel clears pending selector input and retains no authority.
+The initial-load-only mode branch avoids unmounting a dirty legacy editor.
+Preserve legacy staged/unfinished additions, unload/cancel/conflict handling
+and shared locks without modification. Any future in-app navigation must be
+separately reviewed for confirmed discard/cancel input preservation first.
+
+### 14.6 Fixed fixture scenarios and deterministic harness controls
+
+`createI5Fixture` creates a fresh transport instance using the exact construction
+and return protocol below; it reads no files, environment, Python module,
+browser storage or remote resource.
+Fixtures are detached raw JSON/headers with deterministic synthetic IDs and
+admission/status scripts. Each logical call gets a distinct canonical
+correlation UUID from a fixed per-instance sequence. It is not a server,
+security collaborator, token verifier, protected-policy store or cryptographic
+cursor qualification. No bearer/mock-actor/credential header is constructed.
+
+Closed UI `scenario` names and their fixed behavior:
+
+| Name | Response script after ordinary explicit selection |
+| --- | --- |
+| `baseline` | Admitted catalog/use-case/version pages, published catalog, current assignment/binding, synthetic mock-import history refs and registered record history/views. Include ≥2 admitted choices/pages where needed to exercise explicit paging; selecting nothing stays empty. |
+| `empty` | Empty complete catalog/use-case pages, no cursor; no invented targets. |
+| `gaps` | Admitted baseline-only/partial history with gaps and null actor/content revision, separately labeled retired/withdrawn inspection; requested unavailable record payload gives lawful typed 410. |
+| `denied` | First explicitly selected catalog view gives 403 scope-denied; no payload. |
+| `cursor-stale` | First continuation of selected catalog history gives 409 cursor-stale. |
+| `generation-change` | First selected catalog-history continuation gives 409 store-generation-conflict; only subsequent explicit reinitialization offers the new generation, with empty selections. |
+| `cancel-late` | First selected catalog view holds until abort; its success is released one scheduler turn after abort, deliberately ignoring cancellation. Old UI must never return. |
+| `denied-late` | Same hold/abort ordering, but releases fixed 403; must not erase a newer view or display stale denial. |
+| `malformed` | First explicitly selected catalog view returns duplicate escape-equivalent envelope keys; fails before render. |
+
+No arbitrary fault/response/status/delay/clock/identity/query JSON may be
+supplied through URL, DOM, browser globals or normal UI. Scenario change needs
+a new document load and creates no identity/grants. Errors/admission/status
+changes are scripted fixture observations, not live revocation detection.
+
+**Construction, clock/scheduler ownership and direct-module test controls:**
+
+```text
+I5Runtime = {
+  nowMs() -> SafeInteger>=0,
+  schedule(delayMs: SafeInteger[0..300000],
+           priority: "deadline"|"response", task: (() -> void))
+    -> (() -> void)
+}
+Fixture = {transport: I5FixtureTransport, runtime: I5Runtime,
+           trace: (() -> readonly TraceEntry[]), dispose: (() -> void)}
+TestFixture = Fixture + {
+  controls: {hold(callNo: StrictInt[1..200]) -> void,
+             release(callNo: StrictInt[1..200]) -> void,
+             pending() -> readonly StrictInt[]}
+}
+createI5Fixture(scenario: Scenario) -> Fixture
+createI5Fixture(scenario: Scenario,
+                options: {testRuntime: I5Runtime}) -> TestFixture
+createI5TestRuntime() -> {
+  runtime: I5Runtime,
+  nextTurn() -> Promise[void],
+  advance(milliseconds: SafeInteger[0..300000]) -> Promise[void],
+  dispose() -> void
+}
+```
+
+These are exported direct-module interfaces in `i5Fixtures.ts`, not new
+files/configuration or UI controls. Scenario is exactly the closed name union
+above. Normal UI construction is createI5Fixture(scenario), followed by
+createI5Client({transport: fixture.transport, runtime: fixture.runtime}).
+Pure tests instead construct a test runtime, inject its **same runtime
+object** into the fixture, and pass the returned fixture.runtime to the client.
+Separate clocks for cursor expiry and client deadline are not permitted.
+Hand-authored negative test transports use that same runtime object too.
+
+nowMs starts at 0 per runtime. Synthetic UTC time, where required for cursor
+issuance/expiry, is `2026-12-01T00:00:00Z + nowMs`; historical fixture
+recorded/effective dates remain supplied data, not this clock. No wall-clock
+Date.now, timezone or caller initial-time parameter is consulted. Browser
+runtime uses elapsed monotonic time from construction and native task timers;
+it exposes no manual advance. Manual runtime moves only through advance;
+nextTurn does not move time. Clock is never reset on client session/context
+changes. Cursor expired means now >= issued+TTL, TTL ≤300,000 ms; client
+deadline means now >= allocated+60,000 ms on the same timeline.
+
+schedule returns an idempotent cancellation function. delay=0 always queues a
+future task turn, never a synchronous callback or same-turn microtask. Each
+turn takes a snapshot of due work: deadline tasks precede response tasks at
+equal due time, then FIFO creation order within that priority. New zero-delay
+tasks scheduled by a task/abort listener wait for the following turn. Drain
+Promise continuations after each turn before selecting the next snapshot.
+Explicit abort/context/dispose actions are synchronous and take priority over
+any work not yet run. If a response callback runs at/after the client deadline,
+the client's own final clock check still produces local-deadline, independent
+of native browser timer delivery order.
+
+Manual nextTurn executes one such due snapshot at the current time and drains
+its Promise continuations; it resolves without work if none is due. Manual
+advance(n) processes due timestamps chronologically up to and including
+now+n, applying that same turn/microtask ordering, then leaves now at the
+target. It processes newly queued due turns before returning; advance(0)
+drains current-time work, whereas nextTurn allows observing a single turn.
+Neither operation is reentrant. Bound each control operation to 4096 callbacks;
+exhaustion is a fixed test-control fault, not partial successful advancement.
+At an expiry/deadline boundary, deadline/expiry checks win over a same-time
+response. No sleep/poll/real-time waiting is needed in pure tests.
+
+Fixture call numbers start at 1 on respond and increase across client resets.
+hold(n) must register a future not-yet-started call; its ordinary release will
+wait until release(n). release requires a started held call, and schedules
+delivery on the **next response turn**, never synchronously. Invalid,
+duplicate, unknown, already released or disposed control calls fail with
+fixed test-control text. pending lists started held calls in ascending order,
+not response payloads. Normal nonheld calls schedule a response next turn.
+The cancel-late/denied-late scenarios instead hold their specified call until
+the passed internal AbortSignal aborts, then schedule its late response next
+turn regardless of that signal; no manual release is needed or permitted for
+that scenario-held call. A manual hold on that call is a test-control fault.
+Abort marking always precedes that queued release. Client settlement never
+waits for the late release; tests can observe settlement, then nextTurn to
+prove the late envelope cannot mutate state.
+
+trace returns immutable snapshots of entries
+`{call_no, operation, resource_key, selector_kind, session_epoch,
+context_epoch, request_epoch, phase}`. Phases started/aborted/released/settled
+each appear at most once per call. settled here means the **transport Promise**
+settled, not the client ticket; those differ in late scenarios. resource_key
+contains only admitted synthetic IDs, no cursor/payload/diagnostics.
+Maximum 200 calls/800 trace entries and 1024 queued runtime tasks; capacity
+fails closed, never silent truncation or unbounded allocation.
+
+Workspace/test owner disposes in order: client.dispose(), fixture.dispose(),
+then testRuntime.dispose() if it owns a manual runtime. The client never
+disposes a shared runtime/fixture. Fixture disposal idempotently rejects
+remaining transport promises with a fixed local cancellation sentinel,
+cancels its tasks, clears held buffers/cursor state and makes no new calls;
+the client maps a current unexpected sentinel to fixture-unavailable and
+ignores it if already terminal. The default fixture owns/disposes its browser
+runtime; an injected manual runtime is owned only by its test creator.
+Runtime disposal cancels queued tasks; it is not a substitute for disposing
+clients/fixtures first. None of these references/controls/traces is attached
+to window, a page endpoint, DOM attributes or browser globals.
+
+For adversarial pure checks, the independently authored test collaborator
+may return bounded hand-authored bytes/headers and fixed error catalog cases
+through the same FixtureEnvelope protocol; no public scenario parameter is
+added. Cover every consumed DTO, unknown/missing/nullable/duplicate field,
+numeric/format/depth/byte limit, wrong marker/mode, bad status/error/header,
+pin/selector mismatch, hidden 404, typed 410, stale/foreign/expired cursor,
+admission/pin/status rotation, audit/fence/capacity/deadline and ignored-abort
+late completions. A negative fixture may exceed a single bound intentionally
+only in that test; the decoder must reject it without exposure.
+Tests derive expected DTOs/statuses from §§12/14 and the Python contract,
+not fixture implementation exports as their sole oracle.
+
+### 14.7 Security, validation evidence and independent handoff
+
+No fetch/XHR/WebSocket/EventSource/beacon, dynamic remote import, token/MSAL,
+OBO, SQL/network/driver, authenticated mount, CORS/proxy change, tool planning/
+execution, governed write, hosted change or dependency expansion is authorized.
+The logical prefix is never forwarded anywhere. Missing fixture configuration
+is a fixed local failure, not an opportunity to discover a backend or import
+another mode. No secrets/configurable origin/connection inputs exist.
+
+There is no production telemetry or authoritative audit implementation here.
+Keep only bounded in-memory safe traces for direct harness assertions; no raw
+JSON, cursor, prose, exception, hidden counts or credentials in console/logs.
+No-store is a validated fixture marker plus a no-persistence client rule,
+not proof that static assets cannot be cached or a security audit occurred.
+Mock admission/fence/audit failures prove display/ordering behavior only.
+
+Independent future evidence must include pure decoder/fixture checks, browser
+explicit selection/empty/gap/provenance/current-history transitions, late
+success/error after cancel/unmount, generation/paging failure and keyboard/
+narrow-screen behavior. Browser request observation must show zero calls to
+either logical `/ontology/v1` or legacy data routes and zero external requests;
+only existing loopback document/assets are allowed for I5 pages. Separately
+run the full existing web regressions for unchanged actor headers/defaults,
+authoring dirty guards and original question/tool/planning flows.
+No checks are run or inherited as fresh evidence by this contract author.
+
+**HANDOFF:** Planner + Frontend Dev independently review §14 for scope,
+source/record reachability, exact decoder feasibility and harness testability.
+After both approve, UI Designer authors `docs/ui-spec.md`; Planner's path-only
+alignment is independently Architect APPROVED. Architect + Frontend subsequently review that separately
+authored UI spec. Any required Backend fixture adapter gets a separate
+Backend-authored task, never an authenticated runtime activation. Baseline
+verification remains separately owned; no self-review, implementation, tests,
+commands, commits, live qualification or I6 authorization is claimed.

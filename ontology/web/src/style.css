@@ -7,6 +7,53 @@
   text-rendering: optimizeLegibility;
   line-height: 1.5;
 }
+/* Offline I5 is initial-load-only; these rules never target legacy descendants. */
+.i5-workspace { max-width: 1760px; padding-bottom: 36px; overflow-wrap: anywhere; }
+.i5-workspace .i5-brand { font-size: 11px; letter-spacing: 1.6px; font-weight: 700; }
+.i5-workspace .i5-warning { background: #fff5dd; border: 1px solid #e8cf8e; color: #654d1b; padding: 14px 18px; border-radius: 6px; margin: 16px 0; }
+.i5-workspace .i5-warning p { margin: 8px 0 0; }
+.i5-workspace .i5-session, .i5-workspace .i5-panel { min-width: 0; background: white; border: 1px solid #d5dfe6; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+.i5-workspace .i5-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.i5-workspace .i5-lanes > .i5-panel { margin-bottom: 20px; }
+.i5-workspace .i5-field { display: grid; gap: 8px; margin: 16px 0; min-width: 0; }
+.i5-workspace .i5-field label { font-weight: 600; }
+.i5-workspace select, .i5-workspace input[type="text"] { width: 100%; min-width: 0; border: 1px solid #164f70; border-radius: 6px; padding: 10px; min-height: 40px; background: white; color: #203748; }
+.i5-workspace button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border-color: #164f70; }
+.i5-workspace .i5-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.i5-workspace .i5-meta, .i5-workspace .i5-coverage { font-size: 12px; color: #526a7c; }
+.i5-workspace .i5-field p { margin: 0; }
+.i5-workspace dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px 12px; font-size: 13px; }
+.i5-workspace dt { font-weight: 600; }
+.i5-workspace dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.i5-workspace .i5-coverage { border-left: 3px solid #164f70; padding-left: 12px; margin: 14px 0; }
+.i5-workspace .i5-error { color: #872e25; background: #fff0ef; border: 1px solid #e6b6b0; border-radius: 6px; padding: 14px 18px; margin: 16px 0; }
+.i5-workspace .i5-events { padding-left: 20px; }
+.i5-workspace .i5-events article { padding: 16px 0; border-bottom: 1px solid #d5dfe6; }
+.i5-workspace .i5-reference { padding: 12px 0; }
+.i5-workspace .i5-reference > button { margin-top: 10px; }
+.i5-workspace .i5-bounded { margin: 12px 0; min-width: 0; }
+.i5-workspace .i5-json-container { margin: 8px 0; min-width: 0; }
+.i5-workspace .i5-json-children { padding-left: 12px; border-left: 1px solid #acbac6; min-width: 0; }
+.i5-workspace .i5-json-scalar { font-size: 13px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.i5-workspace .i5-window-controls { display: block; font-size: 12px; }
+.i5-workspace fieldset { border: 1px solid #164f70; margin: 16px 0; min-width: 0; }
+.i5-workspace fieldset label { display: inline-flex; gap: 8px; align-items: center; padding: 10px; min-height: 40px; }
+.i5-workspace input[type="radio"] { min-width: 24px; min-height: 24px; accent-color: #164f70; }
+.i5-workspace :is(button, select, input, [tabindex]):focus-visible { outline: 3px solid #164f70; outline-offset: 3px; }
+.i5-workspace [aria-pressed="true"] { border-width: 3px; }
+@media (max-width: 1150px) {
+  .i5-workspace .i5-lanes { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 700px) {
+  .i5-workspace { padding: 18px; }
+  .i5-workspace .i5-panel, .i5-workspace .i5-session { padding: 14px; }
+  .i5-workspace dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .i5-workspace dd { margin-bottom: 10px; }
+  .i5-workspace .i5-actions > button { flex: 1 1 150px; }
+}
+@media (forced-colors: active) {
+  .i5-workspace :is(button, select, input, fieldset, .i5-coverage) { border-color: CanvasText; }
+}
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, select, input, textarea { font: inherit; }

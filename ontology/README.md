@@ -30,10 +30,14 @@ neither slice has startup or runtime wiring or real SQL qualification.
 I3, merged in PR #55, adds disabled, injectable authenticated read-boundary
 contracts and an ephemeral mock HTTP harness, not available application routes
 or actual authentication/storage integration.
-User-authorized I4 adds a separate default-off **INTERNAL Python library** for
+I4, merged in PR #56, adds a separate default-off **INTERNAL Python library** for
 registered synthetic Supplier→Part→Program execution over injected I2-shaped
 SQL collaborators. It has no SQL driver, network, identity integration or
 runtime entry point and does not replace the fixture tools or Gold adapter.
+The user-authorized I5 web slice adds a separate, explicit offline fixture
+entry for read-only initialization, admitted selection and current/history/
+provenance inspection. It is not a production authenticated client and does
+not execute I4 or activate I3.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -79,9 +83,18 @@ all three independently authored Unit Tester files are Code Reviewer APPROVED,
 with all findings closed**, per the supplied handoff. This documentation
 records the implemented I4 checkpoint under
 [Planner's plan](../docs/plan.md#tasks-table); Planner maintains that plan.
-These authored docs await Architect review and Unit Tester command/evidence
-review. No I4 documentation approval, PR or merge is claimed. I5 and broader
-implementation require separate authorization.
+I4 code/test/documentation reviews subsequently completed and PR #56 merged
+to main at supplied commit `35ba66f09a2543cc5b26e91352017793f2bbff39`.
+This supersedes earlier pending-I4 documentation/PR wording.
+**I5 is explicitly user-authorized and implemented within the offline read-only
+scope.** Architect approved its design plan; Architect-authored API contract
+§14 was approved by Planner and Frontend; the UI Designer-authored UI spec was
+approved by Architect and Frontend. All five Frontend implementation files are
+Architect and Code Reviewer APPROVED; both independently Unit Tester-authored
+specs are Code Reviewer APPROVED, with all findings closed, per the handoff.
+These current I5 docs await Architect technical review and Unit Tester evidence
+review. No I5 documentation approval, PR or merge is claimed. Broader work
+requires separate authorization.
 Neither forced persistent SQLite setup nor more general
 availability proof is a prerequisite. Design/code approval is not schema
 execution, cutover authorization, platform qualification or human
@@ -106,8 +119,8 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review this I4 checkpoint
-documentation; Unit Tester independently reviews commands/evidence. The I1–I4 results below are
+**Current handoff (next: Architect):** Independently review this I5 checkpoint
+documentation; Unit Tester independently reviews commands/evidence. The I1–I5 results below are
 supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
@@ -232,7 +245,7 @@ rerun tests. Architect approved conformance of the original fixes.
 These are offline/mock results, not SQL platform qualification or business
 approval. No tests were run by this documentation author. The historical pending
 I1/I7 documentation-review status is superseded by I1's reviewed documentation
-merging in PR #53. Current I4 checkpoint documentation separately awaits
+merging in PR #53. Current I5 checkpoint documentation separately awaits
 Architect technical review and Unit Tester command/evidence review.
 I2's separate authorization and evidence follow below.
 
@@ -668,7 +681,7 @@ These approvals are separate from Unit Tester's reported 85/114/146 evidence.
 `8db4abb55aa34abb3239a5b0a3bb22098eed5585`; its plan, README and roadmap
 approvals are complete and all seven CI checks passed, per the handoff.
 The earlier working-tree runs are historical evidence, not fresh runs against
-that merge. The current review gate is I4 documentation/evidence review below,
+that merge. The current review gate is I5 documentation/evidence review below,
 not reopening I3 approval. Human policy and live qualification remain open.
 
 ## I4 default-off internal synthetic dependency library
@@ -845,7 +858,7 @@ no wider supplier/history reads, new indexes or fallback are authorized.
 There is no fallback, automatic retry, historical execution, source substitution
 or activation command.
 
-### I4 supplied independent validation and pending docs review
+### I4 supplied independent validation
 
 Unit Tester's final **uncommitted tree**, based on HEAD
 `8db4abb55aa34abb3239a5b0a3bb22098eed5585`, is the evidence target, not a tested
@@ -879,10 +892,273 @@ Static assertions, spies and specialized fakes establish mock boundary evidence,
 **not SQL semantics/locking, OBO, live revocation or platform qualification**.
 No browser test is selected for this no-UI slice.
 
-Implementation approvals do not approve these docs. **Architect technical
-review and Unit Tester command/evidence review are required next.** No I4 docs
-approval, PR or merge is claimed; I5, live schema/identity qualification,
-migration/recovery, cloud work and runtime integration remain separately gated.
+I4 documentation review subsequently completed and PR #56 merged at supplied
+main commit `35ba66f09a2543cc5b26e91352017793f2bbff39`. The historical runs above
+are not fresh runs against that merge. I5 was subsequently explicitly authorized
+for the offline read-only web slice below; live schema/identity qualification,
+migration/recovery, cloud work and authenticated runtime integration remain gated.
+
+## I5 offline read-only inspection workspace
+
+Implemented in [`web/src/i5Client.ts`](web/src/i5Client.ts),
+[`i5Fixtures.ts`](web/src/i5Fixtures.ts) and
+[`I5Workspace.tsx`](web/src/I5Workspace.tsx), with initial-load selection in
+`main.tsx` and scoped presentation in `style.css`. See
+[API contract §14](../docs/api-contract.md#14-bounded-offline-i5-client-and-internal-fixture-harness-contract)
+and the [UI specification](../docs/ui-spec.md). Their pending-review headers
+record earlier authoring stages; supplied independent approvals are recorded
+above, not new runtime authority.
+
+### Entry and local prerequisites
+
+I5 is selected **only at initial document load** with
+`/?workspace=offline-i5`. It always displays:
+**“Offline synthetic fixture — not authenticated / no live connection”.**
+There is no sign-in, actor selector, bearer input, configurable backend origin,
+browser-global test control or in-app workspace switch.
+
+For an optional manual inspection, not an instruction to run anything during
+this documentation checkpoint:
+
+1. Work from the **repository root**, with the existing isolated web
+   prerequisites already available: Node.js 24, installed web dependencies,
+   uv and the isolated optional API environment. Any install or system change
+   needs separate permission. Stop/discard legacy editing deliberately before
+   navigating away; I5 provides no dirty-editor mode switch.
+2. Use the existing package scripts: `npm --prefix ontology/web run build`,
+   then `npm --prefix ontology/web run serve`. Build includes TypeScript
+   checking. The serve script runs the **legacy loopback test-identity launcher**,
+   seeds its temporary synthetic SQLite store and serves built assets; it is
+   not an I3 mount or an I5 backend. Do not initialize persistent SQLite,
+   publish or assign a pin for I5.
+3. Open `http://127.0.0.1:8771/?workspace=offline-i5`. Expect the offline
+   warning, completed initialization and empty catalog/use-case placeholders.
+   The I5 page uses only static assets from that server: all data is detached
+   in-memory TypeScript fixtures, with no legacy or `/ontology/v1` data calls.
+   `/` (or absent/empty `workspace`) still opens the unchanged legacy workspace.
+4. If entry or initialization fails, report the fixed visible message, entry
+   and scenario, and build failure summary if applicable—not tokens, raw
+   payloads or cursors. Use the recovery table below. Stop the optional local
+   server with Ctrl+C when finished.
+
+Unknown nonempty or duplicate `workspace` values mount neither workspace.
+Only I5 interprets `scenario`: absent means `baseline`; empty, duplicate or
+unknown supplied values start no inspection session. To select a fixed script,
+use, for example, `/?workspace=offline-i5&scenario=gaps` on a new document load.
+
+| Scenario | Fixed synthetic behavior |
+| --- | --- |
+| `baseline` | Admitted pages and explicit current/history/reference inspection. |
+| `empty` | Empty complete catalog/use-case pages; no substitute targets. |
+| `gaps` | Baseline-only history, unknown actor/content revision, retired current release state, partial/unavailable binding and lawful record-unavailable 410. |
+| `denied` | First selected catalog view is denied (403). |
+| `cursor-stale` | First catalog-history continuation is stale (409). |
+| `generation-change` | That continuation conflicts; explicit reinitialization offers the new generation with empty selections. |
+| `cancel-late`, `denied-late` | First selected catalog view waits for cancellation, then releases a late success/denial that must not restore or erase newer content. |
+| `malformed` | First selected catalog view contains duplicate escape-equivalent JSON keys and is rejected. |
+
+These are allowlisted fixture scripts, not identity, grant or arbitrary response
+configuration. Reinitialization retains the scenario. Neither real authentication,
+current live admission nor secure production cursors is demonstrated.
+
+### Closed thirteen-read client
+
+The transport discriminator is `offline-i5-fixture`. These are **logical,
+bodyless GET descriptions only**, never HTTP requests to mounted endpoints.
+All logical paths below are under `/ontology/v1`.
+
+| Client operation | Logical resource |
+| --- | --- |
+| `capabilities` | `/capabilities` |
+| `catalog-schema` | `/catalog-schema` (exact supported offered schema) |
+| `catalogs` | `/catalogs` |
+| `use-cases` | `/use-cases` |
+| `versions` | `/catalogs/{id}/versions` |
+| `catalog` | `/catalogs/{id}/versions/{v}` |
+| `catalog-history` | `/catalogs/{id}/versions/{v}/history` |
+| `assignment` | `/use-cases/{id}/assignment` |
+| `assignment-history` | `/use-cases/{id}/history` |
+| `binding` | `/use-cases/{id}/sources/{source_id}/binding` |
+| `binding-history` | `/use-cases/{id}/sources/{source_id}/binding/history` |
+| `record-history` | `/records/{uid}/history` |
+| `record` | `/records/{uid}` (complete record selector required) |
+
+No identity, discovery, binding-candidate, record inventory/search, published
+convenience, receipt, write or tool operation is representable. Capabilities
+must declare `contract="ontology-v1-proposed"`,
+`mode="authenticated-synthetic-proposal"` and **exactly zero tools** (`[]`).
+That future-shaped wire mode does not mean anybody authenticated.
+
+Synthetic direct-module usage (not a CLI, runtime mount or browser console API):
+
+```typescript
+import { createI5Client } from "./i5Client";
+import { createI5Fixture } from "./i5Fixtures";
+
+const fixture = createI5Fixture("baseline");
+const client = createI5Client({
+  transport: fixture.transport,
+  runtime: fixture.runtime,
+});
+const ticket = client.read(
+  { operation: "capabilities" },
+  client.currentContext(),
+);
+const outcome = await ticket.result; // Validate kind before using value.
+client.dispose();
+fixture.dispose();
+```
+
+The fixture's first capabilities response is a 200 UTF-8 JSON envelope with
+`Content-Type: application/json`, `Cache-Control: no-store`,
+`X-Ontology-Contract: ontology-v1-proposed` and
+`X-Correlation-ID: 715a3b46-f4e2-44e1-a983-0000000003e9`:
+
+```json
+{
+  "contract": "ontology-v1-proposed",
+  "mode": "authenticated-synthetic-proposal",
+  "stamp": {
+    "store_generation": "715a3b46-f4e2-44e1-a983-000000000001",
+    "recorded_checkpoint": 40
+  },
+  "correlation_id": "715a3b46-f4e2-44e1-a983-0000000003e9",
+  "catalog_schema_versions": ["1.0.0"],
+  "registered_tools": []
+}
+```
+
+For deterministic direct-module tests, `createI5TestRuntime()` supplies a
+manual runtime. Construct `createI5Fixture("baseline", {testRuntime:
+testRuntime.runtime})` and pass **that fixture's runtime** to the client.
+`controls.hold/release/pending`, `nextTurn/advance` and bounded `trace()` are
+module interfaces, never attached to `window` or exposed through URLs.
+Dispose client, fixture, then the owned manual runtime. The normal UI uses
+`createI5Fixture(scenario)` with its own elapsed-monotonic runtime.
+
+### Explicit selection, history and provenance
+
+- Initialization is serial: capabilities → supported schema **1.0.0** →
+  first admitted catalog page → first admitted use-case page (limit 50).
+  It stops on the first failure and selects no target, even on singleton pages.
+- Choose an admitted catalog, then an exact offered version. Choose a use case
+  independently to inspect its assignment. Source options come only from the
+  explicitly inspected catalog document; no source is chosen automatically.
+  Binding inspection requires the exact release declared by the current
+  assignment and explicitly chosen source. It freshly checks assignment →
+  exact catalog → binding at the captured assignment stamp, without rebinding.
+- **History**, an event's **Inspect … at checkpoint**, and **Current inspection**
+  are separate explicit actions. Returning to current performs a fresh read.
+  Historical references never replace current assignments/bindings or grant
+  permission. References need currently offered handles and fresh synthetic
+  admission; missing handles show unavailable, not hidden options or fallback.
+- Only tagged admitted history record references offer record history, limited
+  to the synthetic six-record I1 group. Choose a revision/checkpoint and
+  **Timeline** or **Exact dataset**, then enter a complete UTC effective instant
+  within a supplied half-open range. Preserve 0–7 fractional digits; there is
+  no inferred range start, source-date instant or precision repair.
+  Exact dataset additionally needs an independently inspected matching
+  execution-pin dataset UID/manifest-hash pair and explicit pair selection.
+  Missing selectors/references leave inspection disabled/unavailable.
+- Provenance separates semantic version, aggregate/content revision, assignment/
+  binding revision, generation/checkpoint, recorded time, effective range/instant,
+  release identity/hash, source snapshot/date, dataset and stored segment number.
+  Keep supplied `mock-import` origins and nullable unknown actor/content hashes.
+  Completeness/gaps, historical availability and current release/dataset state
+  are distinct; a gap or empty admitted page is not global absence.
+  Quantity **2 → 3**, checkpoints **10/25** and the December 1 synthetic range
+  are inspected fixture facts, not an executed I4 answer or absence proof.
+
+### Bounds, stale-state handling and accessibility
+
+The client rejects wrong/legacy headers, modes, statuses, unknown/missing
+fields, malformed errors, inconsistent identities/selectors and correlation
+mismatches before exposure. It requires the exact contract marker and no-store.
+Raw parsing rejects duplicate keys, invalid UTF-8/BOM, nonfinite/unsafe numbers,
+numeric precision loss and excess allocation: success ≤1 MiB, errors ≤8 KiB,
+depth ≤32, ≤65536 value/member-name tokens and numeric tokens ≤128 ASCII bytes.
+Pages are ≤100 items, gaps ≤20 and cursors ≤4096 UTF-8 bytes.
+
+Continuation is opaque and cursor-only for the same resource/context; pages
+replace rather than accumulate, preserving stamp, coverage and ordering.
+Cursors are never displayed, decoded as authority, persisted or logged.
+Stale/denied/expired continuation stops and clears the chain—no automatic retry
+or first-page restart. Client session/context/request epochs, expected-ticket
+identity and full-context render guards hide stale content synchronously.
+Cancel, replacement and unmount terminate pending work; ignored-abort late
+successes/errors cannot restore data or clear newer state. Reads have a
+60-second ceiling. No selection, browser storage or layout persistence exists.
+
+Metadata, payloads, errors and provenance render as escaped text, not HTML,
+Markdown, executable links or instructions. Endpoint/input links are inert.
+Explicit JSON expansion shows ≤100 members per container, ≤1000 scalar rows
+per expanded value and ≤2000 code points per text fragment. “Display window”
+means local clipping, **not** a server history gap.
+
+The UI uses labeled native controls, fieldsets, pressed-state Current/History
+buttons, resource-named paging, polite status announcements, failure alerts,
+busy states and invalid-instant hints. Pending work exposes Cancel; focus
+recovers to a surviving invoking control or the stable session heading.
+Scoped styles provide visible focus, wrapping, single-column narrow layouts
+and forced-color borders. This describes implemented mechanisms and supplied
+test evidence, not accessibility certification.
+
+### Recovery and limitations
+
+| Visible condition | Operator action |
+| --- | --- |
+| Unsupported workspace/scenario | Correct the explicit entry to one allowlisted value on a new document load; no fallback is mounted. |
+| No admitted catalogs/use cases | Leave selections empty or explicitly reinitialize; do not seed/publish/assign to manufacture handles. |
+| Reference/dataset unavailable | Explicitly inspect still-offered matching handles; otherwise leave unavailable. Do not invent IDs, hashes or effective instants. |
+| 403 denial / 404 not disclosed | Affected choices/results are removed; use explicit fresh admission/reinitialization, not an actor or credential change. |
+| Stale cursor / changed inspection context | Dependent history is cleared. Explicitly read a fresh first page or still-offered exact target; never reuse/retry the cursor. |
+| Generation conflict / 401 | Session choices are cleared. Reinitialize explicitly; authentication is unavailable here, with no sign-in prompt. |
+| 410 history/effective state unavailable | Retain supplied coverage/gaps/stub. Do not infer no dependency, resurrect an older state or replace selectors. |
+| Protocol-invalid / integrity failure | No payload is trusted. Use explicit reinitialization or stop and report the fixed message; no raw diagnostics or fixture substitution. |
+| Audit/fence/capacity/deadline unavailable | Stop the read; do not bypass the boundary or auto-retry. These are synthetic observations, not live service diagnostics. |
+| Cancelled / late completion | Old results stay hidden. Make a separate explicit selection/read or reinitialize. |
+
+I5 adds no execution, planning, authoring, lifecycle/assignment/binding writes,
+auth activation, network/SQL/model client or driver. I3 remains unmounted.
+Legacy `/`, `api.ts`, mock actors, authoring dirty guards and original question/
+tool/planning flows remain unchanged. No dependencies or harness configuration
+changed. Real JWT/OBO, SQL permission/transaction behavior, durable audit/fence,
+production cursors, migration/recovery and live acceptance remain unqualified.
+
+### I5 supplied independent validation — docs review pending
+
+The user-supplied final Unit Tester evidence applies to the **uncommitted
+candidate bytes based on HEAD `35ba66f09a2543cc5b26e91352017793f2bbff39`**,
+not a committed-tree hash. All seven candidate hashes (five implementation
+files and the two independent specs) remained unchanged across the
+**2026-12-14 02:39:16–02:40:45Z** test span. This is supplied attribution, not
+hash verification or test execution by this documentation author.
+
+Reported commands were run from the repository root using the existing
+isolated web prerequisites/runner:
+
+| Reported command or check | Independent result |
+| --- | --- |
+| `npm --prefix ontology/web test -- tests/i5-client.spec.ts --grep 'byte parser boundaries\|exactly zero tools' --reporter=line` | 2 PASS |
+| Four targeted browser regressions | 4 PASS; exact selector command not supplied in the final handoff, so not reconstructed here. |
+| `npm --prefix ontology/web test -- tests/i5-client.spec.ts tests/i5-workspace.spec.ts --reporter=line` | 247 PASS |
+| `npm --prefix ontology/web test -- --reporter=line` | 282 PASS |
+| Package-script build/typecheck stages | All PASS (`test` runs `build`; `build` runs `tsc --noEmit && vite build`). |
+
+Counts overlap and **must not be added**. Playwright's loopback port **8772**
+was released between and after runs, per Unit Tester; it must not be shared
+with another suite. Warnings included chunk size, a dependency's `'use no memo'`
+directive and an ignored root `VIRTUAL_ENV` mismatch. Their provenance is
+unverified; no failures were reported, and no pre-existing-origin claim is made.
+No Python, SQL or live tests were rerun for this web-only slice. Earlier backend
+results are historical and are not I5 revalidation.
+
+Current docs have **not** been independently reviewed or approved. No commands,
+tests, installs, commits or pushes were performed by this documentation author;
+only this README and the roadmap are edited, leaving the ten unrelated files
+outside scope. Next: Architect technical review and Unit Tester evidence review,
+then present the reviewed checkpoint. No I5 PR/merge, subsequent implementation,
+human approval or live authority is implied.
 
 ## Offline dependency proof
 

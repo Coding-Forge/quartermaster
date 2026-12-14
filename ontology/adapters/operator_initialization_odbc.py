@@ -245,39 +245,48 @@ class NativeODBC:
         return (self.wide * (len(raw) // 2 + 1)).from_buffer_copy(raw + b"\0\0")
 
     def diagnostic(self, kind: int, handle, *, call: str | None = None,
-                   return_code: int | None = None, attribute: int | None = None) -> None:
-        """One unexpected record already fails; never drain an arbitrary chain."""
+                   return_code: int | None = None, attribute: int | None = None) -> bool | None:
+        """Only a bounded, complete chain of known connection notices may pass."""
         c = self.c
-        state = (self.wide * 6)()
-        text = (self.wide * 1025)()
-        c.memset(state, 0xA5, c.sizeof(state))
-        c.memset(text, 0xA5, c.sizeof(text))
-        native, length = self.integer(), self.small(-1)
-        result = self.lib.SQLGetDiagRecW(kind, handle, 1, state, c.byref(native),
-                                         text, 1025, c.byref(length))
-        if result == 100:
-            return
-        require(result == 0 and 0 <= length.value < 1025, "diagnostic")
-        raw = c.string_at(text, length.value * 2)
-        try:
-            message = raw.decode("utf-16-le", errors="strict")
-            byte_count = len(message.encode("utf-8"))
-            require(byte_count <= 1024 and
-                    byte_count <= ENVELOPE_LIMIT - self.capture_bytes, "diagnostic")
-            require(text[length.value] == 0, "diagnostic")
-        except UnicodeError:
-            raise InitializationError("diagnostic") from None
-        require(all(48 <= state[i] <= 57 or 65 <= state[i] <= 90 for i in range(5))
-                and state[5] == 0, "diagnostic")
-        diagnostic = None
-        if call is not None:
-            diagnostic = {
-                "call": call, "attribute": attribute,
-                "sqlstate": "".join(chr(state[i]) for i in range(5)),
-                "native_code": native.value, "return_code": return_code,
-            }
-        # Text stays transient. Even a complete, retained code remains fatal.
-        raise InitializationError("diagnostic", native_diagnostic=diagnostic)
+        connection_notices = (kind == 2 and call == "SQLDriverConnectW"
+                              and return_code == 1 and attribute is None)
+        total_bytes = 0
+        for number in range(1, 10 if connection_notices else 2):
+            if number > 1:
+                self.guard()
+            state = (self.wide * 6)()
+            text = (self.wide * 1025)()
+            c.memset(state, 0xA5, c.sizeof(state))
+            c.memset(text, 0xA5, c.sizeof(text))
+            native, length = self.integer(), self.small(-1)
+            result = self.lib.SQLGetDiagRecW(kind, handle, number, state, c.byref(native),
+                                             text, 1025, c.byref(length))
+            if result == 100:
+                return True if number > 1 else None
+            # Record nine is only a terminal probe, never another admitted record.
+            require(number <= 8 and result == 0 and 0 <= length.value < 1025, "diagnostic")
+            raw = c.string_at(text, length.value * 2)
+            try:
+                message = raw.decode("utf-16-le", errors="strict")
+                total_bytes += len(message.encode("utf-8"))
+                require(total_bytes <= 1024 and
+                        total_bytes <= ENVELOPE_LIMIT - self.capture_bytes, "diagnostic")
+                require(text[length.value] == 0, "diagnostic")
+            except UnicodeError:
+                raise InitializationError("diagnostic") from None
+            require(all(48 <= state[i] <= 57 or 65 <= state[i] <= 90 for i in range(5))
+                    and state[5] == 0, "diagnostic")
+            sqlstate = "".join(chr(state[i]) for i in range(5))
+            if connection_notices and sqlstate == "01000" and native.value in {5701, 5703}:
+                continue
+            diagnostic = None
+            if call is not None:
+                diagnostic = {
+                    "call": call, "attribute": attribute, "sqlstate": sqlstate,
+                    "native_code": native.value, "return_code": return_code,
+                }
+            raise InitializationError("diagnostic", native_diagnostic=diagnostic)
+        raise InitializationError("diagnostic")
 
     def checked(self, function: str, kind: int, handle, *args,
                 no_data: bool = False) -> int:
@@ -295,10 +304,11 @@ class NativeODBC:
             self.diagnostic(kind, handle, call=function, return_code=result,
                             attribute=attribute)
             return result
+        notices_complete = False
         if result in (0, 1, -1):
-            self.diagnostic(kind, handle, call=function, return_code=result,
-                            attribute=attribute)
-        require(result == 0, "native-failed")
+            notices_complete = self.diagnostic(kind, handle, call=function, return_code=result,
+                                               attribute=attribute)
+        require(result == 0 or (result == 1 and notices_complete), "native-failed")
         return result
 
     def allocate(self, kind: int, parent):

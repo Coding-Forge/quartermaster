@@ -1,4 +1,59 @@
-# Current successor: bounded private diagnostic context — offline scope
+# Current successor: bounded connection-context notices — offline correction
+
+## Evidence and authorized scope
+
+PR #68 merged as `ae3e1da`. The separately approved single read attempt on
+2026-12-14, `21:37:07Z`–`21:37:14Z`, stopped during connection negotiation with
+`BLOCKED_BEFORE_DDL`, `code=diagnostic`, confirmed client closure and zero
+metadata-query intents/completions. A complete private diagnostic identifies a
+SQL Server informational database/language-context notice. This is not a
+database-name, visibility or permission check and does not establish readiness.
+The fresh read permit is consumed; preserve both attempts' permits and custody.
+
+The user explicitly approved an **offline-only correction** for known connection
+notices after this result. No further live attempt, token/Graph/SQL request,
+installation, login/account change, DDL, seeding or grant follows from it.
+The correction and nine mocked regressions pass all 150 adapter tests, including
+the 80-test operator subset. Independent Code Reviewer approved implementation,
+tests and contract without substantive findings; publication remains pending.
+
+## Narrow exception to unexpected-diagnostic rejection
+
+Only a DBC-handle (`2`) `SQLDriverConnectW` returning `SQL_SUCCESS_WITH_INFO`
+(`1`), with no attribute, may admit these exact complete diagnostic records:
+SQLSTATE `01000`, native code `5701` or `5703`. These are informational database/
+language-context notices, not evidence that the desired context was selected.
+Do not match message text or accept other SQLSTATEs, native codes, calls,
+handle kinds or triggering return codes.
+
+Accept only after **one to eight** such records and a terminal `SQL_NO_DATA`.
+Record nine is a terminal probe only: any other result fails, without retaining
+partial context. All records retain the existing complete length/encoding/
+native-written-terminator validation. Share the existing **1,024 UTF-8-byte**
+diagnostic-text cap and remaining envelope allowance across the entire chain,
+not per record. Guard cancellation/deadline/permit admission before subsequent
+retrievals, including the terminal probe. Existing independent watchdogs apply;
+do not increase buffers, envelopes, custody limits, timeouts or reservations.
+
+Stop at the first unexpected record, retaining its private validated provenance
+if complete; never search later records for an acceptable replacement.
+Previously admitted notices are not failures and do not supply private failure
+context. Malformed/truncated records or exhausted chain/text bounds fail without
+partial context. `SQL_SUCCESS_WITH_INFO` with no records still fails. Every
+other unexpected diagnostic remains fatal, including these same notices outside
+the exact exception. Keep connection closure tracking before inspection and all
+postconnection autocommit/driver checks and metadata target/admission checks.
+Do not persist raw notice messages or add a bypass, retry, flag or live mode.
+
+Microsoft references:
+[SQLDriverConnect diagnostics](https://learn.microsoft.com/en-us/sql/odbc/reference/syntax/sqldriverconnect-function?view=sql-server-ver17),
+[ODBC diagnostic handling](https://learn.microsoft.com/en-us/sql/connect/odbc/diagnostics?view=sql-server-ver17)
+and [Database Engine messages 5701/5703](https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-5000-to-5999?view=sql-server-ver17).
+These general contracts do not qualify the actual Government target.
+
+---
+
+# Reviewed baseline: bounded private diagnostic context — offline scope
 
 ## Goal and boundary
 
@@ -13,8 +68,9 @@ specified error-frame/private-finalization extensions.
 Architect approved this contract after all six required clarifications were
 incorporated. Implementation, independent mocked tests and independent Code
 Reviewer approval are complete. All 141 adapter tests and 291 contract tests
-passed; catalog validation and whitespace checks passed. Publication remains
-pending. Preserve all unrelated/private work and consumed evidence.
+passed; catalog validation and whitespace checks passed. Published in PR #68,
+merged as `ae3e1da`, with all seven checks successful. Preserve all unrelated/
+private work and consumed evidence.
 
 ## Closed private context
 

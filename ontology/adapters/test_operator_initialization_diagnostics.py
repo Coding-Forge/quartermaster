@@ -307,6 +307,203 @@ class NativeContextTests(OfflineCase):
         self.assertIsNone(error.native_diagnostic)
 
 
+class ConnectionNoticeTests(OfflineCase):
+    native = nt.NativeTests.native
+
+    def install_chain(self, library, records):
+        def diagnostic(kind, handle, number, state, code, text, capacity, out):
+            self.assertEqual(kind, 2)
+            self.assertEqual(capacity, 1025)
+            self.assertEqual(bytes(state), b"\xa5" * 12)
+            if number > len(records):
+                return 100
+            item = records[number - 1]
+            state_text = item.get("state", "01000")
+            raw_state = state_text.encode("utf-16-le")
+            c.memmove(state, raw_state, len(raw_state))
+            if item.get("state_nul", True):
+                state[5] = 0
+            message = item.get("message", "synthetic connection notice")
+            raw = message.encode("utf-16-le", errors="surrogatepass")
+            c.memmove(text, raw, len(raw))
+            if item.get("text_nul", True):
+                text[len(raw) // 2] = 0
+            nt.store(code, c.c_int, item.get("native", 5701))
+            nt.store(out, c.c_short, item.get("length", len(raw) // 2))
+            return item.get("result", 0)
+        library.SQLGetDiagRecW.side_effect = diagnostic
+
+    def connect_call(self, native):
+        return native.checked("SQLDriverConnectW", 2, native.handle(42),
+                              native.handle(42))
+
+    def test_only_complete_known_connection_notice_chains_pass(self):
+        for records in (
+            [{"native": 5701}], [{"native": 5703}],
+            [{"native": 5701}, {"native": 5703}, {"native": 5701}],
+            [{"native": 5701}] * 8,
+        ):
+            with self.subTest(records=len(records)):
+                native, library = self.native()
+                library.SQLDriverConnectW.return_value = 1
+                self.install_chain(library, records)
+                self.assertEqual(self.connect_call(native), 1)
+                self.assertTrue(native.connected)
+                self.assertEqual(
+                    [call.args[2] for call in library.SQLGetDiagRecW.call_args_list],
+                    list(range(1, len(records) + 2)))
+                library.SQLDriverConnectW.assert_called_once()
+
+    def test_unexpected_record_after_notices_is_retained_and_never_skipped(self):
+        for bad in (
+            {"native": 9999}, {"state": "01S02", "native": 5701},
+            {"state": "28000", "native": 18456},
+        ):
+            with self.subTest(bad=bad):
+                native, library = self.native()
+                library.SQLDriverConnectW.return_value = 1
+                self.install_chain(library, [{"native": 5701}, bad, {"native": 5703}])
+                error = self.rejects(self.connect_call, native, code="diagnostic")
+                self.assertEqual(error.native_diagnostic, record(
+                    call="SQLDriverConnectW", sqlstate=bad.get("state", "01000"),
+                    native_code=bad["native"], return_code=1))
+                self.assertEqual(library.SQLGetDiagRecW.call_count, 2)
+                self.assertNotIn("synthetic connection notice", repr(error))
+                self.assertTrue(native.connected)
+
+    def test_malformed_later_record_fails_without_partial_context(self):
+        for bad in (
+            {"result": 1}, {"result": -1}, {"length": -1}, {"length": 1025},
+            {"state_nul": False}, {"text_nul": False},
+            {"state": "0100a"}, {"message": "\ud800"},
+        ):
+            with self.subTest(bad=bad):
+                native, library = self.native()
+                library.SQLDriverConnectW.return_value = 1
+                self.install_chain(library, [{"native": 5703}, bad, {"native": 5701}])
+                error = self.rejects(self.connect_call, native, code="diagnostic")
+                self.assertIsNone(error.native_diagnostic)
+                self.assertEqual(library.SQLGetDiagRecW.call_count, 2)
+
+    def test_ninth_record_or_failed_terminal_probe_never_passes(self):
+        for ninth in ({"native": 5701}, {"result": 1}, {"result": -1}):
+            with self.subTest(ninth=ninth):
+                native, library = self.native()
+                library.SQLDriverConnectW.return_value = 1
+                self.install_chain(library, [{"native": 5701}] * 8 + [ninth])
+                error = self.rejects(self.connect_call, native, code="diagnostic")
+                self.assertIsNone(error.native_diagnostic)
+                self.assertEqual(library.SQLGetDiagRecW.call_count, 9)
+
+    def test_entire_chain_shares_existing_text_and_aggregate_caps(self):
+        for second, capture, passes in (
+            ("x" * 512, 0, True), ("x" * 513, 0, False),
+            ("\u00e9" * 256, oi.ENVELOPE_LIMIT - 1024, True),
+            ("\u00e9" * 256, oi.ENVELOPE_LIMIT - 1023, False),
+        ):
+            with self.subTest(second_bytes=len(second.encode("utf-8")),
+                              capture=capture):
+                native, library = self.native()
+                library.SQLDriverConnectW.return_value = 1
+                native.capture_bytes = capture
+                self.install_chain(library, [{"message": "x" * 512}, {"message": second}])
+                if passes:
+                    self.assertEqual(self.connect_call(native), 1)
+                    self.assertEqual(library.SQLGetDiagRecW.call_count, 3)
+                else:
+                    error = self.rejects(self.connect_call, native, code="diagnostic")
+                    self.assertIsNone(error.native_diagnostic)
+                    self.assertEqual(library.SQLGetDiagRecW.call_count, 2)
+
+    def test_notice_exception_never_applies_to_other_calls_handles_or_returns(self):
+        for function, kind, result, attribute in (
+            ("SQLDriverConnectW", 2, 0, None),
+            ("SQLDriverConnectW", 2, -1, None),
+            ("SQLDriverConnectW", 2, 100, None),
+            ("SQLDriverConnectW", 3, 1, None),
+            ("SQLExecDirectW", 2, 1, None),
+            ("SQLSetConnectAttrW", 2, 1, 102),
+            ("SQLGetInfoW", 2, 1, None),
+        ):
+            with self.subTest(function=function, kind=kind, result=result):
+                native, library = self.native()
+                getattr(library, function).return_value = result
+                self.install_chain(library, [{"native": 5701}])
+                # This test deliberately checks a non-DBC handle too.
+                if kind != 2:
+                    original = library.SQLGetDiagRecW.side_effect
+                    library.SQLGetDiagRecW.side_effect = (
+                        lambda ignored, *args: original(2, *args))
+                error = self.rejects(
+                    native.checked, function, kind, native.handle(42),
+                    native.handle(42), attribute, no_data=result == 100,
+                    code="diagnostic")
+                self.assertEqual(error.native_diagnostic["return_code"], result)
+                self.assertEqual(library.SQLGetDiagRecW.call_count, 1)
+
+    def test_success_with_info_without_records_still_fails(self):
+        native, library = self.native()
+        library.SQLDriverConnectW.return_value = 1
+        self.rejects(self.connect_call, native, code="native-failed")
+        self.assertTrue(native.connected)
+        self.assertEqual(library.SQLGetDiagRecW.call_count, 1)
+
+    def test_admitted_notices_do_not_skip_postconnection_verification(self):
+        for autocommit, version, passes in ((1, "18.7", True), (0, "18.7", False),
+                                            (1, "17.9", False)):
+            with self.subTest(autocommit=autocommit, version=version):
+                native, library = self.native()
+                self.install_chain(library, [{"native": 5701}, {"native": 5703}])
+                diagnostic = library.SQLGetDiagRecW.side_effect
+                active = [False]
+                def connect(*args):
+                    active[0] = True
+                    return 1
+                def inspect(*args):
+                    if not active[0]:
+                        return 100
+                    result = diagnostic(*args)
+                    if result == 100:
+                        active[0] = False
+                    return result
+                def get_attribute(handle, attribute, out, capacity, length):
+                    nt.store(out, c.c_uint, autocommit)
+                    nt.store(length, c.c_int, 4)
+                    return 0
+                def get_info(handle, info, out, capacity, length):
+                    nt.write_wide(out, version)
+                    nt.store(length, c.c_short, len(version) * 2)
+                    return 0
+                library.SQLDriverConnectW.side_effect = connect
+                library.SQLGetDiagRecW.side_effect = inspect
+                library.SQLGetConnectAttrW.side_effect = get_attribute
+                library.SQLGetInfoW.side_effect = get_info
+                profile = oi.parse_config(CONFIG).profile
+                if passes:
+                    native.connect(profile, "synthetic-token")
+                    library.SQLGetInfoW.assert_called_once()
+                else:
+                    self.rejects(native.connect, profile, "synthetic-token",
+                                 code="connect-failed")
+                library.SQLGetConnectAttrW.assert_called_once()
+                library.SQLExecDirectW.assert_not_called()
+                self.assertTrue(native.connected)
+
+    def test_cancellation_between_notices_stops_before_next_diagnostic(self):
+        native, library = self.native()
+        library.SQLDriverConnectW.return_value = 1
+        self.install_chain(library, [{"native": 5701}, {"native": 5703}])
+        original = library.SQLGetDiagRecW.side_effect
+        def cancel_after_record(*args):
+            result = original(*args)
+            native.stop.set()
+            return result
+        library.SQLGetDiagRecW.side_effect = cancel_after_record
+        self.rejects(self.connect_call, native, code="timeout")
+        self.assertEqual(library.SQLGetDiagRecW.call_count, 1)
+        self.assertTrue(native.connected)
+
+
 class PhaseAndCustodyTests(OfflineCase):
     def test_thread_copies_primitive_metadata_before_completion_and_binds_phase(self):
         for phase in ("connect", "execute", "close"):

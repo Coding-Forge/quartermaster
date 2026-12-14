@@ -83,6 +83,42 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Bounded private diagnostic context - offline checkpoint
+
+Following merged PR #67 (`3c22cc7`), the operator tool retains an optional,
+strictly validated six-field diagnostic context in its existing private final
+receipt: task phase, triggering ODBC call, admitted attribute, SQLSTATE, native
+code and triggering return code. Complete first-record validation precedes
+retention; warnings still fail closed. Immutable task attribution and first-context
+precedence preserve execution/cleanup distinctions. Raw diagnostic messages,
+public results and CLI summaries remain unchanged and do not expose this context.
+
+The Architect approved the contract and the independent Code Reviewer approved
+implementation and tests without substantive findings. From the repository root,
+using the existing isolated environment:
+
+```bash
+uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'
+uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'
+uv run --offline --project ontology --locked --no-sync python -B ontology/contracts/validate.py
+git diff --check
+```
+
+**432 tests passed:** 141 adapter tests in 16.851 s and 291 contract tests in
+141.340 s. The adapter total includes 18 new diagnostic regressions; the 71-test
+operator subset is not additional. Catalog validation and whitespace checks
+passed. The inherited virtual-environment warning was benign; uv used
+`ontology/.venv`. The contract suite emitted two existing SQLite connection
+`ResourceWarning`s without failures.
+
+This checkpoint used mocked native/token/network boundaries and harmless owned
+process tests. It made no new live token, Graph or SQL request, loaded no SQL
+driver and changed no query, permit, pinned schema artifact or operational
+budget. The previous live attempt below remains blocked and its receipt cannot
+recover diagnostic codes retroactively. A future live attempt requires fresh
+explicit approval and fresh, non-reused permits; existing consumed evidence
+remains preserved.
+
 ### Fresh operator read attempt - blocked during connection setup
 
 **2026-12-14; directly observed, merged source `32cde31`.** The operator performed

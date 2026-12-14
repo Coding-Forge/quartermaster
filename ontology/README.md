@@ -391,6 +391,22 @@ records retain `attempt`, `label`, `permit_id`, `permit_sha256`,
 Keep snapshots, captures, physical names and private receipts out of shared
 output; never print tokens, principals, raw CLI/native diagnostics or config.
 
+The existing private final receipt may also contain one validated
+`diagnostic_context`: task-bound `phase`, triggering ODBC `call`, permitted
+`attribute` (or `null`), five-character `sqlstate`, signed `native_code` and
+triggering `return_code`. See the [closed private contract](../docs/plan.md#closed-private-context).
+Only a completely validated first record can supply these fields; raw message
+text is never retained. Every unexpected record, including warnings, still
+stops execution. No new diagnostic CLI mode, flag or live authority is added.
+Legacy receipts remain unchanged when no valid context is available.
+
+The first validated context survives later cleanup faults without changing the
+primary public error or closure/UNKNOWN rules. A first context with `phase=close`
+describes teardown, not the original failure; cancellation overlap also does not
+establish causation. The public JSON/error text excludes this private context.
+Old receipts cannot acquire missing codes retroactively. Further live access
+still requires fresh approval and fresh, non-reused permits.
+
 The 1,860-second supervised phase (60 bootstrap + 1,800 connected capture)
 **excludes untimed imports/precredential protection setup**, so is not a total
 CLI wall-clock guarantee. Limits include 512 metadata rows, 16,384 UTF-8 bytes

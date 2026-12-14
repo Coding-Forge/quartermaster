@@ -392,14 +392,22 @@ Keep snapshots, captures, physical names and private receipts out of shared
 output; never print tokens, principals, raw CLI/native diagnostics or config.
 
 Bounded canonical query envelopes are durably captured and acknowledged before
-semantic admission, so rejected session-state or verification values remain
-privately inspectable. Malformed envelopes/nonempty diagnostic lists are rejected
-before capture submission. A capture file or completion ACK is **not admission
+controller-side semantic admission, so rejected session-state or verification
+values remain privately inspectable. Malformed envelopes/nonempty diagnostic
+lists are rejected before capture submission. A capture file or completion ACK is **not admission
 or verification**: the same projection/type/value checks must pass before any
 next intent/SQL dispatch, and rejection keeps `capture_complete=false`.
 Parsing and semantic checks share the existing one-second local allowance;
 custody retains its separate existing ACK deadline. Older missing captures
 cannot be recovered from a closed session.
+
+The worker independently checks semantics before forwarding and, on rejection,
+stops accepting execute commands while forwarding the bounded result with a
+closed private `admission_error` completion status. The controller durably
+captures it, independently checks it and honors either gate's rejection.
+This optional status is query-only, not a bypass or a new public result field;
+legacy successful frames are unchanged. PR #71 addressed only controller-side
+ordering: older worker-rejected results may still be absent from custody.
 
 The existing private final receipt may also contain one validated
 `diagnostic_context`: task-bound `phase`, triggering ODBC `call`, permitted

@@ -296,6 +296,70 @@ class SupervisorTests(OfflineCase):
                 self.assertEqual(result.capture_complete, expected is None)
                 self.assertEqual(len(self.operations(runtime)), 6 if expected is None else 1)
 
+    def test_worker_rejection_cannot_be_overridden_by_parent_admission(self):
+        for error in ("eligibility-denied", "verification-failed", "result-invalid"):
+            with self.subTest(error=error):
+                runtime = FakeRuntime()
+                original_control = ScriptChannel.control
+
+                def control(channel, deadline):
+                    response = original_control(channel, deadline)
+                    if channel.role == "worker" and channel.last["type"] == "execute":
+                        response["admission_error"] = error
+                    return response
+
+                with patch.object(ScriptChannel, "control", control):
+                    result, _, _ = self.run_attempt(runtime)
+                self.assertEqual(result.code, error)
+                self.assertFalse(result.capture_complete)
+                self.assertEqual(self.operations(runtime), ["Q1"])
+                self.assertTrue(any(role == "custody" and kind == "capture"
+                                    and raw == envelope("Q1")
+                                    for role, kind, raw, _ in runtime.events))
+                self.assertNotIn("admission_error", result.to_json())
+
+    def test_malformed_worker_rejection_frames_are_not_retained(self):
+        mutations = [
+            {"admission_error": value} for value in (None, True, [], "timeout", SECRET)
+        ] + [
+            {"admission_error": "eligibility-denied", "extra": 1},
+            {"admission_error": "eligibility-denied", "capture": False},
+        ]
+        for changes in mutations:
+            with self.subTest(changes=changes):
+                runtime = FakeRuntime()
+                original_control = ScriptChannel.control
+
+                def control(channel, deadline):
+                    response = original_control(channel, deadline)
+                    if channel.role == "worker" and channel.last["type"] == "execute":
+                        response.update(changes)
+                    return response
+
+                with patch.object(ScriptChannel, "control", control):
+                    result, _, _ = self.run_attempt(runtime)
+                self.assertEqual(result.code, "ipc-invalid")
+                self.assertFalse(result.capture_complete)
+                self.assertEqual(self.operations(runtime), ["Q1"])
+                self.assertFalse(any(role == "custody" and kind == "capture"
+                                     for role, kind, _, _ in runtime.events))
+                self.assertNotIn(SECRET, result.to_json())
+        runtime = FakeRuntime("initialize")
+        original_control = ScriptChannel.control
+
+        def control(channel, deadline):
+            response = original_control(channel, deadline)
+            if channel.role == "worker" and channel.last.get("operation") == "C1":
+                response["admission_error"] = "eligibility-denied"
+            return response
+
+        with patch.object(ScriptChannel, "control", control):
+            result, _, _ = self.run_attempt(runtime)
+        self.assertEqual(result.code, "ipc-invalid")
+        self.assertEqual(self.operations(runtime)[-1], "C1")
+        self.assertEqual(sum(role == "custody" and kind == "capture"
+                             for role, kind, _, _ in runtime.events), 6)
+
     def test_bootstrap_failures_never_release_credentials_or_dispatch(self):
         phases = [("worker", "ack-snapshot"), ("custody", "ack-open"),
                   ("custody", "ack-consume"), ("worker", "ack-abi")]

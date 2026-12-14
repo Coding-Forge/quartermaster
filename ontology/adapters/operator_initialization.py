@@ -66,6 +66,7 @@ CODES = frozenset({
     "eligibility-denied", "verification-failed", "closure-unconfirmed",
     "internal-failed", "capture-incomplete",
 })
+ADMISSION_CODES = frozenset({"result-invalid", "eligibility-denied", "verification-failed"})
 NATIVE_DIAGNOSTIC_ATTRIBUTES = MappingProxyType({
     "SQLSetEnvAttr": frozenset({200}),
     "SQLSetConnectAttrW": frozenset({102, 103, 1256}),
@@ -1275,10 +1276,16 @@ def run_initialization(
             worker.channel.send_control({"type": "execute", "index": index,
                                          "operation": operation}, execution_end)
             response = worker.channel.control(execution_end)
-            require(control_matches(response, {
+            expected_response = {
                 "type": "completed", "index": index, "operation": operation,
                 "capture": operation in QUERIES,
-            }))
+            }
+            admission_error = response.get("admission_error")
+            if "admission_error" in response:
+                require(operation in QUERIES and type(admission_error) is str
+                        and admission_error in ADMISSION_CODES)
+                expected_response["admission_error"] = admission_error
+            require(control_matches(response, expected_response))
             raw = None
             if operation in QUERIES:
                 raw = worker.channel.receive(execution_end, ENVELOPE_LIMIT)
@@ -1302,6 +1309,8 @@ def run_initialization(
                 local_started = runtime.clock()
                 state.check(operation, envelope, after_ddl=prefix > 0)
                 require(validation_seconds + runtime.clock() - local_started <= 1, "timeout")
+            if admission_error is not None:
+                raise InitializationError(admission_error)
         complete = True
     except (KeyboardInterrupt, SystemExit, CancelledError, FutureCancelledError):
         code = "cancelled"

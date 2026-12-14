@@ -360,6 +360,76 @@ class NativeTests(OfflineCase):
 
 
 class WorkerProtocolTests(OfflineCase):
+    def test_worker_forwards_rejected_capture_but_still_blocks_next_native_dispatch(self):
+        sequence = queries.SEQUENCES["initialize"][:16]
+        token = "offline-only"
+        rejected = json.loads(envelope("Q14"))
+        rejected["rows"][0][0] = 1
+        for malformed, next_execute in ((False, False), (False, True), (True, False)):
+            with self.subTest(malformed=malformed, next_execute=next_execute):
+                config = oi.ConfigSnapshot("0" * 64, oi.parse_config(CONFIG), CONFIG)
+                snapshots = oi.Snapshots(
+                    config, permit(), permit("initialize"), {},
+                    tuple(b"CREATE TABLE synthetic (id int);" for _ in range(38)))
+                channel = Mock()
+                channel.control.side_effect = [
+                    {"type": "snapshot", "mode": "initialize", "config": "/synthetic/config",
+                     "read_permit": "/synthetic/read", "ddl_permit": "/synthetic/ddl"},
+                    {"type": "abi"}, {"type": "token", "length": len(token),
+                                      "sha256": oi.sha256(token.encode())},
+                    {"type": "token-part", "offset": 0, "value": token}, {"type": "connect"},
+                ] + [{"type": "execute", "index": i, "operation": op}
+                     for i, op in enumerate(sequence)] + [
+                    {"type": "execute", "index": 16, "operation": "Q1"} if next_execute
+                    else {"type": "close"}]
+                native = Mock()
+                rejected_raw = encode({**rejected, "diagnostics": [SECRET]}
+                                      if malformed else rejected)
+
+                def execute(operation, sql, database):
+                    if operation == "Q14":
+                        return rejected_raw
+                    return envelope(operation) if operation in queries.QUERIES else None
+
+                native.execute.side_effect = execute
+                real_thread_call = odbc._thread_call
+
+                def immediate(function, *, phase=None):
+                    event, cell = real_thread_call(function, phase=phase)
+                    self.assertTrue(event.wait(2))
+                    return event, cell
+
+                with patch.object(odbc, "load_snapshots", return_value=snapshots), \
+                     patch.object(odbc, "verify_installed_manager",
+                                  return_value=("/fixed/manager", "triplet")), \
+                     patch.object(odbc, "verify_driver_registration", return_value="/fixed/driver"), \
+                     patch.object(odbc, "NativeODBC", return_value=native), \
+                     patch.object(odbc, "validate_token", return_value=token), \
+                     patch.object(oi.Runtime, "utc", return_value=NOW), \
+                     patch.object(odbc, "_thread_call", side_effect=immediate), \
+                     patch.object(odbc.select, "select", return_value=([1], [], [])):
+                    if next_execute:
+                        self.rejects(odbc.worker_role, channel, code="ipc-invalid")
+                    else:
+                        odbc.worker_role(channel)
+                self.assertEqual(
+                    [call.args[0] for call in native.execute.call_args_list], list(sequence))
+                sent = [call.args[0] for call in channel.send_control.call_args_list]
+                captures = [call.args[0] for call in channel.send.call_args_list]
+                if malformed:
+                    self.assertIn({"error": "result-invalid"}, sent)
+                    self.assertNotIn(rejected_raw, captures)
+                    self.assertFalse(any("admission_error" in frame for frame in sent))
+                else:
+                    self.assertIn({
+                        "type": "completed", "index": 15, "operation": "Q14",
+                        "capture": True, "admission_error": "eligibility-denied",
+                    }, sent)
+                    self.assertIn(rejected_raw, captures)
+                    self.assertFalse(any("error" in frame for frame in sent))
+                if not next_execute:
+                    native.close.assert_called_once()
+
     def test_real_worker_resolves_fixed_queries_controls_and_retained_slices(self):
         # All files here are public pinned artifacts, never .local operator files.
         root = Path(__file__).resolve().parents[1]

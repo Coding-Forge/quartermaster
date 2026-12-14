@@ -1,4 +1,68 @@
-# Current successor: preserve rejected private captures — offline correction
+# Current successor: complete worker rejected-capture custody — offline correction
+
+## Latest attempt and incomplete prior correction
+
+PR #71 merged as `1bc3884`, with all seven checks successful. Following a fresh
+explicit approval, new read/DDL permits bound the coordinated window
+`2026-12-14T22:06:12Z`–`23:06:12Z`. The single initialization attempt ran from
+`22:09:38Z` to `22:09:45Z` and again returned `BLOCKED_BEFORE_DDL`,
+`code=eligibility-denied`, confirmed client closure, incomplete capture, zero
+confirmed DDL and no in-flight DDL ordinal.
+
+Private custody again has 16 intents, six preliminary query captures and nine
+control completions, ending at first Q14; there are zero DDL intents. Q14 is
+still absent. **The previous fix was incomplete:** it moved controller admission
+after custody but missed the worker's independent admission before forwarding.
+Neither that fix's controller-only tests nor its review established the complete
+worker/controller/custody path. The exact session mismatch remains unknown.
+Do not claim that a rejected worker capture was retained or infer its values.
+
+Complete the already-approved evidence-retention objective across both gates,
+offline only. Both new permits are consumed; preserve all permits/custody and
+do not reuse either coordinated window. No further live request, retry, DDL,
+guard relaxation, rollback, repair, cleanup, seed, grant or activation follows.
+
+## Closed rejected-query handoff
+
+Keep the worker's canonical-envelope validation and independent semantic
+admission. On semantic rejection of a canonical bounded query result, latch the
+worker's stopping state **before forwarding** the result. The existing
+`completed` frame may then have exactly one optional `admission_error` string:
+`result-invalid`, `eligibility-denied` or `verification-failed`. This extension
+is valid only for the expected registered query/index and `capture=true`,
+never a control/DDL, null value, arbitrary code or extra field. Preserve the
+legacy happy frame unchanged. Follow the frame with the same bounded raw capture;
+do not queue an additional error frame that could interfere with close.
+
+The worker must reject any subsequent execute command without native dispatch,
+even if the controller's checks would disagree; close/cancel remains available.
+The controller validates the closed frame, obtains and durably saves the existing
+capture, then runs its unchanged independent semantic check and also honors any
+worker rejection even if its own check passes. Neither capture/ACK nor
+`completed` with a rejection means admission or verification. Malformed envelopes
+still use the existing error-only path without forwarding their payload.
+
+This narrowly extends the private completion frame; it adds no file or ACK and
+does not change public results, error text, queries, controls, permits, data
+scope, buffer/frame/custody caps, deadlines/reservations, combined one-second
+controller validation accounting, closure/prefix/UNKNOWN precedence or retry
+policy. Old missing captures remain unrecoverable.
+
+Regression coverage must run the **actual worker, controller and custody writer
+together**, using real anonymous pipes and owner-only temporary files but mocked
+native/identity/filesystem-classification boundaries, for both pre-DDL Q14 and
+post-DDL emptiness rejection. Also cover worker refusal of a follow-up execute,
+malformed-envelope nonforwarding, strict rejection-frame validation and a worker
+rejection that the controller alone would accept. Independent review and
+publication are separate from live authority. All 159 adapter tests passed,
+including the new worker/controller/custody integration. Independent Code
+Reviewer approved both stop gates, the handoff, tests and documentation without
+substantive findings, and separately passed 47 affected tests (a subset).
+Publication remains pending; no further live attempt is authorized.
+
+---
+
+# Historical successor: preserve rejected private captures — incomplete worker coverage
 
 ## Initialization result and boundary
 
@@ -50,7 +114,9 @@ grant, default or live entry point.
 
 All 155 adapter tests pass, including five new regressions and the 85-test
 operator subset. Independent Code Reviewer approved implementation, tests,
-contract and README without substantive findings; publication remains pending.
+contract and README without substantive findings. Published in PR #71, merged
+as `1bc3884`; the later live attempt exposed incomplete worker-side coverage as
+recorded above.
 
 ---
 

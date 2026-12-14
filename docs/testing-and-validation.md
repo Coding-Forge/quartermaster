@@ -83,6 +83,54 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Post-PIM initialization - retained Q14 transaction-state mismatch
+
+**2026-12-14; directly observed, merged source `bbca00c` (PR #72).**
+All seven PR checks passed. After reported PIM activation, the user explicitly
+requested another attempt and authorized needed patches. Local protection/
+provenance/registration/environment-only ABI checks passed in **0.010 s**;
+existing Government CLI user/tenant/subscription context matched private
+configuration. No PIM assignments or grants were inspected or changed.
+
+The first local preparation helper stopped before token acquisition or SQL
+connection after creating one unused mode-`0600` read permit. Its directory
+fsync step incorrectly required owner-only permissions on the existing trusted
+`.local/` directory (`0755`). The session-only helper was corrected to admit
+that non-writable-by-others directory without changing permissions or production
+guards. The unused partial permit was preserved. A new, differently named
+owner-only read/DDL pair then bound the pinned artifacts and window
+**`22:50:50Z`–`23:50:50Z`**. No Graph lookup, login, account switch or
+installation occurred.
+
+Exactly one initialize-mode SQL attempt ran from **`22:51:04Z` to `22:51:12Z`**:
+exit `1`, `BLOCKED_BEFORE_DDL`, `code=eligibility-denied`,
+`closure_confirmed=true`, `capture_complete=false`, zero confirmed DDL and no
+in-flight DDL ordinal. Private custody contained **16 intents, seven query
+captures, nine control completions and zero DDL intents**, plus the final
+receipt. The worker/controller correction retained the rejected Q14 this time.
+
+Offline inspection reconciled both consumption linkages and the pinned
+artifact/query/configuration bindings, rechecked all six preliminary captures
+and nine control completion records, and reproduced the Q14 rejection from
+the saved result. Its **only mismatch was `XACT_STATE() = 1`, expected `0`**.
+`@@TRANCOUNT = 0` and every other required session-state value matched.
+Database identity/permission/absence checks passed before Q14. These facts do
+not establish what PIM changed or recover the earlier missing Q14 results.
+
+Microsoft documents `XACT_STATE() = 1` as an active committable user transaction,
+not an absent transaction. The coexistence with `@@TRANCOUNT = 0` requires
+target/client-context investigation; it is **not permission to weaken the gate
+or issue COMMIT/ROLLBACK**. No schema/tables were created. Both actual-attempt
+permits are consumed, mode `0600`; custody remains `0700`. All private files,
+including the unused partial permit, remain ignored and preserved. The
+temporary helper was removed. No further connection, retry, repair, cleanup,
+seed, grant or activation followed.
+
+This checkpoint changes documentation only; the actual attempt and offline
+custody reconciliation provide the execution evidence. No new runtime tests
+or runtime/schema/query changes are claimed. The inherited virtual-environment
+warning was benign.
+
 ### Worker-to-custody rejected capture handoff - offline completion
 
 This completes the earlier partial correction rather than relaxing Q14.

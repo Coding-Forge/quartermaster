@@ -1,4 +1,52 @@
-# Current successor: complete worker rejected-capture custody — offline correction
+# Current checkpoint: Q14 transaction-state mismatch identified — before DDL
+
+PR #72 merged as `bbca00c`, with all seven checks successful. Following the
+user's reported PIM activation and explicit instruction to try again, one fresh
+schema-only attempt used new read/DDL permits bound to
+`2026-12-14T22:50:50Z`–`23:50:50Z`. The attempt ran from `22:51:04Z` to
+`22:51:12Z`: exit `1`, `BLOCKED_BEFORE_DDL`, `code=eligibility-denied`,
+confirmed client closure, incomplete capture, zero confirmed DDL and no
+in-flight DDL ordinal.
+
+The complete worker/controller/custody path now retained the rejected Q14:
+**16 intents, seven query captures, nine session-control completions and zero
+DDL intents**. Offline inspection reconciled both consumed-permit linkages,
+artifact/query/configuration bindings, the six preliminary captures, control
+completions, the private final receipt and the rejected result.
+
+The only Q14 mismatch was **`XACT_STATE() = 1` instead of `0`**;
+`@@TRANCOUNT = 0`, lock timeout, implicit-transaction setting and all required
+ANSI/arithmetic options matched. The preliminary database identity/permission/
+absence checks passed. Do not describe this as an observed permission denial,
+attribute prior failures to PIM or infer that the transaction is safe. The
+earlier missing results remain missing.
+
+[Microsoft's XACT_STATE contract](https://learn.microsoft.com/en-us/sql/t-sql/functions/xact-state-transact-sql?view=sql-server-ver17)
+defines `1` as an active committable user transaction, not no transaction.
+General documentation does not qualify this observed combination as a benign
+ODBC/Fabric exception. There is no evidenced safe code patch yet: retain the
+exact gate; do not accept `1`, issue COMMIT/ROLLBACK or retry DDL to discover
+whether it works. The next investigation should distinguish engine/request
+context from client behavior with separately scoped session-only evidence,
+not another unmodified initialization attempt.
+
+An initial local preparation helper stopped while fsyncing the parent directory
+after writing one unused owner-only read permit: it mistakenly applied a
+private-file permission requirement to the trusted, readable `.local/` directory.
+The session-only helper was corrected without changing permissions or production
+guards; a differently named fresh permit pair was then prepared. This failure
+preceded SQL connection/token acquisition. Preserve the unused partial permit
+as well as all consumed permits and custody; the temporary helper was removed.
+
+No schema or tables were created. Both actual-attempt permits are consumed;
+the previous window is not reusable authority. No further SQL request, driver
+connection, repair, rollback, cleanup, guard relaxation, seed, grant or activation
+followed. No runtime, query, schema artifact or operational-budget patch is
+included in this evidence checkpoint.
+
+---
+
+# Reviewed baseline: complete worker rejected-capture custody — offline correction
 
 ## Latest attempt and incomplete prior correction
 
@@ -58,7 +106,9 @@ publication are separate from live authority. All 159 adapter tests passed,
 including the new worker/controller/custody integration. Independent Code
 Reviewer approved both stop gates, the handoff, tests and documentation without
 substantive findings, and separately passed 47 affected tests (a subset).
-Publication remains pending; no further live attempt is authorized.
+Published in PR #72, merged as `bbca00c`, with all seven checks successful.
+The separately authorized attempt above establishes live rejected-capture
+retention, not successful initialization or general platform qualification.
 
 ---
 

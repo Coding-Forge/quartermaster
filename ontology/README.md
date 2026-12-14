@@ -66,12 +66,15 @@ unchanged.
 Fabric SQL availability is **operator-confirmed**, not a general availability
 blocker. The user confirmed workspace `ontology` and database display name
 `ontology_catalog`; these display names do not identify a physical connection.
-No database has been provisioned or migrated by this work. A subsequent,
-separately approved operator preflight connected and issued a constant SELECT,
-but stopped on an ODBC result-set compatibility check before accepting any
-probe. Its [correction and limited evidence](../docs/testing-and-validation.md#operator-preflight-live-attempt-and-result-set-compatibility-correction)
-do not establish a successful full preflight or a metadata inventory. Full
-host/generated InitialCatalog strings are intentionally omitted.
+No database has been provisioned or migrated by this work. After the ODBC
+compatibility correction merged in PR #61, a separately approved
+[operator preflight](../docs/testing-and-validation.md#successful-operator-sql-metadata-preflight)
+passed all three probes: connectivity, configured physical database-name match
+and bounded metadata summary. It reported zero visible non-Microsoft tables,
+views and procedures, with database `VIEW DEFINITION` granted. These observations
+remain permission-filtered and non-atomic, not proof of universal emptiness,
+schema readiness or hosted OBO. Full host/generated InitialCatalog strings
+are intentionally omitted.
 
 The supplied final handoff records **independent proposal approvals**,
 superseding earlier pending-review labels in the linked artifacts:

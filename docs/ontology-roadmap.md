@@ -5,14 +5,16 @@ PR #58 and inert integration preparation merged in PR #59. Recovery verified
 the merged baseline `16632e2` on 2026-12-14. Their
 [recorded validation](testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
 remains mock/preparation evidence, not completed physical SQL qualification.
-The next bounded slice is a standalone, default-off
+The standalone, default-off
 [operator metadata preflight](../ontology/README.md#operator-sql-metadata-preflight),
-implemented and tested offline. No sign-in, target connection or SQL execution
-was authorized by that implementation checkpoint. After PR #60 merged, a
-separately approved operator preflight connected but stopped at the first
-result-set compatibility check. An offline correction is ready for review;
-the full preflight and metadata inventory remain unverified. See the
-[limited live-attempt record](testing-and-validation.md#operator-preflight-live-attempt-and-result-set-compatibility-correction).
+implemented in PR #60, required the ODBC compatibility correction merged in
+PR #61 (`b68a4b7`). A separately approved rerun on 2026-12-14
+[passed all three probes](testing-and-validation.md#successful-operator-sql-metadata-preflight):
+connectivity, configured database-name match and bounded metadata summary.
+Visible non-Microsoft table/view/procedure counts were all zero, with database
+`VIEW DEFINITION` granted. These are permission-filtered, non-atomic observations,
+not universal emptiness, hosted OBO or physical SQL qualification.
+No schema, data or permissions were changed.
 Earlier candidate results and pending-checkpoint language below are historical.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
@@ -49,8 +51,9 @@ remain unchanged.
 Fabric SQL availability is **operator-confirmed**; do not reopen general
 availability investigation. The user confirmed workspace `ontology` and database
 display name `ontology_catalog`; display names are not physical connection
-identifiers. The separately approved operator attempt above connected for a
-constant SELECT only; no database was provisioned or migrated.
+identifiers. The separately approved preflight above confirmed the configured
+physical database-name match and bounded metadata observations, not the
+workspace/display-name association; no database was provisioned or migrated.
 Full host/generated InitialCatalog strings are intentionally omitted.
 
 The supplied final handoff records these **independent proposal approvals**,
@@ -130,9 +133,10 @@ none is closed by target/design approval.
 **Current checkpoint:** Operator metadata preflight implementation, independent
 tests and Code Reviewer review are complete. Recorded offline validation is
 [282 contracts and 69 adapter tests](testing-and-validation.md#operator-sql-metadata-preflight-checkpoint).
-It may inspect connectivity and permission-filtered system
-metadata only after separate operator execution approval. No schema application,
-grants, business reads, I2 activation or UI/API wiring follows. Supplied I1–I5
+The subsequent ODBC correction passed 70 adapter and 4 CLI tests; its merged
+version completed the separately approved live preflight above. That approval
+covered only connectivity and permission-filtered system metadata. No schema
+application, grants, business reads, I2 activation or UI/API wiring follows. Supplied I1–I5
 results and prior browser evidence remain historical, not rerun or promoted to
 SQL/live acceptance.
 
@@ -173,9 +177,10 @@ SQL/live acceptance.
   - I5 adds initialization and explicit admitted current/history/provenance
     inspection using thirteen logical fixture reads and exactly zero tools.
     No target is selected automatically; missing selectors remain unavailable.
-- **Next is separately approved operator preflight, not schema installation.**
-  - I5 #57, harness #58 and preparation #59 are merged. The standalone preflight
-    has offline-only validation; target execution and readiness gates remain open.
+- **Next is a reviewed schema-initialization scope, not automatic installation.**
+  - I5 #57, harness #58, preparation #59 and preflight/correction #60–61 are
+    merged. The approved operator metadata preflight succeeded; SQL writes and
+    broader qualification still require separate scope and execution approval.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.

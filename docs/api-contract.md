@@ -3521,3 +3521,438 @@ plan's contract path to this user-selected artifact; do not create a duplicate.
 After both approvals, Backend authors the isolated harness library and Unit
 Tester owns independent fakes/tests/validation. Return any unreachable phase
 or required runtime change as a blocker, not an implementation workaround.
+
+## 16. INTERNAL — inert SQL integration preparation (successor proposal)
+
+**Status:** Architect-authored contract, **awaiting independent Planner and
+Backend review**. The current successor in `docs/plan.md` is independently
+**APPROVED for preparation only**. This is not approval of this section,
+implementation evidence, authenticated admission or physical qualification.
+The user's current artifact instruction supersedes that plan's T2/T3/handoff
+contract-location wording: review this section, not a second contract embedded
+in the plan. Section 15 and the historical plans remain unchanged.
+
+### 16.1 Purpose, components and non-capabilities
+
+The bounded future deliverables are `ontology/sql_integration_tooling.py`,
+independently authored `ontology/contracts/test_sql_integration_tooling.py`
+and subsequent checkpoint updates in the existing plan. Neither new path was
+present in the inspected ontology tree. Stop on a later collision or a required
+change to an existing public interface. No dependency/CI/runtime edits follow
+from this contract.
+
+This adds cross-case **request identity → mock preparation permit → evidence
+linkage**. It does not duplicate §15's observer, fault scheduler, model or
+expected-state oracle. Options considered: another runner (duplicates §15 and
+creates execution scope); documentation alone (no enforceable byte/permit/
+coverage boundary); this pure library (selected, but cannot attest execution).
+No new storage, identity or persistence decision requires another ADR.
+
+Data flow, entirely in memory:
+
+1. Caller supplies fixture/selection/artifact bytes and explicitly configured
+   retained validation objects; `prepare_request` validates and fingerprints.
+2. Caller separately supplies a mock permit and UTC instant;
+   `admit_mock_request` assesses local preparation only.
+3. An independently operated **existing** mock harness may supply observations
+   to its caller. This library never invokes it. `bind_mock_evidence` validates
+   the eight supplied observations and binds safe summaries to their content.
+
+No client, credential, observer, factory, clock, ledger, storage or execution
+port exists. No file/environment loading, network, SQL (including reads),
+driver, schema application, DDL, seed, grants, retry, cleanup runner or target
+configuration. New implementation uses standard-library facilities and existing
+public domain modules only; existing validator dependencies are reused, not
+replaced or installed. Do not import `contracts.validate` here: it loads a
+schema file on import. Do not import test factories into production.
+
+These are **Python-only** contracts: no paths/methods, Pydantic HTTP envelopes,
+HTTP status codes, headers, CORS/proxy settings, API/CLI/launcher/UI mounts or
+hosted changes. The local loopback/test-identity API, catalog Schema 1.0.0,
+proposed operational Schema 0.1.0, I1 hashes, I2 capabilities and hosted OBO
+behavior remain unchanged. Auth/CORS for existing services is not weakened.
+
+### 16.2 Common types, encoding and entry behavior
+
+Below, records are exact frozen, slotted DTOs; mutable nested maps/lists,
+subclasses, unknown fields, coercions and arbitrary serialization hooks are
+not accepted. Tuples are immutable. Raw-input DTOs use `repr=False`; outputs
+contain only the specified safe values. Constructors alone confer no trust.
+
+* `Hash`: exactly 64 lowercase hexadecimal ASCII characters.
+* `UUID`: canonical lowercase hyphenated UUID text.
+* `Count`: exact integer, not bool, in `0..9007199254740991`, further bounded
+  by its containing structure.
+* `UTC`: exact valid calendar instant `YYYY-MM-DDTHH:MM:SSZ` (whole seconds).
+  No local/naive timestamps, offsets, leap seconds or implicit current time.
+* `C(x)`: compact sorted-key ASCII-escaped UTF-8 JSON, named record fields,
+  tuples as arrays, nulls retained, no floats/NaN/default/string conversion.
+  Traverse only the exact admitted DTO types and primitive types. Enforce
+  structural/byte limits while traversing, before unbounded materialization.
+* `H(label, bytes) = SHA256(ASCII(label) || NUL || bytes).hexdigest()`.
+  Labels below are literal and versioned. This encoding changes no I1/I2 hash.
+
+All three calls are keyword-only and have `enabled=False`; payload parameters
+default to `None` so opt-out needs no constructed collaborators. First action:
+if `enabled is not True`, return exactly
+`Disabled(mode="disabled", code="integration-disabled")`, without inspecting,
+hashing, importing domain dependencies for, or calling any payload object.
+Only literal True enables work. Ordinary Python signature errors are caller
+programming errors, not an HTTP surface.
+
+Enabled calls return their declared DTO or raise
+`IntegrationToolingError(code: IntegrationCode)` with only that fixed code in
+args/message, no attached payload, cause/context display or dynamic diagnostics.
+Codes are closed:
+
+`integration-input-invalid`, `integration-capacity`, `integration-format-invalid`,
+`integration-artifact-invalid`, `integration-request-mismatch`,
+`integration-permit-required`, `integration-permit-invalid`,
+`integration-permit-mismatch`, `integration-permit-not-current`,
+`integration-evidence-missing`, `integration-evidence-invalid`,
+`integration-disposition-invalid`.
+
+Validate in order: enabled, bounded outer shape, prepared integrity, permit,
+observations, dispositions, bounded output. Missing permit is distinguished
+from malformed permit. Other existing validation/ordinary collaborator errors
+map to the relevant fixed code; never forward their text/code/repr. Do not
+swallow process-termination BaseExceptions or promise evidence after death.
+No logs, console, telemetry or serialization sink is installed.
+
+After prepared integrity validation: missing permit →
+`integration-permit-required`; invalid permit type/scope/hash syntax/closed
+case tuple/timestamps or non-increasing window → `integration-permit-invalid`;
+malformed explicit `now` → `integration-input-invalid`; otherwise well-formed
+unequal request digest → `integration-permit-mismatch`; otherwise out-of-window
+time → `integration-permit-not-current`. Observation validity precedes
+disposition eligibility; contradictory evidence never becomes admissible
+through BLOCKED.
+
+### 16.3 Closed request and preparation
+
+The exact ordered `SelectedCases` tuple is:
+
+```text
+tx03-baseline-control
+tx03-correction-control
+tx03-correction-audit
+tx03-correction-receipt
+tx04-append-old-generation
+tx05-unknown-published
+tx10-append-precommit-fence
+tx10-append-postcommit-fence
+```
+
+Matrix IDs are respectively TX03, TX03, TX03, TX03, TX04, TX05, TX10, TX10.
+No subset/reordering/duplicates/extra cases, plugins or TX06. All 24 existing
+cases remain predecessor regressions, not new implementation work.
+
+```text
+prepare_request(*, enabled=False, input: PreparationInput | None=None)
+    -> Disabled | PreparedRequest
+
+PreparationInput = {
+  fixture_bytes: bytes, selection_bytes: bytes,
+  retained_format: sql_contract.RetainedFormat,
+  validator: operational_records.OperationalValidator,
+  artifact_bytes: bytes, manifest_bytes: bytes,
+  declared_code_revision_hash: Hash, declared_design_revision_hash: Hash,
+  case_ids: SelectedCases
+}  # repr=False; do not retain this in an output
+```
+
+`fixture_bytes` is canonical JSON with exactly `baseline`, `correction`,
+`baseline_stamp`, `correction_stamp`, `requires_record_uid`,
+`evidence_record_uid`, `effective_at`. Each command has exactly the public
+`GroupCommand` fields, except `proposal` is a JSON object encoded back to its
+canonical bytes before constructing that existing DTO. Each stamp has exactly
+`RecordedStamp`'s `change_seq`, `recorded_at`. `selection_bytes` is canonical
+JSON with exactly `baseline`, `correction`, each with the exact existing
+`Selection.document()` shape. Reject duplicate JSON keys/noncanonical bytes.
+
+Use the public constructors and `synthetic_scenario` to require the canonical
+six-identity/two-group proposal pair for the supplied published synthetic
+catalog and generation; compare proposal bytes, expected heads, IDs, effective
+instant and both stamps. The full command metadata must match that constructor,
+not arbitrary actor/reason strings. Retain source date `2026-12-01`, effective
+instant `2026-12-01T12:00:00Z`, quantities 2/3 and checkpoints 10/25.
+Reject the harness's reserved old-generation UUID as the request generation.
+Selections require baseline revision tuple `(1,0,0,True)` and correction
+`(1,1,1,False)`, with the same namespace/use-case/binding UUIDs.
+
+The supplied validator is an explicitly trusted, already constructed pure
+domain collaborator, as in §15; it is not an authentication boundary or sandbox.
+It must have no IO-capable catalog-check callback. Never construct/load it
+implicitly. Use public `request_hash`, `change_hash` and `canonical_bytes` to
+form the two committed documents for validation, then public
+`validate_history(HistoryState(generation,25,(baseline,correction)), validator)`.
+This is input validation only, not repository execution or an observation
+oracle. Do not call `apply_group`, `append_group`, `run_case` or any transaction.
+
+Require `retained_format.encoded()` success and its operational schema hash
+equal to the validator's public `schema_hash`. Other retained reader/catalog/
+canonicalizer fingerprints remain **trusted supplied declarations**, not
+verified implementation/schema bytes; no private validator schema inspection.
+Record that limitation explicitly. Never copy §15's private input fingerprint
+algorithm. Run `check_artifact(sql_bytes=artifact_bytes,
+manifest_bytes=manifest_bytes)`; its checksum/manifest check proves neither
+routines nor target installation. Execution/activation stay false.
+
+Every supplied byte document above is nonempty and at most 1 MiB; existing
+canonical document limits also apply to each reconstructed committed group.
+Maximum four supplied byte documents = 4 MiB. No truncation or compressed input.
+
+```text
+PreparedRequest = {
+  mode: "mock-preparation-only", contract: "sql-integration-preparation-v1",
+  case_ids: SelectedCases,
+  fixture_hash: Hash, selection_hash: Hash,
+  artifact_hash: Hash, manifest_hash: Hash,
+  retained_format_hash: Hash, harness_retained_format_hash: Hash,
+  declared_code_revision_hash: Hash, declared_design_revision_hash: Hash,
+  fingerprint_assurance: "supplied-bytes-and-declared-retained-validator",
+  identity_scope: IdentityScope,
+  request_digest: Hash
+}
+IdentityScope = {
+  generation: UUID, namespace_uid: UUID, use_case_uid: UUID, binding_uid: UUID,
+  catalog_version_uid: UUID, record_uids: tuple[UUID,exactly=6,sorted,unique],
+  baseline_request_id: UUID, correction_request_id: UUID
+}
+```
+
+Hash the four actual supplied byte strings with respective labels
+`qm-sql-prep-fixture-v1`, `qm-sql-prep-selection-v1`,
+`qm-sql-prep-artifact-v1`, `qm-sql-prep-manifest-v1`.
+`retained_format_hash = H("qm-sql-prep-retained-v1", retained_format.encoded())`.
+Separately, `harness_retained_format_hash` is plain SHA256 of those encoded
+bytes, matching §15; it is not the domain-separated hash above.
+`request_digest = H("qm-sql-prep-request-v1", C(all other PreparedRequest fields))`.
+Derive scope IDs from validated inputs, never a separate caller allowlist.
+Code/design hashes are declarations only. Outputs never retain raw bytes,
+validator, catalog, group/command objects or artifact assessments.
+
+### 16.4 Separate mock preparation admission and permanent blockers
+
+```text
+MockPreparationPermit = {
+  scope: "mock-preparation-only", request_digest: Hash,
+  case_ids: SelectedCases, not_before: UTC, expires_at: UTC
+}
+admit_mock_request(*, enabled=False, prepared: PreparedRequest | None=None,
+                  permit: MockPreparationPermit | None=None, now: UTC | None=None)
+    -> Disabled | AdmissionAssessment
+AdmissionAssessment = {
+  mode: "mock-preparation-only", request_digest: Hash, permit_digest: Hash,
+  assessed_at: UTC, not_before: UTC, expires_at: UTC,
+  admitted_for: "local-evidence-preparation",
+  missing_evidence: SelectedCases, readiness: Readiness,
+  admission_digest: Hash
+}
+```
+
+Revalidate exact prepared shape/digest. Require permit scope, request and case
+tuple equality, `not_before < expires_at` and `not_before <= now < expires_at`.
+`permit_digest = H("qm-sql-prep-permit-v1", C(permit))`;
+`admission_digest = H("qm-sql-prep-admission-v1", C(all other assessment fields))`.
+Do not read a system clock. AdmissionAssessment has no executed/matched flag.
+The admission alone has all cases missing; no evidence has been submitted.
+
+These DTOs/digests are forgeable local metadata, not signatures, issuer
+verification, grants, anti-replay, single-use records or capabilities.
+Repeated use is allowed within the window; there is no ledger. In particular,
+admission does **not** permit execution even against a synthetic SQL target.
+Neither a named target reference nor any target permit is an accepted field.
+
+`Readiness` is exactly `{execution_permitted: False,
+activation_permitted: False, open_levels: ("Q","S","R","H"),
+blockers: tuple[Blocker,...]}`. Every assessment and bundle returns the same
+following ordered blockers; no supplied reference/completion assertion removes
+them. Each Blocker is exactly `{code, owner}` from this table (seven, below the
+ceiling of 64; no free-form text):
+
+| code | owner | Meaning; not established by this module |
+|---|---|---|
+| `target-permit-required` | `SQL/Sec/Ops/Data` | Separate named target/users/operations/fault/window/isolation/cleanup authorization under validation §6. |
+| `profile-identity-unqualified` | `Operator/Identity/Network` | Q1 exact protected Government profile, OBO/certificate/TLS/driver/network. |
+| `routines-enforcement-unqualified` | `Backend/SQL/Sec` | Q2–Q3 routines, direct-DML denial, constraints/types/locking/deadlines/errors. |
+| `authority-recovery-unqualified` | `Sec/Ops` | Q6 durable independent policy/fence/journal/watermark/recovery authority. |
+| `formats-domain-history-unaccepted` | `Data/Ops` | Q4/Q7 retained readers, synthetic manifest and domain/history gaps. |
+| `retention-custody-unaccepted` | `Governance/Records/Ops` | Q5/Q7 retention/evidence custody. |
+| `human-acceptance-required` | `SQL/Sec/Ops/Data` | Separate human operational/security/records acceptance. |
+
+Q8 API/UX is not an inert-preparation prerequisite or permission to wire.
+Customer concurrent-user/load/isolation certification is excluded, not added
+as a mandatory work package. SQL target isolation limits still need their own
+future permit. Mock clocks are not qualified SQL clocks.
+
+### 16.5 Evidence binding, reported dispositions and custody
+
+```text
+bind_mock_evidence(*, enabled=False, prepared: PreparedRequest | None=None,
+                  permit: MockPreparationPermit | None=None,
+                  admission: AdmissionAssessment | None=None,
+                  now: UTC | None=None,
+                  entries: tuple[EvidenceEntry,exactly=8] | None=None)
+    -> Disabled | EvidenceBundle
+EvidenceEntry = {
+  observation: sql_validation_harness.HarnessObservation,
+  link: EvidenceLink,
+  disposition: "PASS"|"FAIL"|"BLOCKED"|"NOT RUN"|"N/A",
+  reason_code: DispositionReason
+}  # repr=False; observations are supplied, never fetched/executed
+EvidenceLink = {
+  case_id: SelectedCase, request_digest: Hash,
+  observation_digest: Hash, executor_reference: Hash
+}
+```
+
+`EvidenceLink` is a public DTO exported by `sql_integration_tooling`, with
+`frozen=True`, `slots=True`, `repr=False` and this exact keyword-only constructor
+(all fields required; no defaults or additional fields):
+
+```text
+EvidenceLink(*, case_id: SelectedCase, request_digest: Hash,
+             observation_digest: Hash, executor_reference: Hash)
+```
+
+`EvidenceEntry.link` requires that exact type, not a map or subclass.
+Construction is inert; enabled boundary validation enforces the existing
+field/linkage rules below. Its canonical encoding uses these same four named
+fields, so naming the DTO changes neither the wire shape nor hash domains.
+This clarification awaits independent Planner + Backend re-review; no author
+approval is asserted.
+
+Revalidate prepared/permit/admission digests, matching window/request/permit
+and current time; require `admission.assessed_at <= now`. Exactly one entry
+per selected case, in request order; matrix IDs must match. Missing entries
+raise `integration-evidence-missing`; duplicate/extra/foreign/malformed entries
+raise `integration-evidence-invalid`. Do not manufacture NOT RUN observations.
+
+Admit only exact §15.5 detailed/capacity DTO variants and recursively validate
+their documented closed shapes, vocabularies, ordering, counts, nullability
+and §15.6 bounds. Dataclass construction/type hints are not validation.
+Use §15's documented table/code/event vocabularies, not imports of private
+helpers or a generic dataclass serializer. Restrict projected UUIDs to the
+derived identity scope and the fixed old-generation handle where §15 permits
+it. Require mode `mock-sql-only` and retained hash equal to the prepared
+`harness_retained_format_hash`. Unsupported fields/strings reject; never echo.
+
+Each `C(observation)` is at most 262,144 bytes; eight total at most 2,097,152
+bytes. Compute
+`observation_digest = H("qm-sql-prep-observation-v1", C(observation))`
+over **all** admitted observation fields, not just the output projection;
+require link digest/request/case equality. A reference is a Hash only, never
+a path/URL, fetched object or authenticated executor identity.
+The harness's original `input_hash` and `executor_reference` are explicitly
+**reported provenance**. This library cannot recompute that private input
+hash, prove invocation identity, detect a dishonest executor or prove that
+the declared checkout/fixture produced these observations.
+
+Reason pairs are closed: PASS/`executor-pass`, FAIL/`executor-fail`,
+NOT RUN/`executor-not-run`, N/A/`executor-not-applicable`;
+BLOCKED permits `executor-blocked`, `evidence-incomplete`, `capacity`,
+`evidence-unavailable`, `cleanup-uncertain`, `fault-unreached`.
+All are executor assertions, including PASS, not evaluator verdicts or
+automatically assigned scores. N/A does not remove a selected case or close
+any matrix row.
+
+PASS additionally requires a detailed complete observation, no evidence_code
+or stopped steps, cleanup closed with sessions_open_after=0 and no raised
+cleanup action, all required pre/boundary/post evidence available, and a
+retained result projection for every returned operation. Require the complete
+documented §15.4 step schedule for that case and fired required fault witnesses;
+controls require no fault. Unreached/armed/invalid faults, unsupported statements,
+capacity, unavailable/stopped/cancelled evidence or uncertain cleanup forbid
+PASS. These are **necessary completeness checks only**, not comparisons against
+an expected-state oracle. Invalid PASS rejects; never silently downgrade it.
+
+In particular, actual operation codes/outcomes are preserved independently of
+disposition. `commit-outcome-unknown` may accompany an executor PASS for an
+expected ambiguous-outcome scenario, but never becomes append success.
+A receipt inspection is its own step, not replay or an append acknowledgement.
+Persisted modeled rows, missing receipts or cleanup rollback are not proof of
+rollback/success. No automatic lookup, replay, recovery or scoring.
+
+```text
+EvidenceBundle = {
+  mode: "mock-preparation-only", request_digest: Hash,
+  permit_digest: Hash, admission_digest: Hash, bound_at: UTC,
+  provenance_assurance: "executor-reported-not-attested",
+  cases: tuple[CaseEvidence,exactly=8], readiness: Readiness,
+  bundle_digest: Hash
+}
+CaseEvidence = {
+  case_id: SelectedCase, matrix_id: "TX03"|"TX04"|"TX05"|"TX10",
+  observation_digest: Hash, reported_harness_input_hash: Hash,
+  reported_executor_reference: Hash,
+  disposition: Disposition, reason_code: DispositionReason,
+  completion: "complete"|"stopped"|"cancelled",
+  evidence_code: HarnessCode|null, cleanup: "closed"|"uncertain",
+  evidence_availability: "available"|"unavailable",
+  steps: tuple[BoundStep,max=6]
+}
+BoundStep = {
+  step_no: StrictInt[1..6], selector: "B"|"C"|"I10"|"I25"|"L",
+  outcome: "returned"|"raised"|"not-started", operation_code: OperationCode|null,
+  fault_status: "none"|"armed"|"unreached"|"fired"|"invalid",
+  commit: Tally, rollback: Tally, close: Tally,
+  pre_digest: Hash|null, boundary_digests: tuple[Hash,max=2],
+  post_digest: Hash|null, result_digest: Hash|null
+}
+```
+
+HarnessCode, OperationCode and Tally retain §15's exact closed meanings.
+For available images use `H("qm-sql-prep-snapshot-v1", C(SnapshotSummary))`;
+for available result projections use
+`H("qm-sql-prep-result-v1", C(ResultProjection))`. Null means unavailable,
+not empty state/equality. Boundary digests cover available images in original
+order; the full observation digest also binds labels/call numbers/unavailable
+markers. Terminal/capacity summaries have null image/result digests and empty
+boundary_digests, preserving their actual terminal codes/counters.
+Evidence availability is available only when all required detailed evidence
+is present; it is unavailable for any capacity/stopped-step/unavailable detail.
+Merge detailed and terminal step slots by step_no without inventing steps.
+
+The **supplied full observations** contain all-table counts/heads/audit/
+receipt/clock/hashes and detached boundaries. This bundle retains content-bound
+references and the bounded projection above, not another copy of that detail.
+The executor must retain the matching observations separately under its
+explicit custody policy; this module neither writes them nor verifies durable
+availability. A hash alone is not retrievable or durable evidence. No claim
+of independently durable evidence follows from normal return.
+
+`bundle_digest = H("qm-sql-prep-bundle-v1", C(all other bundle fields))`.
+PreparedRequest/AdmissionAssessment each have a 16 KiB encoding ceiling;
+EvidenceBundle has a 65,536-byte ceiling including its digest. Overflow raises
+`integration-capacity`, never truncates or returns partial/PASS evidence.
+No raw fixture/rows/SQL/parameters, arbitrary text, exception messages,
+actor/policy/ticket data, hosts/databases or credentials enter outputs.
+
+### 16.6 Independent gates and limits of acceptance
+
+Planner reviews scope/provenance/evidence and Backend separately reviews public
+interface feasibility, strict DTO validation and capacities. Neither disposition
+is supplied here; Architect does not review this authored section. In particular,
+an unavailable public validator or need for private schema/hash access is a
+blocker, not permission to change the predecessor or import a file-loading
+validator. Trusted injected validation is not malicious-code containment.
+
+After both contract approvals, Backend owns the one module; an independent
+tester owns the narrow boundary tests, including one existing-factory
+observation-binding test, not a second SQL emulator or 24-case oracle.
+Existing harness regressions remain independent evidence. Plan T6/T7 then
+govern independent execution/review against exact candidate bytes.
+
+This contract authoring ran no code/tests, installs, git mutations or live
+calls. Nothing here establishes DNS/TLS/OBO/permissions, physical SQL
+transactions/atomicity/fencing/restore, authenticated approval, customer
+concurrency, target readiness or production readiness. Later real reads/writes
+need a separately reviewed plan and a separate named-target permit under
+`fabric-sql-ontology-validation.md` §6; this module cannot enable them.
+
+**HANDOFF:** Planner + Backend independently review **docs/api-contract.md §16**
+before implementation. Reconcile only the successor plan's contract-location
+references to this user-selected existing artifact; do not duplicate §16 in
+the plan or modify §15. Preserve unrelated `.github/agents/` and
+`docs/architecture/InteractiveUIforOntology.md` unread and unchanged.

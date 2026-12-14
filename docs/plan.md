@@ -1,4 +1,284 @@
-# Resume bounded slice: mock-only SQL validation harness
+# Current successor: default-off SQL integration/qualification preparation tooling
+
+## Goal
+
+Deliver the smallest useful **inert library boundary** for preparing a future
+synthetic SQL qualification request and attaching bounded, explicitly labeled
+mock evidence. The user approved **“scope and implement default-off
+integration/qualification tooling, with no live SQL execution.”** This is not
+permission to access a target, execute SQL or qualify the platform.
+
+This current section supersedes the executable backlog in the historical plan
+below. It is a proposal for **Architect plan review**, not Planner approval.
+This assignment authors only `docs/plan.md`; implementation, tests and their
+execution belong to subsequent owner tasks after the proposal gates.
+
+### Baseline and completed history
+
+- User-supplied current checkout: `feat/ontology-sql-integration-tooling`,
+  HEAD `d3bc276`, PR #58 merged. These facts were supplied, not independently
+  verified by a git command during this plan-only task.
+- I1–I5 / PRs #53–57 are completed prior checkpoints. The mock harness from
+  PR #58 is also a completed predecessor, **not an untracked implementation
+  candidate to resume**. Existing roadmap/README next-review wording predates
+  the supplied PR #58 closure; do not reopen that checkpoint from stale prose.
+- Repository checkpoint evidence records final independent execution on
+  2026-12-14T12:01:23Z–12:03:46Z: two terminal-postcommit focused regressions OK,
+  **241 contracts tests OK**, catalog validator valid, diff check exit 0.
+  Python 3.13.11 / uv 0.10.3 and candidate fingerprints are recorded in
+  `docs/testing-and-validation.md` under “Mock-only SQL validation harness
+  checkpoint.” These are historical executor results, not Planner runs or
+  validation of this successor. Earlier 41/239/240 passes are superseded
+  candidate evidence, not additional final tests. Two SQLite ResourceWarnings
+  have unproven origin.
+- Preserve the old plan below as historical context, including its then-pending
+  cancellation/review gates; those statements are **not current blockers**.
+  Supplied closure does not establish physical SQL or Q/S/R/H qualification.
+- The only unrelated untracked work supplied for this checkout is
+  `.github/agents/` and `docs/architecture/InteractiveUIforOntology.md`.
+  Preserve it unread and unchanged. Do not stage, clean up or normalize it.
+  No new inventory or historical review verification is claimed here.
+
+## Scope / Out of scope
+
+### Concrete gap and dependency map
+
+| Existing path / anchor | Already available; do not duplicate | Remaining responsibility / gate |
+| --- | --- | --- |
+| `ontology/sql_contract.py` | Closed operation list, explicit `Selection`, retained format, `CurrentAdmission` and `AuthorityFence` protocols. | Protocols are not authenticated policy, durable fencing or permission grants. Preserve the supported/refused list. |
+| `ontology/sql_repository.py` | Injected synthetic append/history/receipt handling; locked first StoreState generation check; final admission/fence checks; static parameterized statements and unknown-commit normalization. | Real SQL routines, transport normalization/bounds/deadlines, target enforcement and independent authority are absent/unqualified. Never substitute a live client into `SqlDependencies`. |
+| `ontology/adapters/sql_profile.py` | Exact Government profile/allowlist validation, `SqlSession`, synthetic-only begin at SERIALIZABLE / 15 seconds. | Configuration checks do not prove DNS/TLS/driver/OBO or actual isolation. The I2 `*.high-database.fabric.microsoft.us` profile is not the hosted warehouse profile; do not generalize either endpoint. |
+| `ontology/sql_migrations.py`, `ontology/migrations/0001_i2_direct_dependency.sql` and its existing manifest | Pure byte-checksum / retained-reader preflight; authored physical tables, immediate FKs and indexes. | No routines, grants or StoreState seed. Artifact assessment keeps execution/activation false. No executable schema application is a deliverable here. |
+| `ontology/sql_rehearsal.py` | Explicit independent source/target inventory reconciliation with exact counts, keys, canonical bytes, audit and receipt hashes. | Not a mover, observer, activation permit or historical recovery mechanism. Do not build another reconciler. |
+| `ontology/sql_validation_harness.py`, `ontology/contracts/test_sql_validation_harness.py` | Completed 24 serial cases, real repository composition over injected modeled rows, detached pre/fault/commit/post images, bounded safe observations and cancellation handling. | Already closes the mock composition gap. Do not implement another emulator, fault runner, state observer or 24-case oracle. It cannot observe physical SQL. |
+| Design `fabric-sql-ontology-design.md` §§11–12; validation `fabric-sql-ontology-validation.md` §6 | Separate preparation, authorization, Q/S/R execution and human acceptance stages. | Missing **inert request/admission/evidence binding boundary**: exact proposed subset, artifact/input identity, explicit mock-only permission, deterministic blockers and redacted evidence linkage before any future target work. This is the selected new value. |
+
+### Selected deliverables
+
+Future implementation is bounded to **one new standard-library-only module**
+`ontology/sql_integration_tooling.py`, **one independent test file**
+`ontology/contracts/test_sql_integration_tooling.py`, and checkpoint/evidence
+updates in **this existing `docs/plan.md` only**. The Architect-authored contract
+lives in `docs/api-contract.md` §16, not in this plan. Existing repository,
+harness, contracts, SQL artifacts, dependency files and CI remain read-only
+references for implementation.
+If these new paths already exist, or existing public interfaces cannot support
+the boundary below, stop for Architect reconciliation rather than overwrite,
+copy private helpers or expand the scope.
+
+The module is a preparation/evidence library, **not a runner**. It never calls
+`run_case`, a client, credential, observer, clock service or storage sink.
+Existing injection already suffices for mock execution in the test layer;
+no dependency, extra, CLI, environment configuration or new transport is needed.
+Public names below identify responsibilities finalized by Architect in
+`docs/api-contract.md` §16, requiring independent contract review before implementation:
+
+1. **`prepare_request` → immutable `PreparedRequest`.** Requires strict
+   `enabled=True` (default false) and explicit synthetic fixture/selection
+   bytes, retained-format fingerprints, artifact/manifest bytes, code/design
+   revision fingerprints and the exact fixed case tuple below. Validate the
+   existing canonical synthetic scenario and selection/format limits using
+   existing validators; call `check_artifact` on supplied bytes. No file loading.
+   Bind actual supplied bytes with domain-separated SHA-256 fingerprints;
+   never treat caller-supplied digest strings as verified file contents.
+   Caller-supplied code/design fingerprints remain labeled declarations.
+   Reject unknown fields, modes, case IDs, duplicates, reordered/partial
+   subsets, incompatible formats/artifacts and non-synthetic input.
+2. **`admit_mock_request` → immutable `AdmissionAssessment`.** Require the same
+   explicit opt-in, prepared-request digest, explicitly supplied UTC `now`,
+   and a separate `MockPreparationPermit`. Its only scope is
+   `mock-preparation-only`; bind request digest, exact subset and half-open
+   UTC window `[not_before, expires_at)`. Missing/malformed/mismatched/expired
+   permits fail closed. No signed approval, authenticated issuer, anti-replay
+   guarantee, single-use ledger or live-authorized state is invented. Admission
+   means local evidence preparation only, **not permission to execute even
+   synthetic target SQL**; no executable token/client is returned.
+3. **`bind_mock_evidence` → immutable `EvidenceBundle`.** Require an admitted
+   matching request/permit, explicitly supplied current UTC time and exactly
+   one existing `HarnessObservation` per selected case, plus executor-supplied
+   request-to-observation references and per-case dispositions. Recheck the
+   permit window/digest. Validate exact case/matrix coverage, mode
+   `mock-sql-only`, retained-format identity, strict safe shapes and evidence
+   availability; reject foreign/duplicate/extra observations. Bind observation
+   fingerprints to their actual supplied safe content. Carry the harness's
+   `input_hash` and executor reference as **reported provenance**, not proof
+   that a declared checkout/input actually executed. Do not copy the harness's
+   private input-hash algorithm or reinterpret its input hash as this request's
+   digest. Linkage is auditable local metadata, not attestation.
+
+   Retain PASS / FAIL / BLOCKED / NOT RUN / N/A with fixed reason codes,
+   separately from observed operation code, completion, cleanup and evidence
+   availability. Caller dispositions are **executor-reported assertions**,
+   not an evaluator verdict. PASS is inadmissible for incomplete/capacity/
+   unavailable/stopped/cancelled evidence, uncertain cleanup or an unreached
+   required fault; complete observations alone do not automatically earn PASS.
+   Unknown commit is an expected observable outcome in selected cases, never
+   append success. No missing receipt, cleanup rollback or persisted rows may
+   be labeled proof of rollback/success. No automatic replay, lookup or scoring.
+   Missing observations block a complete bundle rather than fabricate NOT RUN;
+   an admission/readiness assessment can still show the missing evidence.
+
+All three calls are inert when disabled and fail before examining collaborators
+or processing payloads. No logger or serialization sink. Return safe IDs,
+digests, closed codes, counts and bounded projections/references only; no raw
+fixture/row bytes, SQL/parameters, arbitrary text, exception messages,
+actor/policy/ticket data, hosts/databases or credentials. Constructors/repr must
+not expose sensitive input bytes. Hashing is local evidence encoding, not a
+change to I1 canonical hashes. Architect specifies exact field names and
+encoding in `docs/api-contract.md` §16, retaining these bounds: one six-identity/two-group
+scenario, existing 1 MiB canonical document limits, eight observations at the
+existing 256 KiB each, at most 2 MiB aggregate observation input, 64 KiB returned
+bundle and 64 fixed blocker codes. Overflow rejects, never truncates to PASS.
+Evidence references are bounded local IDs/hashes, not fetched paths or URLs.
+
+### Fixed eight-case subset (no new harness cases)
+
+| Matrix | Existing case IDs | Evidence retained / deliberately unsupported remainder |
+| --- | --- | --- |
+| TX03 | `tx03-baseline-control`, `tx03-correction-control`, `tx03-correction-audit`, `tx03-correction-receipt` | Existing 2 at checkpoint 10 → 3 at 25 control and correction rollback evidence; retain all-table counts/heads/audit/receipt/clock/hashes and detached boundaries. Projection/closure variants already exist in the predecessor but are not selected here; no physical atomicity claim. |
+| TX04 | `tx04-append-old-generation` | Locked first-generation refusal before receipt/admission/clock/writes. No HTTP 422/409 coverage, other mutation surface, restore execution or full universal-generation claim. |
+| TX05 | `tx05-unknown-published` | Existing ambiguous modeled commit plus separately declared same-generation receipt-inspection step; uncertainty stays distinct from observed persistence. No real disconnect, durable journal, retry or unfencing qualification. |
+| TX10 | `tx10-append-precommit-fence`, `tx10-append-postcommit-fence` | Distinguish no target commit from unknown outcome after modeled publication. No real policy revocation, rebind/assignment ABA, other read/delivery flows or full invalidation qualification. |
+
+The order above is the closed request tuple. All existing 24 cases remain
+regression coverage, not new implementation work. Fixture identity stays six
+stable records, source date `2026-12-01`, effective
+`2026-12-01T12:00:00Z`, quantities 2/3 and checkpoints 10/25. Mock clock values
+are not qualified SQL clock behavior. No generic case/plugin registry or
+customer concurrency backlog; **TX06 is excluded**.
+
+### Explicit exclusions and future qualification prerequisites
+
+- No live SQL **including reads**, SQL driver/connector, SQL execution callback,
+  executable DDL/routines, StoreState seed, grants/consent, direct-client probe,
+  real credentials, default credential chain, environment/default client,
+  implicit network/filesystem/SQLite, discovery, retry, cleanup runner or ledger.
+- No `ontology/api/`, launchers or `ontology/web/src/` / browser-test changes.
+  No hosted changes in `foundry/service/web/src/`, `foundry/service/`,
+  `foundry/agents/` or `foundry/tools/`. No notebook work in `fabric/notebooks/`
+  or infrastructure in `infra/bicep/`; no replacement frontend/backend trees.
+- No real SQL target settings are needed, requested or read for this slice.
+  Opaque future-target references are proposal metadata only, never connectable
+  configuration. No target permit can enable an execution path in this module.
+- A readiness result must **always** keep real execution/activation false and
+  Q/S/R/H open. Enumerate fixed blockers with accountable owners: separate
+  target/users/operations/fault/time-window/isolation/cleanup permit (SQL/Sec/
+  Ops/Data); protected exact profile, OBO/certificate/TLS/driver/network (Q1);
+  routine encapsulation, direct-DML denial, constraints/types/locking/deadlines/
+  error behavior (Q2–Q3); independently durable policy/fence/journal/watermark
+  and recovery authority (Q6); retained formats, synthetic manifest and accepted
+  domain/history gaps (Q4/Q7); retention/evidence custody and human operational
+  acceptance (Q5/Q7). References or asserted “complete” flags cannot close them.
+  API/UX decisions Q8 are not preparation prerequisites or permission to wire.
+- Later work needs a separately reviewed plan and explicit target/access/
+  execution permit under validation §6. Routines/schema application, permission
+  qualification and recovery/restore are separate scopes. Customer concurrent-
+  user/load/isolation certification remains excluded, not implicitly deferred
+  as a required work package of this plan. No production-readiness claim.
+
+## Tasks table
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+| --- | --- | --- | --- | --- |
+| T1 | Independently review this successor plan and the eight-case choice. | Architect (not Planner) | Supplied PR #58 checkpoint | **Given** completed harness and explicit no-live authorization, **when** reviewing this plan, **then** issue APPROVED or numbered CHANGES REQUESTED, confirming pure preparation adds value without another runner, client or mock suite. Stop if the gap already exists. |
+| T2 | Finalize field/encoding/error contracts for the three library calls, admission scope, provenance distinction and fixed readiness blockers **in existing `docs/api-contract.md` §16**. | Architect (contract author) | T1 | **Given** T1 scope, **when** specifying exact DTOs/signatures and hash domains, **then** define disabled behavior, bounded inputs/outputs and eight-case coverage without execution hooks or new approval authority. Do not amend §15, duplicate §16 in this plan or author another planning/contract file. |
+| T3 | Independently review Architect-authored T2 contracts in `docs/api-contract.md` §16 for scope and implementability. | Planner (Architect output only) + Backend (separate dispositions) | T2 | **Given** exact §16 bytes, **when** reviewing them, **then** both identify current dispositions; no Architect self-approval or Planner review of this plan. Unresolved hash/provenance/capacity or authority ambiguity blocks implementation. |
+| T4 | Implement only `ontology/sql_integration_tooling.py`. | Backend author | T1 approval; T3 approvals | **Given** reviewed contracts and existing public validators/observation DTOs, **when** implementing, **then** deliver only preparation/admission/evidence binding, immutable safe outputs, permanent real-execution blockers and no dependencies, runner, private helper copies or runtime changes. Report an interface gap rather than modify the predecessor. |
+| T5 | Author narrow boundary tests in `ontology/contracts/test_sql_integration_tooling.py`. | Unit Tester (not Backend author) | T3; T4 candidate | **Given** final module, **when** testing, **then** exercise opt-out before work; exact byte/hash binding; permit missing/mismatch/window edges; strict eight-case coverage; malformed/foreign/capacity/cancelled/cleanup/fault evidence; reported PASS restrictions; provenance labeling; redaction/overflow; inert imports and no activation. Use existing test-only factory for one end-to-end harness-observation binding test; do not copy SQL interpretation or reassert all 24 scenarios. |
+| T6 | Execute focused/regression/full validation and record exact candidate identity independently. | Test Executor (not T4 author; may be T5 tester) | Final T4/T5 bytes | **Given** existing isolated environment and reviewed scope, **when** running the numbered procedure below, **then** record actual test names/counts/exits, hashes and safe diagnostics; unexpected drift, missing dependency or attempted external IO blocks closure. Historical 241 is not a target count or successor result. |
+| T7 | Review implementation/tests and unchanged frontend/API/hosted boundary. | Code Reviewer (neither code nor test author) | T4–T6 | **Given** exact candidate hashes and independent results, **when** reviewing, **then** confirm contract conformance, no duplicate harness/oracle, no network/storage/execution capability, no false qualification and no unrelated path changes. Later edits invalidate affected tests/review. |
+| T8 | Record bounded checkpoint/evidence in this current section; obtain independent technical review. | Docs Writer; Architect reviewer of Docs Writer output (not T2 self-review) | T6–T7 | **Given** actual results and separate author/reviewer dispositions, **when** updating this plan, **then** preserve completed history, state mock-only evidence and open real gates, list only scoped paths and leave all other docs unchanged. No commit/push/merge or automatic progression is authorized by this task. |
+
+### Independent validation procedure (future executor; not run by Planner)
+
+All steps use working directory
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: T1/T3 approvals, final T4/T5 candidate, existing Python 3.13+
+isolated uv environment and locked base dependencies. No extra, credential,
+network permission, install/sync, SQL approval or browser is needed. If the
+environment is missing, report BLOCKED; do not prepare it by installation.
+
+1. **Identify scope and bytes.** Run `git branch --show-current`,
+   `git rev-parse HEAD`, `git status --short`, then
+   `sha256sum ontology/sql_integration_tooling.py ontology/contracts/test_sql_integration_tooling.py ontology/sql_validation_harness.py docs/plan.md`.
+   Expect the supplied branch/HEAD unless a separately documented successor
+   exists, two new scoped source/test paths and this plan, with unrelated
+   untracked paths preserved. Inventory names only; do not open unrelated
+   content. Report drift/collisions safely and stop without cleanup.
+2. **Run narrow tooling tests, then existing regressions, serially:**
+   - `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_integration_tooling.py'`
+   - `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_*.py'`
+   - `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_operational_*.py'`
+   - `uv run --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'`
+   - `uv run --project ontology --locked --no-sync python -B ontology/contracts/validate.py`
+   Expect successful exits, existing catalog validation and explicit
+   adversarial boundary assertions; no network, SQL or new storage.
+   Network/auth/filesystem activation attempts in the new module must fail
+   tests, not be permitted to reach a service. Test-only IO needed by existing
+   regressions does not authorize module IO. Report exact commands, versions,
+   actual counts, sanitized failures/warnings and whether a probe was blocked.
+3. **Confirm final identity and patch hygiene.** Run `git diff --check` and
+   repeat step 1 inventory/hashes. Expect no whitespace errors or unaccounted
+   changes. Diff check does not inspect untracked source bytes; T7 reviews
+   those exact files. Record failures as blockers, not clean results.
+
+No Playwright selection: there is no UI change. Existing isolated browser
+validation remains `npm --prefix ontology/web test`; hosted Playwright/API
+and delegated-SQL suites are not evidence for this inert Python slice and
+are not selected. No executable SQL or live test command is published here.
+
+## Risks
+
+- **Trivial wrapper/duplicate work:** only request identity, admission boundary
+  and evidence linkage are new. If an equivalent facility exists, report it;
+  do not justify another harness or broaden into transport implementation.
+- **Provenance overclaim:** unkeyed hashes and executor references bind supplied
+  bytes, not actual execution, approval or collaborator honesty. Keep reported
+  evidence and permanent target qualification blockers explicit.
+- **Permission laundering:** mock permits must have no live state or executable
+  token. A passed local admission check cannot promote a target or close Q/S/R/H.
+- **Hash/contract drift:** harness input hashes and this request digest are
+  different domains. No private helper copying or changes to I1/I2/§15 to make
+  linkage convenient; unresolved provenance design returns to T2/T3.
+- **Leakage/size creep:** synthetic bytes can still contain policy/profile
+  fields. Use strict safe projections, no exception text, fixed codes and
+  rejection at bounds, never arbitrary evidence references.
+- **Stale history and ownership:** the archived pending resume plan predates
+  PR #58. Independent authors/reviewers/executor must identify exact current
+  bytes rather than reusing old approvals/results.
+
+## Open questions
+
+1. Architect: confirm the **pure preparation/evidence** boundary is the smallest
+   useful successor and approve the fixed eight-case subset. Any desire for a
+   connector, actual runner, new observation/evaluator or target settings needs
+   a revised proposal, not implementation discretion.
+2. Architect + Backend: finalize exact safe DTO encoding and reported-provenance
+   fields in T2 (`docs/api-contract.md` §16), particularly the request-to-observation reference without
+   pretending it proves invocation identity or copying private harness hashes.
+3. Are separately named Backend, Unit Tester/Test Executor, Code Reviewer and
+   Docs Writer owners available? Missing independent ownership blocks closure;
+   Architect must not approve its own T2 contract.
+4. No real target/credential/permission decision blocks these inert tools.
+   Any later target execution requires its own permit and prerequisite evidence;
+   this plan does not request or imply one.
+
+**HANDOFF (next: Architect plan review):** Review only this current successor
+section; return an independent disposition and open-decision resolutions.
+After plan approval use Architect-authored T2 in `docs/api-contract.md` §16 and
+obtain separate Planner + Backend contract reviews before implementation.
+This task changed only `docs/plan.md`;
+no code/tests/other docs, installs, test execution, git mutation or live SQL.
+
+---
+
+# Historical plan — completed predecessor; retained without rewriting
+
+The following is the prior resume plan as written before the supplied PR #58
+closure. Its candidate, branch, pending-review and pending-retest language is
+historical only; the current successor section above governs new work.
+
+## Resume bounded slice: mock-only SQL validation harness
 
 ## Goal
 

@@ -1,13 +1,24 @@
 # Ontology and governed planning roadmap
 
 **Current baseline:** I1 merged in PR #53; I2 in PR #54; I3 in PR #55; I4 in
-PR #56; I5 merged in PR #57. Recovery verified baseline HEAD
+PR #56; I5 merged in PR #57; mock-only harness merged in PR #58, per the handoff.
+The preparation successor uses supplied branch
+`feat/ontology-sql-integration-tooling`, HEAD `d3bc276`. Earlier recovery verified HEAD
 `15f497d29e95dea585a45af07efae54cc2b8c869` (`15f497d`), per the supplied
 recovery handoff. I5's earlier candidate-byte evidence below remains historical.
 The bounded mock-only SQL harness code/tests and H6 scope are independently
 Code Reviewer APPROVED; plan Architect APPROVED; contract §15 Planner + Backend
 APPROVED, per the current handoff. Its final independent execution is recorded
 in [testing and validation](testing-and-validation.md#mock-only-sql-validation-harness-checkpoint).
+The successor plan and contract §16 are independently APPROVED; inert
+preparation code/tests and H6 scope are independently Code Reviewer APPROVED,
+per the current handoff, superseding pending labels in the read-only artifacts.
+Delivery lead independently accepted SQL/operational subset coverage consolidated
+into the full 278-test run; no separate subset execution is claimed.
+Final CodeReviewer evidence re-review is APPROVED after that explicit
+acceptance; the reporting gap is closed.
+Its [final independent evidence](testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
+is preparation-only, not completed SQL integration or physical qualification.
 This documentation checkpoint awaits independent Architect technical review.
 I1–I4's earlier working-tree results below remain historical.
 Earlier PR #51 results below remain historical evidence.
@@ -123,8 +134,8 @@ or assign a persistent SQLite store to unblock SQL work. Human expectation,
 exact-input/privacy/disclosure and live-inference approvals remain open;
 none is closed by target/design approval.
 
-**Current handoff (next: Architect):** Independently review the bounded mock-only
-SQL harness usage and final matrix/execution evidence corrections. No tests or
+**Current handoff (next: Architect):** Independently review the inert SQL
+preparation usage and final execution evidence checkpoint. No tests or
 self-review were performed by the documentation author. Supplied I1–I5 results
 are recorded separately below;
 prior backend and user-reported browser evidence remains historical, not rerun
@@ -167,9 +178,9 @@ or promoted to SQL/live acceptance.
   - I5 adds initialization and explicit admitted current/history/provenance
     inspection using thirteen logical fixture reads and exactly zero tools.
     No target is selected automatically; missing selectors remain unavailable.
-- **Next is independent Architect review of this bounded mock-only SQL harness
+- **Next is independent Architect review of this inert SQL preparation
   documentation checkpoint, not further implementation or live activation.**
-  - I5 #57 is merged; harness code/test/scope approval is separate from pending
+  - I5 #57 and harness #58 are merged; preparation code/test/scope approval is separate from pending
     review of these docs. Readiness gates remain open.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
@@ -598,6 +609,29 @@ or promoted to SQL/live acceptance.
     evidence. Two unclosed SQLite `ResourceWarning`s at
     `operational_records.py:92` have unproven origin; no failure or live
     qualification is implied.
+- [x] Implement default-off request preparation, mock admission and evidence
+  binding for exactly eight existing TX03/04/05/10 cases; no new runner.
+  - `prepare_request` validates/fingerprints supplied synthetic bytes;
+    `admit_mock_request` checks a separate mock permit and injected UTC window;
+    `bind_mock_evidence` links supplied observations and reported dispositions.
+  - Mock permits/strings/hashes are not authority/authentication or attestation.
+    Execution/activation remain false with seven permanent blockers and Q/S/R/H
+    open. No connector, credentials/env discovery, network, SQL/DDL, storage,
+    API/UI/launcher/hosted change or concurrency qualification is added.
+  - Final independent executor, **2026-12-14T12:55:42Z–13:03:22Z**, Python
+    **3.13.11**, uv **0.10.3**: **37 focused tests OK (8.875s)**,
+    **278 full contracts tests OK (141.220s)**, valid draft catalog
+    `quartermaster-supply-chain` **0.1.0**; commands exited 0.
+    Diff check exited 0 before docs, not covering untracked bytes.
+  - Accepted procedure deviation: Delivery lead independently ACCEPTED replacing
+    separate planned SQL/operational subset runs with the single full run.
+    Same-root `test_*.py` includes `test_sql_*.py` and `test_operational_*.py`;
+    governing instructions avoid redundant repeats. Those subset commands did
+    not run separately. Final CodeReviewer evidence re-review is APPROVED after
+    that explicit acceptance; the reporting gap is closed.
+  - [Exact commands, unchanged candidate hashes and warnings](testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
+    are supplied evidence, not author runs. Prior failed candidates are not
+    final evidence. This is useful preparation, not completed SQL integration.
 - [ ] Complete independent Architect technical review of these three bounded
   checkpoint docs. The author does not self-review, run tests, commit or push.
   Only `ontology/README.md`, `docs/testing-and-validation.md` and this roadmap
@@ -720,7 +754,9 @@ in PR #56 at supplied main commit
 fixture UI merged in PR #57; recovery verified baseline HEAD `15f497d`, as
 attributed above. The bounded mock-only harness adds only internal injected
 case composition and modeled evidence; it does not expand this roadmap.
-Next is independent Architect technical review of the harness checkpoint docs.
+The inert preparation successor adds only request/admission/evidence binding,
+with final 37/278 local results recorded above, not physical qualification.
+Next is independent Architect technical review of the preparation checkpoint docs.
 This docs task performs no commands/tests/installs/commits/pushes and edits only
 the three assigned docs, preserving unrelated agent/architecture files.
 Subsequent work, genuine absence proof, wider implementation,

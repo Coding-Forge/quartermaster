@@ -41,6 +41,9 @@ not execute I4 or activate I3.
 The mock-only SQL validation harness adds a separate, default-off INTERNAL
 library composing existing I2 methods with explicitly injected synthetic
 collaborators. Its 24 serial cases observe modeled state, not physical SQL.
+A separate default-off preparation library now binds an exact eight-case
+request, mock preparation admission and supplied evidence; it never runs cases
+or completes SQL integration.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -127,9 +130,16 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review the bounded mock-only
-SQL harness usage and evidence checkpoint. The I1–I5 results below and the
-[final harness execution record](../docs/testing-and-validation.md#mock-only-sql-validation-harness-checkpoint)
+**Current handoff (next: Architect):** Independently review the inert SQL
+preparation usage and evidence checkpoint. The successor plan and contract §16
+are independently APPROVED; code/tests and H6 scope are independently Code
+Reviewer APPROVED, per the supplied handoff. This supersedes their pending
+labels in those read-only artifacts, not any live gate. Delivery lead accepted
+consolidating the planned SQL/operational subsets into the full 278-test run;
+those subset commands were not separately run. Final CodeReviewer evidence
+re-review is APPROVED after explicit Delivery lead consolidation acceptance;
+the reporting gap is closed. The I1–I5 results below and the
+[final preparation execution record](../docs/testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
 are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
@@ -1259,6 +1269,114 @@ See the [24-case matrix and final independent execution record](../docs/testing-
 for exact commands, results, candidate hashes and warnings. Earlier 41/239/240
 passes are not final evidence. No physical SQL, network, identity, isolation,
 durable recovery or live Q/S/R/H qualification is claimed.
+
+## Inert SQL integration preparation
+
+[`sql_integration_tooling.py`](sql_integration_tooling.py) implements the
+[§16 INTERNAL Python contract](../docs/api-contract.md#16-internal--inert-sql-integration-preparation-successor-proposal):
+`prepare_request`, `admit_mock_request` and `bind_mock_evidence`. Useful
+preparation means validating supplied synthetic bytes, binding request identity,
+checking a separate mock permit/window and linking bounded evidence. It is
+**not completed SQL integration or physical qualification**.
+All three calls default to `Disabled(mode="disabled",
+code="integration-disabled")` before payload processing; only literal
+`enabled=True` opts in.
+
+The exact ordered `SELECTED_CASES` tuple is closed:
+
+| Matrix | Existing selected cases, in order |
+| --- | --- |
+| TX03 | `tx03-baseline-control`, `tx03-correction-control`, `tx03-correction-audit`, `tx03-correction-receipt` |
+| TX04 | `tx04-append-old-generation` |
+| TX05 | `tx05-unknown-published` |
+| TX10 | `tx10-append-precommit-fence`, `tx10-append-postcommit-fence` |
+
+### Explicit preparation/admission/binding fragment
+
+Use the isolated `ontology/` module path; this is not a launcher or HTTP API.
+Inject an already constructed `PreparationInput` as `preparation_input`:
+canonical fixture/selection bytes for the existing six-identity/two-group
+scenario, retained format and trusted pure `OperationalValidator`, SQL artifact/
+manifest bytes, declared code/design hashes and `SELECTED_CASES`. The library
+loads no files. The validator's callback must be pure; injection is not a sandbox.
+Actual supplied bytes are fingerprinted; code/design and other retained
+reader/catalog/canonicalizer fingerprints remain declarations.
+
+```python
+from sql_integration_tooling import (
+    MockPreparationPermit, prepare_request, admit_mock_request,
+    bind_mock_evidence,
+)
+
+prepared = prepare_request(enabled=True, input=preparation_input)
+now = "2026-12-14T12:56:00Z"  # injected illustrative UTC, not a clock read
+permit = MockPreparationPermit(
+    scope="mock-preparation-only",
+    request_digest=prepared.request_digest,
+    case_ids=prepared.case_ids,
+    not_before="2026-12-14T12:55:00Z",
+    expires_at="2026-12-14T13:05:00Z",
+)
+admission = admit_mock_request(
+    enabled=True, prepared=prepared, permit=permit, now=now,
+)
+# entries: eight caller-supplied EvidenceEntry values, in selected-case order
+bundle = bind_mock_evidence(
+    enabled=True, prepared=prepared, permit=permit, admission=admission,
+    now=now, entries=entries,
+)
+# admission.admitted_for == "local-evidence-preparation"
+# admission.missing_evidence == prepared.case_ids
+# bundle.provenance_assurance == "executor-reported-not-attested"
+# bundle.readiness.execution_permitted is False
+# bundle.readiness.activation_permitted is False
+```
+
+Each entry carries an existing `HarnessObservation`, an `EvidenceLink` with
+keyword-only `case_id`, `request_digest`, `observation_digest` and
+`executor_reference`, plus disposition/reason. The executor supplies the
+observation digest using §16's named-field canonical encoding and
+`qm-sql-prep-observation-v1` hash domain; no new serializer or runner is needed
+here. The binder verifies actual safe observation content against that digest.
+`reported_harness_input_hash` and `reported_executor_reference` in returned
+cases are **reported provenance**, not proof of invocation or checkout identity.
+Retain full matching observations separately: the bundle contains bounded
+projections/hashes, and this library neither stores nor guarantees their custody.
+
+Permits and unkeyed hashes are forgeable local metadata, **not authority,
+authentication, signatures, grants, anti-replay or execution capabilities**.
+The window is `[not_before, expires_at)` and is rechecked at binding; there is
+no clock service or single-use ledger. PASS/FAIL/BLOCKED/NOT RUN/N/A remain
+executor assertions, not evaluator verdicts. Incomplete/capacity/unavailable/
+cancelled evidence, uncertain cleanup or unreached required faults cannot PASS.
+`commit-outcome-unknown` stays unknown even with reported PASS; persisted rows,
+receipt inspection and cleanup rollback do not turn it into append success.
+
+### Bounds, safe failures and permanent blockers
+
+Four input byte documents are each bounded to 1 MiB; observations to 256 KiB
+each/2 MiB aggregate; prepared/admission outputs to 16 KiB each and bundle to
+64 KiB. Overflow rejects, never truncates. `IntegrationToolingError.code`
+contains only a closed safe code; do not log payloads or collaborator errors.
+
+| Result/code | Handling |
+| --- | --- |
+| `integration-disabled` | Expected default return; opt in explicitly only for local preparation. |
+| `integration-input-invalid` / `integration-format-invalid` / `integration-artifact-invalid` | Check exact canonical synthetic inputs, retained declarations and artifact/manifest bytes; no target installation is implied. |
+| `integration-request-mismatch` / `integration-permit-required` / `integration-permit-invalid` / `integration-permit-mismatch` / `integration-permit-not-current` | Check prepared integrity, separate matching permit and explicit whole-second UTC time; do not bypass admission or infer live authorization. |
+| `integration-evidence-missing` / `integration-evidence-invalid` / `integration-disposition-invalid` | Supply all eight exact safe observations/links in order and eligible disposition pairs; never fabricate NOT RUN or downgrade invalid PASS. |
+| `integration-capacity` | Reduce to admitted bounds; do not truncate evidence. |
+
+Every assessment/bundle permanently retains execution/activation false, Q/S/R/H
+open and seven blockers: target permit, profile/identity, routines/enforcement,
+authority/recovery, formats/domain/history, retention/custody and human
+acceptance (exact codes/owners in §16.4). No reference or completion flag clears
+them. No SQL connector, credentials/environment discovery, network, SQL/DDL
+execution, storage, API/UI/launcher/hosted wiring or concurrency qualification
+is added. TX06 is excluded. Future target work needs separate reviewed scope
+and explicit authorization; this module has no execution port.
+
+See the [final independent results and candidate hashes](../docs/testing-and-validation.md#inert-sql-integration-preparation-checkpoint).
 
 ## Offline dependency proof
 

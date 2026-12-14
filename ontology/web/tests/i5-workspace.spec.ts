@@ -826,6 +826,12 @@ test.describe("offline I5 public workspace", () => {
       await noOverflow(page);
       await catalogLane(page).getByRole("button", { name: "History", exact: true }).click();
       await expect(catalogHistory(page)).toContainText("History inspection");
+      // The history shell appears before its read completes. Test keyboard
+      // reachability only after the completed page makes this control usable;
+      // pending focus/Cancel behavior is asserted separately above.
+      await expect(catalogHistory(page).getByRole("article").first()).toBeVisible();
+      await expect(cancelButton(page)).toHaveCount(0);
+      await expect(reinitialize(page)).toBeEnabled();
       await noOverflow(page);
       await reinitialize(page).focus();
       await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");

@@ -1,10 +1,12 @@
 # Ontology and governed planning roadmap
 
-**Current baseline:** I1 merged in PR #53; I2 merged in PR #54; I3 merged in
-PR #55, per the user. Supplied I3 main merge commit:
-`8db4abb55aa34abb3239a5b0a3bb22098eed5585`. I4 evidence applies to Unit Tester's
-final uncommitted tree based on that HEAD, not a tested I4 commit.
-I3's earlier working-tree results below remain historical.
+**Current baseline:** I1 merged in PR #53; I2 in PR #54; I3 in PR #55; I4 in
+PR #56, per the supplied handoff. Supplied main merge commit for I4:
+`35ba66f09a2543cc5b26e91352017793f2bbff39`.
+User-authorized I5 is implemented as an offline read-only web slice; its final
+independent evidence targets uncommitted candidate bytes based on that HEAD,
+not a committed-tree hash. Current I5 docs await independent review.
+I1–I4's earlier working-tree results below remain historical.
 Earlier PR #51 results below remain historical evidence.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
@@ -67,9 +69,17 @@ all seven CI checks passed, per the handoff.
 Python library. All three implementation modules are Architect and Code Reviewer
 APPROVED; all three independently authored Unit Tester files are Code Reviewer
 APPROVED, with all findings closed.** Test evidence is recorded separately below.
-These I4 docs await Architect technical review and Unit Tester command/evidence
-review. No I4 docs approval, PR or merge is claimed.
-**I5 and broader implementation are not implicitly authorized.**
+I4 code/test/documentation reviews subsequently completed and PR #56 merged
+at the supplied main commit above; earlier pending-I4 docs/PR wording is superseded.
+**The user explicitly authorized I5's bounded offline read-only UI**, now
+implemented. Architect APPROVED the design plan; Architect-authored API contract
+§14 is Planner + Frontend APPROVED; the UI Designer-authored UI specification
+is Architect + Frontend APPROVED. All five Frontend implementation files are
+Architect + Code Reviewer APPROVED, and both independently Unit Tester-authored
+specs are Code Reviewer APPROVED, with all findings closed.
+These current I5 docs await Architect technical review and Unit Tester evidence
+review; no I5 documentation approval, PR or merge is claimed. Broader
+implementation is not implicitly authorized.
 See [Planner's plan](plan.md#tasks-table), maintained separately.
 Persistent SQLite setup, export and more general availability proof are not
 prerequisites. This docs task runs no commands, installs, tests, commits or
@@ -83,7 +93,9 @@ security/privacy, retention/holds/deletion and operational approvals remain open
 SQL alone supplies neither reconstructable history nor tamper-proof audit.
 
 Current runtime remains the local SQLite/mock/fixture prototype and the separate
-hosted synthetic Lakehouse/Gold workflow, unchanged by I1–I4.
+hosted synthetic Lakehouse/Gold workflow. I1–I4 leave those runtime paths
+unchanged; I5 adds only a separate explicit offline inspection entry, not a
+replacement client or authenticated runtime.
 I2 implements a disabled injectable SQL repository/history library and authored
 SQL/manifest artifacts, **not an installed schema or real migration**. There is
 no DDL runner, SQL driver/identity import, environment discovery, SQL execution,
@@ -96,6 +108,11 @@ I4 is a separate injected reader/orchestrator over existing I2-shaped canonical
 projections, not an I3-to-SQL bridge or a live Gold adapter. It adds no API/UI/
 launcher mount, cloud/identity integration, network, SQL driver, schema execution,
 storage expansion or shared I2/I3 changes.
+I5's `/?workspace=offline-i5` constructs an in-memory TypeScript fixture/client
+and read-only UI, with no I3 mount, data-network call, SQL/model/driver,
+execution, writes or auth activation. Legacy `/`, `api.ts`, mock actors and
+dirty authoring remain unchanged; dependencies and harness configuration are
+unchanged. Proposed architecture remains distinct from this implementation.
 Legacy A1/A2 (persistent
 SQLite pin identification and Checkpoint A export) are deferred optional local
 preparation, **not SQL-design prerequisites**. Do not initialize, seed, publish
@@ -103,9 +120,9 @@ or assign a persistent SQLite store to unblock SQL work. Human expectation,
 exact-input/privacy/disclosure and live-inference approvals remain open;
 none is closed by target/design approval.
 
-**Current handoff (next: Architect):** Independently review this I4 checkpoint documentation;
+**Current handoff (next: Architect):** Independently review this I5 checkpoint documentation;
 Unit Tester independently reviews commands/evidence. No tests were run by the
-documentation author. Supplied I1–I4 results are recorded separately below;
+documentation author. Supplied I1–I5 results are recorded separately below;
 prior backend and user-reported browser evidence remains historical, not rerun
 or promoted to SQL/live acceptance.
 
@@ -127,7 +144,7 @@ or promoted to SQL/live acceptance.
     understanding, and planning does not itself execute a query.
   - Local actors/policies and approval labels are not real authentication,
     verified Fabric permissions or signed approvals.
-- **I1/I2/I3 are merged; I4 is implemented, disabled and mock-only.**
+- **I1–I4 are merged; I5 is implemented, offline and read-only.**
   - It adds a separately versioned proposed operational contract and pure
     injectable validation/revision/history orchestration, with no startup wiring.
   - I2 adds bounded synthetic SQL repository/audit/history/receipt handling,
@@ -143,8 +160,12 @@ or promoted to SQL/live acceptance.
     admitted canonical/retained-history proof at execution and final delivery.
     Its current adapter cannot prove absence; unproven selection is unavailable,
     never a successful no-match.
-- **Next is independent docs/evidence review of I4, not I5 or live activation.**
-  - No I4 docs approval, PR or merge is claimed. Readiness gates remain open.
+  - I5 adds initialization and explicit admitted current/history/provenance
+    inspection using thirteen logical fixture reads and exactly zero tools.
+    No target is selected automatically; missing selectors remain unavailable.
+- **Next is independent docs/evidence review of I5, not further implementation
+  or live activation.**
+  - No I5 docs approval, PR or merge is claimed. Readiness gates remain open.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.
@@ -280,7 +301,7 @@ or promoted to SQL/live acceptance.
     bool/int equality and bounded 5,000-digit integer parsing fixes; final
     read-only review did not rerun tests. Architect conformance **APPROVED the
     original fixes**. I1/I7 documentation approval subsequently completed with
-    merged #53; those dispositions do not approve the current I4 docs.
+    merged #53; those dispositions do not approve the current I5 docs.
   - No user `npm test` is needed for this pure-library slice; the earlier 35
     user-reported browser passes and all prior results above are separate
     historical evidence. No SQL platform/live qualification is claimed.
@@ -406,7 +427,7 @@ or promoted to SQL/live acceptance.
     Final snapshot-column-validated history fixture closed; gap-provenance
     fixture alignment preserves negative assertions. These dispositions are
     distinct from test results. I3 plan, README and roadmap approvals subsequently
-    completed; they do not approve the current I4 docs.
+    completed; they do not approve the current I5 docs.
   - See [implemented contracts, mock configuration, synthetic wire examples,
     troubleshooting and exact reported commands](../ontology/README.md#i3-disabled-authenticated-read-boundary-contracts).
 - [x] Record I3 closure: PR #55 merged at supplied main commit
@@ -475,7 +496,7 @@ or promoted to SQL/live acceptance.
     **5 PASS**; catalog validator and diff/new-test whitespace **PASS**.
     Exact commands, including each of the three per-test
     `git diff --no-index --check -- /dev/null <path>` checks, are in the
-    [README evidence table](../ontology/README.md#i4-supplied-independent-validation-and-pending-docs-review).
+    [README evidence table](../ontology/README.md#i4-supplied-independent-validation).
   - Evidence targets the final **uncommitted tree based on HEAD
     `8db4abb55aa34abb3239a5b0a3bb22098eed5585`**, not a tested I4 commit.
     Full suites followed final EOF cleanup and post-hash match; implementation
@@ -484,11 +505,82 @@ or promoted to SQL/live acceptance.
     unverified. Mocks/static assertions/specialized fakes do not qualify SQL
     semantics/locking, OBO, live revocation or the platform. No browser work.
   - See [internal usage, configuration, limits and troubleshooting](../ontology/README.md#i4-default-off-internal-synthetic-dependency-library).
-- [ ] Complete Architect technical review of these authored I4 docs and Unit
+- [x] Record I4 closure: PR #56 merged to main at supplied commit
+  `35ba66f09a2543cc5b26e91352017793f2bbff39`, with code/test/documentation
+  reviews approved. The prior working-tree results above are historical,
+  not fresh runs against that merge.
+- [x] Implement the explicitly user-authorized offline I5 inspection slice.
+  - Architect approved the design plan; Planner + Frontend independently
+    approved Architect-authored API §14; Architect + Frontend independently
+    approved the Designer-authored UI spec. Historical pending headers in those
+    artifacts do not supersede these supplied dispositions.
+  - Five Frontend files under `ontology/web/src/`: `i5Client.ts`,
+    `i5Fixtures.ts`, `I5Workspace.tsx`, `main.tsx`, `style.css`.
+    Architect and Code Reviewer approved all five. Unit Tester independently
+    authored `tests/i5-client.spec.ts` and `tests/i5-workspace.spec.ts`;
+    Code Reviewer approved both, with all findings closed.
+  - Initial-load-only `/?workspace=offline-i5`; unknown/duplicate workspace
+    values mount neither workspace. Only I5 consumes the allowlisted scenario
+    query; absent means baseline, while empty/duplicate/unknown fails closed.
+    No in-app mode switch, bearer input, actor selection or browser-global
+    harness exists. The existing loopback server supplies I5 assets only.
+  - Serial capabilities/schema/catalogs/use-cases initialization selects no
+    target. Thirteen strict bodyless logical GET intents use detached synthetic
+    fixtures, never HTTP forwarding. Exact contract/no-store/correlation markers
+    and `registered_tools=[]` are required; the proposed wire mode is not
+    authenticated identity. Legacy envelopes are rejected, not a fallback.
+  - Explicit catalog/version/use-case/source selection precedes current or
+    history inspection. Fresh assignment/catalog/binding chains verify exact
+    pins/releases/declarations; historical references remain inspection-only,
+    not current assignments or execution permission. Returning to current
+    explicitly reads again. There is no latest/default or singleton selection.
+  - Only admitted history references offer the six synthetic I1 records.
+    Record reads require explicit revision/checkpoint, mode and effective
+    instant; exact dataset also requires an independently inspected matching
+    dataset UID/hash pair and explicit choice. Missing handles/selectors stay
+    disabled/unavailable; no inventory/search or auto-followed input links.
+  - Separate current/historical states, independent revisions/clocks, supplied
+    provenance/unknowns and completeness/gaps remain visible. Fixture quantity
+    2/3 is inspection data, not an executed I4 result or verified absence.
+    Opaque cursor-only continuation preserves resource/stamp/coverage/order
+    and replaces pages; stale/denied/expired chains stop without retry/restart.
+  - Full-context/epoch/ticket guards hide stale content synchronously; Cancel,
+    supersession and unmount terminate pending work even when late fixture
+    responses ignore abort. No old success/denial may replace newer state.
+    Generation conflict/401 requires explicit reinitialization with empty
+    selections. No persistent selections, browser storage or layout writes.
+  - Strict bounded raw parsing and DTO validation precede exposure; escaped
+    text and explicit bounded JSON windows prevent executable markup or
+    unbounded rendering. Display clipping is labeled separately from history
+    gaps. Native labeled controls, status/alerts, focus recovery, visible focus,
+    keyboard access and narrow/forced-color presentation are implemented;
+    no accessibility certification is claimed.
+  - No I4 execution, tools, authoring/governed writes, auth activation, I3
+    mounting, data-network/SQL/model/driver, dependency or harness-config change.
+    Legacy `/`, `api.ts`, mock actors, dirty guards and original flows remain
+    unchanged. Offline evidence is not production client/security acceptance.
+  - **Final independent Unit Tester results:** exact parser/zero-tools focused
+    command **2 PASS**; four targeted browser regressions **4 PASS** (exact
+    selector command absent from final handoff, not invented here);
+    two I5 specs **247 PASS**; full web suite **282 PASS**; all package-script
+    build/typecheck stages PASS. Counts overlap, **not additive**. Exact supplied
+    commands are in the [README I5 evidence table](../ontology/README.md#i5-supplied-independent-validation--docs-review-pending).
+  - All seven candidate hashes (five source files/two specs) stayed unchanged
+    across **2026-12-14 02:39:16–02:40:45Z**, based on HEAD
+    `35ba66f09a2543cc5b26e91352017793f2bbff39`; not a committed-tree hash.
+    Port **8772** was released between/after runs. These are supplied observations,
+    not documentation-author verification. Warnings: chunk size, dependency
+    `'use no memo'` directive, ignored root `VIRTUAL_ENV` mismatch; provenance
+    unverified, no failures reported, no claim they predated this slice.
+    No Python/SQL/live tests were rerun for I5.
+  - See [bounded entry, client construction, synthetic request/response,
+    selectors and recovery](../ontology/README.md#i5-offline-read-only-inspection-workspace).
+- [ ] Complete Architect technical review of these authored I5 docs and Unit
   Tester verification of commands/evidence, then present the reviewed checkpoint.
   This author does not self-review or run tests, installs, commits or pushes.
-  The ten unrelated untracked files are outside this docs task and untouched.
-- [ ] Obtain separate authorization before I5 or any broader implementation.
+  Only README/roadmap are edited; the ten unrelated files are outside scope.
+  No current I5 docs approval, PR or merge is claimed.
+- [ ] Obtain separate authorization before subsequent or broader implementation.
   Do not initialize persistent SQLite to unblock SQL work. Real governed
   routines/direct-DML denial, Government SQL transaction/constraint/permission
   qualification, migration/recovery and activation remain unimplemented or
@@ -598,12 +690,16 @@ consolidation are complete and approved, not remaining work. I1 and its reviewed
 documentation merged in PR #53; I2 merged in PR #54, with prior documentation
 approval supplied separately without a new reviewer-specific record.
 I3 merged in PR #55 with its plan/README/roadmap approvals complete.
-User-authorized I4 is delivered as a default-off internal synthetic library,
-with supplied implementation/test approvals and final working-tree evidence
-above. Next is Architect technical review of these I4 docs and Unit Tester
-command/evidence review, then user review. No I4 docs approval, PR or merge is
-claimed. This docs task performs no commands/tests/installs/commits/pushes and
-preserves the ten unrelated files. I5, genuine absence proof, wider implementation,
+I4's default-off internal synthetic library and reviewed documentation merged
+in PR #56 at supplied main commit
+`35ba66f09a2543cc5b26e91352017793f2bbff39`. Explicitly authorized I5 is now
+implemented as the separate offline read-only fixture UI, with independent
+plan/API/UI/code/test approvals and final working-tree evidence above.
+Next is Architect technical review of these I5 docs and Unit Tester evidence
+review, then user review. No I5 docs approval, PR or merge is claimed.
+This docs task performs no commands/tests/installs/commits/pushes and edits only
+the two assigned docs, preserving the ten unrelated files.
+Subsequent work, genuine absence proof, wider implementation,
 activation and live work need separate scope/authorization.
 Disabled implementation is not real SQL qualification:
 provisioning, schema execution, data movement and cutover also need separate

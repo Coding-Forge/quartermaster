@@ -1,11 +1,14 @@
 # Ontology and governed planning roadmap
 
 **Current baseline:** I1 merged in PR #53; I2 in PR #54; I3 in PR #55; I4 in
-PR #56, per the supplied handoff. Supplied main merge commit for I4:
-`35ba66f09a2543cc5b26e91352017793f2bbff39`.
-User-authorized I5 is implemented as an offline read-only web slice; its final
-independent evidence targets uncommitted candidate bytes based on that HEAD,
-not a committed-tree hash. Current I5 docs await independent review.
+PR #56; I5 merged in PR #57. Recovery verified baseline HEAD
+`15f497d29e95dea585a45af07efae54cc2b8c869` (`15f497d`), per the supplied
+recovery handoff. I5's earlier candidate-byte evidence below remains historical.
+The bounded mock-only SQL harness code/tests and H6 scope are independently
+Code Reviewer APPROVED; plan Architect APPROVED; contract §15 Planner + Backend
+APPROVED, per the current handoff. Its final independent execution is recorded
+in [testing and validation](testing-and-validation.md#mock-only-sql-validation-harness-checkpoint).
+This documentation checkpoint awaits independent Architect technical review.
 I1–I4's earlier working-tree results below remain historical.
 Earlier PR #51 results below remain historical evidence.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
@@ -77,9 +80,9 @@ implemented. Architect APPROVED the design plan; Architect-authored API contract
 is Architect + Frontend APPROVED. All five Frontend implementation files are
 Architect + Code Reviewer APPROVED, and both independently Unit Tester-authored
 specs are Code Reviewer APPROVED, with all findings closed.
-These current I5 docs await Architect technical review and Unit Tester evidence
-review; no I5 documentation approval, PR or merge is claimed. Broader
-implementation is not implicitly authorized.
+I5 subsequently merged in PR #57; the recovery-verified baseline above
+supersedes earlier pending-I5-review/merge wording. Broader implementation
+is not implicitly authorized.
 See [Planner's plan](plan.md#tasks-table), maintained separately.
 Persistent SQLite setup, export and more general availability proof are not
 prerequisites. This docs task runs no commands, installs, tests, commits or
@@ -120,9 +123,10 @@ or assign a persistent SQLite store to unblock SQL work. Human expectation,
 exact-input/privacy/disclosure and live-inference approvals remain open;
 none is closed by target/design approval.
 
-**Current handoff (next: Architect):** Independently review this I5 checkpoint documentation;
-Unit Tester independently reviews commands/evidence. No tests were run by the
-documentation author. Supplied I1–I5 results are recorded separately below;
+**Current handoff (next: Architect):** Independently review the bounded mock-only
+SQL harness usage and final matrix/execution evidence corrections. No tests or
+self-review were performed by the documentation author. Supplied I1–I5 results
+are recorded separately below;
 prior backend and user-reported browser evidence remains historical, not rerun
 or promoted to SQL/live acceptance.
 
@@ -144,7 +148,7 @@ or promoted to SQL/live acceptance.
     understanding, and planning does not itself execute a query.
   - Local actors/policies and approval labels are not real authentication,
     verified Fabric permissions or signed approvals.
-- **I1–I4 are merged; I5 is implemented, offline and read-only.**
+- **I1–I5 are merged; I5 remains offline and read-only.**
   - It adds a separately versioned proposed operational contract and pure
     injectable validation/revision/history orchestration, with no startup wiring.
   - I2 adds bounded synthetic SQL repository/audit/history/receipt handling,
@@ -163,9 +167,10 @@ or promoted to SQL/live acceptance.
   - I5 adds initialization and explicit admitted current/history/provenance
     inspection using thirteen logical fixture reads and exactly zero tools.
     No target is selected automatically; missing selectors remain unavailable.
-- **Next is independent docs/evidence review of I5, not further implementation
-  or live activation.**
-  - No I5 docs approval, PR or merge is claimed. Readiness gates remain open.
+- **Next is independent Architect review of this bounded mock-only SQL harness
+  documentation checkpoint, not further implementation or live activation.**
+  - I5 #57 is merged; harness code/test/scope approval is separate from pending
+    review of these docs. Readiness gates remain open.
   - Offline Checkpoint A input preparation is implemented as an optional
     legacy SQLite path; operators choosing to resume it can
     export six unapproved logical projections from an existing synthetic pin.
@@ -564,7 +569,7 @@ or promoted to SQL/live acceptance.
     selector command absent from final handoff, not invented here);
     two I5 specs **247 PASS**; full web suite **282 PASS**; all package-script
     build/typecheck stages PASS. Counts overlap, **not additive**. Exact supplied
-    commands are in the [README I5 evidence table](../ontology/README.md#i5-supplied-independent-validation--docs-review-pending).
+    commands are in the [README I5 evidence table](../ontology/README.md#i5-supplied-independent-validation-historical).
   - All seven candidate hashes (five source files/two specs) stayed unchanged
     across **2026-12-14 02:39:16–02:40:45Z**, based on HEAD
     `35ba66f09a2543cc5b26e91352017793f2bbff39`; not a committed-tree hash.
@@ -575,11 +580,30 @@ or promoted to SQL/live acceptance.
     No Python/SQL/live tests were rerun for I5.
   - See [bounded entry, client construction, synthetic request/response,
     selectors and recovery](../ontology/README.md#i5-offline-read-only-inspection-workspace).
-- [ ] Complete Architect technical review of these authored I5 docs and Unit
-  Tester verification of commands/evidence, then present the reviewed checkpoint.
-  This author does not self-review or run tests, installs, commits or pushes.
-  Only README/roadmap are edited; the ten unrelated files are outside scope.
-  No current I5 docs approval, PR or merge is claimed.
+- [x] Record I5 closure: PR #57 merged; recovery verified baseline HEAD
+  `15f497d29e95dea585a45af07efae54cc2b8c869`, per the supplied recovery handoff.
+  Earlier I5 pending-docs/merge statements are superseded, not new live evidence.
+- [x] Implement the bounded INTERNAL mock-only SQL validation harness over
+  explicitly injected I2 collaborators, with exactly 24 serial TX03/04/05/10
+  cases and detached pre/fault/commit/post modeled-state evidence.
+  - Current plan, contract, code/tests and H6 dispositions are recorded above.
+    No runtime/route, driver, network, identity or live activation is added.
+  - Final actual independent execution, **2026-12-14T12:01:23Z–12:03:46Z**,
+    Python **3.13.11**, uv **0.10.3**: terminal-postcommit focused selection
+    **2 tests OK, 2.921s**; full contracts **241 OK, 131.849s**; catalog validator
+    valid draft `quartermaster-supply-chain` **0.1.0**; `git diff --check`
+    **exit 0** before these docs edits.
+  - [Exact commands, 24-case evidence matrix and unchanged before/after hashes](testing-and-validation.md#mock-only-sql-validation-harness-checkpoint)
+    identify the executed candidate. Earlier **41/239/240** passes are not final
+    evidence. Two unclosed SQLite `ResourceWarning`s at
+    `operational_records.py:92` have unproven origin; no failure or live
+    qualification is implied.
+- [ ] Complete independent Architect technical review of these three bounded
+  checkpoint docs. The author does not self-review, run tests, commit or push.
+  Only `ontology/README.md`, `docs/testing-and-validation.md` and this roadmap
+  are edited; unrelated `.github/agents/` and
+  `docs/architecture/InteractiveUIforOntology.md` are preserved.
+  No physical SQL/network/identity/isolation or live Q/S/R/H claim is made.
 - [ ] Obtain separate authorization before subsequent or broader implementation.
   Do not initialize persistent SQLite to unblock SQL work. Real governed
   routines/direct-DML denial, Government SQL transaction/constraint/permission
@@ -692,13 +716,13 @@ approval supplied separately without a new reviewer-specific record.
 I3 merged in PR #55 with its plan/README/roadmap approvals complete.
 I4's default-off internal synthetic library and reviewed documentation merged
 in PR #56 at supplied main commit
-`35ba66f09a2543cc5b26e91352017793f2bbff39`. Explicitly authorized I5 is now
-implemented as the separate offline read-only fixture UI, with independent
-plan/API/UI/code/test approvals and final working-tree evidence above.
-Next is Architect technical review of these I5 docs and Unit Tester evidence
-review, then user review. No I5 docs approval, PR or merge is claimed.
+`35ba66f09a2543cc5b26e91352017793f2bbff39`. I5's separate offline read-only
+fixture UI merged in PR #57; recovery verified baseline HEAD `15f497d`, as
+attributed above. The bounded mock-only harness adds only internal injected
+case composition and modeled evidence; it does not expand this roadmap.
+Next is independent Architect technical review of the harness checkpoint docs.
 This docs task performs no commands/tests/installs/commits/pushes and edits only
-the two assigned docs, preserving the ten unrelated files.
+the three assigned docs, preserving unrelated agent/architecture files.
 Subsequent work, genuine absence proof, wider implementation,
 activation and live work need separate scope/authorization.
 Disabled implementation is not real SQL qualification:

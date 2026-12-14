@@ -38,6 +38,9 @@ The user-authorized I5 web slice adds a separate, explicit offline fixture
 entry for read-only initialization, admitted selection and current/history/
 provenance inspection. It is not a production authenticated client and does
 not execute I4 or activate I3.
+The mock-only SQL validation harness adds a separate, default-off INTERNAL
+library composing existing I2 methods with explicitly injected synthetic
+collaborators. Its 24 serial cases observe modeled state, not physical SQL.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -92,9 +95,14 @@ scope.** Architect approved its design plan; Architect-authored API contract
 approved by Architect and Frontend. All five Frontend implementation files are
 Architect and Code Reviewer APPROVED; both independently Unit Tester-authored
 specs are Code Reviewer APPROVED, with all findings closed, per the handoff.
-These current I5 docs await Architect technical review and Unit Tester evidence
-review. No I5 documentation approval, PR or merge is claimed. Broader work
-requires separate authorization.
+I5 subsequently merged in PR #57. Recovery verified the current baseline HEAD
+as `15f497d29e95dea585a45af07efae54cc2b8c869` (`15f497d`), per the supplied
+recovery handoff; earlier pending-I5-review/merge wording is superseded.
+For the bounded SQL harness checkpoint, the plan is Architect APPROVED,
+contract §15 is Planner + Backend APPROVED, and current code/tests and H6
+scope are independently Code Reviewer APPROVED, per the current handoff.
+These documentation changes still require independent Architect technical
+review; none of those approvals establishes live readiness.
 Neither forced persistent SQLite setup nor more general
 availability proof is a prerequisite. Design/code approval is not schema
 execution, cutover authorization, platform qualification or human
@@ -119,9 +127,10 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review this I5 checkpoint
-documentation; Unit Tester independently reviews commands/evidence. The I1–I5 results below are
-supplied independent results, not documentation-author runs. Earlier backend
+**Current handoff (next: Architect):** Independently review the bounded mock-only
+SQL harness usage and evidence checkpoint. The I1–I5 results below and the
+[final harness execution record](../docs/testing-and-validation.md#mock-only-sql-validation-harness-checkpoint)
+are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
 
@@ -245,8 +254,8 @@ rerun tests. Architect approved conformance of the original fixes.
 These are offline/mock results, not SQL platform qualification or business
 approval. No tests were run by this documentation author. The historical pending
 I1/I7 documentation-review status is superseded by I1's reviewed documentation
-merging in PR #53. Current I5 checkpoint documentation separately awaits
-Architect technical review and Unit Tester command/evidence review.
+merging in PR #53. I5 subsequently merged in PR #57; its earlier pending
+documentation-review narrative is historical.
 I2's separate authorization and evidence follow below.
 
 ## I2 disabled SQL persistence library
@@ -1125,7 +1134,7 @@ tool/planning flows remain unchanged. No dependencies or harness configuration
 changed. Real JWT/OBO, SQL permission/transaction behavior, durable audit/fence,
 production cursors, migration/recovery and live acceptance remain unqualified.
 
-### I5 supplied independent validation — docs review pending
+### I5 supplied independent validation (historical)
 
 The user-supplied final Unit Tester evidence applies to the **uncommitted
 candidate bytes based on HEAD `35ba66f09a2543cc5b26e91352017793f2bbff39`**,
@@ -1153,12 +1162,103 @@ unverified; no failures were reported, and no pre-existing-origin claim is made.
 No Python, SQL or live tests were rerun for this web-only slice. Earlier backend
 results are historical and are not I5 revalidation.
 
-Current docs have **not** been independently reviewed or approved. No commands,
-tests, installs, commits or pushes were performed by this documentation author;
-only this README and the roadmap are edited, leaving the ten unrelated files
-outside scope. Next: Architect technical review and Unit Tester evidence review,
-then present the reviewed checkpoint. No I5 PR/merge, subsequent implementation,
-human approval or live authority is implied.
+I5 subsequently merged in PR #57; recovery verified baseline HEAD `15f497d`,
+per the current supplied handoff. This supersedes the earlier pending-I5-docs/
+merge status, without turning these historical browser results into harness
+or live evidence. Broader implementation and live work need separate authority.
+
+## Mock-only SQL validation harness
+
+[`sql_validation_harness.py`](sql_validation_harness.py) implements the
+[§15 INTERNAL library contract](../docs/api-contract.md#15-mock-only-sql-validation-harness-internal-library-contract).
+It calls existing `append_group`, `SqlHistoryRepository.inspect` and
+`lookup_receipt` methods against an explicitly injected in-memory model.
+There is no REST endpoint, CLI, default factory, SQL driver, network/identity
+adapter, environment discovery, filesystem output or startup wiring.
+Imports do not activate it. Local SQLite/API/web and hosted paths stay unchanged.
+
+### Explicit injection example
+
+This is a caller-owned Python integration fragment, not a standalone launcher.
+Use the isolated `ontology/` module path. Every argument below must already be
+constructed explicitly from synthetic inputs; the library neither loads
+fixtures nor imports test adapters:
+
+```python
+from sql_validation_harness import HarnessInput, run_case
+
+def observe_correction(*, scenario, baseline_selection, correction_selection,
+                       validator, retained_format, factory, control):
+    return run_case(
+        HarnessInput(
+            synthetic_only=True,
+            case_id="tx03-correction-control",
+            scenario=scenario,
+            baseline_selection=baseline_selection,
+            correction_selection=correction_selection,
+            validator=validator,
+            retained_format=retained_format,
+        ),
+        factory=factory,
+        control=control,
+    )
+```
+
+- Supply the existing `SyntheticScenario`: six stable Supplier/Part/Program
+  records, baseline quantity 2 at checkpoint 10, linked correction 3 at 25,
+  source date `2026-12-01`, effective instant `2026-12-01T12:00:00Z`.
+  Retained validator/format and exact selections must match those bytes.
+- `factory.create(input)` must return a fresh `SyntheticCase` with
+  `SqlDependencies`, observer, serial fault controller and disposal callback.
+  Client/observer/controller share the same opaque `model_identity` object.
+  Begin with StoreState/FormatRegistry preconditions only; business setup goes
+  through the real repository methods. A synthetic marker is not a sandbox.
+- `control.cancelled()` must return a strict bool. Only the two declared
+  post-unknown receipt sequences accept separately injected
+  `ReceiptAuthority`; the runner never reconciles or reopens authority.
+- Independent adapters and the direct-row oracle are in
+  [`contracts/test_sql_validation_harness.py`](contracts/test_sql_validation_harness.py),
+  reusing the existing test-only TableClient/TableSession interpreter.
+  They are not a production connector or a default factory.
+
+For this control, a complete detailed observation has mode `mock-sql-only`,
+matrix `TX03`, separate B/C/I10/I25 steps and inspection quantities 2/3.
+That is an illustrative modeled result, not a built-in PASS verdict.
+Returned immutable evidence contains input/format fingerprints, safe operation
+projections, all-29-table counts/hashes, heads, generation/checkpoint, audit/
+receipt summaries, reached/fired witnesses and lifecycle counters.
+Pre/fault/commit/post images distinguish committed from active staged state;
+every actual commit return/raise has a synchronous detached boundary capture.
+Raw rows, SQL, credentials, exception text and execution authority are not output.
+
+### Bounds and troubleshooting
+
+One closed case per call; 24 cases total across TX03/04/05/10 only (not TX06).
+Limits include six repository operations (current schedules use at most four),
+two groups, six identities, one open session, 2,048 snapshot rows, 1 MiB per
+binary cell, 32 MiB snapshot input, 512 events and 256 KiB returned evidence.
+Overflow produces explicitly incomplete capacity evidence, never truncated PASS.
+
+| Condition | Handling |
+| --- | --- |
+| `harness-disabled` / `harness-input-invalid` | Raised before factory work; check explicit opt-in, closed case ID, retained bytes and exact synthetic selections. Do not introduce defaults. |
+| `harness-model-invalid` / `harness-observation-unavailable` | Check shared model identity and complete detached row images. Unavailable evidence cannot prove equality. |
+| `harness-capacity` / `harness-fault-invalid` | Check finite bounds, strict control values and actual fault site/witnesses; do not truncate or count an unreached fault as coverage. |
+| `store-generation-conflict` / `authority-unavailable` | Preserve refusal; no generation refresh, authority reopening, retry or fallback. |
+| `commit-outcome-unknown` | Keep operation uncertainty separate from observed persistence. Published rows or a later inspected receipt are not append success; missing receipts are not rollback proof. |
+| `harness-cancelled` / `harness-cleanup-uncertain` | Stop new steps; inspect cleanup disposition without assuming publication was reversed. Cleanup still runs. |
+
+Cancellation at the terminal postcommit admission boundary remains inside the
+repository normalization window: raised `commit-outcome-unknown`, committed
+modeled rows retained. Cancellation first observed after repository success
+retains `outcome=returned`/null operation code but withholds the result and marks
+evidence unavailable. Neither case claims cancellation rolled back publication.
+Operation outcome, evidence availability and cleanup status are separate.
+
+See the [24-case matrix and final independent execution record](../docs/testing-and-validation.md#mock-only-sql-validation-harness-checkpoint)
+for exact commands, results, candidate hashes and warnings. Earlier 41/239/240
+passes are not final evidence. No physical SQL, network, identity, isolation,
+durable recovery or live Q/S/R/H qualification is claimed.
 
 ## Offline dependency proof
 

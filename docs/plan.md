@@ -1,4 +1,424 @@
-# Ontology delivered I3 evidence checkpoint and retained backlog
+# Bounded offline I4: registered synthetic dependency execution
+
+## Goal
+
+Record the **delivered, independently tested offline I4 checkpoint**: a default-disabled,
+driver-free resolver/execution library for the one registered synthetic
+Supplier→Part→Program direct-dependency operation. The user now explicitly
+approves the existing proposed synthetic operational row contract and fixed
+**2026-12-01, quantity 2 → corrected 3** scenario as this slice's offline oracle.
+This closes that prerequisite for I4 only; it is **not production or
+domain-wide policy approval**, new-domain modeling, or permission to activate SQL.
+
+**Latest user decision (December 13, 2026):** after explicit explanation, the
+user approves the narrower offline I4 outcome boundary: an unproven supplier
+selection returns `evidence_unavailable` / **unable to determine**, never a
+verified no-match claim. `no_matching_authorized_evidence` is **unsupported by
+the current adapter**. Proving genuine absence is separately scoped future work,
+not permission for wider reads, new storage or fallback. The approved baseline
+2 → corrected 3 oracle remains the positive target.
+
+**Current disposition:** all three Backend-authored implementation files have
+**Architect conformance and Code Reviewer APPROVAL**; all three independently
+Unit Tester-authored test files have **Code Reviewer APPROVAL**, with no supplied
+remaining implementation/test blockers. Independent final-working-tree evidence
+is recorded below. **This updated plan and Docs Writer's concurrent README/
+roadmap remain pending Architect/evidence review**; technical approval does not
+preapprove these current documents. Planner authors this plan, not its review.
+This assignment changes only `docs/plan.md` and performs no code/test edits,
+validation commands, commits, push, PR or merge actions.
+
+### Authoritative status reconciliation
+
+This current I4 section and the final HANDOFF supersede the archived checkpoint
+below wherever it says I3/docs are pending, I4 lacks authorization or delivery,
+implementation/testing is the next step, or its synthetic oracle still needs
+approval. Historical checkout facts do not identify the final I4 working tree.
+
+- I1/I7 merged in #53; I2 merged in #54, with their previously supplied
+  independent technical/test/documentation dispositions retained.
+- **I3 #55 is merged**, with supplied main merge commit
+  `8db4abb55aa34abb3239a5b0a3bb22098eed5585`. Historically supplied local I3 branch HEAD was
+  `0cba310`, tracked-clean, with **ten pre-existing untracked agent/design
+  files**. These are user-supplied checkout facts, not fresh Planner verification;
+  preserve those files and stop on any proposed-path collision.
+- All **eight** I3 implementation/test files have final **Code Reviewer approval
+  and Architect conformance approval**, per the supplied final disposition.
+  The I3 plan, README and roadmap approvals are complete. Earlier
+  Backend-only conformance, pending test-conformance or pending documentation
+  wording is historical, not an outstanding gate. Do not invent another review
+  actor or an unsupplied Frontend Dev approval.
+- Independent Unit Tester evidence remains **85 focused / 114 API / 146
+  contracts PASS**, targeted snapshot-column **1 PASS**, catalog validator and
+  whitespace checks PASS; **all seven CI checks passed** for merged #55.
+  These are supplied results, not Planner runs or I4 results. The independent
+  runs followed the final validated history-snapshot and positive gap-provenance
+  fixture corrections. Historical base HEAD
+  `03d0597d36cdb9d84f15fc0cef7c92f68a24c65a` identified that earlier checkout,
+  not today's HEAD or a hash of the then-uncommitted bytes.
+  Two historical contract-run SQLite `ResourceWarning`s had no failures and no
+  established provenance; do not relabel them as proven harmless or I3-caused.
+- I3 approvals do **not** cover I4; the separately supplied I4 dispositions
+  appear below. ADR 0001 remains the
+  accepted target decision; ADRs 0002–0005 remain technically approved proposals,
+  not blanket adopted policy. No human/live gate is closed.
+- The preceding phase-corrected I4 plan was independently **APPROVED by
+  Architect**, and Planner independently approved Architect's then-current
+  `docs/api-contract.md` §13, as supplied in this conversation. Those dispositions
+  do not preapprove this delivered-evidence plan revision. Planner subsequently
+  independently **APPROVED §13.7 and the reconciled §13.6** for the narrowed
+  outcome and queued corrections; that reviews Architect's contract, not this
+  plan or implementation. Architect reviews this current plan separately.
+
+### Final I4 evidence and ownership (supplied, not Planner execution)
+
+The user reports the following final dispositions and independent Unit Tester
+results against the **final working tree based on HEAD `8db4abb`**. That base
+commit is not a commit/hash of the delivered working-tree bytes and establishes
+no current I4 PR, merge or tracked-clean status.
+
+| Item | Supplied final disposition / evidence |
+| --- | --- |
+| `ontology/dependency_resolution.py`, `ontology/dependency_execution.py`, `ontology/adapters/synthetic_dependency_sql.py` | Backend-authored; all three **Architect and Code Reviewer APPROVED**. |
+| `ontology/contracts/test_dependency_resolution.py`, `ontology/contracts/test_dependency_execution.py`, `ontology/adapters/test_synthetic_dependency_sql.py` | Independently Unit Tester-authored; all three **Code Reviewer APPROVED**; no remaining supplied code/test blockers. |
+| Targeted regression checks | **5 PASS**. |
+| Focused I4 suites | **76 PASS**: **52 contracts + 24 SQL-adapter** tests. |
+| Full isolated suites | **198 contracts / 38 adapters / 114 API PASS**. These overlap focused/targeted runs; do not sum them into a unique-test total. |
+| Other reported checks | Catalog validator, diff/whitespace check and separate whitespace checks for all **three new test files PASS**. |
+| Final-byte ordering | Full suites ran **after the final test-file EOF edit**; post-run hashes matched, and implementation hashes were unchanged. No later edit/run is invented here. |
+| Warnings | Two SQLite `ResourceWarning`s; provenance **unverified**. Do not call them harmless, I4-caused or resolved. |
+| Current documentation | This Planner-authored plan and Docs Writer-owned concurrent README/roadmap are **pending Architect/evidence review**. No current docs approval, I4 PR or merge is claimed. |
+
+Evidence attribution: original independent Tester
+`265c884d-2758-445a-97e3-b82610f83049`, turn 6, as identified by the user.
+Exact commands and artifact hashes are not reproduced because they were not
+supplied in this request; no guessed commands, hash values or fresh runs are
+added. The supplied final-byte ordering, counts and review dispositions support
+this checkpoint record, not live SQL/security qualification.
+
+## Scope / Out of scope
+
+**In scope:** one manually constructed, default-disabled offline library using
+explicitly injected synthetic SQL and current-authority collaborators; exact
+registered `supplier_dependencies` only; admitted discovery/context, preparation,
+explicit local review, separate execution, bounded evidence validation and final
+delivery checks. No change to existing fixture behavior or default selection.
+Include the delivered bounded retained-history, pre-read identity/admission,
+canonical encoding, issuance-cap reclamation and safe unsupported-mapping fixes
+specified below, with the supplied independent dispositions/evidence above.
+The next step is independent checkpoint-document/evidence review, not another
+implementation authorization or automatic I5/live work.
+
+Design inputs are `docs/api-contract.md` §§6.1–6.4, 9 and 13 (including §13.7),
+`docs/architecture/fabric-sql-ontology-design.md` §§3–7/10, and
+`docs/architecture/fabric-sql-ontology-validation.md` SC09–10/TX09–10.
+Their older I3 status headers are historical; this assignment does not edit them.
+I4 implements a **Python-only offline subset**, not the proposed full HTTP/token
+service. Retain the existing operational schema, six-record consistency group,
+source-qualified identities, exact dataset membership and calculation lineage.
+
+**Out of scope:** live authentication, network, SQL drivers, actual OBO or
+credential integration; runtime mount/launcher/flags; API routes or changes to
+I3's thirteen-GET allowlist and empty registered-tools capability; UI, models,
+SDK/planning integration, hosted changes, schema execution/migration, DDL runner,
+new mutations or new domains. No publication/assignment/binding/seal/withdraw/
+retire/revocation/recovery implementation is added: tests inject changed
+authority/status or explicitly arrange existing offline I1/I2 fixtures.
+No automatic binding, latest/default selection, retries or fixture fallback.
+Genuine absence/no-match proof, wider supplier/program/history scans and new
+absence/storage indexes or projections are not added by this narrower approval.
+
+### Files, interfaces and reuse boundary
+
+The delivered implementation/test boundary is **three Backend Dev files** and
+**three independent Unit Tester files**, below. Existing dependency files remain read-only
+dependencies, not implicit edit permission. No dependencies/lockfiles/extras,
+SQL capability list, migration artifacts or schema amendments are planned.
+
+| File | Scoped Python interface / responsibility |
+| --- | --- |
+| `ontology/dependency_resolution.py` | Immutable `DependencyPin`, `ResolutionProof`, `SourceContext`, `PreparedDependencyPlan` records and `verify_resolution_proof`. Pin carries the existing S4 CatalogPin/BoundDataset identity and contract/calculation fields without importing an API runtime. Distinguish metadata-only context/preparation proof from complete execution proof explicitly; verification requires a trusted phase, never a caller-selected downgrade. Metadata proof carries canonical release/declarations, exact assignment/binding/manifests, contract identities, available lineage references, stamp, current status revisions, policy epoch and independent authority watermark/fence. Execution proof additionally carries the complete selected canonical operational group payload required by `OperationalValidator`. Never accept an asserted pin/hash or partial preparation proof as execution proof. |
+| `ontology/dependency_execution.py` | `DependencyExecutionSettings(enabled=False)`, explicit mock-only permit and `DependencyExecutionDependencies`; injected `DependencyAuthority.capture/recheck`, `DependencyReadAudit.attempt/complete`, clock/cancellation and `DependencyReader` ports. `DependencyExecutionService.discover_sources`, `get_semantic_context`, `prepare_dependency_plan`, `execute_query_plan` expose separate Python calls only. Context/prepared-plan records are detached, purpose/subject/policy/expiry-bound **in-process mock contracts**, not bearer credentials, production tokens or a review service. Disabled construction performs no collaborator calls. |
+| `ontology/adapters/synthetic_dependency_sql.py` | `SyntheticDependencySqlReader` implements `DependencyReader.resolve_current`, `read_evidence`, `recheck_current` through request-local, explicitly injected `SyntheticSqlClient`/`SqlSession` and protected `GovernmentDatabaseProfile`/exact allowlist from `adapters/sql_profile.py`. Phase-aware resolution reads current assignment/binding and exact I2 persisted release/manifests/contracts/available lineage references only for context/preparation; it never loads operational group payloads then. Only separately reviewed execution loads complete selected canonical groups and evidence from existing I2 projections with static bounded parameterized SELECTs. Return explicitly phase-qualified proof, not an execution-authority boolean; final recheck combines full selected-payload verification with fresh authority/status checks through cleanup. No connector, SQL writes, credentials or autocommit. |
+| `ontology/contracts/test_dependency_resolution.py` | Independent proof, release/declaration/membership, lineage, oracle and gap tests. |
+| `ontology/contracts/test_dependency_execution.py` | Independent disabled-default, discovery/selection/preparation/review separation, admission, argument/pin integrity, final-delivery, failure-order and no-fallback tests with spies. |
+| `ontology/adapters/test_synthetic_dependency_sql.py` | Independent static-query/parameter/scope/bounds/session-cleanup and I2-shaped synthetic SQL integration tests, including adversarial authority changes. |
+
+**Reuse architecture, not incompatible adapters:**
+
+- Reuse `ontology/operational_records.py` (`OperationalValidator`, canonical
+  bytes/hashes), `operational_history.py` and `operational_example.py`
+  (`synthetic_scenario`) for the registered group and offline oracle.
+  Keep retained-format hashes and available gaps truthful. No mutation of
+  persisted `mock-import`/inspection-only provenance into authenticated facts.
+  At execution/final delivery also reuse unchanged `HistoryState` /
+  `validate_history`; individual valid groups alone do not prove a valid chain.
+- Reuse `ontology/local_catalog.py`'s detached
+  `LocalCatalog.from_published_document` / `describe_source` only after release
+  proof and current metadata admission. `CatalogAccess` is a trusted synthetic
+  policy projection, never identity or a grant supplied by a caller.
+- Reuse compatible pure `offline_demo.py` semantic/projection validation
+  (`dependency_plan`, `checked_projection`) where it fits the registered
+  single-object/single-key proof; reject unsupported mappings, do not broaden it.
+  Do not call its fixture result wrapper to label I4 as fixture success.
+  `local_tools.py`'s `call_tool`/`TOOL_SCHEMAS` remain fixture-only and unchanged.
+- `ontology/adapters/delegated_sql.py` supplies the **architectural pattern**
+  (scope predicates, 200 rows/16 columns, row recheck), not I4's connector.
+  Do not import/invoke `DelegatedSqlEvidence`, credential helpers or live SQL.
+  Its date-filtered Gold read lacks managed exact dataset/binding proof.
+  The new separate reader targets existing I2 storage projections; logical
+  `quartermaster-gold` / `dbo.qm_gold_exposure_evidence` remains the registered
+  evidence provenance, not permission to query a live Gold table.
+- `SqlHistoryRepository.inspect` is historical inspection, not an executable
+  resolver. Do not flip its flag, adapt its result into authority, call private
+  `SqlGroupTransaction` methods, expand `SUPPORTED_OPERATIONS`, or relabel I2
+  `actor_ref` as authenticated. I3 `authenticated_*.py` contracts remain
+  disabled/read-only with their existing injected synthetic read port.
+  A future authenticated-to-SQL bridge requires separate approval.
+
+### Phase-specific resolution and final-delivery invariants
+
+**Metadata-only discovery, source context and preparation:** verify current
+admission/fence, exact release/assignment/binding, dataset/snapshot manifests,
+registered contracts and available lineage references only. Apply items 1–3
+below and the metadata-relevant authority/status checks in item 5. Manifest and
+reference checks establish declared selection, not the truth of record payloads.
+Return an explicit **payload validation not performed** state; quantity
+agreement, typed keys, effective-segment coverage and evidence input closure
+remain unverified. Do not fetch, preload, cache or embed evidence rows or
+canonical operational group payloads in context/prepared plans to close this gap.
+Metadata admission is not program/data admission or execution approval.
+Explicit local review reads no rows and grants no additional authority.
+
+**Separately reviewed execution resolution and final delivery:** require all
+items 1–5 with a complete selected-payload proof. After validating the reviewed
+plan and current program/data admission, execution may load bounded selected
+canonical groups. Reuse `OperationalValidator` on each complete selected
+six-record canonical group, including its retained release/contracts, records,
+segments, payloads, endpoints, input links, manifests and change/provenance
+material; metadata/reference projections cannot substitute for its input.
+Cross-check the validated group against the exact current pin and returned
+evidence. Partial preparation proof is never execution proof, even with matching
+hashes. Do not weaken the pure validator or preload evidence during preparation.
+
+**Execution-only retained-history and physical closure:** load a bounded,
+currently admitted retained `HistoryState`, with at most **64 groups / 8 MiB**
+total and existing per-value/member limits. Run unchanged `validate_history`
+at execution resolution and final delivery: baseline record revisions must
+start at 1, correction/prior-revision links must match, previous hashes and
+recorded/checkpoint ordering must validate. Connect the exact selected group to
+that chain, current generation/checkpoint, and its complete persisted physical
+closure, including canonical release/contract/record/segment/member/link/
+provenance projections and change/envelope proof. A valid group with a missing,
+forged or inconsistent retained chain/physical envelope is not executable proof.
+Revalidate retained immutable proof bytes at final delivery and keep current
+admission/status coverage through cleanup as in item 5. This is not a call to
+the inspection-only repository or historical execution. If required history is
+unavailable, outside bounds or not currently admitted, fail closed without
+broader reads or scope elevation; no history/group payload is loaded in prep.
+
+**Pre-read protection and canonical encoding:** before returning any group or
+history payload, selection must establish six distinct registered protected
+roles (`supplier`, `part`, `program`, `supplies`, `requires`,
+`direct-dependency`) from exact protected registration and persisted canonical
+identity, with admission for every included input. Untrusted role labels cannot
+skip a role's admission predicate or substitute another identity. Validate
+payloads again afterward; later rejection does not cure unauthorized pre-read.
+Static SQL comparisons of canonical ASCII JSON must convert parameter text
+through `varchar` **before binary conversion** to match retained canonical ASCII
+bytes, not UTF-16 bytes. No SQL/path interpolation or new scalar columns.
+
+**Bounded issuance and unsupported mappings:** trusted in-process context/plan
+issuance bookkeeping stays capped; reclaim expired entries before deciding
+capacity is exhausted, without accepting/reviving expired records, evicting
+still-valid authority to bypass limits or extending lifetimes. Expected
+unsupported source/mapping shapes produce a fixed safe `unsupported` /
+`contract-unsupported` result, not raw helper exceptions, repaired mappings,
+fixture fallback or an accidental backend success.
+
+1. Exact tenant/workspace, use-case UID/ID and assignment revision; exact
+   catalog/version UID/ID, current publication revision/status, immutable release
+   UID, canonical bytes, recomputed release hash and hash domain. Verify released
+   source/mapping projections against those bytes and the protected registry.
+2. Exact binding UID/revision and source UID/ID; binding's assignment revision
+   and release equal the current assignment/release. Exact Dataset UID/manifest
+   hash and SourceSnapshot UID/manifest hash, selected record revisions/segments
+   and sealed, nonwithdrawn current dataset state. No same-label substitution.
+3. `binding.release = assignment.release = Dataset.release`;
+   binding/Dataset/Snapshot/released-source identities agree;
+   `Dataset.snapshot_uid = SourceSnapshot.snapshot_uid`;
+   both bound manifest hashes recompute/match their exact manifests.
+   `SourceSnapshot.as_of_date = released CatalogSource.snapshot_date`,
+   `Dataset.dataset_version = released CatalogSource.dataset_version`, and
+   `Dataset.calculation_version = released CatalogSource.calculation_version`.
+   Fixed declarations remain **2026-12-01 / quartermaster-starter-v1 /
+   direct-dependency-v1**. Matching UIDs/hashes never excuses wrong declarations.
+4. **Execution/final delivery only:** exact registered record contract UID/version/schema hash, complete typed
+   keys, dataset membership, evidence input revision/segment closure, ingest and
+   calculation UID/code hash/input manifests. Correct quantity must agree
+   between `requires` and direct-dependency evidence; no current-head lineage.
+5. Current independent metadata/source/provenance admission and, for execution
+   and delivery, program/data admission;
+   subject/policy epoch, generation, authority watermark and clear fence;
+   expiry/deadline/cancellation and required audit completion. Re-read statuses,
+   revisions, release bytes/declarations and exact bindings, not merely a
+   generation or cached fingerprint. At final delivery, reverify the full
+   selected canonical payload proof and its connection to the returned evidence,
+   not just the prepared metadata proof. Retained immutable selected payload
+   bytes may be revalidated without another evidence read, but current
+   authority/status cannot come from that cache. Maintain current
+   authority/status checks through audit and request-local session cleanup,
+   including a final check after cleanup and before release of buffered output;
+   late recheck/audit/cleanup failure suppresses the entire answer.
+
+Revocation, unassignment, retirement, unbind, dataset withdrawal, rebind or
+assignment away-and-back, changed generation/fence/policy, missing proof,
+unavailable audit or stale context fails closed. Never refresh/retry the old
+plan, choose latest/default/another source/dataset, or fall back to fixtures.
+Read rollback/close does not establish a mutation receipt or recovery outcome.
+
+### Narrower outcome acceptance
+
+Only complete, currently admitted selected evidence with the required retained
+history/physical proof may answer the positive dependency question. An empty
+filtered read, missing candidate or otherwise unproven supplier selection cannot
+establish genuine absence: return `evidence_unavailable` / unable to determine.
+Do not emit `no_matching_authorized_evidence`, an empty successful answer,
+“no dependencies” or any equivalent verified-absence/global-impact claim from
+this adapter. Keep explicit access denial, unsupported mapping, stale pin,
+invalid evidence/capacity and backend/audit/fence failures distinct; this narrower
+outcome does not mask those failures or disclose hidden targets/counts.
+
+## Tasks table
+
+The table retains the implementation tasks and their testable acceptance
+criteria for traceability, not as instructions to repeat completed work.
+**Current status:** I4-B1–B5 and I4-T1–T3 are delivered with the supplied
+implementation approvals, all-test-file Code Reviewer approval and independent
+final results above. I4-G0's earlier plan approval is historical; current
+delivered-checkpoint plan review is pending under I4-D1. No separate Frontend
+Dev I4-F0 disposition is supplied or inferred; no frontend implementation was
+selected. I4-D1 is this in-progress documentation/evidence handoff; Docs Writer
+separately owns README/roadmap, not Planner. Acceptance language below does not
+assert an additional reviewer, unreported per-case run or current docs approval.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+| --- | --- | --- | --- | --- |
+| I4-G0 | Review this plan and the separate-adapter/file/interface boundary before implementation. Preserve supplied checkout/untracked work; stop on collisions or required scope expansion. | Architect; Planner authors only | User's offline I4/oracle approval; merged #55 | **Given** the approved synthetic-only scope and read-only design inputs, **when** Architect reviews, **then** explicit disposition covers these six proposed files and invariant without claiming live permission or Planner self-approval. A required existing-file/capability change returns for review first. |
+| I4-B1 | Implement phase-distinct proof records/validation in `dependency_resolution.py`. | Backend Dev | I4-G0 | **Given** metadata-only context/preparation input, **when** verifying, **then** check current admission/fence, exact release/assignment/binding, manifests/contracts and available lineage references only, explicitly report payload validation not performed and never claim quantity/typed-key/segment/input-closure validation. **Given** separately reviewed execution or final delivery, **when** verifying, **then** require the complete selected canonical group payload and reuse `OperationalValidator` plus exact-current-pin/evidence cross-checks; independently perturbed identities, hashes, revisions, declarations, typed keys, quantities, effective segments or input closure reject. Partial metadata proof cannot satisfy that phase. Same labels never alias; missing/partial/baseline history stays explicit. |
+| I4-B2 | Implement separate injected SQL reader in `adapters/synthetic_dependency_sql.py`. | Backend Dev | I4-B1 | **Given** an explicitly selected registered source and current admitted scope, **when** the synthetic client resolves/reads, **then** static bound queries constrain exact dataset membership, supplier, fixed date and programs before row delivery; missing/empty program scope is denied before evidence SQL. At most 201 evidence rows are fetched as a 200-row overflow sentinel, at most 16 evidence columns; a 201st row/17th column, projection drift or unbounded allocation fails the whole result. Metadata/group loads retain existing I1/I2 byte/member bounds. No DML/DDL, arbitrary SQL/join/object input or network occurs; sessions roll back/close on every path. |
+| I4-B3 | Implement default-disabled orchestration in `dependency_execution.py`. | Backend Dev | I4-B1, I4-B2 | **Given** metadata-only discovery, **when** a caller explicitly selects a discovered source, inspects semantics and prepares exact supplier arguments/pin, **then** context/preparation verify current admission/fence, exact release/assignment/binding, dataset/snapshot manifests, contracts and available lineage references only; no evidence rows or canonical operational payloads are read/preloaded, and returned state explicitly says payload validation not performed. No source is auto-selected even if only one is offered. Preparation returns exact trusted context/plan fingerprints using S4 domains/canonicalization; review is local, reads no rows, creates no persisted authority and is not server-proven human approval. **Given** a separate execution call after explicit local review, **when** the reviewed plan/current authority and program/data scope pass, **then** load and validate complete selected payload proof at execution resolution and again at final delivery, retaining fresh authority/status checks through cleanup; matching preparation metadata alone never permits execution success. Changed arguments/source/pin require new preparation/review. Unprepared, foreign-subject, expired, wrong-purpose or tampered plans fail before evidence SQL. Default construction makes zero calls; enabled offline construction requires all explicit mocks. |
+| I4-B4 | Validate deterministic evidence, provenance and narrowed outcomes in the same execution module; repeat the full final-delivery invariant. | Backend Dev | I4-B3, I4-B5 | **Given** bounded returned rows, **when** validating, **then** recheck scope/supplier, synthetic IDs/types/nulls, positive quantity, exact source/object/date/versions/membership/lineage, `IsSynthetic=true`, `ScheduleImpactCalculated=false`; collapse identical duplicates only under the registered rule and reject conflicting identities/facts. **Given** an unproven supplier selection or empty filtered read, **when** reporting, **then** return `evidence_unavailable` / unable to determine, never `no_matching_authorized_evidence`, empty success or verified absence. Distinguish answered, access denied, unsupported operation/contract, stale pin/conflict, unavailable history/evidence, invalid evidence/capacity and backend/audit/fence failure. Errors contain no rows/raw SQL/secrets. Successful output includes exact pin/stamp, record revision/segment and source/snapshot/dataset/ingest/calculation provenance, admitted gaps/completeness and scoped limitations; no hidden-program totals or global-impact/readiness/schedule claims. Quantity remains inspectable in validated evidence/proof for the oracle without silently changing S4 wire DTOs. |
+| I4-B5 | Apply queued proof/selection/encoding/issuance/mapping fixes within the same three Backend files, without shared-file/storage expansion. | Backend Dev | I4-B1–B3 | **Given** separately reviewed execution, **when** resolving and finally delivering, **then** validate a bounded currently admitted retained `HistoryState` with unchanged `validate_history`, baseline revision 1, correction links, previous hashes/order and full selected physical closure/envelope proof; 64 groups/8 MiB are hard limits, not truncation targets. **Given** a payload query, **when** selecting, **then** require six distinct protected roles and exact persisted canonical identities with all included-input admissions before payload delivery; forged labels cannot bypass predicates. **Given** canonical ASCII comparisons, **when** binding SQL parameters, **then** text passes through `varchar` before binary conversion. **Given** a full issuance registry containing expired entries, **when** issuing, **then** reclaim expired entries before capacity rejection without reviving them or exceeding the cap. **Given** an expected unsupported mapping, **when** pure helpers reject it, **then** return a fixed safe unsupported outcome. No prep payload/history load, new storage, wider reads or capability changes. |
+| I4-F0 | Read-only frontend boundary check; no frontend implementation. | Frontend Dev | I4-G0, I4-B3 | **Given** `ontology/web/src/`'s existing fixture walkthrough, **when** checking compatibility, **then** source selection/review/execution remain conceptually separate but no client, UI, browser test, route or default is repointed. Hosted `foundry/service/web/src/` remains separately unchanged. No I5 authorization is inferred. |
+| I4-T1 | Independently author the three named test files and exercise baseline/correction with injected SQL collaborators. | Unit Tester | I4-B1–B4 | **Given** a test-only published mock release and `synthetic_scenario` with transactional checkpoints 10/25 and explicit bindings D1/S1 then D2/S2, **when** executing the fixed Dec 1 noon oracle, **then** baseline quantity 2 and corrected quantity 3 agree with exact selected records and input lineage; correction alone does not select D2. Same-declaration correction requires explicit binding revision; old prepared plan fails, newly prepared/reviewed D2 plan succeeds. Old checkpoint inspection remains 2, not executable authority. Changed released date/version requires new release/assignment/binding, never relabeling. |
+| I4-T2 | Independently test adversarial ordering, bounds, outcomes and unchanged layers using existing unittest discovery roots. | Unit Tester | I4-T1 | **Given** spies/fakes, **when** context/preparation/review run, **then** observe metadata reads only, zero evidence/group-payload loads and explicit payload-validation-not-performed state; valid metadata with absent/malformed payload may not become execution proof. **Given** separately reviewed execution with matching metadata but incomplete group, bad typed key/quantity/effective segment/input closure, **when** full execution or final-delivery verification runs, **then** reject rather than reuse partial prep proof. **Given** late-stage barriers, **when** authority/status changes during resolution, read, audit, cleanup or after cleanup before delivery, **then** no buffered success escapes and there is no retry/fallback. Include rebind/assign away-and-back, revocation, retirement, withdrawal, generation/fence changes, declaration-only mismatches, forged manifests/calculation links, missing gaps, empty/hidden scopes, 200/201 rows, 16/17 columns and duplicate/conflicting evidence. Report new focused counts separately from the I3 baseline; do not predeclare PASS. |
+| I4-T3 | Independently cover narrower outcomes and queued fixes in the same three test files. | Unit Tester | I4-B4–B5, I4-T1 | **Given** an unproven supplier/empty selection, **when** executing, **then** observe unavailable/unable to determine and zero verified-no-match/empty-success claims, without widening reads. **Given** isolated corruption of baseline revision, correction/prior links, previous hash/order, physical member/identity/link or change envelope, **when** execution/final proof is checked, **then** suppress output. Cover 64/65 groups, 8 MiB boundary/overflow, nonadmitted history, post-cleanup status invalidation, forged/duplicate/missing role labels and cross-identity substitutions denied before payload delivery. Assert canonical ASCII varchar-before-binary comparison behavior, cap reclamation after expiry with expired records still rejected, safe expected unsupported mappings, and zero prep history/payload reads. Preserve positive 2→3 oracle and unchanged fixtures/Gold adapter/I2 inspection/I3 routes. No test result is asserted here. |
+| I4-D1 | Reconcile only the plan's I4 checkpoint after independent implementation evidence; README/roadmap or design/API edits need separately scoped docs work. | Planner; Architect reviews plan; Unit Tester supplies evidence | I4-T1–T3; Code Reviewer code/test approval; Architect implementation conformance | **Given** actual scoped results and review dispositions, **when** reporting delivery, **then** name files/checkouts/counts/limits and unresolved gates without inventing actors, test runs, policy or live capability. This plan assignment itself edits only `docs/plan.md` and authorizes no commands/commit/push/merge. |
+
+### Validation selection and checkpoint exit gate
+
+Independent Unit Tester owns standard-library unittest discovery through the
+isolated uv-managed `ontology/` project, not the hosted root environment:
+new `test_dependency_resolution.py` and `test_dependency_execution.py` under
+`ontology/contracts/`, and `test_synthetic_dependency_sql.py` under
+`ontology/adapters/`. Select them using the repository's discovery conventions
+to retain sibling imports; guard network/credential/driver access with mocks.
+Regress the full contracts and API roots, catalog validator, SQL profile and
+existing network-blocked delegated-adapter suites (the latter with its existing
+`delegated-sql` extra), plus whitespace checks. Important unchanged regressions:
+`test_consumer.py`, `test_assigned_consumer.py`, `test_operational_records.py`,
+`test_operational_history.py`, `test_sql_repository.py` and all four
+`ontology/api/test_authenticated_*.py` files and `test_app.py`.
+No install or validation command is run or newly issued in this assignment.
+
+No Playwright work is selected for this no-UI slice. Existing
+`ontology/web/tests/` remains the isolated browser validation root if a later
+approved UI slice needs it. Hosted validation remains separately under
+`foundry/service/`, `foundry/agents/`, `foundry/tools/` and
+`foundry/service/web/`; data preparation `fabric/notebooks/` and infrastructure
+`infra/bicep/` are untouched. Never introduce replacement frontend/backend trees.
+
+The supplied independent Unit Tester evidence, Code Reviewer approval of
+**all six implementation/test files** and Architect conformance of the three
+implementation files are complete. **Checkpoint-document exit remains pending
+Architect/evidence review of this updated plan and Docs Writer's concurrent
+README/roadmap.** This does not invent Architect test-file conformance or a
+Frontend Dev disposition. Passing mocks establish
+neither real SQL correctness/locking nor real identity/OBO/security. Subsequent
+live schema/identity qualification (L1), migration/recovery/cutover (L2), I5 UI,
+model/hosted integration and business/domain policy remain separately gated.
+
+## Risks
+
+- **Accidental adapter activation:** importing the old delegated connector or
+  reusing historical inspection as current execution would cross approved
+  boundaries. New read-only adapter, no entry point, default off and call-order
+  spies are mandatory.
+- **Proof drift/TOCTOU:** equal labels or cached generation hide rebinds and
+  changed policy/status. Metadata-only preparation cannot prove payload quantity
+  or closure. Require explicit proof phases, complete selected-payload validation
+  at execution resolution and delivery, and fresh authority/status through
+  cleanup; fail closed on late failure. Mocks do not prove distributed live authorization.
+- **Oracle overreach:** the user approved this synthetic row contract/scenario,
+  not universal quantity policy, domain completeness or production governance.
+  The approved six-record group cannot become a general graph executor.
+- **Storage mismatch:** I2 supports a closed canonical group, not arbitrary Gold
+  inventory. Reject unsupported cases; any required new storage capability,
+  mutation, shared-module edit or API integration returns to scope review.
+- **Evidence loss/disclosure:** historical gaps are not no-match evidence.
+  Filter all provenance/gaps by current admission, retain mock origin and report
+  unavailable history distinctly; never expose hidden rows/counts via failures.
+  The current adapter cannot prove genuine absence: the user explicitly accepts
+  unavailable/unable to determine for unproven selections, not verified no-match.
+- **History/selection bypass:** valid single groups do not prove retained chain
+  integrity or physical closure; forged role labels cannot gate admission.
+  Require execution-only bounded history/envelope proof and pre-read protected
+  identities; unavailable admission/closure must not trigger broader scans.
+- **Encoding/bookkeeping failures:** UTF-16 binary parameter conversions can
+  disagree with canonical ASCII storage; expired issuance entries can falsely
+  exhaust capacity. Fix comparisons and reclamation without changing persisted
+  bytes, weakening expiry or hiding expected unsupported mappings as backend errors.
+- **Checkout provenance:** preserve ten unrelated untracked files. Supplied
+  merge/test facts are not a fresh Planner inventory or Planner-run validation;
+  final I4 results identify working-tree evidence based on `8db4abb`, not a
+  committed I4 artifact.
+
+## Open questions
+
+1. Does the same Architect approve this delivered-evidence plan checkpoint and,
+   separately, Docs Writer's concurrent README/roadmap after evidence review?
+   Implementation conformance and all-six-file Code Reviewer approval are
+   already supplied; they do not approve current documents.
+2. Are any additional evidence clarifications required for checkpoint docs?
+   Supplied final-byte ordering/counts are recorded above; the two SQLite
+   warning provenances remain unverified. No new run or causal explanation is
+   inferred. Future concrete projection/authority gaps still stop for review,
+   without expanding storage, reads or capabilities.
+3. Which separately authorized future slice will select/qualify real identity,
+   OBO, audit/fence, token protection and SQL implementations? None is selected
+   or authorized by these in-process mock contracts.
+4. Production/domain policy, records/retention, migration/recovery custody and
+   future live permits remain with the appropriate human owners. They do not
+   reopen approval of this bounded offline oracle.
+5. Who will separately scope any future genuine-absence proof? No wider reads,
+   new storage or implementation of `no_matching_authorized_evidence` is selected
+   or authorized here. Planner's independent review of Architect's amended
+   §13.7/reconciled §13.6 is complete as recorded above; it is not plan self-review.
+
+---
+
+## Archived I3 checkpoint and retained broader backlog (historical)
+
+Everything below, until the final current HANDOFF, is the preceding plan retained
+for historical design/backlog attribution. Its pending-I3/docs, old uncommitted
+checkout, missing-I4-authorization/delivery and unapproved-offline-oracle statements are
+**superseded by the current section above**, not current tasks or blockers.
+Likewise its “I4 next”/“I4 requires authorization” and implementation/test-pending
+phrases describe earlier checkpoints: I4 is now delivered/tested/technically
+approved, with current checkpoint documents awaiting independent review.
+Broader A/B/C/D, I5 and L1/L2 gates remain deferred/separate; no archived standing
+permission overrides this task's no-command/no-commit/no-push restriction.
 
 ## Goal
 
@@ -505,7 +925,11 @@ Architect conformance and Code Reviewer approval → independent I3-T1 execution
 and final Code Reviewer approval of all eight files → current plan and concurrent
 Docs Writer documentation **await Architect/evidence review**. I3-F0's separate
 Frontend Dev disposition is not supplied and is not inferred.
-I4/I5 require separate authorization, assignment and review. Standing checkpoint permission
+At this archived checkpoint I4/I5 required separate authorization, assignment
+and review. **Current reconciliation:** I4 was subsequently authorized and
+delivered with the independent dispositions/results in the current section;
+only its current checkpoint docs/evidence review remains. I5 is still separately
+gated and not authorized. Standing checkpoint permission
 permits commit/push/PR with notification, **no merge**, but this plan-only
 assignment performs none. L1 live
 schema/OBO/SQL qualification and L2 migration/recovery/cutover require distinct
@@ -784,26 +1208,53 @@ not execute the migration artifact or qualify SQL transactions/permissions.
     migration and replacement of SQLite-bound planning preparation remain
     separately scoped, not prerequisites to I1.
 
-**HANDOFF:** Ready for the **same Architect's independent re-review of
-`docs/plan.md` and the delivered-evidence checkpoint**, with the requested S7/
-next-work status and validation-chronology corrections applied; concurrent Docs Writer README/roadmap also
-await Architect/evidence review. Planner authored, did not self-review and ran
-no tests or commands. I2 PR #54 is merged. I3's four Backend modules have
-supplied Code Reviewer/Architect approval, including final gaps/version128
-corrections; latest Code Reviewer disposition **APPROVED all eight code/test
-files**, final history fixture closes the last finding, **no remaining blockers**.
-Separately, Unit Tester reports **85 focused / 114 API / 146 contracts PASS**,
-validator/diff/four test whitespace PASS and targeted snapshot-column **1 PASS**
-at an uncommitted checkout based on HEAD
-`03d0597d36cdb9d84f15fc0cef7c92f68a24c65a`; two contract SQLite ResourceWarnings,
-no failures or proven provenance. Original tester confirms all final checks
-followed the final validated history snapshot and positive gap-provenance
-fixtures and covered then-current bytes including untracked files, with no later
-test edits or reported implementation changes. Baseline HEAD is not a content
-hash. No plan/docs approval or merge is inferred. Delivered I3 remains
-disabled/unmounted/mock-only: thirteen GET
-contracts and injected interfaces, no activation, live auth, SQL/network,
-mutation, UI, hosted changes or persistent setup. **No I4 or human/live gate
-authorization.** Preserve unrelated files, including all ten previously
-identified untracked agent/design files. **Only `docs/plan.md` edited by Planner;
-no code/tests, installs, commands, commits, push or PR actions.**
+---
+
+**HANDOFF:** The **same Architect** must independently review this **final I4
+checkpoint plan/evidence**; Planner authored and did not self-review. Delivered Backend
+files/interfaces: `ontology/dependency_resolution.py` (exact proof/pin records),
+`ontology/dependency_execution.py` (disabled, separate discovery/context/
+preparation/execution with injected authority/audit), and
+`ontology/adapters/synthetic_dependency_sql.py` (driver-free injected reader).
+Unit Tester independently authored the three precisely named test files.
+Acceptance requires the approved fixed Dec 1 quantity 2→3 oracle;
+metadata-only admission/fence, exact release/assignment/binding,
+dataset/snapshot manifests, contracts and available lineage references for
+context/preparation, explicitly marked **payload validation not performed**
+with no evidence/group-payload preloading. Separately reviewed execution
+resolution **and final delivery** require complete selected canonical payload
+proof, including typed keys, effective segments, input closure and quantity
+agreement via the existing pure validator, plus current authority/status through
+cleanup. Partial prep proof never substitutes. Require scope/query/row rechecks,
+execution-only admitted retained `HistoryState` / `validate_history` proof
+(baseline 1, correction links, previous hashes/order, full physical closure and
+change envelopes; 64 groups/8 MiB), pre-read six distinct protected canonical
+role identities, canonical ASCII varchar-before-binary comparisons, expired
+issuance-cap reclamation and safe unsupported mappings. Unproven supplier
+selection must return `evidence_unavailable` / unable to determine;
+`no_matching_authorized_evidence` is unsupported by this adapter and genuine
+absence work remains separately scoped, with no wider reads/new storage.
+Require 200-row/16-column bounds, truthful
+provenance/gaps and distinct outcomes, and no retry/latest/default/fixture
+fallback on invalidation. Merged #55/all-eight Code Reviewer and Architect
+conformance/plan-README-roadmap approvals and supplied 85/114/146 + targeted
+1 PASS/validator/whitespace/seven-CI evidence are historical I3 closure, not I4
+approval. **Current I4:** all three Backend implementation files have Architect
+and Code Reviewer APPROVAL; all three Unit Tester-authored test files have Code
+Reviewer APPROVAL; no supplied code/test blockers remain. Final working-tree
+evidence based on `8db4abb`: targeted **5 PASS**, focused **76 (52 contracts +
+24 SQL-adapter) PASS**, full **198 contracts / 38 adapters / 114 API PASS**,
+validator/diff/three-test-file whitespace PASS. Full suites followed the final
+test EOF edit and post-run hashes matched; implementation hashes were unchanged.
+Two SQLite `ResourceWarning`s retain unverified provenance. These are supplied
+independent results, not Planner runs or a committed I4 hash.
+**Next:** Architect/evidence review of this plan and Docs Writer's separately
+owned concurrent README/roadmap; those current docs are not preapproved.
+Planner already independently approved Architect's §13.7/§13.6 amendment, not
+this plan. No I4 PR/merge is claimed; I5 and live work are not authorized.
+The delivered library stays default off, without routes/runtime activation,
+SQL drivers/OBO integration, UI/models/hosted changes or schema expansion.
+Live, migration and production-policy gates remain closed.
+**Only `docs/plan.md` edited; no code,
+tests, commands, installs, commits, push or PR actions. Preserve all ten
+pre-existing untracked files.**

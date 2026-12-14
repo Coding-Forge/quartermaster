@@ -27,9 +27,13 @@ The merged I1 offline operational core adds a proposed synthetic row contract
 and injectable revision/history library. I2, merged in PR #54, adds a disabled SQL
 repository/history library, authored schema artifacts and pure offline checks;
 neither slice has startup or runtime wiring or real SQL qualification.
-User-authorized I3 now adds disabled, injectable authenticated read-boundary
+I3, merged in PR #55, adds disabled, injectable authenticated read-boundary
 contracts and an ephemeral mock HTTP harness, not available application routes
 or actual authentication/storage integration.
+User-authorized I4 adds a separate default-off **INTERNAL Python library** for
+registered synthetic Supplier→Part→Program execution over injected I2-shaped
+SQL collaborators. It has no SQL driver, network, identity integration or
+runtime entry point and does not replace the fixture tools or Gold adapter.
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -66,15 +70,18 @@ superseding earlier pending-review labels in the linked artifacts:
 - [S6 validation strategy](../docs/architecture/fabric-sql-ontology-validation.md):
   **APPROVED by Unit Tester and Architect**; proposed coverage, not SQL results.
 
-**I1 merged in PR #53; I2 merged in PR #54, per the user.** The supplied prior
+**I1 merged in PR #53; I2 merged in PR #54; I3 merged in PR #55, per the user.** The supplied prior
 summary records I2 documentation approval without a new reviewer-specific
-disposition. **The user authorized bounded I3; its four implementation modules
-and four independently authored test files are implemented and Code Reviewer
-APPROVED. Architect conformance is APPROVED separately.** This documentation
-records the implemented checkpoint under
+disposition. I3 implementation/test conformance and plan/README/roadmap approvals
+are complete; its earlier pending-checkpoint wording is historical.
+**All three I4 implementation modules are Architect and Code Reviewer APPROVED;
+all three independently authored Unit Tester files are Code Reviewer APPROVED,
+with all findings closed**, per the supplied handoff. This documentation
+records the implemented I4 checkpoint under
 [Planner's plan](../docs/plan.md#tasks-table); Planner maintains that plan.
 These authored docs await Architect review and Unit Tester command/evidence
-review. I4 and broader implementation are not authorized.
+review. No I4 documentation approval, PR or merge is claimed. I5 and broader
+implementation require separate authorization.
 Neither forced persistent SQLite setup nor more general
 availability proof is a prerequisite. Design/code approval is not schema
 execution, cutover authorization, platform qualification or human
@@ -99,8 +106,8 @@ SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
 open. No provisioning, migration, live operation or deployment is authorized.
 
-**Current handoff (next: Architect):** Independently review this I3 checkpoint
-documentation; Unit Tester independently reviews commands/evidence. The I1/I2/I3 results below are
+**Current handoff (next: Architect):** Independently review this I4 checkpoint
+documentation; Unit Tester independently reviews commands/evidence. The I1–I4 results below are
 supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
@@ -225,7 +232,7 @@ rerun tests. Architect approved conformance of the original fixes.
 These are offline/mock results, not SQL platform qualification or business
 approval. No tests were run by this documentation author. The historical pending
 I1/I7 documentation-review status is superseded by I1's reviewed documentation
-merging in PR #53. Current I3 checkpoint documentation separately awaits
+merging in PR #53. Current I4 checkpoint documentation separately awaits
 Architect technical review and Unit Tester command/evidence review.
 I2's separate authorization and evidence follow below.
 
@@ -610,8 +617,8 @@ to 256 characters and issues to 20. Configured mock deadlines cannot exceed
 network/credential use, storage activation, mutations, UI or hosted changes
 are delivered. Protected mock permits cannot prove collaborators incapable
 of I/O. Real authentication, OBO, TLS, SQL permissions/locking, durable audit,
-recovery fences and cursor cryptography remain unqualified. I4 and live gates
-are not authorized or closed.
+recovery fences and cursor cryptography remain unqualified. The separate offline
+I4 library below does not activate I3 or close any live gate.
 
 ### I3 supplied independent evidence and review status
 
@@ -657,9 +664,225 @@ verdict **APPROVED all eight implementation/test artifacts, no blocking
 findings**, per the updated handoff. The final snapshot-column-validated history
 fixture is closed; gap-provenance fixture alignment preserves negative assertions.
 These approvals are separate from Unit Tester's reported 85/114/146 evidence.
-They do not approve these newly authored docs: **Architect reviews technical
-accuracy next; Unit Tester verifies commands/evidence.** No I3 merge, I4
-authorization, human policy approval or live qualification is claimed.
+**I3 PR #55 subsequently merged**, with supplied main merge commit
+`8db4abb55aa34abb3239a5b0a3bb22098eed5585`; its plan, README and roadmap
+approvals are complete and all seven CI checks passed, per the handoff.
+The earlier working-tree runs are historical evidence, not fresh runs against
+that merge. The current review gate is I4 documentation/evidence review below,
+not reopening I3 approval. Human policy and live qualification remain open.
+
+## I4 default-off internal synthetic dependency library
+
+Implemented against [API contract §13](../docs/api-contract.md#13-bounded-offline-i4-internal-library-contract-only),
+especially its §13.6/§13.7 outcome and proof boundaries. Planning/specification
+headers describe their authoring checkpoints; the supplied approved
+implementation/test dispositions above describe this delivered library.
+
+| Module | Implemented responsibility |
+| --- | --- |
+| [`dependency_resolution.py`](dependency_resolution.py) | Detached immutable pins, contexts, plans and phase-distinct metadata/selected-group proofs; pure release, manifest, payload, retained-history and physical-envelope verification. |
+| [`dependency_execution.py`](dependency_execution.py) | Disabled-by-default async Python calls, explicit mock authority/audit, bounded issuance and buffered evidence results with final checks. |
+| [`adapters/synthetic_dependency_sql.py`](adapters/synthetic_dependency_sql.py) | Driver-free request-local reader using static parameterized SELECT contracts over existing I2 canonical projections. |
+
+This is **not an API**: no new routes, UI, launcher mount, startup wiring,
+model/SDK, cloud/identity integration, network client, SQL driver, schema
+execution, mutations or storage expansion. I3's thirteen-GET allowlist and empty
+registered-tools capability, shared I2/I3 modules, local SQLite, fixture tools,
+delegated Gold adapter and hosted runtime remain unchanged.
+`quartermaster-gold` / `dbo.qm_gold_exposure_evidence` identifies registered
+logical evidence provenance, not a live Gold table queried by I4.
+
+### Construction, preparation and separate execution
+
+`DependencyExecutionService()` defaults to
+`DependencyExecutionSettings(enabled=False)` and makes zero collaborator calls.
+Disabled operations return `unsupported` / `operation-unavailable`.
+An explicitly enabled synthetic instance requires the complete
+`DependencyExecutionDependencies`: protected exact registration(s),
+`DependencyMockPermit`, `GovernmentDatabaseProfile` and exact immutable
+host/database allowlist, reader, independent current authority, audit,
+`OperationalValidator`, matching `RetainedFormat`, clock and cancellation.
+Nothing discovers settings, credentials or a connection from the environment.
+The `delegated-sql` extra in the reported adapter test commands below does not
+give this reader a driver or live transport.
+
+The reader accepts only an injected `SyntheticSqlClient`/`SqlSession` with the
+existing profile/TLS/Government checks and mock `SERIALIZABLE` session contract.
+The authority must independently attest current metadata/source/provenance,
+program/data and required history scope/status, including after session close.
+A cached attestation or closed-session snapshot is insufficient.
+These collaborators are mock contracts, not actual authentication, OBO,
+durable audit/fence or SQL isolation guarantees.
+
+Illustrative **in-process synthetic calls**, not a launcher or HTTP recipe:
+assume an explicitly constructed `service`, protected `call` context and
+registered `use_case_id`; stop on any `DependencyFailure`.
+
+```python
+offers = await service.discover_sources(call=call, use_case_id=use_case_id)
+# Caller explicitly selects an offered source; no sole-source auto-selection.
+context_result = await service.get_semantic_context(
+    call=call, use_case_id=use_case_id, source_id="quartermaster-gold",
+)
+# Proceed only with a non-null context after inspecting its exact semantics.
+context = context_result.context
+plan = await service.prepare_dependency_plan(
+    call=call, use_case_id=use_case_id, context=context,
+    expected_pin=context.pin, operation="supplier_dependencies",
+    source_id="quartermaster-gold", supplier_id="DEMO-SUP-001",
+)
+```
+
+Discovery, context and preparation return `payload_validation="not-performed"`.
+They verify current release/declarations, assignment/binding, manifests,
+contracts and available lineage references, but read **no operational group,
+record, segment, historical envelope or evidence payloads**. Preparation checks
+current program/data eligibility without reading those payloads. Quantity,
+typed-key agreement, effective segments and evidence input closure remain
+unverified. Metadata admission alone never grants execution permission.
+
+Display and explicitly review the exact prepared values locally before the
+separate call below. Review reads no rows, creates no persisted authority and
+is a caller workflow, **not server-proven human approval**:
+
+```python
+result = await service.execute_query_plan(
+    call=call, use_case_id=use_case_id, plan=plan,
+)
+```
+
+Contexts/plans are instance-issued, detached, purpose/subject/policy/expiry-bound
+mock records, not bearer tokens or grants. Claims live at most five minutes;
+plan expiry cannot exceed context/admission validity. Context and plan issuance
+tables each cap at 64 entries; expired entries are reclaimed before capacity
+checks without reviving them or evicting valid entries. Argument/source/pin
+changes require new preparation and review, not repair or automatic retry.
+
+### Execution proof, bounds and outcomes
+
+Only separately requested execution can load the complete admitted selected
+six-record canonical group and its required retained history. Before returning
+any containing payload, static selection gates all six distinct protected roles
+(`supplier`, `part`, `program`, `supplies`, `requires`, `direct-dependency`)
+against protected registration, persisted canonical identities, exact membership
+and record/segment representations. Supplier, fixed-date and all-required-program
+scope apply to every included timeline/input, including predecessors. Forged
+role labels or one admitted program cannot unlock a different/mixed closure;
+later Python validation is not a substitute for this pre-read gate.
+
+Execution and final delivery both reuse unchanged `OperationalValidator` and
+`validate_history`: baseline revision 1, correction/prior links, previous hashes,
+checkpoint/time ordering, exact historical manifests/member selections,
+physical identities/records/segments/endpoints/input links, provenance and
+ChangeSet envelopes must agree. Group-local history and audit predecessor
+chains are distinct; an external audit predecessor that cannot be proven within
+the admitted bounded closure fails closed, without broader reads.
+
+- Preflight exact history inventory/lengths **before the first payload fetch**:
+  at most **64 groups / 8 MiB**, including bounded physical/envelope allocation;
+  no unbounded load then slice. Each canonical value remains at most 1 MiB.
+- Evidence allows **200 rows / 16 columns**; the 201st-row overflow sentinel
+  fails before deduplication. No truncation or partial answer.
+- Canonical comparisons preserve I2 ASCII-escaped UTF-8 bytes; SQL text passes
+  through `varchar` before binary conversion, not direct UTF-16 binary encoding.
+- Input/output is bounded to 1 MiB, each read to 15 seconds and the overall mock
+  operation to 60 seconds with injected clock/cancellation.
+- Final delivery revalidates the full selected/retained-history/physical proof
+  and evidence connection. Immutable proof bytes may be reused; current
+  authority/status cannot. Fresh checks continue through required audit,
+  rollback/close and independent **post-cleanup** recheck. Any late failure
+  discards the entire buffered answer.
+
+The user-approved oracle is **2026-12-01T12:00:00Z**, dataset version
+`quartermaster-starter-v1`, calculation `direct-dependency-v1`: explicit baseline
+D1/S1 selection yields quantity **2** at synthetic checkpoint 10; explicit
+corrected D2/S2 binding and new preparation/review yield **3** at 25. Storing a
+correction alone selects nothing. The old plan fails after rebind, including
+away-and-back; old-checkpoint inspection remains 2, not execution authority.
+This approves only the synthetic row contract/scenario, not production/domain
+policy or general historical execution.
+
+Success is `DependencyResult.status="answered"`, mode `offline-synthetic-i4`,
+`payload_validation="complete-selected-group-validated"`, with exact pin/stamp,
+programs/parts, evidence quantity and record/revision/segment, snapshot/dataset/
+ingest/calculation provenance, retained mock origin, completeness, admitted gaps
+and scoped limitations. It adds no field to the proposed S4 HTTP evidence DTO.
+Baseline-only/partial history is not relabeled complete; gaps cannot excuse a
+missing required predecessor. No global impact, readiness or delivery-slip
+claim follows; `schedule_impact_calculated` remains false.
+
+**This adapter cannot prove absence and never emits
+`no_matching_authorized_evidence` or an empty successful answer.** For example,
+an unproven synthetic supplier selection returns this failure shape (illustrative
+correlation ID), not “no dependencies”:
+
+```text
+DependencyFailure(
+    outcome="evidence_unavailable", code="selection-unproven",
+    correlation_id="00000000-0000-4000-8000-000000000001",
+    message="Unable to determine dependencies from the approved selection.",
+)
+```
+
+The failure does not distinguish an absent supplier from missing/corrupt or
+inaccessible closure. Empty evidence after a valid matching proof is invalid
+evidence, not verified no-match. Genuine absence proof needs separate scope;
+no wider supplier/history reads, new indexes or fallback are authorized.
+
+### Common failures and troubleshooting
+
+| Internal outcome / example code | Handling |
+| --- | --- |
+| `unsupported` / `operation-unavailable`, `contract-unsupported`, `profile-denied` | Check explicit mock bundle, protected registration, exact allowlist and supported mapping. Expected helper incompatibility is safe unsupported, not raw `ValueError`; never broaden mappings/profile or enable a live client. |
+| `access_denied` / `scope-denied` | Stop; metadata access is not data/history admission. Do not fetch hidden payloads to diagnose scope. |
+| `stale_conflict` / `pin-conflict`, `binding-conflict` | Reconcile current explicit selection; any new attempt requires fresh preparation/review. No refresh-and-retry or latest/default selection. |
+| `evidence_unavailable` / `selection-unproven`, `history-unavailable` | Report unable to determine or unavailable required history; never infer absence or read another supplier/predecessor as fallback. |
+| `invalid_evidence` / `integrity-mismatch`, `evidence-invalid` | Stop on retained declaration/quantity/lineage/physical-proof mismatch; do not repair hashes or substitute fixtures. |
+| `capacity_exceeded` / `capacity-unavailable`, `request-too-large` | Reject the whole operation; do not truncate groups, rows or proof. |
+| `backend_failure` / `audit-unavailable`, `authority-unavailable`, `storage-unavailable` | Suppress output, including audit/cleanup/post-cleanup failures. No SQL-driver or identity troubleshooting is needed for mocks. |
+| `cancelled`, `deadline_exceeded`, `invalid_request` | Stop with safe generated correlation/code; do not expose raw exceptions, SQL or evidence. |
+
+There is no fallback, automatic retry, historical execution, source substitution
+or activation command.
+
+### I4 supplied independent validation and pending docs review
+
+Unit Tester's final **uncommitted tree**, based on HEAD
+`8db4abb55aa34abb3239a5b0a3bb22098eed5585`, is the evidence target, not a tested
+I4 commit. The three independently authored files are
+`contracts/test_dependency_resolution.py`, `contracts/test_dependency_execution.py`
+and `adapters/test_synthetic_dependency_sql.py` under `ontology/`.
+All results below are supplied observations, **not documentation-author runs**.
+Commands were reported from the repository root with Python 3.13 and the
+isolated uv project; adapter runs use the existing `delegated-sql` extra and API
+runs use `api` / `api-test`. No install, command or test was run for this edit.
+
+| Reported command | Unit Tester result |
+| --- | --- |
+| `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_dependency*.py'` | 52 PASS |
+| `uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_synthetic_dependency_sql.py'` | 24 PASS |
+| `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'` | 198 PASS |
+| `uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_*.py'` | 38 PASS |
+| `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'` | 114 PASS |
+| `uv run --project ontology --locked python ontology/contracts/validate.py` | PASS |
+| `uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_synthetic_dependency_sql.py' -k static_sql -k cte_read_only -k specialized_fake -k weakened_root -k whole_group_mixed` | 5 PASS; targeted subset |
+| `git diff --check` | PASS |
+| `git diff --no-index --check -- /dev/null ontology/contracts/test_dependency_resolution.py` | PASS |
+| `git diff --no-index --check -- /dev/null ontology/contracts/test_dependency_execution.py` | PASS |
+| `git diff --no-index --check -- /dev/null ontology/adapters/test_synthetic_dependency_sql.py` | PASS |
+
+The handoff confirms full suites followed final EOF cleanup and post-hash match;
+implementation hashes remained unchanged. Counts overlap and are **not additive**.
+Two unclosed SQLite `ResourceWarning`s appeared in contracts without failures;
+their provenance is unverified, not proven harmless or I4-caused.
+Static assertions, spies and specialized fakes establish mock boundary evidence,
+**not SQL semantics/locking, OBO, live revocation or platform qualification**.
+No browser test is selected for this no-UI slice.
+
+Implementation approvals do not approve these docs. **Architect technical
+review and Unit Tester command/evidence review are required next.** No I4 docs
+approval, PR or merge is claimed; I5, live schema/identity qualification,
+migration/recovery, cloud work and runtime integration remain separately gated.
 
 ## Offline dependency proof
 

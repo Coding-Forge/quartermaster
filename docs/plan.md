@@ -1,4 +1,234 @@
-# Current successor: default-off SQL integration/qualification preparation tooling
+# Current successor: schema-initialization preparation — PLAN ONLY
+
+## Goal
+
+Prepare a separately reviewable, **schema-only initialization candidate**, not
+deploy the authored I2 artifact. User-supplied branch:
+`docs/ontology-schema-initialization-plan`; merged baseline `1fe0cf0`, PR #62
+live-preflight evidence approved/merged. These checkout facts are supplied, not
+independently git-verified here. This assignment changes only this successor
+section of `docs/plan.md`; it authorizes no implementation or execution.
+Independent Architect review is **APPROVED (plan only)**; Planner is the author,
+not the reviewer. Offline implementation still needs explicit authorization.
+All prior plans below are preserved as historical, not executable backlogs.
+
+The 2026-12-14 preflight (evidence timestamp 15:45:48Z) matched the configured
+physical database and reported visible user tables/views/procedures **0/0/0**
+and database `VIEW DEFINITION=true`. This was visibility-filtered, non-atomic
+operator evidence, **not guaranteed emptiness, transactional-DDL qualification,
+hosted OBO, or permission to write**.
+
+## Scope / Out of scope
+
+### Real gap and smallest next slice
+
+`ontology/migrations/0001_i2_direct_dependency.sql` and its manifest are
+**authored-only**, SHA-256
+`e84e5c70bfb3174275ff2fd0d38ab623864249649c6ff24d0e3bc2c4158493d3`.
+`ontology/sql_migrations.py::check_artifact` checks these exact bytes, not SQL
+syntax, applicability or deployment; `check_upgrade` admits only same-version
+retained-reader preservation. Both keep execution/activation false. The SQL has
+a `GO` batch boundary, no deployment transaction/error policy, and no
+target-specific collision/partial-state or verification procedure. Those are
+substantive preparation gaps; a second preflight, mock harness, migration
+framework or qualification runner is not needed.
+
+After independent plan review **and separate implementation authorization**,
+propose only:
+
+- An offline, separately identified schema-only candidate at
+  `ontology/migrations/i2_schema_initialization.sql` and
+  `ontology/migrations/i2_schema_initialization.manifest.json`, plus narrow
+  offline tests at `ontology/contracts/test_sql_schema_initialization.py`.
+  Architect must finalize the batch/transaction strategy and manifest contract
+  first. These are proposed future files, not authored by this assignment.
+- Bind candidate bytes to the immutable I2 source hash and explicit
+  `absent -> i2-direct-dependency-1` intent; the separate filename is **not**
+  an upgrade, accepted migration, or a bypass of `check_artifact`.
+  Keep execution, activation, permission qualification and seeding false.
+  Leave the original SQL, manifest, checksum constant, retained readers and
+  existing public validators unchanged. Any necessary structural change is a
+  stop/review decision, not an incidental checksum update.
+- Specify bounded read-before/write/verify actions and failure dispositions in
+  this section when that future candidate is reviewed; no generic executor,
+  new transport, dependency, runtime wiring or extra Markdown file.
+
+### Exact intended object inventory
+
+The candidate is limited to schema **`ontology_i2`**, the following **29 empty
+tables**, and the existing artifact's PK/UQ/CHECK/FK definitions and indexes;
+no full future architecture schema is substituted:
+
+| Group | Tables (all in `ontology_i2`) |
+| --- | --- |
+| Format / change | `FormatRegistry`, `StoreState`, `ChangeSet` |
+| Catalog / source | `SourceIdentity`, `CatalogVersion`, `CatalogRevision`, `Release`, `ReleaseSource`, `RecordContract` |
+| Selection / provenance | `UseCase`, `AssignmentRevision`, `SourceSnapshot`, `Dataset`, `DatasetState`, `IngestRun`, `CalculationRun`, `ExecutionBinding`, `BindingRevision` |
+| Records / closure | `ManagedRecord`, `RecordRevision`, `RecordSegment`, `RelationshipEndpoint`, `EvidenceLink`, `DatasetRecord`, `DatasetMember` |
+| History / receipts | `GroupHistory`, `HistoryStatus`, `AuditTarget`, `MutationReceipt` |
+
+Explicit named constraints: `CK_I2_FormatBytes`, `FK_I2_CatalogHead`,
+`FK_I2_BindingHead`, `FK_I2_RecordHead`. Explicit indexes:
+`UX_I2_RecordDefinitionKey`, `UX_I2_RecordEvidenceKey`,
+`IX_I2_RecordCheckpoint`, `IX_I2_AssignmentCheckpoint`,
+`IX_I2_BindingCheckpoint`. Inline constraints and their backing indexes remain
+part of the source-bound inventory; server-generated constraint names are not
+stable identities. Review columns/types/collations/nullability, key order,
+filtered predicates, immediate NO ACTION FKs and cyclic-head creation order
+against the exact source. No additional application objects or persistent
+migration ledger; database-generated internals are recorded separately.
+
+**No data initialization:** even `FormatRegistry` and `StoreState` remain empty.
+No generation allocation, seed, import, startup migration, activation, views,
+procedures/functions, triggers, grants/denies, roles/users, schema transfer,
+source-data objects, restore, drop/recreate, or automatic cleanup.
+Schema ownership must be explicitly selected without incidental privilege
+changes. This leaves an inert physical shell, not a usable I2 store.
+
+### Operator boundary and separate live gates
+
+Preserve `GovernmentDatabaseProfile` and the existing standalone operator
+preflight unchanged: exact privately allowlisted
+`*.high-database.fabric.microsoft.us` FQDN **and generated physical Initial
+Catalog**, authority `https://login.microsoftonline.us`, scope
+`https://database.usgovcloudapi.net/.default` (CLI resource
+`https://database.usgovcloudapi.net/`), existing **AzureUSGovernment user**
+session checked against explicit tenant/subscription. Use ODBC Driver 18,
+`Encrypt=yes;TrustServerCertificate=no`, hostname/certificate validation,
+bounded deadlines and no retry. No sign-in, cloud/account switching, default
+credential chain, password, service identity or commercial/Warehouse fallback.
+Display names are insufficient; identifiers/configuration stay private.
+This human administrative boundary is not hosted authorization: all future
+hosted Fabric reads still require per-user certificate-backed OBO.
+
+1. **Offline gate:** Architect review, explicit implementation authorization,
+   independent candidate/test review and actual offline results. None permits
+   a connection. Do not inspect `ontology/.local/` for planning or testing.
+2. **Read permit (later, explicit):** name exact target/context, human operator,
+   UTC window, fixed metadata/permission/schema-collision queries, bounds and
+   evidence custody. The three-probe preflight cannot inventory schema,
+   constraints, indexes, synonyms or other name collisions; do not extend it
+   implicitly or present its old results as a fresh applicability check.
+   Missing visibility, unknown metadata or collisions block progression.
+3. **DDL permit (later, explicit):** bind exact reviewed candidate hash, object
+   list, schema owner, target/operator, allowed CREATE/ALTER statements,
+   transaction/batch policy, time/lock limits, stop authority and verification.
+   Include required post-DDL metadata and zero-row checks explicitly; a read
+   permit never implies writes and a DDL permit never implies general DML.
+   Transactional-DDL feasibility needs approved target-specific evidence or a
+   reviewed non-atomic failure policy, not assumptions from SQL syntax/mocks.
+   No permission grants or routine/activation scope follows from this permit.
+
+Refuse **any pre-existing `ontology_i2` schema**, even empty or apparently
+matching, or colliding intended object; no IF-NOT-EXISTS adoption, resume,
+repair, overwrite or destructive reset. Unexpected target state outside the
+namespace requires scope reconciliation, not database cleanup. Recheck target,
+visibility and absence immediately before DDL under an operator-coordinated
+schema-change window; earlier reads are not atomic exclusion. A race/error
+stops. This is bounded administrative coordination, **not customer concurrency
+certification**.
+
+On timeout, cancellation, disconnect, uncertain commit or partial creation:
+stop without replay; record last confirmed boundary and outcome UNKNOWN where
+appropriate. Rollback may be attempted only under the approved transaction
+policy; success is not presumed across `GO`, sessions or unsupported DDL.
+Later explicitly permitted reads reconcile exact residual objects. No automatic
+DROP, retry or continuation; cleanup/remediation needs its own reviewed permit.
+No rollback can be promised for committed DDL, collateral activity or populated
+objects; no backup/restore or production-recovery claim belongs to this slice.
+
+## Tasks table
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+| --- | --- | --- | --- | --- |
+| SI1 | Independently review this plan against I2 and schema/validation contracts. | Architect | Supplied PR #62 closure | **Given** authored-only I2 and bounded preflight evidence, **when** reviewed, **then** return APPROVED or numbered CHANGES REQUESTED; confirm the new value is a schema-only preparation package, not deployment authority. |
+| SI2 | Finalize source-to-candidate manifest, object/constraint map, batch/transaction/error policy and bounded verification contract in this existing section. | Architect | SI1; explicit offline implementation authorization | **Given** the exact source inventory, **when** specifying the candidate, **then** retain inert flags and all 29 empty tables, resolve `GO`, schema ownership and partial-state policy, and distinguish unqualified target assumptions from offline facts. Structural incompatibility stops for a new decision. |
+| SI3 | Independently review Architect's SI2 contract, then author only the proposed SQL/manifest candidate after approval. | Backend reviewer/author; Planner reviews Architect output only | SI2 approvals | **Given** an approved offline contract, **when** preparing bytes, **then** preserve original I2 files/checker, add no runner or seed, and expose every allowed DDL statement and required later permit without claiming executability on Fabric. |
+| SI4 | Author narrow offline inventory/manifest/negative tests; independently execute affected and existing regressions. | Unit Tester; Test Executor independent of SI3 author | SI3 candidate | **Given** final candidate bytes, **when** statically checking hash linkage, exact inventory, inert flags, prohibited statements and unchanged I2 behavior, **then** detect drift and forbidden data/grant/routine/activation additions without credentials, SQL clients or network. Static tests are not SQL parser or transaction qualification. Record actual commands/results, not historical counts. |
+| SI5 | Review candidate/tests and retain safe preparation checkpoint in this section only. | Code Reviewer; Docs Writer; independent Architect technical reviewer | SI3–SI4 | **Given** exact hashes/results, **when** reviewing, **then** confirm no runtime/frontend/hosted changes, no accidental deployment approval, and identify all remaining read/DDL decisions. No live task starts automatically. |
+| SI6 | Future operator applicability read, then separately approved schema creation/verification; blocked, not assigned for execution now. | SQL operator + security/operations owners; independent evidence reviewer | SI5; separate read permit, then DDL permit | **Given** explicit scoped permits and a final reviewed procedure, **when** the operator acts, **then** refuse existing/partial state, reconcile bounded metadata and all 29 zero-row checks against the candidate, record exact observed outcomes, and leave activation/permissions/Q/S/R/H unqualified. Failure follows the stop/unknown policy, never automatic repair. |
+| SI-FE | Preserve frontend/API and hosted boundaries; no implementation task. | Frontend / Backend reviewers | SI3–SI5 | **Given** the schema-only slice, **when** checking scope, **then** leave `ontology/web/src/`, `ontology/api/`, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/` and `foundry/tools/` unchanged. Also exclude `fabric/notebooks/` and `infra/bicep/`; no replacement frontend/backend trees. |
+
+### Future offline validation commands (not executed here)
+
+1. **Prerequisites/purpose:** after authorized candidate implementation, use the
+   existing locked Python 3.13+ ontology uv environment; no install/sync or cloud
+   approval is implied. From the explicit repository root:
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   git diff --check -- docs/plan.md
+   ```
+   Expect exit 0. For a future implementation checkpoint also run
+   `git diff --check -- ontology/migrations/ ontology/contracts/test_sql_schema_initialization.py`.
+2. **Offline checks/regression**, same working directory/environment:
+   ```bash
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_schema_initialization.py'
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_sql_migrations.py'
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_*.py'
+   uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/adapters -p 'test_*.py'
+   uv run --offline --project ontology --locked --no-sync python -B ontology/contracts/validate.py
+   ```
+   The first command is defensible **only after SI4 creates that test file**;
+   require actual selected tests, not a zero-test success. Expect unittest `OK`
+   and a valid catalog. Report revision, artifact/test hashes, UTC times, command,
+   exit, actual counts and sanitized failing test/code. Missing environment or
+   any unexpected credential/network request means BLOCKED; do not install or
+   solve it with live access. `--offline` constrains uv, not application IO.
+   No API/Playwright suite is needed for unchanged UI/API surfaces.
+3. **Live validation has no command yet.** Publish exact invocation/query IDs
+   only after a real reviewed artifact/tool choice and explicit permits exist;
+   do not invent an installer command or rerun the old preflight now.
+
+## Risks
+
+- I2 types, collation, key widths, filtered indexes and FK behavior remain
+  unqualified on this Fabric target; a source hash or offline PASS proves none
+  of these. Incompatibility blocks candidate use, not permission to weaken it.
+- Metadata races/visibility and unsupported transactional DDL can leave partial
+  state. Absence observations and a successful rollback call are bounded
+  evidence, not guarantees of emptiness or recovery.
+- Verification must have fixed query/result/deadline limits before a permit.
+  Proposed ceilings for owner review: 512 metadata records/query, 64 KiB safe
+  evidence summary, 10 seconds/statement and 120 seconds/run; overflow/timeout
+  stops without truncated PASS. No unrestricted object exports/business reads.
+- Retain only revision/hashes, permit reference, UTC boundaries, fixed object
+  IDs/counts, expected/observed constraint signatures, completion/cleanup status
+  and sanitized evidence references; no private host/catalog/principal/token,
+  connection string or raw driver output. Failed/unknown outcomes remain visible.
+
+## Open questions
+
+1. Architect/SQL owner: which batch client and transaction/failure policy can
+   preserve this exact schema without assuming transactional DDL? Is an approved
+   disposable-target check needed? No target qualification is asserted.
+2. Operator/security: schema owner, minimal existing administrative authority,
+   exact future read/DDL permits, lock/deadline bounds and change-window owner?
+   No grants, sign-in or permission expansion is authorized to answer this.
+3. SQL/operations/evidence owners: approve verification ceilings, metadata
+   visibility requirements, zero-row checks, evidence custody/retention and
+   residual-state reconciliation/cleanup authority before any live attempt.
+4. Human scope owner: authorize offline implementation only after independent
+   plan review. Routines, seeds, activation, governed permissions, hosted OBO,
+   import/recovery and Q/S/R/H acceptance remain separate later decisions;
+   customer concurrent-user/load certification is not a prerequisite here.
+
+**Independent review record:** Architect **APPROVED this plan only** after
+checking the source inventory, preparation value, Government/operator boundary,
+separate permits, partial-state policy and validation criteria. Batch/client,
+manifest and verification details remain SI2 technical proposals for separate
+review, not additional user prerequisites to approve this plan. Numeric limits
+remain proposed defaults, not platform guarantees.
+
+**HANDOFF — human scope approval, then SI2:** Explicitly authorize offline
+preparation before contract/candidate implementation; live reads and DDL remain
+separately blocked. Planner authored and Architect independently reviewed the
+plan. Neither ran tests, SQL, live access or installs, changed code, or created
+extra Markdown files. Private configuration and the unrelated `.github/agents/`
+and `docs/architecture/InteractiveUIforOntology.md` were not inspected.
+
+---
+
+# Historical prior plan: default-off SQL integration/qualification preparation tooling
 
 ## Goal
 

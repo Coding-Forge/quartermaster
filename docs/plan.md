@@ -1,4 +1,420 @@
-# Current successor: schema-initialization preparation — offline scope
+# Current successor: bounded operator initialization tool — offline implementation
+
+## Goal
+
+Design and implement a **default-off, operator-only initialization tool** restricted
+to the pinned schema-shell candidate and SI2's fixed queries/controls. User-expanded
+authorization covers design and offline implementation, not execution against SQL.
+Supplied branch: `feat/ontology-operator-initialization-tool`; supplied baseline:
+`d817885` (not independently reverified during this planning update).
+
+Review basis: Architect original contract, ABI addendum and focused Turn 3
+amendment; Planner independently **APPROVED** that contract. Backend reported all
+Turn 3 concerns resolved subject to the exact CLI dumpability narrowing below,
+which Planner independently **APPROVED**. Architect **APPROVED** the final
+wording in Turn 4 and independently **APPROVED** this consolidation (lines
+1–382 at review) in Turn 5, with no substantive gaps. Architect Turn 7
+**APPROVED** all four implementation fixes, including the deadline claim.
+Offline implementation, independent tests and implementation review are
+complete: final Code Reviewer **APPROVED** all four production files, all four
+test files and the current plan (lines 1–390 at review). Documentation,
+documentation review and publication remain in progress; PR creation is not
+confirmed. These offline approvals do not qualify or authorize live work.
+No tests, installation, authentication, connection or SQL execution accompanied
+this update.
+
+## Scope / Out of scope
+
+This successor supersedes the historical schema-preparation plan's manual-client,
+no-runner/no-new-transport restriction **only for this authorized offline tool**.
+SI2's pinned transformation, object inventory, absence/ownership rules, fixed SQL,
+capture semantics, non-atomic failure policy and separate live gates remain
+normative. Earlier completed schema-preparation work is preserved below as
+historical, not an executable backlog. Do not duplicate or alter SI2 SQL.
+
+Planned paths:
+
+- `ontology/operator_initialize.py`: thin redacting CLI.
+- `ontology/adapters/operator_initialization.py`: admission, process supervision,
+  permits, budgets, custody-writer role and safe results.
+- `ontology/adapters/operator_initialization_queries.py`: immutable SI2 text,
+  phase sequences and projection/type specifications.
+- `ontology/adapters/operator_initialization_odbc.py`: snapshot-only startup,
+  verified native bindings and real bounded ODBC worker.
+- Focused `ontology/adapters/test_operator_initialization*.py` offline tests;
+  documentation stays in this existing `docs/plan.md`.
+
+No arbitrary SQL, SQL/ordinal/artifact-path/connection-string CLI arguments,
+generic splitter, whole-file execution, seeds, grants, transactions, rollback,
+adoption, repair, cleanup, retries, reconnects, resume, activation or runtime
+wiring. Candidate flags remain inert; original artifacts/checksums/checkers and
+standalone preflight behavior remain unchanged. No new dependency or qualification
+record layer. No inspection of private `ontology/.local/` during implementation
+review/testing; use synthetic temporary fixtures.
+
+No frontend/API work: leave `ontology/web/src/`, `ontology/api/` and hosted
+`foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+`foundry/tools/` unchanged. Also exclude data preparation in `fabric/notebooks/`
+and infrastructure in `infra/bicep/`; no replacement frontend/backend trees.
+
+### OI contract — closed admission and executable bytes
+
+Library surface: `run_initialization(*, enabled=False, mode, config_path,
+read_permit_path, ddl_permit_path=None, custody_directory)`. Mode is exactly
+`read` or `initialize`; CLI mirrors these inputs and requires
+`--allow-operator-initialization`. Missing opt-in returns `disabled` before
+configuration access, optional imports, subprocesses or identity work. After
+successful admission select the **real** transport by default; injection seams
+exist for offline tests, not as the only implementation.
+
+All JSON objects are closed; reject duplicates, unknown/missing fields, coercions,
+nonfinite values and malformed types. Permits are owner-only, securely opened
+without symlink traversal, nonempty and at most **16 KiB** each. Types:
+
+- `Hash`: lowercase `[0-9a-f]{64}`; `ID`: canonical lowercase UUIDv4.
+- `Reference`: `[A-Za-z0-9][A-Za-z0-9._:-]{0,127}`, opaque, not a path/URL.
+- `UTC`: valid `YYYY-MM-DDTHH:MM:SSZ`, no fractions/offsets/leap seconds.
+- `expected_user_oid`: canonical lowercase nonzero UUID, not necessarily v4.
+- `version`: string `"1"`; `limits_id`: `"operator-init-linux-v1"`.
+- Integers exclude booleans. Require `not_before_utc < expires_utc`, duration
+  at most **3,600 seconds**, and enough remaining time for the planned attempt.
+
+Both permit variants contain exactly `version`, `permit_id`, `mode`,
+`approval_reference`, `operator_reference`, `config_sha256`, `expected_user_oid`,
+`not_before_utc`, `expires_utc`, `query_set_sha256`, `limits_id`,
+`custody_reference`. Mode is `read` in the read permit, `initialize` in the DDL
+permit. IDs, hashes, timestamps and reference fields use the types above.
+DDL additionally requires `read_permit_sha256`, `source_sql_sha256`,
+`source_manifest_sha256`, `candidate_sql_sha256`, `candidate_manifest_sha256`,
+`statement_map_sha256`, `owner` exactly `"dbo"`,
+`schema_change_window_reference`, and these four literal-true fields:
+`accept_existing_database_control`, `accept_non_atomic_committed_prefix`,
+`allow_session_controls`, `allow_verification_reads`.
+
+Initialization requires both permits; read permission never admits controls or
+DDL. Bind the read permit's raw snapshot hash and require agreeing configuration,
+operator, user, custody and query-set bindings. Each read permit is usable once,
+either standalone or within initialization; a consumed standalone permit cannot
+be reused. Reserve IDs under one custody-wide exclusive lock with durable
+exclusive-create consumption records. A crash/failure after either reservation
+permanently consumes that reservation; no refund or partial-attempt continuation.
+No credentials before all required reservations are acknowledged durable.
+Permits are local assertions, not signed authority or SQL grants; replay
+protection is local to the selected custody directory, not global/tamper-proof.
+
+The supervised ODBC worker starts in a **snapshot-only role**, before credentials,
+native driver loading or connection. It securely reads configuration, permits
+and all four artifact files once within **20 seconds aggregate**, using bounded,
+no-follow, owner/traversal and before/after-stat checks appropriate to each file.
+Initialization-only `load_initialization_config_snapshot(path)` hashes and
+strictly parses the **same raw bytes**, retaining immutable `OperatorConfig`;
+configuration is at most **16 KiB**. Reuse `GovernmentDatabaseProfile.validate`
+and the existing config schema/identity policy, not `load_config`'s reread or
+preflight's synchronous connection/cleanup enforcement. Do not alter preflight.
+
+Validate retained snapshots against:
+
+- SI2 source SQL hash
+  `e84e5c70bfb3174275ff2fd0d38ab623864249649c6ff24d0e3bc2c4158493d3`,
+  source manifest raw hash
+  `cb5b925b41f25c0317425bf8f50b4d6ab3a7e2c2dceb4236ae3167686334fe08`
+  and original `check_artifact` assessment.
+- Candidate SQL hash
+  `bdc0320aa30f64b885e42cc7c9a47d7532151643c7ce8e90eeb2e40f0771326c`,
+  exact SI2 transformation, canonical closed candidate manifest, its permit-bound
+  raw hash, inventory and all **38** ordered offsets/lengths/slice hashes.
+- Existing SI2 limits: each SQL at most **1 MiB**, candidate manifest at most
+  **65,536 bytes**; preserve existing source-manifest bounds.
+
+Report bounded validated config/permit data and hashes/map identity to the
+supervisor for agreement checks before releasing credentials. Execute only
+slices of worker-retained validated candidate bytes; never reopen artifacts for
+execution or accept SQL payloads. Hash a deterministic representation of the
+exact SI2 Q1–Q14 definitions (including Q11/Q12 variants), **29 literal Q13
+expansions**, nine controls and immutable phase sequences. Permits bind that
+query-set hash and statement-map hash. Only Q1 receives its bound private
+catalog parameter; all other operations resolve fixed worker-owned identities.
+
+### OI contract — ABI, identity and native capture
+
+Support only little-endian Linux **aarch64 or x86-64**, CPython **3.13**, glibc,
+unixODBC **2.3.12 non-legacy LP64**, two-byte `SQLWCHAR`, Microsoft Driver **18**.
+The reported actual host (aarch64, glibc 2.39) is in the intended envelope, not
+qualified. Verify every used prototype against matching official 2.3.12 headers
+without installation; declare every `ctypes.CDLL` argument/return type.
+Native sizes in bytes: CHAR 1; SMALLINT/RETURN/USMALLINT/WCHAR 2;
+INTEGER/UINTEGER 4; LEN/ULEN/SETPOSIROW/BIGINT/UBIGINT and pointers/handles 8.
+Use signed/unsigned native types correctly, unsigned-16 UTF-16LE WCHAR buffers,
+never Linux `c_wchar`; lengths have API-specific byte/character units.
+
+Before credentials/connections, check architecture, byte order, sizes/alignment,
+library ELF architecture and trusted same-build provenance of resolved manager
+library and `odbcinst`. Bounded `odbcinst -j` must report LEN/ULEN/SETPOSIROW
+eight bytes. An isolated environment-handle-only expected manager diagnostic,
+with aligned sentinel/guard buffers, must corroborate two-byte WCHAR SQLSTATE,
+lengths and intact guards without driver loading/network. Reject ambiguous
+resolution/provenance, legacy/WCHART builds, unknown versions or inconclusive
+probes as `abi-unverified`. Upstream definitions/version strings alone do not
+establish installed build flags or native-library safety.
+
+Require existing AzureUSGovernment **CLI user** identity, exact configured
+tenant/subscription and permit-bound user OID. Defensively validate token claim
+shape, identity, audience and expiry; unsigned inspection is not authentication;
+SQL validates the bearer token. No login, account/cloud switching, Graph,
+credential chain, service identity or commercial/Warehouse fallback.
+Preserve Government authority/resource/scope and exact allowlisted host plus
+generated physical Initial Catalog. Use Driver 18, encryption,
+`TrustServerCertificate=no`, hostname validation, pooling off, autocommit on,
+`ConnectRetryCount=0` and finite explicit login/query timeouts. Reuse existing
+token packing semantics, not preflight's connector. No credentials in argv,
+logs, evidence or deliberate token files. This is not hosted OBO authorization.
+
+Capture uses row-array size one, bounded metadata and explicit `SQLGetData`
+buffers of at most **16,385 two-byte units per text cell**, with length/encoding/
+UTF-8 checks before retaining strings. Reject unknown lengths, truncation,
+unsupported types/returns and repeated overflow concatenation. Preserve SI2's
+exact compact sorted-key ASCII-escaped envelope and scalar types; incrementally
+charge punctuation, escaping, names and values before append. Limits:
+
+| Capture item | Maximum / rule |
+| --- | --- |
+| Accepted metadata rows | 512; observing row 513 fails |
+| Scalar result | Exactly one row |
+| Text cell or column-name value | 16,384 UTF-8 bytes |
+| Encoded SELECT envelope plus transient diagnostics | 65,536 bytes |
+| Diagnostic text | 1,024 UTF-8 bytes each; 4,096 aggregate per submission |
+| Private attempt files | 8 MiB aggregate |
+| Sanitized shared summary | 65,536 bytes |
+
+Use bounded `SQLGetDiagRecW`, never drain an arbitrary chain; unexpected,
+truncated or unknown-length diagnostics stop. Raw diagnostics stay transient
+in the worker; only fixed error codes cross IPC. SELECT permits exactly one
+fixed-projection tabular result; controls/DDL none. Check `SQLMoreResults`
+within the submission deadline; unexpected results stop without draining.
+No fetch-all, implicit stringify, clipping-to-PASS or unbounded serialization.
+Private captures are non-overwriting and durable before advance. Missing,
+oversize or incomplete captures block verification.
+
+These are logical capture and separately bounded scratch/construction limits,
+**not a 64-KiB driver-allocation ceiling**. Driver internals may allocate more;
+process limits are containment, not per-query allocation/RSS proof. A stronger
+native-memory requirement would require a separately reviewed decision.
+
+### OI contract — supervisor, custody and finite budgets
+
+Fresh subprocesses, not inherited forked driver state; private inherited
+anonymous pipes, no shell/pickle/sockets. Parent I/O is nonblocking. Reject
+oversized headers before allocation, malformed schemas, unsolicited frames and
+sequence mismatches. Network-order four-byte framing permits exactly
+**65,536 payload bytes** for an envelope, with separate identity/status control
+frames capped at **4,096 bytes**; no wrapper reduces the envelope limit.
+Bootstrap uses separately typed bounded control frames; artifact SQL never
+crosses IPC. Worker receives no custody descriptors or output-path authority.
+
+The custody-writer role alone performs custody traversal, directory checks,
+locks, exclusive consumption records, captures and fsync, with fixed
+parent-generated filenames and no-follow directory-relative operations.
+Require trusted local storage, not network/FUSE. Watchdog performs no filesystem
+reads/traversal/writes/fsync, native calls or blocking child waits; snapshot work
+is supervised. Poll child status with bounds; never synchronously flush/join a
+stalled writer. Process creation/scheduling are ordinary OS assumptions, not
+guarantees against kernel failure or uninterruptible tasks.
+
+Exactly budget custody acknowledgements: startup attempt-open/pins plus read
+consumption and, for initialization, DDL consumption (**at most three**);
+for **every SQL submission**, durable intent **before dispatch**, then durable
+completion/capture **before advance**; termination has one final receipt.
+Each acknowledgement, including lock/write/fsync, has a **two-second** maximum.
+No unbudgeted custody operations. Missing acknowledgement stops dispatch;
+partial files are not complete; outstanding submitted outcomes remain uncertain
+where applicable.
+
+Supervisor dependencies, imports and protections are established in **untimed,
+precredential setup**. Only after that setup completes does the **1,860-second
+supervised-attempt clock** start: at most 60 seconds bootstrap plus 1,800 seconds
+connected capture. This is **not a total CLI wall-clock guarantee**; untimed
+setup does not authorize credential acquisition, authentication, connection or
+SQL. Architect Turn 7 approved this timing clarification and all four fixes;
+final Code Reviewer approval completes the offline implementation review.
+
+| Fixed limit (`operator-init-linux-v1`) | Maximum |
+| --- | ---: |
+| Supervised attempt, after untimed precredential setup | 1,860 s |
+| Supervised bootstrap | 60 s |
+| Connected capture, starting before connect, including teardown/finalization | 1,800 s |
+| Connect/login | 15 s, plus 1 s local reservation |
+| Submission execution/fetch/results/diagnostics | 10 s |
+| Aggregate local validation/encoding/IPC per submission | 1 s |
+| Custody acknowledgements per submission | 2 × 2 s |
+| Cancellation / disconnect-free / kill-reap observation | 1 / 2 / 1 s |
+| Final receipt plus local finalization reservation | 3 s |
+| SQL lock timeout | 5,000 ms |
+
+Supervised bootstrap allocates snapshot reads **20 s**, ABI checks **10 s**, two CLI
+invocations **20 s**, startup acknowledgements **6 s**, local processing **4 s**.
+Unused bootstrap time does not extend connected capture. For `N` mandatory
+remaining SQL submissions, reserve **R = 15*N + 4 + 3 seconds**; before connect
+add **16 seconds**. Before DDL 1 include all 38 DDL and complete verification.
+Recompute before every intent and dispatch, charging elapsed acknowledgement
+time, not resetting budgets. Require fit within supervised-attempt/connected monotonic
+bounds and every applicable permit window (both for initialization). Convert
+UTC expiry at admission into nonextendable monotonic bounds and also recheck
+UTC before dispatch; clock rollback never extends authorization.
+These are offline design bounds, not qualified effective live timings.
+
+Worker executes only one parent-authorized operation at a time; durable intent
+records the in-flight boundary first. Error, expiry or cancellation stops
+dispatch immediately. Attempt `SQLCancelHandle` without blocking the watchdog;
+hung connect/cancel/diagnostics/disconnect/free triggers bounded process-group
+termination and reap observation. Never wait indefinitely. Failure to confirm
+death/closure is UNKNOWN; client death proves neither server cancellation nor
+rollback.
+
+Before native loading, worker limits: `RLIMIT_AS` **1 GiB** soft/hard,
+`RLIMIT_STACK` **8 MiB**, `RLIMIT_NOFILE` **64**, CPU soft/hard **120/125 s**,
+`RLIMIT_FSIZE=0`, `RLIMIT_CORE=0`, dumpability disabled; empty stdin,
+discarded stdout/stderr and designated IPC descriptors only. Custody writer:
+core disabled, address space **256 MiB**, per-file limit **8 MiB**, separately
+enforced **8-MiB aggregate**. Limit-setting failure blocks startup.
+
+Each of the **two fixed Azure CLI commands** has a private process group,
+no shell, `/dev/null` stdin, discarded stderr and nonblocking stdout capped at
+**65,536 bytes before append**. Execution/capture: **8 s**; termination:
+**0.5 s SIGTERM**, then **1.5 s SIGKILL/reap observation**, total **10 s**.
+No retry, indefinite reap or descendant-pipe draining; unconfirmed group
+termination stops the attempt. A minimal launcher applies pre-exec limits
+without `preexec_fn`: address space **1 GiB**, CPU soft/hard **8/9 s**,
+descriptors **64**, core zero. Do not apply worker zero-file-size limits to CLI.
+
+**Approved dumpability narrowing:** Supervisor and ODBC worker disable
+dumpability before handling tokens. The CLI launcher disables dumpability
+before exec and applies inherited `RLIMIT_CORE=0`; post-exec Azure CLI
+nondumpability is not guaranteed. Neither setting guarantees exclusion from
+privileged crash collectors, privileged inspection, swap or other external
+persistence. Failure of required limit/dumpability setup blocks identity work.
+The tool neither deliberately persists nor logs tokens; Azure CLI maintains its
+own cache. Python copies, complete erasure and host-wide nonpersistence are not
+guaranteed. These roles are containment, not a sandbox against malicious native
+code.
+
+### OI contract — sequencing, outcomes and separate live gates
+
+Read mode executes only SI2 preliminary Q1–Q5/Q12b: no session mutation,
+table-content reads or DDL. Initialize mode re-admits context, establishes
+the nine controls, checks Q14, repeats preliminary admission, checks Q14
+immediately before DDL 1, submits the **38** slices individually, then Q14
+and all SI2 Q1–Q12b/29 Q13 verification captures in the fixed sequence.
+Existing `ontology_i2` even empty/matching, outside user objects, unknown
+visibility, missing CONTROL/SELECT or owner mismatch block. `dbo` and
+non-atomic committed-prefix acceptance are explicit; the change window is
+administrative coordination, not atomic exclusion.
+
+Return bounded safe fields: version, attempt ID, mode, disposition, closed
+code, confirmed prefix, in-flight ordinal, closure/capture flags, artifact
+hashes, custody reference and caveats. Keep SI2's evidence requirements in
+private captures/safe summaries; no private targets/principals, unexpected
+names, raw CLI/driver diagnostics or tokens in shared output.
+Use SI2 dispositions plus tool-only **READ_CHECKS_PASSED** for complete
+preliminary capture with confirmed closure. It is an observation, not an
+initialization permit, reusable applicability certificate or emptiness proof.
+Read failure is BLOCKED_BEFORE_DDL; uncertain closure is UNKNOWN.
+Preserve CONFIRMED_DDL_PREFIX without erasing uncertainty. All 38 confirmed
+completions initially mean CREATED_UNVERIFIED, including incomplete/failed
+capture. Only subsequent independent offline reconciliation may establish
+VERIFIED_INERT_SHELL; this tool does not confer operational activation.
+
+Any post-submission failure stops without replay/resume/cleanup; preserve
+UNKNOWN for uncertain outcomes/closure. Residual-state reads, remediation or
+another attempt need their own reviewed authority, never implicit continuation.
+All 29 tables, including FormatRegistry/StoreState, remain empty; activation,
+authenticated store use, hosted OBO and permission qualification remain false.
+
+No current authorization permits live access. Later explicit read/DDL permits
+and operations/security/evidence acceptance must separately qualify ABI/driver,
+TLS/private routing, identity, SQL syntax/types/index compatibility, metadata
+projections, effective timeouts, capture budgets, ownership, cancellation and
+server uncertainty. Mocks establish none of these. No installation, login,
+connection or SQL follows automatically from offline implementation approval.
+
+## Tasks table
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+| --- | --- | --- | --- | --- |
+| OI1 | Complete: Architect Turn 4 final-wording concurrence and Turn 5 independent consolidation approval; Backend contract concerns resolved. | Architect; Backend for native/enforcement contract | Reviewed original, ABI and Turn 3; final narrowing above | **Given** expanded offline authorization, **when** reviewing this consolidation and final correction, **then** confirm fixed-artifact scope, practical real transport and qualified claims; return approval or precise blockers without live activity. Planner does not review its own plan. |
+| OI2 | Complete: thin default-off CLI, permits/snapshots and fixed query identities in planned ontology paths. | Backend | OI1 | **Given** missing opt-in or invalid/mutated permits/artifacts, **when** invoked offline through mocks, **then** perform no identity/SQL work; admit only single validated snapshots and exact fixed sequences, with preflight/original artifacts unchanged. |
+| OI3 | Complete: bounded native worker and ABI checks, reviewed for offline conformance. | Backend | OI1–OI2 | **Given** verified supported ABI and admitted identifiers, **when** exercising mocked native boundaries, **then** select the real transport path, retain pinned execution bytes and enforce exact projections/rows/bytes/diagnostics/results without arbitrary SQL or driver-allocation overclaims. |
+| OI4 | Complete: watchdog, custody writer, launcher and finite lifecycle accounting; Architect Turn 7 approved all four fixes. | Backend | OI2–OI3 | **Given** hangs, expiry, custody failure or cancellation during any supervised phase after untimed precredential setup, **when** supervising, **then** meet the declared mock-clock bounds without claiming total CLI wall-clock enforcement, stop dispatch, preserve consumption/prefix/UNKNOWN and never block the watchdog on filesystem/native I/O or resume/retry. |
+| OI5 | Complete: independent offline unittest validation; results below. | Unit Tester; independent Test Executor | OI2–OI4 | **Given** synthetic fixtures and mocked native/token/network boundaries, **when** testing default-off, malformed permits/ABI/IPC, mutation, exact dispatch, byte/row/diagnostic edges, both clocks, hangs at every phase, custody durability failures, consumption/replay, redaction and real-path selection, **then** demonstrate closed failure behavior and unchanged preflight/schema contracts; record actual results without live/qualification claims. |
+| OI6 | Implementation/evidence review complete: final Code Reviewer APPROVED. Documentation, documentation review and publication in progress; Docs Writer updating README/testing-validation guidance. | Code Reviewer; Architect; Docs Writer | OI5 | **Given** exact implementation and offline results, **when** reviewing, **then** confirm scope, enforcement and qualified claims; preserve separate live gates and historical SI2, with no new Markdown or automatic live task. |
+| OI-FE | Preserve isolated frontend/API and hosted boundaries; no implementation. | Frontend / Backend reviewers | OI2–OI6 | **Given** this operator-only slice, **when** checking changed paths, **then** leave all frontend/API/hosted/data/infra paths listed above unchanged and add no replacement trees. |
+
+### Offline evidence — supplied execution results
+
+- Independent focused suite: **53 passed in 14.086 s**.
+- Parent full adapter suite: **123 passed in 16.357 s**.
+- Parent contracts suite: **291 passed in 142.946 s**.
+- **414 total regression tests** (123 + 291); the 53 focused tests are included
+  in 123, not additional. Catalog validation and diff check passed.
+- Reported warnings: two existing SQLite `ResourceWarning`s and a
+  `VIRTUAL_ENV` warning. These results are supplied evidence, not tests rerun
+  by Planner.
+- Architect Turn 7 approved all four fixes: terminal diagnostic inspection,
+  custody authorization/time bindings,   CLI cleanup's own two-second maximum,
+  and the qualified supervised-deadline boundary. Final Code Reviewer approved
+  four production files, four test files and plan lines 1–390 at review.
+- Documentation/review/publication remain in progress; no PR creation or live
+  qualification is claimed.
+
+Offline validation procedure retained for repeat checks:
+
+1. **Purpose/prerequisites:** use an already-provisioned locked ontology Python
+   3.13 environment; no install/sync or cloud permission is implied. Working
+   directory: `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+2. **Actions:** run `uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/adapters -p 'test_*.py'`
+   and `uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_*.py'`;
+   use focused `test_operator_initialization*.py` discovery during development.
+   Run `git diff --check -- docs/plan.md ontology/operator_initialize.py ontology/adapters/`.
+   No Playwright/API/hosted suites are needed absent changes to those layers.
+3. **Expected/reporting:** all selected unittests and whitespace checks pass
+   without authentication/network/SQL. Report exact commands, exit status and
+   sanitized failing test IDs/tracebacks; redact fixture-independent private
+   values and never paste tokens, config or raw native diagnostics. Stop if the
+   existing environment is unavailable; do not install automatically.
+
+## Risks
+
+- Matching ABI declarations and offline probes do not qualify installed Driver
+  18 behavior; missing trusted provenance must fail closed, not bypass checks.
+- OS scheduling, uninterruptible I/O and external crash infrastructure constrain
+  guarantees. Bounded watchdog observation is not proof of server cancellation.
+- Single-use records are local custody protection; writable/copied custody roots
+  are not global authorization. Disk exhaustion, failed fsync or missing final
+  receipts can leave consumed permits and incomplete evidence.
+- Fixed budgets must still be measured/approved for later live use. Metadata
+  rendering/size or target SQL incompatibility blocks, not permits widening.
+- Non-atomic DDL can leave a committed prefix; no rollback, recovery or
+  customer-concurrency certification is supplied.
+
+## Open questions
+
+- Offline implementation, independent tests and implementation review are
+  complete, including Architect Turn 7 and final Code Reviewer approvals.
+  Documentation, documentation review and publication remain in progress;
+  actual PR creation/publication is not yet confirmed.
+- Trusted installed manager/driver provenance and effective native/live behavior
+  remain qualification dependencies, not reasons to inspect private files now.
+- Later operations/security/evidence owners must approve actual target permits,
+  custody storage, change window, numeric live settings and `dbo`/CONTROL policy.
+  No live task is assigned or approved by this successor.
+
+**HANDOFF:** Offline implementation/testing/review are complete. Docs Writer
+continues README/testing-validation updates, followed by documentation review
+and confirmed publication status; do not claim a PR before actual creation.
+No live authentication, connection or SQL execution is authorized.
+
+---
+
+# Historical successor: schema-initialization preparation — offline scope
 
 ## Goal
 

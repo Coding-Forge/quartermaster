@@ -101,6 +101,21 @@ jobs:
       - name: Test delegated identity and SQL with all network access mocked
         run: uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_*.py'
 
+  authority-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: ontology/uv.lock
+      - name: Install isolated authority provider dependencies
+        run: uv sync --project ontology --locked --extra authority-foundation
+      - name: Test provider with cloud, identity and SQL operations mocked
+        run: uv run --project ontology --locked --extra authority-foundation python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_*.py'
+
   planning-sdk:
     runs-on: ubuntu-latest
     timeout-minutes: 5

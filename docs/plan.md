@@ -1,4 +1,48 @@
-# Current proposed checkpoint: independent authority foundation design
+# Current checkpoint: independent authority provider implementation
+
+The user merged design PR #76 as `16278975ebef3638714652b248f365ca46d698fa`
+and instructed proceeding. AF2 now implements the approved closed provider:
+real journal SQL and Government Storage/Key Vault adapters, its own default-off
+administrative API factory, and focused offline tests. This is implementation,
+not another design-only or mock-only preparation checkpoint.
+
+The provider is isolated under `ontology/authority_foundation/` with the
+`authority-foundation` dependency extra and its own CI test job. Independent
+tests live in `ontology/contracts/authority_foundation/`, outside base-contract
+discovery so optional provider dependencies remain optional. Existing
+I2/initializer artifacts, hosted app, local API/UI and fixture behavior remain
+unchanged. Authored provider SQL is for a **separate journal database**, not a
+migration applied to the existing `ontology_i2` schema.
+
+Source and tests are independently Code Reviewer approved. The dedicated CI
+job runs the final 73-case provider suite; the validation record distinguishes
+the independent full initial run from subsequent overlapping narrow runs.
+This checkpoint does
+not provision the separate database/witness, grant access, qualify Government
+platform behavior or run provider genesis. No private inputs or live resources
+are accessed. The 29 ontology tables remain empty.
+
+After implementation review, the remaining population path is:
+
+1. Separately approve and perform the named-resource setup, identity/custody,
+   immutable-storage/currentness and failure/restore qualification, then the
+   independent provider genesis.
+2. Complete the separately reviewed draft-compatible catalog schema and
+   transaction-owning bootstrap/import implementation.
+3. Obtain fresh approval for the exact live migration/catalog load and verify
+   its committed rows and independently durable outcome.
+
+Neither merging this implementation nor passing mocks closes those gates or
+authorizes table population.
+
+---
+
+<a id="current-proposed-checkpoint-independent-authority-foundation-design"></a>
+
+# Reviewed checkpoint: independent authority foundation design
+
+**Merged in PR #76.** The following records the design checkpoint and its
+boundaries; AF2 implementation is tracked above.
 
 ## User decisions and authority boundary
 
@@ -38,8 +82,8 @@ publication service, evidence loader or app activation.
 
 | Step | Scope and exit condition |
 |---|---|
-| AF1 — current design checkpoint | Independently review section 17, ADR 0006 and this sequence for currentness, identity/custody, crash/restore and retained-format compatibility. No implementation or live actions in this checkpoint. |
-| AF2 — subsequent implementation | Implement the actual closed SQL/witness provider and focused offline tests against the reviewed contract, not another mock-only preparation library. Keep existing I2 dependencies/refusals and pinned SQL/initializer registries unchanged. |
+| AF1 — completed design checkpoint | Independently reviewed section 17, ADR 0006 and this sequence; user merged PR #76. No implementation or live actions occurred in that checkpoint. |
+| AF2 — current implementation | Implement the actual closed SQL/witness provider and focused offline tests against the reviewed contract, not another mock-only preparation library. Keep existing I2 dependencies/refusals and pinned SQL/initializer registries unchanged. |
 | AF3 — separately approved qualification/genesis | Select protected exact resources/principals, verify custody/permissions and Government storage/transaction/identity behavior, approve finite retention/operating interval and qualify failure/restore behavior before establishing live provider genesis. Implementation or mock tests do not close this gate. |
 | AF4 — subsequent draft-first work | Resume the separately versioned catalog contract/migration, exact bootstrap/import transaction and authority adapter only with the established provider and their own reviewed scope. No reuse of old permits or schema-creation authority. |
 

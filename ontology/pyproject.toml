@@ -8,6 +8,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+authority-foundation = [
+    "fastapi>=0.115,<1",
+    "pydantic>=2.10,<3",
+    "httpx>=0.28,<1",
+    "cryptography>=42,<51",
+    "PyJWT[crypto]>=2.10,<3",
+    "pyodbc>=5.2,<6",
+]
 sql-preflight = [
     "pyodbc>=5.2,<6",
 ]

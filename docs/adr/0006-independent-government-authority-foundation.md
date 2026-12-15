@@ -1,10 +1,10 @@
 # ADR 0006: Independent Government SQL journal and non-rollback witness
 
 **Date:** 2026-12-15 UTC
-**Status:** PROPOSED; independent Planner approved the design checkpoint with no
-blockers. User selected this design direction, not implementation,
-qualification, provisioning or live use. Security/identity/Backend/records/
-operations qualification remains pending.
+**Status:** ACCEPTED DESIGN via the user's merge of PR #76, following independent
+Planner approval with no blockers. The user authorized proceeding with AF2
+implementation, not qualification, provisioning or live use.
+Security/identity/platform/records/operations qualification remains pending.
 
 ## Context
 
@@ -45,7 +45,7 @@ the current complete authority state.
 
 ## Decision
 
-Propose **option 3**, exactly as specified in
+Use **option 3** for the separate default-off implementation, as specified in
 [`docs/api-contract.md` section 17](../api-contract.md#17-proposed--independent-government-authority-foundation).
 
 The authoritative currentness proof is the complete, non-rollback immutable
@@ -123,8 +123,8 @@ Parent-requested contract clarifications are part of this proposal:
 
 Preserve all existing pinned I2 artifacts/format IDs, synthetic collaborator
 restrictions, native initializer/query registry, local prototypes and hosted
-behavior. Provider formats are separate. No migration or application mount is
-included in this design.
+behavior. Provider formats are separate. The separate provider SQL artifact is authored but unexecuted; no existing
+ontology migration or application mount is included.
 
 ## Consequences
 
@@ -146,11 +146,11 @@ Before live genesis, qualify platform/identity/transaction/storage/key behavior,
 approve finite retention/operating interval, residency and numerical recovery
 targets, and independently exercise crash, fork, orphan, abort, revoked-caller,
 self-revocation, window-boundary, cleanup/quarantine and restore cases.
-Implementation remains a subsequent checkpoint requiring user acceptance and
-its own reviewed scope; mocked tests never close those later gates.
+AF2 implements the provider in `ontology/authority_foundation/` as a separately
+reviewed checkpoint. Mocked tests never close those later live gates.
 
-**HANDOFF:** Independent Planner design review complete; user review next.
-Backend/security/identity, records and operations qualification remains pending.
-No author self-approval, implementation, provider tests, private inputs,
-provisioning, credential/cloud/SQL/native operation or ontology bootstrap/load/
-activation is authorized or performed by this checkpoint.
+**HANDOFF:** Design accepted; AF2 source, SQL artifact, tests and documentation
+independently Code Reviewer approved, not approved for live use.
+Security/identity/platform, records and operations qualification remains pending.
+Code, SQL artifacts and mocks do not authorize private-input access, provisioning,
+credential/cloud/SQL/native operation or ontology bootstrap/load/activation.

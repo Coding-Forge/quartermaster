@@ -1,6 +1,6 @@
 # Authority witness runtime: offline packaging and launch blockers
 
-**Offline hostname implementation reconciliation — 2026-12-15; authored for independent Architect review.**
+**Offline hostname/VM-shell reconciliation — 2026-12-15; authored for independent Architect review.**
 The prior source-alignment documentation (Docs Writer `f7922814`) was Architect
 approved (`e4e82161`). Existing independent CodeReviewer approval of source,
 builder, dependencies and CI, including the CA-bundle bound, SSL-environment
@@ -29,6 +29,19 @@ additive to, the historical 123-test run and corrected two-test runs above.
 No new full-suite result, deployed-host compatibility or target qualification
 is reported. This documentation author ran no tests or evidence checks.
 
+**Separate current infrastructure checkpoint:** independent tester `9137`
+reports **15 tests PASS in 49.164s, zero skips**, using
+`.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`
+with Python **3.13.11** / Bicep **0.46.1**. Eight authority templates and
+hosted main compiled offline; all three changed witness Bicep files passed
+`lint --no-restore` (exit 0, no diagnostics), and whitespace was clean.
+Code Reviewer `ea35` returned final **APPROVED**, no findings, for the three
+IaC files and tests. These supplied results cover a **declarative VM shell**,
+not the runtime suite. They are separate from the prior **11 hostname tests**
+and older **123/two-test** records; do not sum them or infer full-runtime,
+Government API/target, actual isolation, subnet or key-custody qualification.
+Documentation remains pending independent Architect `9ded3737` review.
+
 [ADR 0008](adr/0008-authority-witness-runtime.md) is the configuration/runtime
 design authority, not this guide. The original WR-I plan was Architect
 **APPROVED**, and the Architect-authored
@@ -45,9 +58,10 @@ and affected ADR 0008 sections were authored by Architect `24a38377` and
 independently **APPROVED** by Planner `0c38b6a2`.
 Those amendment approvals remain **design documentation only**: they select the
 Government Linux VM/exact DNS design, not a production trust mechanism or
-qualified target. The separate approved offline checkpoint above implements
-only hostname eligibility. The original approval history retains its original
-scope. The provider protocol and all qualification gates remain intact. See
+qualified target. The hostname checkpoint implements only hostname eligibility;
+the separate infrastructure checkpoint implements only the shell described below.
+The original approval history retains its original scope. The provider protocol
+and all qualification gates remain intact. See
 [operational approvals](customer-deployment.md) and
 [validation evidence](testing-and-validation.md) for their respective records.
 
@@ -79,6 +93,7 @@ connections. Help/version avoid importing the server and native clients.
 | Milestone | Meaning |
 |---|---|
 | Linux VM/DNS design accepted; hostname eligibility implemented offline | The separately reviewed hostname-only change removes the App-Service-only syntax restriction. Production adapter registration, target qualification and operation remain blocked. |
+| Declarative Linux VM shell implemented/tested offline | Guarded VM/NIC/NSG/disk declarations and narrow initial public-key administration mapping, not a provisioned VM, isolated target or operational witness. |
 | `constructed-launch-blocked` | Builder success message and manifest status; retained synthetic construction evidence exists, not target-runtime qualification. |
 | Package-complete/launch-blocked | A later release supported by independent archive, dependency and actual runtime-profile evidence; not claimed here. |
 | Authorized operation | Still blocked by reviewed trust/hosting integration, qualification and separate operational approvals. |
@@ -132,7 +147,7 @@ an eligible host without its matching protected pin/hash still fails with
 `503 root-custody-unavailable`. The real loader calls `Root.check()`; malformed
 hostname failures surface there as `invalid-configuration` (exit 2).
 
-Only the hostname eligibility predicate changed in production. Loader,
+The hostname checkpoint changed only the hostname eligibility predicate. Loader,
 launcher, Boundary, authentication, direct TLS, certificate checks, custody
 and lifecycle controls did not change. Exact raw ASCII Host equality still
 rejects aliases, case changes, trailing dots and ports, including `:443`.
@@ -141,6 +156,49 @@ The obsolete implementation blocker is closed **only for this syntax change**;
 there is still no production trust adapter, qualified VM target or deployed
 host compatibility result. This guide authorizes no further implementation,
 protected-input access or launch.
+
+### Current offline VM shell, not a runtime installation
+
+The approved source now replaces only `infra/bicep/authority/witness.bicep`
+and its `modules/witness.bicep` composition, with the separate resource-free
+`modules/witness-require-valid.bicep` guard. Ledger/head, their shared guard,
+and hosted main remain unchanged. The
+[infrastructure guide](../infra/README.md#current-vm-shell-finite-inputs-and-fixed-denial-posture)
+summarizes the finite source interface under ADR 0008 §6.4.
+
+One exact generalized Linux x86-64 image/version declaration, fixed OS-disk
+`FromImage` and mandatory `osProfile` replace inherited/specialized OS access.
+The only administrative payload is an approved username/computer name and
+one externally supplied canonical RSA SSH **public** key (3072/4096-bit modulus,
+exponent 65537), mapped unchanged to the derived authorized-keys path with
+password authentication disabled. `administrationReviewRef` is an opaque
+syntax-checked reference, not authenticated approval, private-key custody or
+witness authority. Actual image contents/provisioning behavior, account/key
+ownership, privileged rights and the bound external handoff remain gates.
+No actual region, SKU, image, account/key, subnet, address or DNS is selected.
+
+The private NIC/NSG denies inbound/outbound, with all four
+Dedicated/Reference × Dynamic/Static combinations implemented. Reference/Static
+requires an explicit prefix declaration; the network owner must later verify
+its exact match to an actual configured subnet prefix, address availability/
+conflicts and inherited controls. Offline containment is not that verification.
+New blank versus existing-reference state attachment is explicit, separate
+from OS and preserved on VM deletion; no mount preparation or non-rewind
+guarantee follows. No private key/password, bootstrap, cloud-init, package,
+extension, run-command, runtime startup, management ingress or grant is supplied.
+Static denial is not independent quarantine or proof of platform-channel
+denial/actual isolation. Outputs are structural IDs and fixed
+`DECLARATIVE_VM_SHELL_ONLY_NOT_QUALIFIED`/blockers, never readiness.
+
+**Historical App Service witness parameters and deployment instructions are
+not VM-shell inputs or procedures.** Both preserved
+`infra/parameters/authority.witness.example.json` and
+`authority.witness-key-reference.example.json` retain their old signature;
+neither is usable with current witness source. No migration, adoption,
+stop/deletion/redeployment, live deployment command or runnable launch
+procedure is introduced. Ordinary host power-on is not authority launch.
+The provider remains default-off/launch-blocked; all U-S/R/O/H/T/N owner facts,
+Government/Linux and exact DNS/TLS gates below remain unchanged.
 
 ### WR-I owner facts and authority boundaries
 

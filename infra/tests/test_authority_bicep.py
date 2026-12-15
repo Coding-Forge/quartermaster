@@ -2,14 +2,20 @@
 
 The small expression model deliberately rejects unsupported syntax/functions.
 It models only the emitted parameter/guard expressions; it is not an ARM
-validator. Resource IDs and unique names are symbolic graph identities, not
-claims about Azure-generated IDs/names. Compilation uses stdout, not files.
+validator. Resource IDs use a fixed synthetic scope and unique names are opaque
+graph identities, not observed Azure resources. Compilation uses stdout only.
 """
 
+import base64
+import binascii
+from functools import lru_cache
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import struct
 import subprocess
 import unittest
 
@@ -29,9 +35,154 @@ class RejectedInput(ValueError):
     """A modeled compiled parameter constraint rejected synthetic input."""
 
 
+SCOPE = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/synthetic-witness"
+
+
+def ssh_field(value):
+    return struct.pack(">I", len(value)) + value
+
+
+def synthetic_key(bits=3072, fill=0xA5):
+    """Public wire bytes only: not generated primes, a keypair or a usable key."""
+    modulus = b"\0" + bytes([0x80 | (fill & 0x7F)]) + bytes([fill]) * (bits // 8 - 1)
+    wire = b"".join(map(ssh_field, (b"ssh-rsa", b"\x01\0\x01", modulus)))
+    return "ssh-rsa " + base64.b64encode(wire).decode("ascii")
+
+
+def decoded_key_bits(value):
+    """Independent RFC 4253 decoder; never imports or mirrors the Bicep guard."""
+    if not isinstance(value, str) or not value.isascii() or len(value) > 1024:
+        raise RejectedInput("ssh-text")
+    if re.fullmatch(r"ssh-rsa [A-Za-z0-9+/]+={0,2}", value, flags=re.ASCII) is None:
+        raise RejectedInput("ssh-text")
+    token = value[8:]
+    try:
+        wire = base64.b64decode(token, validate=True)
+    except (ValueError, binascii.Error):
+        raise RejectedInput("ssh-base64") from None
+    if base64.b64encode(wire).decode("ascii") != token:
+        raise RejectedInput("ssh-canonical")
+    offset, fields = 0, []
+    for _ in range(3):
+        if offset + 4 > len(wire):
+            raise RejectedInput("ssh-length")
+        length = struct.unpack_from(">I", wire, offset)[0]
+        offset += 4
+        if length > len(wire) - offset:
+            raise RejectedInput("ssh-length")
+        fields.append(wire[offset:offset + length])
+        offset += length
+    if offset != len(wire) or fields[0] != b"ssh-rsa":
+        raise RejectedInput("ssh-fields")
+    integers = []
+    for field in fields[1:]:
+        if not field or field[0] & 0x80:
+            raise RejectedInput("ssh-positive")
+        if field[0] == 0 and (len(field) == 1 or not field[1] & 0x80):
+            raise RejectedInput("ssh-minimal")
+        integers.append(int.from_bytes(field, "big"))
+    if integers[0] != 65537 or integers[1].bit_length() not in (3072, 4096):
+        raise RejectedInput("ssh-size-exponent")
+    return integers[1].bit_length()
+
+
+def malformed_keys(bits):
+    valid = synthetic_key(bits)
+    wire = base64.b64decode(valid[8:])
+    modulus = wire[22:]
+
+    def encoded(fields, extra=b""):
+        return "ssh-rsa " + base64.b64encode(b"".join(map(ssh_field, fields)) + extra).decode("ascii")
+
+    fields = [b"ssh-rsa", b"\x01\0\x01", modulus]
+    cases = {
+        "algorithm": encoded([b"ssh-dss", *fields[1:]]),
+        "exponent": encoded([fields[0], b"\x03", modulus]),
+        "exponent-empty": encoded([fields[0], b"", modulus]),
+        "exponent-zero": encoded([fields[0], b"\0", modulus]),
+        "exponent-negative": encoded([fields[0], b"\x80", modulus]),
+        "exponent-nonminimal": encoded([fields[0], b"\0\x01\0\x01", modulus]),
+        "modulus-zero": encoded([*fields[:2], b"\0"]),
+        "modulus-empty": encoded([*fields[:2], b""]),
+        "modulus-negative": encoded([*fields[:2], modulus[1:]]),
+        "modulus-nonminimal": encoded([*fields[:2], b"\0" + modulus]),
+        "modulus-short-high-bit": encoded([*fields[:2], b"\x7f" + modulus[2:]]),
+        "modulus-extra-byte": encoded([*fields[:2], modulus + b"\x01"]),
+        "modulus-2048": synthetic_key(2048),
+        "trailing": encoded(fields, b"\0"),
+        "truncated": "ssh-rsa " + base64.b64encode(wire[:-1]).decode("ascii"),
+        "length-overflow": "ssh-rsa " + base64.b64encode(b"\xff" * 4 + wire[4:]).decode("ascii"),
+        "length-underflow": "ssh-rsa " + base64.b64encode(struct.pack(">I", 6) + wire[4:]).decode("ascii"),
+        "length-modulus": "ssh-rsa " + base64.b64encode(wire[:18] + struct.pack(">I", len(modulus) - 1) + modulus).decode("ascii"),
+        "missing-padding": valid.rstrip("="),
+        "extra-padding": valid + "=",
+        "alphabet": valid[:45] + "_" + valid[46:],
+        "comment": valid + " synthetic",
+        "options": 'no-pty ' + valid,
+        "newline": valid + "\n",
+        "tab": valid.replace(" ", "\t", 1),
+        "two-spaces": valid.replace(" ", "  ", 1),
+        "multiple": valid + "\n" + valid,
+        "non-ascii": valid + "\u00a0",
+        "certificate": valid.replace("ssh-rsa ", "ssh-rsa-cert-v01@openssh.com ", 1),
+        "oversized": "ssh-rsa " + "A" * 1024,
+        "empty": "",
+        "marker-case": valid.replace("ssh-rsa ", "SSH-RSA ", 1),
+    }
+    # Alter only unused pad bits: permissive decoders return identical bytes.
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    index = len(valid.rstrip("=")) - 1
+    cases["pad-bits"] = valid[:index] + alphabet[alphabet.index(valid[index]) | 1] + valid[index + 1:]
+    for index, character in enumerate(valid[8:38], 8):
+        if character.isalpha():
+            cases["fixed-header-case-" + str(index)] = valid[:index] + character.swapcase() + valid[index + 1:]
+    return cases
+
+
+def witness_parameters(network="Dedicated", state="NewBlank", address="Dynamic", bits=3072):
+    profile = {
+        "diskSizeGB": 64, "storageAccountType": "StandardSSD_LRS",
+        "caching": "None", "deleteOption": "Detach",
+    }
+    values = {
+        "deploymentScopeRef": SCOPE,
+        "location": "usgovvirginia",
+        "vmName": "synthetic-witness", "nicName": "synthetic-nic",
+        "nsgName": "synthetic-nsg", "osDiskName": "synthetic-os",
+        "linuxImageVersionRef": SCOPE + "/providers/Microsoft.Compute/galleries/synthetic/images/linux/versions/1.2.3",
+        "imageOsState": "Generalized", "vmSize": "Standard_D2s_v5",
+        "osDiskProfile": dict(profile),
+        "adminUsername": "synthetic_ops", "computerName": "synthetic-guest",
+        "adminSshPublicKey": synthetic_key(bits),
+        "networkMode": network, "privateAddressMode": address,
+        "stateAttachmentMode": state, "stateDiskProfile": dict(profile), "stateLun": 0,
+    }
+    for name in (
+        "custodyReviewRef", "nativeProfileReviewRef", "administrationReviewRef",
+        "denialPolicyReviewRef", "managementPathReviewRef", "egressDependencyReviewRef",
+        "protectedMountHandoffRef", "dnsTlsApprovalRef", "externalDependencyReviewRef",
+    ):
+        values[name] = "urn:synthetic-review:" + name
+    if network == "Dedicated":
+        values.update(networkName="synthetic-vnet", subnetName="synthetic-subnet",
+                      addressSpace="10.37.0.0/16", subnetPrefix="10.37.2.0/24")
+    else:
+        values["networkRef"] = SCOPE + "/providers/Microsoft.Network/virtualNetworks/synthetic-vnet"
+        values["subnetRef"] = values["networkRef"] + "/subnets/synthetic-subnet"
+    if state == "NewBlank":
+        values["stateDiskName"] = "synthetic-state"
+    else:
+        values["stateDiskRef"] = SCOPE + "/providers/Microsoft.Compute/disks/synthetic-state"
+    if address == "Static":
+        values["privateAddress"] = "10.37.2.10"
+        values["subnetPrefix"] = "10.37.2.0/24"
+    return values
+
+
 TOKEN = re.compile(r"\s*('(?:[^']|'')*'|-?\d+|[A-Za-z_][A-Za-z_0-9]*|[(),.\[\]])")
 
 
+@lru_cache(maxsize=4096)
 def parse(expression):
     """Parse ARM function calls and property/index access without Python eval."""
     tokens = []
@@ -63,6 +214,9 @@ def parse(expression):
         ):
             node = ("literal", {"true": True, "false": False, "null": None}[token.lower()])
         else:
+            while cursor < len(tokens) and tokens[cursor] == ".":
+                consume(".")
+                token += "." + consume()
             consume("(")
             arguments = []
             if tokens[cursor] != ")":
@@ -126,10 +280,12 @@ class ArmModel:
     def resources(self):
         emitted = self.template.get("resources", [])
         if isinstance(emitted, dict):
-            return emitted
+            return {key: item for key, item in emitted.items()
+                    if self.evaluate(item.get("condition", True))}
         return {
             self.resource_id(item["type"], self.evaluate(item["name"])): item
             for item in emitted
+            if self.evaluate(item.get("condition", True))
         }
 
     def constrain(self, value, schema):
@@ -156,6 +312,9 @@ class ArmModel:
         if isinstance(value, (str, list)):
             if len(value) < schema.get("minLength", 0) or len(value) > schema.get("maxLength", float("inf")):
                 raise RejectedInput("parameter-length")
+        if type(value) is int:
+            if value < schema.get("minValue", float("-inf")) or value > schema.get("maxValue", float("inf")):
+                raise RejectedInput("parameter-range")
         if isinstance(value, dict):
             properties = schema.get("properties", {})
             required = schema.get("required", list(properties))
@@ -167,14 +326,20 @@ class ArmModel:
                 self.constrain(value[name], properties[name])
         supported = {
             "type", "nullable", "defaultValue", "allowedValues", "minLength",
-            "maxLength", "properties", "required", "additionalProperties", "metadata",
+            "maxLength", "minValue", "maxValue", "properties", "required",
+            "additionalProperties", "metadata",
         }
         if schema.keys() - supported:
             raise AssertionError("unsupported parameter constraint")
 
     @staticmethod
     def resource_id(resource_type, *names):
-        return "/symbolic/" + resource_type + "/" + "/".join(names)
+        parts = resource_type.split("/")
+        names = tuple(segment for name in names for segment in name.split("/"))
+        if len(parts) != len(names) + 1:
+            raise AssertionError("unsupported ARM resourceId overload")
+        suffix = "/".join(part for pair in zip(parts[1:], names) for part in pair)
+        return SCOPE + "/providers/" + parts[0] + "/" + suffix
 
     def evaluate(self, value, bindings=None):
         if isinstance(value, dict):
@@ -210,7 +375,7 @@ class ArmModel:
                     return result
             return None
         if function == "parameters":
-            return self.parameters[get(0)]
+            return bindings.get("__parameters__", self.parameters)[get(0)]
         if function == "variables":
             name = get(0)
             if name not in self.variables:
@@ -223,8 +388,25 @@ class ArmModel:
         if function == "filter":
             items, (name, body) = get(0), get(1)
             return [item for item in items if self.node(body, {**bindings, name: item})]
+        if "." in function:
+            namespace, member = function.split(".", 1)
+            for group in self.template.get("functions", []):
+                if group["namespace"].lower() == namespace:
+                    declarations = {name.lower(): item for name, item in group["members"].items()}
+                    definition = declarations[member]
+                    names = [item["name"] for item in definition["parameters"]]
+                    if len(names) != len(arguments):
+                        raise AssertionError("ARM UDF argument count")
+                    values = [self.node(item, bindings) for item in arguments]
+                    return self.evaluate(definition["output"]["value"], {"__parameters__": dict(zip(names, values))})
+            raise AssertionError("unknown ARM UDF")
         if function == "environment":
             return {"name": self.cloud}
+        if function == "resourcegroup":
+            return {"id": SCOPE, "name": SCOPE.rsplit("/", 1)[-1],
+                    "location": "synthetic-government-region"}
+        if function == "subscription":
+            return {"subscriptionId": SCOPE.split("/")[2]}
         if function == "deployment":
             return {"name": "synthetic-offline-deployment"}
         if function == "reference":
@@ -240,16 +422,31 @@ class ArmModel:
             "length": len,
             "contains": lambda a, b: b in a,
             "tolower": str.lower,
-            "startswith": str.startswith,
-            "endswith": str.endswith,
-            "substring": lambda text, start, count: text[start:start + count],
-            "take": lambda text, count: text[:count],
+            "startswith": lambda a, b: a.lower().startswith(b.lower()),
+            "endswith": lambda a, b: a.lower().endswith(b.lower()),
+            "substring": self.substring,
+            "take": lambda text, count: text[:max(0, count)],
             "split": str.split,
             "range": lambda start, count: list(range(start, start + count)),
             "greaterorequals": lambda a, b: a >= b,
             "lessorequals": lambda a, b: a <= b,
             "greater": lambda a, b: a > b,
             "less": lambda a, b: a < b,
+            "add": lambda a, b: a + b,
+            "sub": lambda a, b: a - b,
+            "mul": lambda a, b: a * b,
+            "div": lambda a, b: int(a / b),
+            "mod": lambda a, b: a % b,
+            "int": int,
+            "json": json.loads,
+            "string": lambda a: str(a).lower() if isinstance(a, bool) else str(a),
+            "replace": str.replace,
+            "indexof": lambda a, b: a.lower().find(b.lower()),
+            "last": lambda a: a[-1:] if isinstance(a, str) else a[-1],
+            "first": lambda a: a[:1] if isinstance(a, str) else a[0],
+            "skip": lambda a, count: a[max(0, count):],
+            "join": lambda items, delimiter: delimiter.join(items),
+            "union": lambda *items: {key: value for item in items for key, value in item.items()},
             "format": lambda text, *items: text.format(*items),
             "concat": lambda *items: "".join(items),
             "createarray": lambda *items: list(items),
@@ -264,6 +461,12 @@ class ArmModel:
         if function not in functions:
             raise AssertionError("unsupported ARM function: " + function)
         return functions[function](*(self.node(item, bindings) for item in arguments))
+
+    @staticmethod
+    def substring(text, start, count=None):
+        if start < 0 or start > len(text) or (count is not None and (count < 0 or start + count > len(text))):
+            raise RejectedInput("arm-substring-range")
+        return text[start:] if count is None else text[start:start + count]
 
 
 def example(role):
@@ -287,17 +490,28 @@ class AuthorityBicepTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         paths = sorted(AUTHORITY.rglob("*.bicep"))
-        expected = {
+        required = {
             "head.bicep", "ledger.bicep", "witness.bicep",
             "modules/head.bicep", "modules/ledger.bicep",
             "modules/witness.bicep", "modules/require-valid.bicep",
+            "modules/witness-require-valid.bicep",
         }
-        if {path.relative_to(AUTHORITY).as_posix() for path in paths} != expected:
+        optional = {
+            "modules/witness-network.bicep", "modules/witness-storage.bicep",
+        }
+        actual = {path.relative_to(AUTHORITY).as_posix() for path in paths}
+        if not required <= actual or actual - required - optional:
             raise AssertionError("unexpected authority template inventory")
+        compiler = shutil.which("bicep")
+        if compiler is None:
+            candidate = Path.home() / ".azure/bin/bicep"
+            compiler = str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else None
+        if compiler is None:
+            raise AssertionError("OFFLINE_BICEP_EXECUTABLE_MISSING")
         cls.templates = {}
         for path in [*paths, ROOT / "infra/bicep/main.bicep"]:
             result = subprocess.run(
-                ["az", "bicep", "build", "--file", str(path), "--stdout"],
+                [compiler, "build", "--no-restore", "--stdout", str(path)],
                 cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
             )
             if result.returncode:
@@ -322,7 +536,7 @@ class AuthorityBicepTests(unittest.TestCase):
                 self.assertNotIn("defaultValue", schema)
                 with self.assertRaises(RejectedInput):
                     ArmModel(guard, {key: key != name for key in GUARDS})
-        for role in ("witness", "ledger", "head"):
+        for role in ("ledger", "head"):
             model = self.model(role, direct=True)
             identities = model.resources()
             guards = {
@@ -353,10 +567,9 @@ class AuthorityBicepTests(unittest.TestCase):
         self.assertEqual(head["peerLedgerAccountName"], ledger["accountName"])
         self.assertNotEqual(ledger["accountName"], head["accountName"])
         for direct in (False, True):
-            for role in ("witness", "ledger", "head"):
+            for role in ("ledger", "head"):
                 with self.subTest(role=role, direct=direct):
                     self.model(role, direct=direct)
-            self.model("witness", example("witness-key-reference"), direct=direct)
 
     def test_parameter_constraints_reject_names_regions_skus_and_same_peer(self):
         cases = {
@@ -372,12 +585,6 @@ class AuthorityBicepTests(unittest.TestCase):
                 {"peerLedgerAccountName": example("head")["accountName"]},
                 {"accountName": "head-name"}, {"containerName": "head-"},
                 {"storageSkuName": "Standard_RAGRS"},
-            ],
-            "witness": [
-                {"appName": "-witness"}, {"appName": "bad.name"},
-                {"planName": "plan-"}, {"appName": "a" * 61},
-                {"planSkuName": "F1"}, {"planSkuTier": "Free"},
-                {"planSkuName": "B1", "planSkuTier": "Standard"},
             ],
         }
         for role, changes in cases.items():
@@ -395,45 +602,6 @@ class AuthorityBicepTests(unittest.TestCase):
                 with self.subTest(role=role, direct=direct, cloud="commercial"):
                     with self.assertRaises(RejectedInput):
                         self.model(role, direct=direct, cloud="AzureCloud")
-
-    def test_optional_key_is_all_or_none_exact_government_public_reference(self):
-        valid = example("witness-key-reference")
-        selected = valid["keySelection"]
-        uri = selected["keyVersionUri"]
-        mutations = [
-            {"keyVersionUri": uri.replace(".usgovcloudapi.net", ".azure.net")},
-            {"keyVersionUri": uri.rsplit("/", 1)[0]},
-            {"keyVersionUri": uri + "?credential=synthetic"},
-            {"keyVersionUri": uri + "#synthetic"},
-            {"keyVersionUri": uri.replace("https://", "https://synthetic@")},
-            {"keyVersionUri": uri.replace("/keys/", ":443/keys/")},
-            {"keyVersionUri": uri.replace("/keys/", "/secrets/")},
-            {"keyVersionUri": uri.replace("/keys/", ".evil/keys/")},
-            {"keyVersionUri": uri.rsplit("/", 1)[0] + "/" + "g" * 32},
-            {"vaultResourceId": selected["vaultResourceId"] + "/"},
-            {"vaultResourceId": selected["vaultResourceId"].rsplit("/", 1)[0] + "/different-vault"},
-            {"publicVerificationSha256": "g" * 64},
-            {"publicVerificationSha256": "a" * 63},
-            {"publicVerificationReference": ""},
-            {"publicVerificationReference": "https://synthetic:password@example.invalid/key"},
-            {"publicVerificationReference": "urn:synthetic?credential=not-real"},
-            {"unexpected": "synthetic"},
-        ]
-        for direct in (False, True):
-            absent = example("witness")
-            absent.pop("keySelection", None)
-            for parameters in (absent, {**absent, "keySelection": None}, valid):
-                self.model("witness", parameters, direct=direct)
-            malformed = [{**selected, **change} for change in mutations]
-            malformed.extend(
-                {name: value for name, value in selected.items() if name != missing}
-                for missing in selected
-            )
-            malformed.extend([{}, "synthetic", []])
-            for index, selection in enumerate(malformed):
-                with self.subTest(direct=direct, case=index):
-                    with self.assertRaises(RejectedInput):
-                        self.model("witness", {**valid, "keySelection": selection}, direct=direct)
 
     def test_compiled_graph_has_only_empty_provisioning_resources(self):
         allowed = {
@@ -471,6 +639,8 @@ class AuthorityBicepTests(unittest.TestCase):
                 )
 
         for path, template in self.templates.items():
+            if "witness" in path:
+                continue  # The replacement VM graph is asserted separately below.
             with self.subTest(path=path):
                 inspect(template)
                 for nested in nested_templates(template):
@@ -492,36 +662,6 @@ class AuthorityBicepTests(unittest.TestCase):
                          STORAGE + "/blobServices/containers"]
                     )
                     self.assertCountEqual(types, expected)
-
-    def test_witness_is_disabled_offline_without_runtime_or_stopped_claim(self):
-        model = self.model("witness", direct=True)
-        resources = list(resource_values(model.template))
-        app = next(item for item in resources if item["type"] == WEB + "/sites")
-        plan = next(item for item in resources if item["type"] == WEB + "/serverfarms")
-        self.assertEqual(plan["kind"], "linux")
-        self.assertEqual(model.evaluate(plan["sku"]), {"name": "S1", "tier": "Standard", "capacity": 1})
-        self.assertEqual(plan["properties"], {"reserved": True})
-        properties = model.evaluate(app["properties"])
-        self.assertEqual(set(properties), {
-            "enabled", "serverFarmId", "httpsOnly", "publicNetworkAccess",
-            "clientAffinityEnabled", "siteConfig",
-        })
-        self.assertIs(properties["enabled"], False)
-        self.assertIs(properties["httpsOnly"], True)
-        self.assertIs(properties["clientAffinityEnabled"], False)
-        self.assertEqual(properties["publicNetworkAccess"], "Disabled")
-        self.assertEqual(properties["siteConfig"], {
-            "alwaysOn": False, "ftpsState": "Disabled", "minTlsVersion": "1.2",
-            "scmMinTlsVersion": "1.2", "ipSecurityRestrictionsDefaultAction": "Deny",
-            "scmIpSecurityRestrictionsDefaultAction": "Deny",
-            "scmIpSecurityRestrictionsUseMain": False, "ipSecurityRestrictions": [],
-            "scmIpSecurityRestrictions": [],
-            "cors": {"allowedOrigins": [], "supportCredentials": False},
-        })
-        policies = [item for item in resources if item["type"].endswith("/basicPublishingCredentialsPolicies")]
-        self.assertEqual({model.evaluate(item["name"]).rsplit("/", 1)[-1] for item in policies}, {"ftp", "scm"})
-        for policy in policies:
-            self.assertEqual(policy["properties"], {"allow": False})
 
     def test_storage_is_deny_network_and_ledger_capability_is_not_retention(self):
         for role in ("ledger", "head"):
@@ -565,21 +705,415 @@ class AuthorityBicepTests(unittest.TestCase):
                     resources[STORAGE + "/blobServices/containers"]["properties"], container,
                 )
 
+    def test_vm_surface_is_finite_required_and_has_no_bypass_parameters(self):
+        finite = {
+            "deploymentScopeRef", "custodyReviewRef", "location", "vmName", "nicName",
+            "nsgName", "osDiskName", "linuxImageVersionRef", "imageOsState",
+            "nativeProfileReviewRef", "vmSize", "osDiskProfile", "adminUsername",
+            "adminSshPublicKey", "computerName", "administrationReviewRef", "networkMode",
+            "networkRef", "subnetRef", "networkName", "subnetName", "addressSpace",
+            "subnetPrefix", "privateAddressMode", "privateAddress", "denialPolicyReviewRef",
+            "managementPathReviewRef", "egressDependencyReviewRef", "stateAttachmentMode",
+            "stateDiskRef", "stateDiskName", "stateDiskProfile", "stateLun",
+            "protectedMountHandoffRef", "dnsTlsApprovalRef", "externalDependencyReviewRef",
+        }
+        optional = {
+            "networkRef", "subnetRef", "networkName", "subnetName", "addressSpace",
+            "subnetPrefix", "privateAddress", "stateDiskRef", "stateDiskName",
+        }
+        for direct in (False, True):
+            template = self.templates[("modules/" if direct else "") + "witness.bicep"]
+            self.assertEqual(set(template["parameters"]), finite)
+            for name in finite - optional:
+                with self.subTest(direct=direct, field=name):
+                    self.assertNotIn("defaultValue", template["parameters"][name])
+                    self.assertFalse(template["parameters"][name].get("nullable", False))
+                    values = witness_parameters()
+                    del values[name]
+                    with self.assertRaises(RejectedInput):
+                        self.model("witness", values, direct=direct)
+            for name in ("osProfile", "adminPassword", "customData", "validated",
+                         "keySelection", "identity", "publicKeys", "imageReference"):
+                with self.subTest(direct=direct, forbidden=name):
+                    with self.assertRaises(RejectedInput):
+                        self.model("witness", {**witness_parameters(), name: {}}, direct=direct)
+            with self.assertRaises(RejectedInput):
+                self.model("witness", witness_parameters(), direct=direct, cloud="AzureCloud")
+
+    def test_vm_guard_matches_independent_decoded_public_wire_cases(self):
+        for bits in (3072, 4096):
+            for fill in (0x80, 0xA5, 0xFF):
+                key = synthetic_key(bits, fill)
+                self.assertEqual(decoded_key_bits(key), bits)
+                for direct in (False, True):
+                    with self.subTest(bits=bits, pattern=fill, direct=direct):
+                        self.model("witness", {**witness_parameters(), "adminSshPublicKey": key}, direct=direct)
+            for label, key in malformed_keys(bits).items():
+                with self.subTest(bits=bits, case=label):
+                    with self.assertRaises(RejectedInput):
+                        decoded_key_bits(key)
+                for direct in (False, True):
+                    with self.subTest(bits=bits, case=label, direct=direct):
+                        with self.assertRaises(RejectedInput):
+                            self.model("witness", {**witness_parameters(), "adminSshPublicKey": key}, direct=direct)
+        # Mutate every length-header byte, not only the textual algorithm prefix.
+        original = base64.b64decode(synthetic_key()[8:])
+        for offset in (*range(4), *range(11, 15), *range(18, 22)):
+            wire = bytearray(original)
+            wire[offset] ^= 1
+            key = "ssh-rsa " + base64.b64encode(wire).decode("ascii")
+            for direct in (False, True):
+                with self.subTest(header_byte=offset, direct=direct):
+                    with self.assertRaises(RejectedInput):
+                        decoded_key_bits(key)
+                    with self.assertRaises(RejectedInput):
+                        self.model("witness", {**witness_parameters(), "adminSshPublicKey": key}, direct=direct)
+
+    def test_vm_account_hostname_review_reference_and_image_rejections(self):
+        reserved = (
+            "administrator admin user user1 test user2 test1 user3 admin1 a actuser "
+            "adm admin2 aspnet backup console david guest john owner root server sql "
+            "support support_388945a0 sys test2 test3 user4 user5"
+        ).split()
+        cases = {
+            "adminUsername": [*reserved, "", "Auser", "_ops", "0ops", "ops-x",
+                              "ops ", "ops\n", "a" * 33, "ops\u00e9", "../ops"],
+            "computerName": ["", "Guest", "0guest", "-guest", "guest-", "guest.name",
+                             "guest_name", "a" * 64, "guest\n", "guest\u00e9"],
+            "administrationReviewRef": ["", "-review", " review", "review\n",
+                                        "review?x", "review#x", "review\u00e9", "a" * 257],
+            "imageOsState": ["Specialized", "generalized", "", None],
+            "linuxImageVersionRef": [
+                witness_parameters()["linuxImageVersionRef"].replace("1.2.3", "latest"),
+                witness_parameters()["linuxImageVersionRef"].rsplit("/", 2)[0],
+                witness_parameters()["linuxImageVersionRef"] + "?synthetic",
+            ],
+        }
+        for direct in (False, True):
+            for field, values in cases.items():
+                for index, value in enumerate(values):
+                    with self.subTest(direct=direct, field=field, case=index):
+                        with self.assertRaises(RejectedInput):
+                            self.model("witness", {**witness_parameters(), field: value}, direct=direct)
+            for field, valid in (
+                ("adminUsername", ("b", "b" * 32, "b_1")),
+                ("computerName", ("b", "b" * 63, "b-1")),
+                ("administrationReviewRef", ("A", "A" * 256, "A._:/-09")),
+            ):
+                for index, value in enumerate(valid):
+                    with self.subTest(direct=direct, field=field, boundary=index):
+                        self.model("witness", {**witness_parameters(), field: value}, direct=direct)
+
+    def test_vm_modes_scope_disk_and_private_address_mutations(self):
+        scope_other = SCOPE.replace("synthetic-witness", "synthetic-other")
+        base = witness_parameters()
+        changes = [
+            {"deploymentScopeRef": scope_other},
+            {"deploymentScopeRef": SCOPE + "/"},
+            {"deploymentScopeRef": SCOPE.replace("000000000001", "000000000002")},
+            {"location": "eastus"}, {"location": "USGovVirginia"},
+            {"vmSize": "standard_D2s_v5"}, {"vmName": "-invalid"},
+            {"nicName": "invalid/"}, {"nsgName": "invalid?"},
+            {"networkMode": "Public"}, {"privateAddressMode": "Automatic"},
+            {"stateAttachmentMode": "Clone"}, {"stateLun": -1}, {"stateLun": 64},
+            {"stateLun": True}, {"stateDiskName": base["osDiskName"]},
+            {"networkRef": SCOPE + "/providers/Microsoft.Network/virtualNetworks/synthetic"},
+            {"stateDiskRef": SCOPE + "/providers/Microsoft.Compute/disks/synthetic"},
+            {"privateAddress": "10.37.2.10"},
+            {"subnetPrefix": "10.38.0.0/24"}, {"subnetPrefix": "10.37.2.4/24"},
+            {"addressSpace": "0.0.0.0/0"}, {"addressSpace": "10.37.0.0/33"},
+            {"addressSpace": "10.037.0.0/16"}, {"addressSpace": "256.0.0.0/16"},
+        ]
+        for profile in ("osDiskProfile", "stateDiskProfile"):
+            for update in ({"diskSizeGB": 0}, {"storageAccountType": "Unknown"},
+                           {"caching": "Unknown"}, {"createOption": "Attach"},
+                           {"diffDiskSettings": {"option": "Local"}}, {"unexpected": True}):
+                changes.append({profile: {**base[profile], **update}})
+        changes.extend([
+            {"osDiskProfile": {**base["osDiskProfile"], "diskSizeGB": 4096}},
+            {"stateDiskProfile": {**base["stateDiskProfile"], "diskSizeGB": 32768}},
+            {"stateDiskProfile": {**base["stateDiskProfile"], "deleteOption": "Delete"}},
+        ])
+        for name in ("custodyReviewRef", "nativeProfileReviewRef", "denialPolicyReviewRef",
+                     "managementPathReviewRef", "egressDependencyReviewRef",
+                     "protectedMountHandoffRef", "dnsTlsApprovalRef", "externalDependencyReviewRef"):
+            changes.append({name: ""})
+        for direct in (False, True):
+            for index, change in enumerate(changes):
+                with self.subTest(direct=direct, case=index):
+                    with self.assertRaises(RejectedInput):
+                        self.model("witness", {**base, **change}, direct=direct)
+            reference = witness_parameters(network="Reference", state="ExistingReference")
+            for index, change in enumerate((
+                {"networkName": "synthetic"}, {"subnetName": "synthetic"},
+                {"addressSpace": "10.37.0.0/16"}, {"subnetPrefix": "10.37.2.0/24"},
+                {"stateDiskName": "synthetic"},
+                {"networkRef": reference["networkRef"].replace(SCOPE, scope_other)},
+                {"subnetRef": reference["subnetRef"].replace("synthetic-vnet", "other-vnet")},
+                {"stateDiskRef": reference["stateDiskRef"].replace(SCOPE, scope_other)},
+                {"stateDiskRef": SCOPE + "/providers/Microsoft.Compute/disks/" + base["osDiskName"]},
+            )):
+                with self.subTest(direct=direct, reference_case=index):
+                    with self.assertRaises(RejectedInput):
+                        self.model("witness", {**reference, **change}, direct=direct)
+            for mode_values, required in (
+                (base, ("networkName", "subnetName", "addressSpace", "subnetPrefix", "stateDiskName")),
+                (reference, ("networkRef", "subnetRef", "stateDiskRef")),
+                (witness_parameters(address="Static"), ("privateAddress",)),
+            ):
+                for field in required:
+                    missing = {name: value for name, value in mode_values.items() if name != field}
+                    with self.subTest(direct=direct, missing_mode_selection=field):
+                        with self.assertRaises(RejectedInput):
+                            self.model("witness", missing, direct=direct)
+            for topology in ("Dedicated", "Reference"):
+                static = witness_parameters(network=topology, address="Static")
+                for index, address in enumerate(("", "8.8.8.8", "10.37.3.10", "10.37.2.0",
+                                                 "10.37.2.255", "10.37.2.1", "10.37.2.2",
+                                                 "10.37.2.3", "10.37.2.04")):
+                    with self.subTest(direct=direct, topology=topology, static_case=index):
+                        with self.assertRaises(RejectedInput):
+                            self.model("witness", {**static, "privateAddress": address}, direct=direct)
+                for index, prefix in enumerate(("", "10.37.2.1/24", "10.037.2.0/24",
+                                               "10.37.2.0/30", "10.0.0.0/7",
+                                               "172.0.0.0/11", "192.168.0.0/15",
+                                               "8.0.0.0/8", "10.37.2.0/33")):
+                    with self.subTest(direct=direct, topology=topology, prefix_case=index):
+                        with self.assertRaises(RejectedInput):
+                            self.model("witness", {**static, "subnetPrefix": prefix}, direct=direct)
+                for address in ("10.37.2.4", "10.37.2.254"):
+                    self.model("witness", {**static, "privateAddress": address}, direct=direct)
+                without_prefix = {name: value for name, value in static.items() if name != "subnetPrefix"}
+                with self.assertRaises(RejectedInput):
+                    self.model("witness", without_prefix, direct=direct)
+
+    def test_vm_generalized_os_profile_private_denial_and_preserved_state_all_modes(self):
+        compute = "Microsoft.Compute/"
+        network_type = "Microsoft.Network/"
+        for topology in ("Dedicated", "Reference"):
+            for state in ("NewBlank", "ExistingReference"):
+                for allocation in ("Dynamic", "Static"):
+                    for direct in (False, True):
+                        with self.subTest(topology=topology, state=state, allocation=allocation, direct=direct):
+                            parameters = witness_parameters(topology, state, allocation)
+                            model = self.model("witness", parameters, direct=direct)
+                            if not direct:
+                                children = [child for child in model.children.values()
+                                            if any(r["type"] == compute + "virtualMachines"
+                                                   for r in child.resources().values())]
+                                self.assertEqual(len(children), 1)
+                                model = children[0]
+                            resources = list(model.resources().values())
+                            expected = [DEPLOYMENT, compute + "virtualMachines",
+                                        network_type + "networkInterfaces", network_type + "networkSecurityGroups"]
+                            if topology == "Dedicated":
+                                expected.append(network_type + "virtualNetworks")
+                            if state == "NewBlank":
+                                expected.append(compute + "disks")
+                            self.assertCountEqual([r["type"] for r in resources], expected)
+                            by_type = {r["type"]: r for r in resources}
+                            for resource in resources:
+                                if resource["type"] != DEPLOYMENT:
+                                    self.assertEqual(model.evaluate(resource["location"]), parameters["location"])
+                            vm = model.evaluate(by_type[compute + "virtualMachines"])
+                            props = vm["properties"]
+                            self.assertEqual(set(props), {"hardwareProfile", "storageProfile",
+                                                          "osProfile", "networkProfile", "diagnosticsProfile"})
+                            self.assertEqual(props["diagnosticsProfile"], {"bootDiagnostics": {"enabled": False}})
+                            profile = props["osProfile"]
+                            self.assertEqual(set(profile), {"adminUsername", "computerName", "linuxConfiguration", "allowExtensionOperations"})
+                            self.assertIs(profile["allowExtensionOperations"], False)
+                            self.assertTrue(profile["adminUsername"] == parameters["adminUsername"], "VM_ACCOUNT_MAPPING")
+                            self.assertTrue(profile["computerName"] == parameters["computerName"], "VM_COMPUTER_MAPPING")
+                            linux = profile["linuxConfiguration"]
+                            self.assertEqual(set(linux), {"disablePasswordAuthentication", "ssh", "provisionVMAgent"})
+                            self.assertIs(linux["provisionVMAgent"], False)
+                            self.assertIs(linux["disablePasswordAuthentication"], True)
+                            self.assertEqual(set(linux["ssh"]), {"publicKeys"})
+                            keys = linux["ssh"]["publicKeys"]
+                            self.assertEqual(len(keys), 1)
+                            self.assertEqual(set(keys[0]), {"path", "keyData"})
+                            self.assertTrue(keys[0]["keyData"] == parameters["adminSshPublicKey"], "VM_EXACT_KEY_MAPPING")
+                            self.assertTrue(keys[0]["path"] == "/home/" + parameters["adminUsername"] + "/.ssh/authorized_keys", "VM_DERIVED_KEY_PATH")
+                            storage = props["storageProfile"]
+                            self.assertEqual(storage["imageReference"], {"id": parameters["linuxImageVersionRef"]})
+                            self.assertEqual(storage["osDisk"]["createOption"], "FromImage")
+                            self.assertEqual(storage["osDisk"]["osType"], "Linux")
+                            self.assertEqual(storage["osDisk"]["name"], parameters["osDiskName"])
+                            self.assertEqual(storage["osDisk"]["diskSizeGB"], parameters["osDiskProfile"]["diskSizeGB"])
+                            self.assertEqual(storage["osDisk"]["caching"], parameters["osDiskProfile"]["caching"])
+                            self.assertEqual(storage["osDisk"]["deleteOption"], parameters["osDiskProfile"]["deleteOption"])
+                            self.assertEqual(storage["osDisk"]["managedDisk"],
+                                             {"storageAccountType": parameters["osDiskProfile"]["storageAccountType"]})
+                            self.assertEqual(len(storage["dataDisks"]), 1)
+                            disk = storage["dataDisks"][0]
+                            self.assertEqual(disk["createOption"], "Attach")
+                            self.assertEqual(disk["deleteOption"], "Detach")
+                            self.assertEqual(disk["lun"], parameters["stateLun"])
+                            expected_state_id = (
+                                model.resource_id(compute + "disks", parameters["stateDiskName"])
+                                if state == "NewBlank" else parameters["stateDiskRef"]
+                            )
+                            self.assertEqual(disk["managedDisk"]["id"], expected_state_id)
+                            self.assertEqual(props["networkProfile"], {"networkInterfaces": [{
+                                "id": model.resource_id(network_type + "networkInterfaces", parameters["nicName"]),
+                                "properties": {"primary": True, "deleteOption": "Detach"},
+                            }]})
+                            self.assertNotEqual(disk["managedDisk"]["id"], storage["osDisk"].get("managedDisk", {}).get("id"))
+                            if state == "NewBlank":
+                                blank = model.evaluate(by_type[compute + "disks"])
+                                self.assertEqual(blank["properties"]["creationData"], {"createOption": "Empty"})
+                                self.assertNotEqual(blank["name"], storage["osDisk"]["name"])
+                                self.assertEqual(blank["properties"]["maxShares"], 1)
+                                self.assertEqual(blank["properties"]["networkAccessPolicy"], "DenyAll")
+                                self.assertEqual(blank["properties"]["publicNetworkAccess"], "Disabled")
+                            nic = model.evaluate(by_type[network_type + "networkInterfaces"])
+                            ip_configs = nic["properties"]["ipConfigurations"]
+                            self.assertIs(nic["properties"]["enableIPForwarding"], False)
+                            self.assertIs(nic["properties"]["enableAcceleratedNetworking"], False)
+                            self.assertEqual(len(ip_configs), 1)
+                            ip = ip_configs[0]["properties"]
+                            expected_subnet = (
+                                model.resource_id(network_type + "virtualNetworks/subnets",
+                                                  parameters["networkName"], parameters["subnetName"])
+                                if topology == "Dedicated" else parameters["subnetRef"]
+                            )
+                            self.assertEqual(ip["subnet"], {"id": expected_subnet})
+                            self.assertEqual(ip["privateIPAllocationMethod"], allocation)
+                            if allocation == "Static":
+                                self.assertEqual(ip["privateIPAddress"], parameters["privateAddress"])
+                            else:
+                                self.assertNotIn("privateIPAddress", ip)
+                            rules = model.evaluate(by_type[network_type + "networkSecurityGroups"])["properties"]["securityRules"]
+                            self.assertEqual(len(rules), 2)
+                            self.assertEqual({r["properties"]["direction"] for r in rules}, {"Inbound", "Outbound"})
+                            for rule in rules:
+                                r = rule["properties"]
+                                self.assertEqual(set(r), {"access", "direction", "priority", "protocol",
+                                                          "sourcePortRange", "destinationPortRange",
+                                                          "sourceAddressPrefix", "destinationAddressPrefix"})
+                                self.assertEqual(r["access"], "Deny")
+                                self.assertGreaterEqual(r["priority"], 100)
+                                self.assertLessEqual(r["priority"], 4096)
+                                for field in ("protocol", "sourcePortRange", "destinationPortRange",
+                                              "sourceAddressPrefix", "destinationAddressPrefix"):
+                                    self.assertEqual(r[field], "*")
+                            self.assertEqual(nic["properties"]["networkSecurityGroup"]["id"],
+                                             model.resource_id(network_type + "networkSecurityGroups", parameters["nsgName"]))
+
+    def test_vm_every_resource_waits_for_computed_true_only_guard(self):
+        guard = self.templates["modules/witness-require-valid.bicep"]
+        self.assertFalse(list(resource_values(guard)))
+        self.assertTrue(guard["parameters"])
+        for name, schema in guard["parameters"].items():
+            self.assertEqual(schema["type"], "bool")
+            self.assertEqual(schema["allowedValues"], [True])
+            self.assertNotIn("defaultValue", schema)
+            with self.subTest(guard=name):
+                with self.assertRaises(RejectedInput):
+                    ArmModel(guard, {key: key != name for key in guard["parameters"]})
+        for topology in ("Dedicated", "Reference"):
+            for state in ("NewBlank", "ExistingReference"):
+                model = self.model("witness", witness_parameters(topology, state), direct=True)
+                identities = model.resources()
+                guards = {key for key, resource in identities.items()
+                          if resource["type"] == DEPLOYMENT
+                          and resource["properties"]["template"].get("parameters") == guard["parameters"]}
+                self.assertEqual(len(guards), 1)
+                guard_resource = identities[next(iter(guards))]
+                forwarded = guard_resource["properties"]["parameters"]
+                self.assertEqual(set(forwarded), set(guard["parameters"]))
+                self.assertTrue(all(isinstance(item["value"], str) and item["value"].startswith("[")
+                                    for item in forwarded.values()), "GUARD_MUST_BE_COMPUTED")
+
+                def reaches_guard(identity, seen):
+                    if identity in guards:
+                        return True
+                    self.assertNotIn(identity, seen, "dependency cycle")
+                    return any(reaches_guard(model.evaluate(dep), seen | {identity})
+                               for dep in identities[identity].get("dependsOn", [])
+                               if model.evaluate(dep) in identities)
+
+                for identity, resource in identities.items():
+                    if resource["type"] != DEPLOYMENT:
+                        self.assertTrue(reaches_guard(identity, set()), "VM_RESOURCE_GUARD_DEPENDENCY")
+
+    def test_vm_graph_has_no_credentials_bootstrap_grants_or_public_management(self):
+        allowed = {
+            DEPLOYMENT: None, "Microsoft.Compute/virtualMachines": "2024-03-01",
+            "Microsoft.Compute/disks": "2023-10-02",
+            "Microsoft.Network/networkInterfaces": "2024-05-01",
+            "Microsoft.Network/networkSecurityGroups": "2024-05-01",
+            "Microsoft.Network/virtualNetworks": "2024-05-01",
+        }
+        forbidden = {
+            "identity", "adminPassword", "secrets", "customData", "userData",
+            "extensionProfile", "extensionsTimeBudget", "licenseType",
+            "diffDiskSettings", "windowsConfiguration", "publicIPAddress",
+            "publicIPAddresses", "natGateway", "virtualNetworkPeerings", "dnsSettings",
+            "applicationSecurityGroups", "loadBalancerBackendAddressPools",
+            "loadBalancerInboundNatRules", "sourceImage", "sourceResourceId",
+            "image", "diskAccessId", "diskEncryptionSet", "encryptionSettingsCollection",
+        }
+
+        def inspect(value):
+            if isinstance(value, dict):
+                self.assertFalse(forbidden & value.keys(), "VM_FORBIDDEN_PROPERTY")
+                for item in value.values():
+                    inspect(item)
+            elif isinstance(value, list):
+                for item in value:
+                    inspect(item)
+            elif isinstance(value, str) and value.startswith("["):
+                self.assertNotRegex(value.lower(), r"\b(?:list[a-z]*|getsecret|reference)\s*\(")
+
+        for path, template in self.templates.items():
+            if "witness" not in path:
+                continue
+            # Entry outputs legitimately reference its local nested module.
+            inspect({key: value for key, value in template.items() if key != "outputs"})
+            for nested in nested_templates(template):
+                for resource in resource_values(nested):
+                    self.assertIn(resource["type"], allowed)
+                    self.assertNotIn("copy", resource)
+                    if resource["type"] != DEPLOYMENT:
+                        self.assertEqual(resource["apiVersion"], allowed[resource["type"]])
+                        self.assertNotIn("resources", resource)
+
+    def test_vm_outputs_are_only_structural_ids_and_fixed_blockers(self):
+        expected = {"vmId", "nicId", "nsgId", "osDiskId", "stateDiskId",
+                    "provisioningStatus", "blockedPrerequisites"}
+        for direct in (False, True):
+            for topology in ("Dedicated", "Reference"):
+                for state in ("NewBlank", "ExistingReference"):
+                    parameters = witness_parameters(topology, state)
+                    model = self.model("witness", parameters, direct=direct)
+                    self.assertEqual(set(model.template["outputs"]), expected)
+                    values = {name: model.evaluate(item["value"])
+                              for name, item in model.template["outputs"].items()}
+                    self.assertEqual(values["provisioningStatus"], "DECLARATIVE_VM_SHELL_ONLY_NOT_QUALIFIED")
+                    blockers = values["blockedPrerequisites"]
+                    self.assertTrue(blockers)
+                    self.assertTrue(all(re.fullmatch(r"[A-Z][A-Z0-9_]+", item) for item in blockers))
+                    self.assertTrue(any("NETWORK" in item for item in blockers))
+                    self.assertTrue(any("AF3" in item for item in blockers))
+                    for name in expected - {"provisioningStatus", "blockedPrerequisites"}:
+                        self.assertTrue(values[name].startswith(("/symbolic/", "/subscriptions/")))
+                    serialized = json.dumps(values)
+                    for sensitive in (parameters["adminUsername"], parameters["adminSshPublicKey"],
+                                      "/home/" + parameters["adminUsername"] + "/.ssh/authorized_keys"):
+                        self.assertFalse(sensitive in serialized, "VM_OUTPUT_ADMIN_DISCLOSURE")
+
     def test_outputs_are_structural_public_references_and_explicit_blockers(self):
         common = {"provisioningStatus", "blockedPrerequisites"}
         storage = {"accountId", "containerId", "primaryBlobEndpointReference"}
-        witness = {
-            "appId", "planId", "primarySiteEndpointReference",
-            "selectedKeyReference", "keySelectionStatus",
-        }
         for direct in (False, True):
-            for role in ("witness", "ledger", "head"):
-                for parameters in ([example(role), example("witness-key-reference")]
-                                   if role == "witness" else [example(role)]):
+            for role in ("ledger", "head"):
+                for parameters in [example(role)]:
                     with self.subTest(role=role, direct=direct, key=bool(parameters.get("keySelection"))):
                         model = self.model(role, parameters, direct=direct)
                         outputs = model.template["outputs"]
-                        self.assertEqual(set(outputs), common | (witness if role == "witness" else storage))
+                        self.assertEqual(set(outputs), common | storage)
                         values = {name: model.evaluate(item["value"]) for name, item in outputs.items()}
                         self.assertEqual(values["provisioningStatus"], "PROVISIONING_ONLY_NOT_QUALIFIED")
                         blockers = values["blockedPrerequisites"]
@@ -587,24 +1121,12 @@ class AuthorityBicepTests(unittest.TestCase):
                         self.assertTrue(all(re.fullmatch(r"[A-Z][A-Z0-9_]+", item) for item in blockers))
                         self.assertTrue(any("NETWORK" in item for item in blockers))
                         self.assertTrue(any("AF3" in item for item in blockers))
-                        if role == "witness":
-                            selected = parameters.get("keySelection")
-                            self.assertEqual(values["selectedKeyReference"], selected or {})
-                            self.assertEqual(
-                                values["keySelectionStatus"],
-                                "BLOCKED_KEY_SELECTION_UNQUALIFIED" if selected else "BLOCKED_KEY_SELECTION_MISSING",
-                            )
-                            self.assertEqual(
-                                values["primarySiteEndpointReference"],
-                                "https://" + parameters["appName"].lower() + ".azurewebsites.us",
-                            )
-                        else:
-                            self.assertEqual(
-                                values["primaryBlobEndpointReference"],
-                                "https://" + parameters["accountName"] + ".blob.core.usgovcloudapi.net/",
-                            )
+                        self.assertEqual(
+                            values["primaryBlobEndpointReference"],
+                            "https://" + parameters["accountName"] + ".blob.core.usgovcloudapi.net/",
+                        )
                         for name in set(values) & {"accountId", "containerId", "appId", "planId"}:
-                            self.assertTrue(values[name].startswith("/symbolic/"))
+                            self.assertTrue(values[name].startswith(SCOPE + "/providers/"))
                         self.assertNotRegex(
                             json.dumps(values).lower(),
                             r"accountkey=|sharedaccesssignature=|[?&]sig=|bearer |-----begin",
@@ -614,6 +1136,15 @@ class AuthorityBicepTests(unittest.TestCase):
         expected = {
             "infra/bicep/main.bicep": "7f74df3246d5ddb6b4eedc523fd62d99d3d9c0d2",
             "infra/parameters/customer.example.json": "916a62978af86d6667d7a4f82f2c24d50e6ed6c3",
+            "infra/bicep/authority/ledger.bicep": "518fa20d1c2d3c671eabb5a55548385ab9dc7f70",
+            "infra/bicep/authority/head.bicep": "18fcd8f55a2803947f139d72c56eaff9d2a2b393",
+            "infra/bicep/authority/modules/ledger.bicep": "d5500beefd18da0f59a14bbcbf4c7ff0ca436520",
+            "infra/bicep/authority/modules/head.bicep": "1bd75631d9c280343f53ac95686de76742f5ce50",
+            "infra/bicep/authority/modules/require-valid.bicep": "3793afdbc6140699de8122edce45acdfcdd5097f",
+            "infra/parameters/authority.ledger.example.json": "d8b4f51b21c58038285637b0acead3b23494676b",
+            "infra/parameters/authority.head.example.json": "ad8abbb176d56566e5e25a105ec26de905206c1e",
+            "infra/parameters/authority.witness.example.json": "32cbc380607aec11ab9648697f106bd321659cb8",
+            "infra/parameters/authority.witness-key-reference.example.json": "7b39152a6e7a8688dc59056671310b2215fc48a0",
         }
         for path, digest in expected.items():
             with self.subTest(path=path):

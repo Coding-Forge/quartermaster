@@ -35,6 +35,15 @@ recorded scopes and do not approve this new subsection. This is proposed
 design documentation, not IaC, provisioning, mechanism selection or permission
 to operate.
 
+**2026-12-15 §6.4 initial Linux administrator provisioning exception —
+APPROVED, DESIGN/INTERFACE ONLY.**
+Independent Planner `8d6264c8` APPROVED the user-authorized narrow
+generalized-image, externally approved administrator username/one SSH
+public-key interface, as relayed by the user. This records supplied independent
+review, not author self-approval; earlier approvals retain their original
+scopes. No actual administrator, key, image or target is selected, and neither
+implementation nor provisioning is performed here.
+
 ## Context
 
 The witness-package checkpoint atop `docs/plan.md` requests a real executable
@@ -722,9 +731,38 @@ acknowledgement, capacity one or idle head supplies none of these guarantees.
 
 ##### Witness-only Linux VM infrastructure design — independently approved, design documentation only
 
+**Superseding offline implementation source trace — 2026-12-15.**
+The witness-only shell is now implemented in
+`infra/bicep/authority/witness.bicep`,
+`infra/bicep/authority/modules/witness.bicep` and the resource-free
+`infra/bicep/authority/modules/witness-require-valid.bicep`.
+The wrapper/module expose the finite reviewed generalized-image/initial
+administrator interface, private denied-network shell, all four network/
+allocation combinations and separate preserved state attachment. Reference/
+Static containment validates only the supplied prefix declaration, not actual
+subnet configuration or allocation availability. Optional network/storage
+decomposition modules were not added. Ledger/head, their shared guard, hosted
+main and historical App Service parameter examples remain unchanged; those
+examples/instructions are incompatible with the current witness signature.
+Source replacement is not migration, adoption or mutation of live resources.
+
+Independent tester `9137` reports 15 infrastructure tests PASS in 49.164s,
+zero skips, compiling eight authority templates plus hosted main offline with
+Bicep 0.46.1/Python 3.13.11; all three changed Bicep files lint clean, with
+whitespace clean. Independent Code Reviewer `ea35` returned final APPROVED,
+no findings, for the three IaC files and tests. These are supplied independent
+results, not checks executed by this ADR author, and are separate from the
+11-test hostname and historical runtime results. They establish no provisioning,
+Government API/region/image/feature support, actual isolation or key custody.
+All external trust/time/exclusion/quarantine/retention/native owner gates,
+AF3, clean final genesis, runtime launch, writer integration and ontology
+population remain blocked. This note supersedes only design-time source/gap
+and future-IaC status statements below; decisions and operational gates are
+unchanged. Earlier documentation-only handoffs retain their dated scope.
+
 **Context and decision scope.** The approved Linux VM direction needs a
 structural resource/interface design to inform a later shell-IaC checkpoint.
-The existing witness Bicep is an App Service shell, not a VM implementation.
+At design authorship, the witness Bicep was an App Service shell, not a VM implementation.
 This subsection proposes the replacement design only; no resource existence,
 effective access, supported Government feature or readiness is established.
 All resource types below are candidate declarative responsibilities, subject
@@ -809,11 +847,15 @@ a precise decision, not a broad bypass. No environment proxy, endpoint
 discovery, credential chain, commercial fallback or background SQL probe is
 permitted. This describes required future policy, not deployed isolation.
 
-**Storage and lifecycle.** OS/image storage contains no protected state or
-credential payload in this design. An exact Linux image reference is not
+**Storage and lifecycle.** OS/image storage receives no protected witness
+state or private credential payload in this design. The sole admitted public
+administrative authentication payload is the initial SSH public key specified
+below; generalized image state is not proof of sanitized image contents.
+An exact Linux image reference is not
 qualification of CPython 3.13's patch level, unixODBC/Driver 18/native closure,
-effective CA trust or SYSTEM UTC. No image rollout/build, cloud-init/custom
-data, VM extensions, package download/install, run-command, socket activation,
+effective CA trust or SYSTEM UTC. No image rollout/build, user-supplied
+cloud-init/customData/userData, VM extensions, package download/install,
+run-command, socket activation,
 service unit, scheduled task or startup script is part of the shell. Ordinary
 host power-on/reboot is distinct from authority launch; no bootstrap or
 automatic authority-serving start/restart/failover is configured or authorized.
@@ -857,14 +899,183 @@ approval signer, custody/current-key oracle, exclusion/retention authority,
 or a means to retrieve/populate protected mounts implicitly. No roles, access
 policies, consent, client registrations, key permissions or trust grants are
 resources in the shell. The two certificate-backed client roles and separate
-TLS credential remain unchanged. VM administration credentials cannot be
-smuggled in via parameters, image metadata or extensions; the independently
-approved administrative access/handoff mechanism remains an implementation
-blocker rather than an invented provisioning recipe.
+TLS credential remain unchanged. Except for the explicit initial username/
+public-key exception below, VM administration credentials cannot be smuggled
+in via parameters, image metadata or extensions. The exception specifies
+initial OS account provisioning only; actual administrative custody, effective
+rights, handoff and any future management reachability remain owner gates,
+not mechanisms inferred from a review reference.
 
-**Finite proposed non-secret parameter/interface surface.** This is a future
-IaC design inventory, **not** a protected runtime configuration schema or an
-implemented Bicep signature. All entries are required declarations or explicit
+**Initial administrator provisioning exception — independently APPROVED,
+DESIGN/INTERFACE ONLY, by Planner `8d6264c8`.**
+
+**Context and options.** The previous finite interface excluded all public
+keys and OS-profile administration inputs, so it could not honestly specify
+ordinary generalized-image Linux VM provisioning. Omitting `osProfile` or
+attaching a specialized OS disk would instead rely on inherited image/disk
+accounts and access, not remove credentials or establish approved custody.
+Microsoft's [Linux provisioning overview](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/provisioning)
+describes initial account/SSH configuration; its
+[generalized/specialized image documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/shared-image-galleries#generalized-and-specialized-images)
+states that specialized-image VMs omit `osProfile` and retain source login
+accounts. These are general semantics, not Government feature qualification.
+Options considered are (1) retain the exclusion and stop VM creation,
+(2) inherit specialized-image administration, rejected as an unapproved
+custody transfer, or (3) admit only externally approved initial username and
+one SSH public key, the user-authorized narrow exception specified here.
+
+**Decision and exact resource mapping.** Require `imageOsState` equal to the
+case-sensitive literal `Generalized`, matching the externally reviewed exact
+`linuxImageVersionRef`. Fix OS disk `createOption` to `FromImage`; it is not
+an operator-selectable mode. Reject specialized/unknown image state, `Attach`
+or other OS-disk creation modes, and any attempt to omit/null/empty
+`osProfile`. No existing OS disk adoption or inherited-account fallback is
+admitted. These requirements do not affect the separate state-data-disk modes.
+The only administrator provisioning inputs are the required scalar strings
+`adminUsername`, `adminSshPublicKey` and `computerName` specified below; no
+generic OS-profile object or key array is accepted.
+
+Map `adminUsername` and `computerName` directly, without normalization, to
+`properties.osProfile.adminUsername` and `.computerName`. Emit
+`properties.osProfile.linuxConfiguration.disablePasswordAuthentication=true`
+and exactly one `.ssh.publicKeys` entry with `keyData=adminSshPublicKey` and
+`path='/home/' + adminUsername + '/.ssh/authorized_keys'`. That destination
+is derived, never supplied or overridden; it is not a protected witness
+mount/path input. `adminPassword`, `osProfile.secrets`, `customData` and
+VM `userData` must be absent, not null/empty stand-ins. No private key,
+password, key generation/retrieval, extension, run-command, user-authored
+cloud-init/bootstrap payload, runtime installation/start or grant resource
+is authorized. This is only declarative initial account/key provisioning
+through the reviewed image's ordinary provisioning behavior, not permission
+to install/configure a provisioning agent or select its implementation.
+Existing image/native, platform-traffic and no-bootstrap gates remain; an
+image requiring additional prohibited payloads or network exceptions stops.
+
+**Finite lexical and key constraints.** All matches below are full-string,
+case-sensitive ASCII matches; reject rather than trim, case-fold or repair.
+
+- `adminUsername`: 1–32 characters matching `[a-z][a-z0-9_]{0,31}`.
+  Reject these reserved names even when they match: `administrator`, `admin`,
+  `user`, `user1`, `test`, `user2`, `test1`, `user3`, `admin1`, `a`, `actuser`,
+  `adm`, `admin2`, `aspnet`, `backup`, `console`, `david`, `guest`, `john`,
+  `owner`, `root`, `server`, `sql`, `support`, `support_388945a0`, `sys`,
+  `test2`, `test3`, `user4`, `user5`. Numeric reserved names are already
+  excluded by the grammar. No alternate home-directory/path input exists.
+- `computerName`: 1–63 characters matching
+  `[a-z]([a-z0-9-]{0,61}[a-z0-9])?`. No dot, underscore, trailing hyphen,
+  whitespace or implicit default; this guest hostname supplies no protected
+  DNS/Host/TLS approval.
+- `adminSshPublicKey`: at most 1024 ASCII characters, consisting of the
+  literal `ssh-rsa`, one ASCII space and one canonical padded RFC 4648
+  standard-Base64 token. No comment, options, certificate format, newline,
+  additional whitespace or second key. Decoded RFC 4253 key data must contain
+  exactly the three length-prefixed fields: algorithm `ssh-rsa`, positive
+  minimally encoded mpint exponent 65537 and positive minimally encoded
+  mpint modulus of exactly 3072 or 4096 bits; reject trailing bytes,
+  malformed lengths and noncanonical encoding. This conservative format
+  subset selects no actual key and makes no Government support claim.
+  Future offline validation must check the decoded structure as well as
+  textual bounds; lexical acceptance or template compilation alone is not
+  key validation. Unsupported validation/platform combinations stop rather
+  than relaxing the contract.
+- `administrationReviewRef`: required opaque ASCII reference of 1–256
+  characters matching `[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}`; no resolution,
+  file lookup or network fetch. Its external approved handoff must bind the
+  deployment scope, exact image/state, username, computer name, canonical
+  public key and derived destination, with accountable administrator and
+  private-key custody/effective-rights review under API §17.3. No additional
+  principal identifier, approval evidence or private material enters IaC.
+  Missing, unapproved or mismatched handoff stops provisioning; syntax alone
+  never proves approval. `protectedMountHandoffRef` remains separate and
+  does not approve OS administration.
+
+**Consequences.** A public SSH key is not a private secret, but installing it
+authorizes its corresponding private-key holder for the initial OS
+administrator account; denied networking does not undo that authorization.
+This is not a credential-free/no-administrator-selection deployment and
+confers no witness, approval, signing, data-plane or independent custody
+authority. Security and host Operations must approve actual account/key
+ownership, image contents/ordinary provisioning behavior, privileged access
+and handoff before any separately authorized provisioning. Management ingress
+remains denied, with no SSH-service configuration or management-path selection.
+All U-S/R/O/H/T/N gates remain open. No key bytes, username or derived login
+path may be added to outputs/logs; retain structural outputs and fixed codes.
+Independent Planner `8d6264c8` completed design/interface approval; this
+amendment may inform separately authorized offline IaC implementation.
+Provisioning/operation require separate authorization.
+
+**2026-12-15 referenced-subnet static containment clarification —
+independently APPROVED by Planner `8d6264c8`, DESIGN/INTERFACE ONLY.**
+
+**Context and options.** The previous table required `subnetPrefix` to be
+absent in Reference mode, while permitting Static allocation and requiring
+subnet containment validation. `networkRef`/`subnetRef` identify resources,
+not address ranges; neither their syntax nor an opaque review reference
+provides a CIDR. Options are (1) reject Reference + Static, which silently
+removes a permitted combination, (2) look up live subnet properties, excluded
+from this offline checkpoint, or (3) admit an explicit non-secret prefix
+declaration for that combination. Choose (3), reusing `subnetPrefix` rather
+than adding a second prefix field, a trusted metadata artifact or an approval
+flag. This changes one field's mode applicability, not the topology modes.
+
+**Decision and finite inputs.** Preserve `networkMode` literals `Dedicated`
+and `Reference`, and `privateAddressMode` literals `Dynamic` and `Static`.
+`networkName`, `subnetName` and `addressSpace` remain required only for
+Dedicated mode and absent for Reference mode; `networkRef`/`subnetRef` remain
+required only for Reference mode and absent for Dedicated mode.
+
+| Network / allocation | `subnetPrefix` | `privateAddress` |
+|---|---|---|
+| Dedicated / Dynamic | Required; declared created-subnet prefix | Absent |
+| Dedicated / Static | Required; declared created-subnet prefix | Required |
+| Reference / Dynamic | Absent | Absent |
+| Reference / Static | Required; declared existing-subnet prefix | Required |
+
+Use the same canonical private IPv4 CIDR validation for every admitted
+`subnetPrefix`: ASCII string, 9–18 characters, exactly four decimal octets
+0–255 separated by dots, one slash and a decimal prefix length 8–29 inclusive.
+Reject signs, whitespace, leading zeroes except the single digit `0`, extra
+components and host bits set in the network address. The entire CIDR must
+lie within one RFC 1918 block (10/8, 172.16/12 or 192.168/16).
+`addressSpace` in Dedicated mode follows the same CIDR constraints and must
+contain the complete subnet range. No address space is inferred in Reference
+mode. `privateAddress` is a canonical ASCII dotted IPv4 string of 7–15
+characters with the same octet grammar and no slash. For either Static
+combination require `subnetStart + 4 <= privateAddress < subnetLast`, using
+numeric IPv4 comparison: exclude the first four and last subnet addresses.
+All guards consume the exact prefix/address strings passed by the caller;
+no normalization, guessed range, derived-from-resource-name CIDR or static
+fallback is allowed. Apply the same constraints at the entry point and
+direct resource-module boundary before any resource changes.
+
+**Consequences and ownership.** In Reference + Static, `subnetPrefix` is only
+a caller declaration used for internal consistency/containment checks. It is
+not authenticated metadata or proof of the referenced subnet's configuration.
+The existing external network/address-plan review must bind `networkRef`,
+`subnetRef`, the exact configured applicable prefix and proposed static
+address. Before separately authorized provisioning, the network custodian
+must establish that the declared prefix equals an actual configured prefix
+of that subnet, confirm allocation availability/no conflicts, and reconcile
+inherited routes, rules and custody. A containing supernet or invented subrange
+is not a substitute. Missing or mismatched owner verification blocks
+provisioning; opaque review-reference syntax cannot establish it.
+Do not fetch subnet properties through ARM `reference`/`existing` property
+access, a deployment script, CLI or other cloud lookup to close this offline
+gap. Reference mode continues to create no VNet/subnet and changes no existing
+subnet properties; the NIC uses the unchanged `subnetRef`. The declared prefix
+is not an output or permission to alter that subnet. Dynamic allocation does
+not assert an actual allocated address or conflict check. Denial rules,
+no-management/no-bootstrap/no-grants boundaries and all U-S/R/O/H/T/N owner
+qualification gates are unchanged. No real subnet, prefix, address or target
+is selected here. Independent Planner `8d6264c8` APPROVED this narrow amendment
+with no findings, as relayed by the user; no implementation or validation
+result is claimed. Provisioning/operation require separate authorization.
+
+**Finite proposed non-secret parameter/interface surface.** At design
+authorship this was a future IaC inventory, not an implemented Bicep signature;
+the superseding source trace above records current implementation status.
+It is **not** a protected runtime configuration schema.
+All entries are required declarations or explicit
 “not selected/not created” states; no inferred region, image, SKU, network,
 identity or readiness defaults. Fields grouped in a row are the finite
 structural fields proposed here. Public/reference-only means no secret bytes
@@ -876,20 +1087,24 @@ recorded in this ADR or committed examples.
 | `deploymentScopeRef`, `custodyReviewRef` / placement and custody | Exact approved Government scope, nonempty safe review reference; no scope inferred from CLI context or reference syntax. | Deployment custodian + Security | Non-secret references only; actual scope, exclusions and support U-S/H. |
 | `location` / resource placement | Explicit approved Government region consistent across proposed resources and residency decisions; no copied regional allowlist asserted supported. | Platform + Records | Non-secret selection; no region selected, U-H/R. |
 | `vmName`, `nicName`, `nsgName`, `osDiskName` / proposed resource names | Explicit valid resource-specific bounded names; collision/existing ownership assessed later; no name implies adoption or overwrite. | Deployment/platform | Non-secret structural values; exact naming constraints/API versions deferred to reviewed IaC, U-H. |
-| `linuxImageVersionRef`, `nativeProfileReviewRef` / OS/profile binding | Immutable exact image version, Linux x86-64; reject moving `latest`/unversioned selectors; review reference cannot assert qualification by itself. | Release/native + platform | Non-secret references only; image and full native/CA profile U-N/H. |
+| `linuxImageVersionRef`, `imageOsState`, `nativeProfileReviewRef` / OS/profile binding | Immutable exact image version, Linux x86-64; `imageOsState` must be `Generalized` and match the reviewed image; OS disk creation is fixed `FromImage`. Reject moving `latest`/unversioned selectors, specialized/unknown state and OS-disk `Attach`; review reference cannot assert qualification by itself. | Release/native + platform | Non-secret references/state only; image contents, ordinary provisioning behavior and full native/CA profile U-N/H. |
+| `adminUsername`, `adminSshPublicKey`, `computerName` / initial OS account | Required scalars satisfying the exact grammar/key validation and deterministic `osProfile` mapping above; exactly one externally approved public key, no password or fallback. | Security + host Operations + external administrator/key custodian | Narrow public administrative provisioning exception, not witness credentials or custody authority; actual choices/handoff U-S/H. |
 | `vmSize`, `osDiskProfile` / compute and OS persistence | Explicit SKU and bounded disk capacity/class/OS caching and lifecycle choices; forbid ephemeral OS selection for this design; no unsupported combination accepted. | Platform/storage | Non-secret structural selections; concrete choices/support U-H/N. |
 | `networkMode`, `networkRef`, `subnetRef` / attachment topology | Exactly dedicated-network declaration or existing-network/subnet reference mode; no simultaneous create/adopt, implicit peering or public-address mode; scope/routes/dependencies reviewed. | Platform + network custodian | Non-secret mode/references; actual topology and Government support U-H/O. |
-| `networkName`, `subnetName`, `addressSpace`, `subnetPrefix` / dedicated alternative | Required only for dedicated creation, absent in reference mode; explicit nonoverlapping approved private ranges and valid names; no guessed ranges. | Network custodian | Non-secret structural values; address plan and inherited controls U-H. |
-| `privateAddressMode`, `privateAddress` / NIC addressing | Explicit allocation mode; address only when required by that mode, valid within approved subnet and conflict checked; not DNS/Host approval. | Network custodian | Non-secret values; actual allocation and stable identity implications U-H/O. |
+| `networkName`, `subnetName`, `addressSpace` / dedicated alternative | Required only for dedicated creation, absent in reference mode; explicit nonoverlapping approved private address space and valid names; no guessed ranges. | Network custodian | Non-secret structural values; address plan and inherited controls U-H. |
+| `subnetPrefix` / subnet range declaration | Required for Dedicated with either allocation mode and Reference + Static; absent for Reference + Dynamic. Exact canonical private IPv4 CIDR/containment rules above; in Reference + Static this declares, but does not prove, an existing configured prefix. | Network custodian | Non-secret structural declaration; actual subnet match, address plan and inherited controls remain external U-H. |
+| `privateAddressMode`, `privateAddress` / NIC addressing | Explicit Dynamic/Static allocation; address absent for Dynamic and required for Static in either network mode, with exact usable-host containment above. Actual subnet match/conflict checks remain external before provisioning; not DNS/Host approval. | Network custodian | Non-secret values; actual allocation and stable identity implications U-H/O. |
 | `denialPolicyReviewRef`, `managementPathReviewRef`, `egressDependencyReviewRef` / policy boundaries | Nonempty safe references to independently reviewed requirements; baseline denies ingress/egress; references cannot generate allow rules, management credentials or grants. | Platform/network + Security + Operations | Non-secret review references only; management and exact later exception inventory U-H/O/S/T. |
 | `stateAttachmentMode`, `stateDiskRef`, `stateDiskName`, `stateDiskProfile`, `stateLun` / prospective state | Exactly existing-reference or new-blank declaration; mutually exclusive identity fields; explicit capacity/class/caching/preserve-on-delete intent and collision-free attachment; no format/mount/restore payload. | Operations/storage | Non-secret structural values/references; filesystem, exclusive durability and non-rewind U-O/H. |
-| `administrationReviewRef`, `protectedMountHandoffRef` / responsibility seams | Safe review/handoff references only; no principal/key/password, OS profile credential, path lookup, vault secret URI resolution or role assignment inferred. | Security + host/credential/TLS custodians | Non-secret references only; actual access and continuing custody U-S/H. |
+| `administrationReviewRef`, `protectedMountHandoffRef` / responsibility seams | Administration reference grammar/binding is specified above; protected-mount handoff remains separate. References cannot infer principal/key/password values, resolve paths/vault secrets or create role assignments. Only the explicit initial account/public-key inputs are admitted. | Security + host/credential/TLS custodians | Non-secret references only; actual approved administration/handoff and continuing custody U-S/H. |
 | `dnsTlsApprovalRef`, `externalDependencyReviewRef` / later prerequisites | Safe approval/status references only; no hostname-to-root update, DNS record, certificate issuance, trust-service creation or assumption that approval exists. | DNS/TLS + Security/Records/Operations/platform | Non-secret references only; actual DNS/TLS identity and all U-S/R/O/H/T/N remain external. |
 
-The parameter surface excludes arbitrary objects/scripts, runtime configuration
-bytes, SQL/data, root manifests/digests/signatures, launch permits, certificates,
-public/private keys, tokens, secret values, role-assignment specifications and
-request-supplied identity/configuration. It also excludes actual protected
+Except for the exact initial OS administration inputs above, the parameter
+surface excludes arbitrary objects/scripts, runtime configuration bytes,
+SQL/data, root manifests/digests/signatures, launch permits, certificates,
+all other public keys and all private keys, passwords, tokens, secret values,
+role-assignment specifications and request-supplied identity/configuration.
+It also excludes actual protected
 file paths, runtime UID/mount contents, exact protected DNS/TLS pins and
 custody/time/exclusion/retention evidence: those are later external handoffs
 under existing §§2–4, not new IaC inputs. Referencing approval never grants it.
@@ -907,12 +1122,12 @@ permission or `ready=true`. Preserve redacted fixed-code logging and fail-
 closed errors; no raw deployment/configuration/credential exception contents
 or new authority HTTP error contract is introduced.
 
-**Future repository mapping and non-migration boundary.**
+**Historical design-time repository mapping and unchanged non-migration boundary.**
 
-| Path | Inspected current role | Proposed future change, separately authorized |
+| Path | Inspected role at design authorship | Then-proposed change, separately authorized |
 |---|---|---|
 | `infra/bicep/authority/witness.bicep` | Existing resource-group entry point forwards App Service names/SKU/location and optional public key references to its module; returns site/plan references and blocked status. | Replace witness-only interface with reviewed VM-shell parameters and structural blocked outputs. Do not retain App Service SKU/site outputs as if they describe a VM. |
-| `infra/bicep/authority/modules/witness.bicep` | Existing Linux App Service plan/site shell, disabled/public-network-denied settings and publishing policies; not a VM/NIC/disk implementation. | Replace witness compute composition with the reviewed VM/NIC/NSG/OS/state-attachment boundary. No runtime, credential or authority initialization. |
+| `infra/bicep/authority/modules/witness.bicep` | Existing Linux App Service plan/site shell, disabled/public-network-denied settings and publishing policies; not a VM/NIC/disk implementation. | Replace witness compute composition with the reviewed VM/NIC/NSG/OS/state-attachment boundary, including only the explicit initial OS account/public-key provisioning exception once independently reviewed. No runtime, private credential or authority initialization. |
 | `infra/bicep/authority/modules/witness-network.bicep`, `infra/bicep/authority/modules/witness-storage.bicep` | Proposed paths only; no existence or implementation asserted. | Optional decomposition only if justified during later IaC review; network mode/denial and disk attachment responsibilities only, confined to `infra/bicep/authority/`. |
 | `infra/bicep/authority/ledger.bicep`, `infra/bicep/authority/head.bicep` and their existing modules | Independent ledger/head contracts, not replacement targets. | Unchanged; no retention, custody, account or journal redesign. |
 | `infra/bicep/main.bicep` | Hosted application infrastructure, separate from witness. | Unchanged; no dependency, deployment or hosted-runtime modification. |

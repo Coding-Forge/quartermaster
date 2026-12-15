@@ -235,6 +235,11 @@ Fabric SQL target. All 38 DDL statements were confirmed; independent offline
 reconciliation established **VERIFIED_INERT_SHELL**. This is an empty, inactive
 schema, not populated ontology content,
 application cutover, native Fabric IQ ontology or permission qualification.
+The separate [authority foundation](ontology/README.md#independent-authority-foundation)
+implements the approved journal/witness prerequisite behind its own default-off
+API factory. Its adapters and mocked tests do not establish a live authority
+service or authorize catalog loading; provisioning, qualification and provider
+genesis remain separate gates.
 The component also includes a local publication lifecycle prototype with mock
 roles, revision checks, immutable releases and audit history. Its temporary/local
 SQLite store does not replace the planned Fabric SQL catalog or authenticate

@@ -83,6 +83,56 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Independent authority foundation implementation (AF2)
+
+The separate `ontology/authority_foundation/` component implements the approved
+provider protocol, real SQL/Blob/Key Vault transports and a default-off API
+factory. `journal.sql` is an unexecuted artifact for a separate journal
+database. Nothing in this checkpoint installs that artifact, establishes
+provider genesis or populates the existing 29 ontology tables.
+
+The optional `authority-foundation` extra has a dedicated CI job. Its isolated
+test root is `ontology/contracts/authority_foundation/`, not the source
+directory or base-contract discovery:
+
+```bash
+uv run --project ontology --locked --extra authority-foundation python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_*.py'
+```
+
+Independent Unit Tester-authored tests exercise canonical event/checkpoint/
+snapshot roundtrips, genesis/check/policy/own-receipt flows, current-policy
+admission, complete-history tampering, commit/abort evidence, mutation/window
+bounds, self-revocation and transport guards with synthetic keys and mocked
+cloud/identity/native operations. Focused regressions cover late SQL connection
+disposal and pre-reservation quarantine, plus bounded ASGI delivery with no
+partial-response retry.
+
+Independent Unit Tester validation passed **63 tests in 130.872 seconds**.
+Subsequent narrow validation passed **4 tests in 5.608 seconds** for canonical
+account/key separation and the happy flow, then **9 tests in 40.965 seconds**
+for five-key separation, representation-only SQL timestamp tampering,
+self-revocation delivery failure/cancellation/timeout and normal flows.
+These runs overlap; they are not summed as unique coverage. The final dedicated
+suite discovers **73 tests** and runs in CI. Base-contract discovery still
+collects its own 291 tests without the optional suite.
+
+Compilation, documentation-backed initializer-contract validation and staged
+whitespace checks passed. No live result is implied by these local checks.
+Independent Code Reviewer approval covers the frozen source, SQL artifact,
+tests, optional dependencies, CI and documentation, with no remaining findings.
+
+Storage's explicitly pinned `https://storage.azure.com/.default` audience is
+the documented shared resource for sovereign clouds; requests still use
+Government Entra and exact Government Blob endpoints. That public reference
+is not qualification of a particular account, role or immutable inventory.
+
+Actual delegated-principal/transaction behavior, immutable-at-creation and
+complete non-rollback inventory, clock/custody and durable single-instance/
+restart controls remain qualification gates. No live token acquisition, SQL
+connection, resource inspection, provisioning, grant, migration, catalog load
+or activation was performed. Existing schema-creation evidence below is
+separate and is not reused as authority for this provider.
+
 ### Fabric schema initialization evidence
 
 **2026-12-15 UTC; directly observed, merged source `63c0ef6` (PR #73).**

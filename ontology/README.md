@@ -163,6 +163,73 @@ are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
 
+## Independent authority foundation
+
+The optional `authority_foundation/` component implements the separate provider
+specified in [contract section 17](../docs/api-contract.md#17-proposed--independent-government-authority-foundation)
+and [ADR 0006](../docs/adr/0006-independent-government-authority-foundation.md).
+It includes actual journal SQL and Government Storage/Key Vault adapters and a
+separate default-off administrative API factory. It is not the synthetic I2
+repository, the local test-identity API, the hosted application or a catalog
+loader. Provider SQL targets a separately approved **journal database**, not
+the existing `ontology_i2` schema.
+
+The factory is `ontology.authority_foundation.api.create_app`; it defaults to
+`enabled=False`. Explicitly enabling it requires a provider built from protected
+configuration and a qualified startup gate; the enabled ASGI lifespan consumes
+a persistent single-launch latch. Do not delete/reset that latch to bypass a
+restart or quarantine refusal. The authored artifact is
+[`authority_foundation/journal.sql`](authority_foundation/journal.sql); the factory
+does not install it or automatically seed provider genesis.
+
+No launcher or current application automatically enables it. Requests cannot
+select credentials, resources, keys, grants or targets. Human journal access
+requires certificate-backed OBO; the separately configured witness credential
+is restricted to Storage/Key Vault, never an SQL fallback. Government platform,
+identity/custody, immutable-inventory and restore guarantees still require
+independent qualification. Mocked tests cannot establish them.
+Storage explicitly pins Microsoft's shared sovereign-cloud token audience
+`https://storage.azure.com/.default`; this does not change the Government Entra
+or Blob request endpoints. See the contract for the official audience reference.
+
+For local checks only:
+
+1. **Install the optional test dependencies.** Working directory: the
+   Quartermaster checkout root (containing `ontology/pyproject.toml`).
+   Prerequisites: Python 3.13 and `uv`; this performs package installation, not
+   cloud setup. No cloud credentials, consent, PIM, SQL connection or system
+   package changes are needed.
+
+   ```bash
+   cd /path/to/quartermaster
+   uv sync --project ontology --locked --extra authority-foundation
+   ```
+
+   Expected: the isolated ontology environment synchronizes successfully.
+   If it fails, report the dependency/tool error and command exit status;
+   do not supply credentials or install system packages to unblock these tests.
+
+2. **Run the provider's offline regression suite.** Working directory: that
+   same Quartermaster checkout root. Cloud, identity and native SQL operations
+   are mocked; no live approval or configuration is required.
+
+   ```bash
+   cd /path/to/quartermaster
+   uv run --project ontology --locked --extra authority-foundation python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_*.py'
+   ```
+
+   Expected: `OK`, with no live token acquisition or network/SQL connection. If it
+   fails, report the test names, fixed error codes and exit status; redact
+   credentials and do not retry against live resources.
+
+Do not run the authored SQL or start a live witness from these test instructions.
+Named-resource provisioning, permissions, approved finite retention/window,
+live qualification and genesis need separate approval. This implementation
+does not populate, publish or activate an ontology. The
+[remaining population sequence](../docs/plan.md#current-checkpoint-independent-authority-provider-implementation)
+still requires the draft-compatible catalog schema/loader and an approved live
+load after the authority gate is satisfied.
+
 ## Operator SQL metadata preflight
 
 `sql_preflight.py` is a standalone, default-off operator check for a separately

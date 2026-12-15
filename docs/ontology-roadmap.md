@@ -11,18 +11,19 @@ This is an empty, inactive shell, not populated catalogs, native Fabric IQ
 ontology, application integration or operational/permission qualification.
 No seeding, grants, application activation or further live attempt is authorized.
 
-**Next selected checkpoint: independent authority foundation design.** After
-PR #75 merged, the user authorized development without live migrations/data
-writes, chose to preserve the independent pre-write gate and selected designing
-a new separate Government SQL journal plus independent witness first.
-The [current sequence](plan.md#current-proposed-checkpoint-independent-authority-foundation-design),
-[proposed provider contract](api-contract.md#17-proposed--independent-government-authority-foundation)
-and [ADR 0006](adr/0006-independent-government-authority-foundation.md) specify a
-separately administered SQL journal, Government App Service witness, independent
-immutable Blob checkpoints, separate CAS head and Key Vault/root custody.
-Independent Planner review approved the design checkpoint with no blockers.
-No provider, permissions or Government durability/currentness properties are
-established by these design documents or that review.
+**Current checkpoint: authority provider implementation.** The user merged
+design PR #76 and instructed proceeding with the
+[implementation sequence](plan.md#current-checkpoint-independent-authority-provider-implementation).
+AF2 implements actual SQL/Storage/Key Vault adapters and a separate default-off
+administrative API factory, with independently approved source and offline tests.
+The dedicated CI job runs the final 73-case suite; live qualification is not
+established by that source/test approval.
+It preserves the pre-write gate and does not populate any ontology table.
+The [provider contract](api-contract.md#17-proposed--independent-government-authority-foundation)
+and [ADR 0006](adr/0006-independent-government-authority-foundation.md) require a
+separately administered journal, independent immutable checkpoints, CAS head and
+key/root custody. Provider setup, live qualification and genesis remain
+separately approved operations, not results of implementation or mocks.
 
 The [prior draft-first proposal](plan.md#prior-proposed-scope-governed-bootstrap-and-first-synthetic-catalog-load)
 remains downstream. Current I2 accepts only published/retired mock-import

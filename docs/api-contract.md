@@ -4,11 +4,14 @@
 **Status:** S4 proposal independently APPROVED by Backend, Frontend and
 Planner, per supplied final dispositions in `docs/plan.md`. Bounded I3
 additions in §12 are Architect-authored and await independent review.
-No authenticated route implementation, deployment or self-review is claimed.
+Those design dispositions do not establish authenticated route implementation,
+deployment or author self-approval.
 
-**New design checkpoint:** §17 and ADR 0006 propose a concrete independent
-authority foundation. They await independent review and authorize neither
-implementation nor provisioning. Earlier sections retain their own dispositions.
+**Authority foundation (AF2):** The user accepted §17 and ADR 0006 by merging
+PR #76 and authorized the separate default-off provider implementation.
+Implementation/test review remains independent of that design approval.
+No provisioning, live qualification or service activation is authorized.
+Earlier sections retain their own dispositions.
 
 ## 1. Authority and compatibility boundary
 
@@ -3963,13 +3966,15 @@ the plan or modify §15. Preserve unrelated `.github/agents/` and
 
 ## 17. PROPOSED — independent Government authority foundation
 
-**Date:** 2026-12-15 UTC. **Status:** Architect-authored proposal; independent
-Planner review approved the design checkpoint with no blockers.
-Security/identity/Backend/records/operations qualification remains pending.
-User selected the design direction:
-new separate Government SQL journal plus independent witness, preserving the
-pre-write authority gate. Implementation waits for review. No service is
-provisioned, no platform capability qualified, and no live action authorized.
+**Date:** 2026-12-15 UTC. **Status:** Design independently Planner-approved and
+accepted by the user's merge of PR #76. AF2 implements the separate default-off
+provider in [`ontology/authority_foundation/`](../ontology/authority_foundation/);
+implementation/test review is a distinct checkpoint.
+AF2 source, SQL artifact, tests, dependencies, CI and documentation are
+independently Code Reviewer approved; this is not live-use approval.
+Security/identity/platform/records/operations qualification remains pending.
+The independent pre-write authority gate is preserved. No service is provisioned,
+no platform capability qualified, and no live action authorized.
 Decision and alternatives: [ADR 0006](adr/0006-independent-government-authority-foundation.md).
 
 ### 17.1 Exact result and compatibility boundary
@@ -4015,6 +4020,14 @@ grants: Entra `login.microsoftonline.us`, Fabric SQL
 Use exact protected identities, explicit qualified audiences/scopes and primary
 storage endpoints; no commercial defaults, secondary/geo failover, redirects,
 automatic account discovery or implicit credential chains.
+
+The explicitly pinned Storage OAuth scope is
+`https://storage.azure.com/.default`. Microsoft documents
+[`https://storage.azure.com/` as the shared Storage resource for all public and sovereign clouds](https://learn.microsoft.com/en-us/azure/storage/blobs/authorize-access-azure-active-directory#microsoft-authentication-library-msal).
+It is a token audience, not a network destination or selection of commercial
+Azure. Token requests still use Government Entra and all Blob requests use the
+exact approved Government accounts above. Do not invent a
+`https://storage.azure.us/.default` audience or introduce scope/endpoint fallback.
 
 The official [Government endpoint comparison](https://learn.microsoft.com/en-us/azure/azure-government/compare-azure-government-global-azure)
 and [generic immutable Blob overview](https://learn.microsoft.com/en-us/azure/storage/blobs/immutable-storage-overview),
@@ -4106,8 +4119,10 @@ operator foundation, not a proposal for unattended application activation.
 ### 17.4 Logical storage, bytes and finite capacity
 
 New provider physical ID: `authority-foundation-1`; canonical event format:
-`authority-foundation-json-1`. These do not replace I2/I1 IDs. New DDL is a
-future deliverable, not included or authorized here.
+`authority-foundation-json-1`. These do not replace I2/I1 IDs.
+[`journal.sql`](../ontology/authority_foundation/journal.sql) is an authored,
+unexecuted provider artifact for the separate journal database, not an I2
+migration or permission to submit DDL to any live target.
 
 | Proposed journal structure | Required keys/invariants |
 |---|---|
@@ -4412,7 +4427,8 @@ reopening; a restored signed old prefix cannot stand in for the missing tail.
 ### 17.7 Closed proposed administrative REST surface
 
 Dedicated HTTPS origin only; prefix `/authority-foundation/v1`. These routes
-are **not implemented or mounted**. Default-off startup requires explicit
+are implemented only by the **separate default-off factory**, not mounted in
+any existing application or configured running service. Default-off startup requires explicit
 protected configuration and approved genesis mode versus established mode.
 No browser UI/CORS: reject browser Origin requests, query tokens, cookies,
 unapproved Host/proxy headers and request-selected connection details.
@@ -4547,8 +4563,8 @@ rollback or releases a busy fence.
 
 ### 17.8 Review, implementation and later qualification gates
 
-Review this section and ADR 0006 before implementation. The user has selected
-the platform/custody **design**, not approved grants, retention or live setup.
+The user accepted this section and ADR 0006 by merging PR #76 and authorized
+the AF2 implementation checkpoint, not grants, retention or live setup.
 No further unspecified "choose a provider" decision is deferred here.
 
 Later approval/qualification blockers are concrete:
@@ -4579,9 +4595,8 @@ Later approval/qualification blockers are concrete:
    pre-write gate integration. All remain blocked, even after provider
    implementation; subsequent named-target live authorizations are separate.
 
-**HANDOFF:** Independent Planner design review complete; user acceptance and a
-separately reviewed implementation checkpoint remain necessary. Backend,
-identity/security, records and operations qualification is not established by
-this review. No author self-approval, code, migration, provider tests, private
-reads, cloud/token/SQL/native action, provisioning, delegation or activation
-performed.
+**HANDOFF:** Design accepted; AF2 code, unexecuted SQL, mocked tests and
+documentation are independently Code Reviewer approved. Identity/security, platform,
+records and operations qualification is not established by design/code review
+or mocks. No private reads, cloud/token/SQL/native action, provisioning,
+delegation, ontology migration/load or activation performed.

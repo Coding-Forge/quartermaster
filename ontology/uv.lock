@@ -1359,6 +1359,14 @@ api = [
     { name = "fastapi" },
     { name = "uvicorn" },
 ]
+authority-foundation = [
+    { name = "cryptography" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyodbc" },
+]
 delegated-sql = [
     { name = "azure-identity" },
     { name = "azure-keyvault-secrets" },
@@ -1389,17 +1397,23 @@ requires-dist = [
     { name = "azure-identity", marker = "extra == 'delegated-sql'", specifier = ">=1.25,<2" },
     { name = "azure-identity", marker = "extra == 'planning-sdk'", specifier = ">=1.25,<2" },
     { name = "azure-keyvault-secrets", marker = "extra == 'delegated-sql'", specifier = ">=4.10,<5" },
+    { name = "cryptography", marker = "extra == 'authority-foundation'", specifier = ">=42,<51" },
     { name = "cryptography", marker = "extra == 'delegated-sql'", specifier = ">=42,<51" },
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.115,<1" },
+    { name = "fastapi", marker = "extra == 'authority-foundation'", specifier = ">=0.115,<1" },
+    { name = "httpx", marker = "extra == 'authority-foundation'", specifier = ">=0.28,<1" },
     { name = "httpx", marker = "extra == 'planning-sdk'", specifier = ">=0.28,<1" },
     { name = "jsonschema", extras = ["format-nongpl"], specifier = ">=4.23,<5" },
     { name = "msal", marker = "extra == 'delegated-sql'", specifier = ">=1.39,<2" },
+    { name = "pydantic", marker = "extra == 'authority-foundation'", specifier = ">=2.10,<3" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'authority-foundation'", specifier = ">=2.10,<3" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'delegated-sql'", specifier = ">=2.10,<3" },
+    { name = "pyodbc", marker = "extra == 'authority-foundation'", specifier = ">=5.2,<6" },
     { name = "pyodbc", marker = "extra == 'delegated-sql'", specifier = ">=5.2,<6" },
     { name = "pyodbc", marker = "extra == 'sql-preflight'", specifier = ">=5.2,<6" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.34,<1" },
 ]
-provides-extras = ["sql-preflight", "api", "planning-sdk", "delegated-sql"]
+provides-extras = ["authority-foundation", "sql-preflight", "api", "planning-sdk", "delegated-sql"]
 
 [package.metadata.requires-dev]
 api-test = [{ name = "httpx", specifier = ">=0.28,<1" }]

@@ -81,6 +81,44 @@ promotion initially preserved that supply-chain identity; it was **not**
 completion of the all-path OBO requirement. The later mandatory-OBO correction
 and its separate acceptance supersede that assumption.
 
+### Empty authority resource provisioning — 2026-12-15
+
+**User-authorized resource creation succeeded; independent post-state verdict:
+PASS for provisioning state only** (report completed
+2026-12-15T14:48:23.777736+00:00). The Azure CLI operator pinned 14 artifacts,
+created three resource groups and completed three root deployments. Architect
+review approved the creation evidence contingent on independent post-state
+inspection. A different observer then directly inspected ARM state; this does
+not claim a different human or Azure principal.
+
+Observed in `usgovarizona`: one dedicated Linux S1/Standard plan and disabled
+witness shell; two distinct `StorageV2` / `Standard_LRS` accounts with private
+containers. Public networking remains disabled with default-deny rules and no
+allow exceptions; no runtime connectivity was enabled. Ledger versioning and
+creation-time version-level immutability capability are enabled, **not retention
+protection**; the head remains mutable and nonversioned. **Disabled is not
+stopped.**
+
+The observer reports zero deviations and 12 explicit not-verifiable limitations.
+These are management field/graph observations, not test scenarios or AF3
+acceptance. Restricted evidence references (ignored local files, not public
+attachments): `.azure/authority/precheck-phase1.local.json`,
+`.azure/authority/creation-phase2.local.json` and
+`.azure/authority/postcheck-phase3.local.json`. The historical nine-test offline
+result below is separate; no tests were rerun for this documentation checkpoint.
+
+No grants, retention policies/locks/holds, key or credential operations, Blob
+writes, runtime deployment, SQL journal or identity setup, genesis or ontology
+operations were performed. ARM `Succeeded` and matching management state do not
+prove Blob emptiness, effective grants, independent custody, complete currentness/
+nonrollback, qualified clock/latch, data-plane/API behavior or production
+readiness. Operator provisioning is not future per-human OBO SQL execution.
+Government support was observed only for the exact executed resource operations,
+not general regional/service availability. **The provider is not deployed or
+qualified.** Remaining live actions still require separate approval under
+[ADR 0007](adr/0007-authority-provisioning-only-bicep.md) and the
+[AF3 gates](plan.md#historical-checkpoint-offline-af3-qualification-plan--not-qualified).
+
 ## 2. Automated test compilation
 
 ### Authority Bicep provisioning-only checkpoint

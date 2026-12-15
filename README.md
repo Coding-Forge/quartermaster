@@ -229,6 +229,12 @@ it is verified with mocked identity/SQL only and has no live entry point.
 A separate, default-off [operator metadata preflight](ontology/README.md#operator-sql-metadata-preflight)
 has a standalone live-capable CLI; it requires separate execution approval and
 does not activate that adapter or the ontology application.
+A separately approved [schema-only initialization](docs/testing-and-validation.md#fabric-schema-initialization-evidence)
+on December 15, 2026 UTC created `ontology_i2` and its 29 tables in the existing
+Fabric SQL target. All 38 DDL statements were confirmed; independent offline
+reconciliation established **VERIFIED_INERT_SHELL**. This is an empty, inactive
+schema, not populated ontology content,
+application cutover, native Fabric IQ ontology or permission qualification.
 The component also includes a local publication lifecycle prototype with mock
 roles, revision checks, immutable releases and audit history. Its temporary/local
 SQLite store does not replace the planned Fabric SQL catalog or authenticate

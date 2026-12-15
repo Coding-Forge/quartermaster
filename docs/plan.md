@@ -1,4 +1,60 @@
-# Current checkpoint: Q14 batch-entry snapshot — offline-reviewed candidate
+# Current checkpoint: Fabric schema created — VERIFIED_INERT_SHELL
+
+PR #73 merged as `63c0ef65b997a374b7c6c030efdb49506cb8786d`. The user then
+explicitly approved one live schema-only attempt with active PIM and a
+coordinated 60-minute no-competing-schema-writers window. Local installed
+manager/driver-registration checks passed in **0.014 s**, without a connection.
+
+Fresh read/DDL permits bound the unchanged private Government target/operator,
+current artifact hashes and revised query fingerprint to
+**`2026-12-15T03:49:43Z`–`04:49:43Z`**. Preparation separately reconciled the
+historical identity binding against its old query fingerprint, consumed
+authorizations and custody; it did not reuse old authorization, silently change
+its fingerprint or perform another Graph lookup.
+
+The **single** initialization ran **`04:02:06Z`–`04:02:23Z`**, attempt
+`0f55e6f4-1dd3-4c4a-9ef1-e9f0528a0648`. It returned exit `0`,
+`CREATED_UNVERIFIED`, `code: null`, **38 confirmed DDL statements**, complete
+capture, confirmed client closure and no in-flight statement. The target now
+contains the authored `ontology_i2` schema and 29 empty tables; no row was seeded,
+no permission granted and no application/store activated.
+
+Offline custody reconciliation independently of metadata semantics matched
+**105 ordered intents, 58 query captures, nine session-control completions and
+38 DDL completions**. All **212 exact attempt files** and both consumed-permit
+records are canonical, privately protected and reconciled; total written bytes
+were **77,580**, within the existing 8 MiB limit. Artifact/config/query/statement
+map/permit hashes, authorization projections, timestamps and final receipt
+match. No unexpected diagnostic context or missing completion.
+
+Independent Code Reviewer completed the source/metadata comparison with no
+unresolved mismatch or missing evidence, approving the artifacts, captures and
+new documentation summaries. Combined with the separate custody reconciliation,
+the captured attempt now establishes **VERIFIED_INERT_SHELL**. The tool's
+original `CREATED_UNVERIFIED` receipt is unchanged.
+
+The review reconciled all **155 authored objects** (29 tables and 126
+constraints), **160 ordered columns**, **41 indexes / 79 key entries**,
+**37 CHECK expressions**, **53 FKs / 81 endpoint pairs**, exact dbo/inherited
+ownership, zero extra user objects/triggers/explicit permissions, unchanged
+51 engine-internal rows and **29/29 integer-zero emptiness results**.
+All three Q1/Q14 probes passed. CHECK syntax-tree comparison preserved literals,
+precedence and NULL semantics; reviewed server renderings were not accepted by
+whitespace-stripped hashes. The named FormatRegistry CHECK's column attachment
+is semantically equivalent to its source table-level declaration; no constraint
+or source bytes were changed.
+
+This is the inert shell observed by this attempt, not ongoing change detection,
+populated ontology data, hosted OBO, runtime activation, general platform/
+permission qualification, concurrency/recovery/history or production acceptance.
+This evidence-only checkpoint changes no runtime, SQL artifacts, permissions,
+budgets or application wiring.
+No further SQL connection/read/write, retry, repair, seed, grant or activation
+follows; consumed permits and all prior/unused evidence remain preserved.
+
+---
+
+# Historical checkpoint: Q14 batch-entry snapshot — offline-reviewed candidate
 
 ## Evidence and limited interpretation
 

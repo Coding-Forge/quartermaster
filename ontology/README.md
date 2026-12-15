@@ -49,7 +49,11 @@ provides a narrowly scoped live-capable CLI. Its tests use mocked identity and
 ODBC only; it is not wired into the local workspace or hosted application.
 A separate default-off [operator initialization tool](#operator-schema-initialization-tool)
 now implements fixed-artifact reads/DDL with a real ctypes connector. Its
-acceptance is offline only; it has not authenticated, connected or applied DDL.
+separately approved schema-only attempt on 2026-12-15 UTC confirmed all 38 DDL
+statements and captured verification. The existing Fabric SQL target now has
+an empty `ontology_i2` schema with 29 tables, independently reconciled as
+**VERIFIED_INERT_SHELL**. No content, grants or runtime activation followed.
+See the [execution and reconciliation evidence](../docs/testing-and-validation.md#fabric-schema-initialization-evidence).
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
@@ -69,7 +73,8 @@ unchanged.
 Fabric SQL availability is **operator-confirmed**, not a general availability
 blocker. The user confirmed workspace `ontology` and database display name
 `ontology_catalog`; these display names do not identify a physical connection.
-No database has been provisioned or migrated by this work. After the ODBC
+The database was pre-existing; the separately approved operator attempt has now
+created the inert schema described above. After the ODBC
 compatibility correction merged in PR #61, a separately approved
 [operator preflight](../docs/testing-and-validation.md#successful-operator-sql-metadata-preflight)
 passed all three probes: connectivity, configured physical database-name match
@@ -127,8 +132,9 @@ Exact Government profile/capacity, permissions/OBO, governed writes,
 history/integrity and recovery still require qualification; SQL is not
 automatically tamper-proof history. Hosted Fabric reads retain per-user
 certificate-backed OBO with no managed-identity/service-principal SQL fallback.
-I2's SQL repository and schema artifact are **disabled/offline implementations**,
-not an installed Fabric SQL schema or completed migration. There is no DDL
+I2's SQL repository remains **disabled and unwired**. Its authored schema was
+installed only through the separate approved operator attempt, not through I2
+runtime activation or a completed application migration. There is no DDL
 runner, driver/identity import, environment discovery or SQL execution in this
 slice's validation. The separate mock-verified delegated read adapter is not
 the persistence implementation.
@@ -141,7 +147,8 @@ use its exporter only with an already existing synthetic published pin. If
 prerequisites are absent, leave preparation pending: do not create persistent
 SQLite storage, seed, publish or assign a pin to unblock SQL work. Human
 expectation, exact-input/privacy/disclosure and live-inference approvals remain
-open. No provisioning, migration, live operation or deployment is authorized.
+open. The single-use schema-only approval does not authorize further
+provisioning, migration, live operation or deployment.
 
 **Previous checkpoint (merged in PR #59):** The inert SQL preparation plan and contract §16
 are independently APPROVED; code/tests and H6 scope are independently Code
@@ -258,8 +265,10 @@ unknown metadata visibility does not trigger grants or wider discovery.
 
 `operator_initialize.py` is a standalone, default-off operator CLI, not an
 application/API entry point or an I2 runtime activation. Code Reviewer approved
-implementation/tests and the successor plan per the supplied handoff; live use
-is **not approved or qualified**. See the [strict permit contract](../docs/plan.md#oi-contract--closed-admission-and-executable-bytes)
+implementation/tests and the successor plan per the supplied handoff.
+The [single approved schema-only execution](../docs/testing-and-validation.md#fabric-schema-initialization-evidence)
+is not standing live authority or operational-store qualification.
+See the [strict permit contract](../docs/plan.md#oi-contract--closed-admission-and-executable-bytes)
 and [offline evidence](../docs/testing-and-validation.md#operator-initialization-tool-offline-checkpoint).
 The earlier successful metadata preflight does not authorize this tool.
 
@@ -277,8 +286,10 @@ projection. Both entry values must still be exactly `0`; all other session
 checks remain mandatory. This is a fixed batch with one result set, no table
 reads and no transaction repair. Its revised query-set fingerprint requires
 fresh approved permits even though the pinned DDL artifacts are unchanged.
-Editor comparisons and mocked tests do not qualify the full revised batch or
-authorize another live attempt; nonzero values or extra driver results stop.
+Editor comparisons and mocked tests did not qualify the full revised batch;
+the recorded live attempt subsequently completed all three Q14 checks. This
+does not identify the original mismatch's cause or authorize another attempt;
+nonzero values or extra driver results still stop.
 
 ### Offline checks (no live approval needed)
 

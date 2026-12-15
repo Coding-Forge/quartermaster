@@ -81,6 +81,15 @@ resource capacity alone.
 
 ## Authority Bicep: provisioning only
 
+**Current status — 2026-12-15:** separately user-authorized creation of three
+resource groups, a dedicated Linux S1/Standard plan with disabled witness shell,
+and two distinct `Standard_LRS` / `StorageV2` accounts with private containers
+in `usgovarizona` succeeded. Independent ARM observation passed **provisioning
+state only**; networking remains denied. Ledger version-level immutability
+capability is not retention protection; disabled is not stopped. The provider
+is **not deployed or qualified**, and all remaining live gates need separate
+approval. See the [dated evidence and limitations](../docs/testing-and-validation.md#empty-authority-resource-provisioning--2026-12-15).
+
 The implementation, synthetic examples and CI checks have independent static
 Code Reviewer approval. **Final independent offline validation passed:** 9 tests
 in 24.052 seconds, compiling all seven authority templates and the hosted

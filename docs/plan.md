@@ -1,4 +1,175 @@
-# Current checkpoint: WR-I trusted-integration / hosting — plan and architecture independently approved; operationally blocked
+# Current checkpoint: Government Linux VM witness topology/DNS amendment — plan pending independent Architect review
+
+## Goal
+
+**2026-12-15.** Plan the minimum amendment to existing design documents for a
+dedicated, separately administered **Azure Government Linux VM witness** and
+**one independently approved exact bare DNS identity**, rather than the old
+App Service topology/hostname restriction. The user explicitly chose Linux:
+“go with linux. unless there is a need for a windows vm, always go with linux”.
+Linux is the chosen design direction, not an unresolved OS choice. Windows
+requires a documented requirement and a returned design decision; none is
+established here.
+
+This session authors **only `docs/plan.md`**. This plan and the proposed
+normative amendment are not independently approved yet. No self-review,
+implementation, provisioning, executable compatibility, readiness or live-use
+approval is claimed. The user reports merged **PR #83** retained WR-I's owner
+gaps; merge ancestry and deployed state are not independently verified here.
+Previous approvals below retain their historical scope, not approval of this
+new topology/DNS delta.
+
+## Scope / Out of scope
+
+**Current authorization:** plan authoring only; preserve all prior plan history
+below and unrelated work. Following independent Architect plan review, the
+planned authoring deliverable is a narrowly scoped amendment **within existing
+files only**:
+
+| Existing authoring path | Minimum intended design delta |
+|---|---|
+| `docs/adr/0006-independent-government-authority-foundation.md` | Add a dated amendment to the accepted option-3 witness hosting choice, Decision and affected Consequences: Government Linux VM replaces Government App Service for the witness only. Preserve the accepted decision/approval history and all other provider components and trust assumptions. |
+| `docs/api-contract.md` | Amend §17.2 witness topology and witness DNS constraint; align §17.3's App Service-specific deployment-custodian wording without changing role exclusions; add explicit DNS/TLS/Government-compute qualification gates in §17.8. In §17.7 make only the necessary transport cross-reference/clarification for the changed witness identity, not routes, methods, schemas, statuses or errors. §2 concerns the separate ontology API boundary and is not automatically rewritten. |
+| `docs/adr/0008-authority-witness-runtime.md` | Add a dated topology/DNS amendment centered on §6.4; narrowly reconcile §5's App Service decision, §6's no-amendment-selected status, affected §6.1/§6.5 entries and §2's `Root.check()` trace. Distinguish original WR-I approval from the new proposal; retain §§1–4's artifact, custody and lifecycle requirements. |
+| `docs/authority-runtime.md` | After independent architecture review, align current hosting/blocker summaries and links only. Preserve historical validation/approval records and the unavailable production adapter; do not turn the guide into a schema or runnable VM deployment procedure. |
+
+No new plan/spec/report files. The four paths above are **planned downstream
+authoring paths**, not files edited in this Planner session. Do not edit
+ADR 0007, infrastructure/provisioning records or earlier approvals to imply that
+existing empty App Service shells are VMs or that VM resources exist.
+
+### Required design boundary and trace
+
+1. **Old topology versus trust invariant.** Accepted
+   [ADR 0006](adr/0006-independent-government-authority-foundation.md) option 3
+   and [API §17.2](api-contract.md#172-concrete-topology-and-independent-trust)
+   select App Service. Read-only inspection confirms
+   `ontology/authority_foundation/config.py:Root.check()` requires
+   `[a-z0-9-]+\.azurewebsites\.us` for `api_host`. That suffix is an executable
+   restriction inherited from the old hosting selection, not an intrinsic
+   non-rollback, authentication or exact-Host trust requirement.
+2. **Why the amendment is needed.** Microsoft's public
+   [custom-container documentation, “Detect HTTPS session”](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container#detect-https-session)
+   states that App Service terminates TLS at front ends and TLS requests do
+   not reach the app. That documented front-end-termination path is incompatible
+   with the unchanged requirement for actual direct ASGI TLS. Merely choosing
+   Linux on App Service or binding a custom domain does not fix that mismatch.
+   This public reference is a topology rationale, **not** proof of Government
+   feature availability, an exhaustive platform impossibility claim or
+   qualification of a particular VM/network path.
+3. **Proposed DNS contract, not an allowlist expansion.** Describe one exact
+   bare DNS hostname independently approved and pinned in the protected root
+   for this provider on Government Linux compute. Require demonstrated DNS
+   control, independently approved matching TLS certificate identity and
+   separate protected TLS-key custody. A DNS suffix alone proves neither
+   Government hosting nor control. No actual name, region, SKU, principals,
+   DNS/certificate issuance/control mechanism or supporting-service feature
+   availability is selected or invented. No wildcard admission, aliases,
+   discovery, request-selected host, port suffix or host-rewrite workaround.
+   Government placement of compute **and every supporting resource/service**
+   must be established separately; commercial-Azure fallback is forbidden.
+4. **Unchanged transport and authority.** Actual TLS ≥1.2 terminates at the
+   ASGI server with actual HTTPS scheme and exact bare Host equality.
+   `ontology/authority_foundation/api.py:Boundary._prepare` remains the source
+   trace for exact Host, duplicate/header bounds and forbidden headers.
+   No forwarded/proxy/platform-identity trust, scheme rewriting, opportunistic
+   header stripping, proxy TLS termination substitute, browser/CORS or auth
+   bypass is proposed. Human bearer validation and certificate-backed human
+   OBO remain mandatory; Government endpoint/audience/scope pins, including the
+   existing shared Storage OAuth audience, are otherwise unchanged.
+5. **Unchanged independent obligations.** Preserve every U-S/R/O/H/T/N owner
+   gap and WR-I seam/binding: independently authenticated custody/current keys;
+   qualified SYSTEM UTC uncertainty ≤1s and bounded synchronous calls;
+   consume-before-latch, post-claim checks and pre-listener refusal;
+   cross-host/clone/restore/process-death single-use exclusion; independent
+   idle/death/uncertain-cleanup ingress quarantine; independently authenticated
+   durable genesis retention outside both SQL restore domains; and one active
+   launch with **no authority-serving restart/failover**, retry/refund/latch reset
+   or inference of recovery from an idle head. A VM, local latch, ordinary Blob
+   acknowledgement or capacity-one setting establishes none of these.
+6. **Explicit executable gap.** The proposed DNS contract would permit an
+   independently approved non-App-Service identity; **unchanged `Root.check()`
+   still rejects a nonmatching hostname**. Documentation cannot enable it.
+   Record a separately authorized future validation/implementation dependency,
+   not permission to change the regex, root/config/schema, binding format,
+   loader, launcher or tests now. `platform-custody-v1` remains unavailable.
+
+**Excluded:** application/runtime/adapter/config/schema/code/test changes;
+installation, builds, test or validation execution; known CI-timeout work;
+protected configuration/evidence/credential/certificate/key reads; cloud
+queries or operations; VM/DNS/TLS resource provisioning or configuration;
+grants, consent, SQL/DDL/DeploymentPin writes, roots/signatures, deployment,
+launch, genesis, recovery and ontology/I2 activation. No
+`validation-results.json` writes, replacement evidence writes or access
+workarounds. No synchronization, reset, cleanup, staging, commits or pushes.
+Public documentation reads do not authorize any commands shown in those pages.
+
+## Tasks
+
+Owner agents below are responsibility assignments, not invocations or approvals.
+All review/acceptance here is document inspection only; no scenarios run.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| LVM-P | Independently review this plan and its exact authorization boundary. | Architect, independent of plan author | User's Linux/design-only direction | **Given** this plan and retained history, **when** Architect reviews, **then** return APPROVED or numbered CHANGES REQUESTED, checking Linux is selected, all resources/services remain Government, only existing authoring paths are named, and no implementation/live permission or self-review is inferred. |
+| LVM-A | Author the dated topology/DNS decision in existing ADR 0006. | Architect | LVM-P approved | **Given** the accepted App Service decision, **when** the amendment is authored, **then** it selects the dedicated Government Linux VM design direction and one independently approved bare DNS identity, states Windows requires a documented need, preserves original approval history and all non-hosting provider components, and selects no real target or invented mechanism/support claim. |
+| LVM-C | Trace the precise normative delta through API §17.2 and related custody/transport/gates. | Architect | LVM-A | **Given** the proposed topology/DNS rule, **when** §17.2, affected §17.3/§17.7/§17.8 wording is aligned, **then** DNS control and approved matching TLS identity are explicit later gates; exact Host/direct ASGI TLS, auth/OBO, role exclusions and Government pins remain intact; no API/schema expansion or unrelated §2 rewrite appears. |
+| LVM-W | Reconcile ADR 0008 §6.4 and only its affected hosting/status/source traces. | Architect | LVM-A, LVM-C | **Given** merged WR-I design retains owner gaps, **when** the matrix/register/scenarios and affected §§2/5/6 text are amended, **then** App Service front-end termination is distinguished from the selected Linux VM direction, the public reference is not Government support proof, every U-S/R/O/H/T/N gap survives, and unchanged `Root.check()` rejection is explicitly a future executable gap rather than a relaxed invariant already implemented. |
+| LVM-B | Bound backend work to documentation and identify future dependency only. | Architect; future backend implementer unassigned | LVM-C, LVM-W | **Given** `ontology/authority_foundation/` and `ontology/authority_runtime/` are reference-only, **when** the design traces Root and Boundary, **then** it describes exact identity pinning without editing either module, config/schema/loader/launcher or bindings; separate reviewed authorization remains necessary before any implementation/production registration. Hosted `foundry/service/`, `foundry/agents/` and `foundry/tools/` remain unchanged. |
+| LVM-F | Preserve isolated and hosted frontend/API separation. | Architect; no frontend implementer assigned | LVM-P | **Given** no UI or hosted-app requirement exists, **when** scope is recorded, **then** `ontology/web/src/`, `ontology/api/` and supporting ontology/I2 modules and `foundry/service/web/src/` remain unchanged; no replacement `frontend/` or `backend/` tree or hosted-app migration is planned. `fabric/notebooks/` and `infra/bicep/` are also unchanged. |
+| LVM-T | Specify later pass/refuse cases in existing ADR text only. | Architect | LVM-C, LVM-W | **Given** no test execution or test authoring is authorized, **when** future acceptance is described, **then** missing/unapproved DNS control, TLS-name mismatch, wrong/duplicate/ported Host, HTTP/forwarded assertions, unknown Government support, clock/custody loss, concurrent/clone/restart launch, lost consumption/retention acknowledgement and uncertain cleanup all refuse or quarantine without reopening. Identify existing `ontology/contracts/authority_foundation/` network-blocked `unittest` validation only for separately authorized implementation; it cannot prove real hosting/control. Repository Playwright suites for `ontology/web/` and `foundry/service/web/` are not applicable to this docs-only change and do not run. |
+| LVM-R | Independently review Architect-authored amendment, not this Planner's plan. | Independent Planner reviewing Architect output only | LVM-A, LVM-C, LVM-W, LVM-B, LVM-F, LVM-T | **Given** the bounded existing-doc delta, **when** independent architecture review occurs, **then** return APPROVED or numbered CHANGES REQUESTED covering cross-document traceability, DNS/TLS approval, unchanged trust/failure obligations, history, executable-gap honesty and Government-support gaps. Approval is design-only; no readiness/target-qualification claim or closed owner gap follows. |
+| LVM-D | Align existing runtime-guide current status after architecture review. | Documentation author; independent Architect reviewer | LVM-R approved | **Given** the reviewed amendment, **when** the guide is narrowly aligned, **then** it links to the dated decision, distinguishes proposed Linux VM/DNS contract from unchanged executable validation, retains unavailable-adapter and all operational blockers, and preserves historical results without a new pass/readiness claim. |
+| LVM-H | Return blockers and bounded deliverables for independent handoff. | Planner now; Architect/Docs author at their checkpoints | LVM-P pending now; later LVM-R/LVM-D as applicable | **Given** a checkpoint handoff, **when** its status is reported, **then** it identifies only actual authored paths and independent reviews received, preserves unrelated work/history, and states no tests/install/cloud/protected reads/evidence writes/commits or CI-timeout change occurred; implementation, qualification, provisioning, launch and genesis remain separately blocked. |
+
+## Risks
+
+- **Executable incompatibility remains:** design approval cannot make an
+  approved non-App-Service DNS name pass current `Root.check()`. Any later
+  validator change needs its own scope, review and network-blocked tests.
+- **Linux VM is necessary direction, not sufficient trust:** host maintenance,
+  reboot, backup/clone/restore, filesystem durability and ingress behavior
+  might violate exclusion/quarantine/no-authority-serving-restart requirements.
+  No supervisor, platform feature or external enforcement mechanism is assumed.
+- **DNS/certificate independence is unestablished:** DNS control and matching
+  TLS identity must compose with deployment/key custody and current approval,
+  not merely name syntax or a valid certificate.
+- **All Government support and owner gaps remain blockers:** no actual
+  compute/network/DNS/certificate/time/storage/custody mechanism is qualified.
+  Generic public docs and previous resource shells close none of AF3.
+- **Documentation drift:** earlier “no amendment selected” and App Service
+  statements need narrowly dated reconciliation, not erasure of history or
+  retroactive extension of PR #83/WR-I approvals.
+
+## Open questions
+
+1. Which accountable Government platform, Security and DNS/TLS custodians will
+   later supply safe descriptions/references establishing DNS control,
+   approval, matching certificate identity, role exclusions and Government
+   placement of every supporting service? Do not retrieve protected records.
+2. What existing independent mechanisms meet U-S/R/O/T and the VM-specific U-H
+   obligations, including maintenance/death fencing and non-reopening restart?
+   Missing mechanisms remain blockers, not implementation choices in this task.
+3. Which applicable Government support references and later exact-target proof
+   will establish the unchanged ASGI TLS/Host/header path, native/CA profile,
+   durable exclusive state and qualified system time? No region/SKU selection
+   or feature availability is inferred.
+4. After design approval, who will seek separate authorization for the
+   `Root.check()`/runtime validation gap and later qualification? Neither that
+   work nor provisioning/launch/genesis is authorized by this amendment.
+
+**HANDOFF:** Planner authored only this current checkpoint in `docs/plan.md`;
+the prior checkpoint and all following history are retained below. Return to
+an **independent Architect** for APPROVED / numbered CHANGES REQUESTED on this
+plan before downstream existing-doc authoring. No self-review performed.
+Linux VM is selected as design direction only; DNS/TLS approvals, all WR-I
+owner gaps, executable compatibility and operational gates remain unresolved.
+No tests, installs, protected reads, cloud operations, evidence writes,
+commits or CI-timeout changes were performed.
+
+---
+
+# Historical checkpoint: WR-I trusted-integration / hosting — plan and architecture independently approved; operationally blocked
 
 ## Goal
 

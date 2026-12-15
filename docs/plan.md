@@ -1,4 +1,138 @@
-# Current checkpoint: Fabric schema created — VERIFIED_INERT_SHELL
+# Proposed next scope: governed bootstrap and first synthetic catalog load
+
+**Authorization: proposal only. No implementation, schema alteration, data
+write, grant, publication, activation or new live inspection is authorized.**
+PR #74 merged as `c09bd75`. The completed shell checkpoint below remains valid
+for its captured attempt; it is not proof of current target state.
+
+**Independent review:** Planner APPROVED the proposal's source accuracy, scope
+and sequencing with no blockers. This is not implementation or live approval.
+The documentation-backed query-registry test (one test) and whitespace checks
+passed; no runtime suite, private-input inspection or live operation was run
+for this proposal.
+
+## Desired first useful result
+
+Recommend loading exactly the checked-in synthetic
+[`quartermaster-supply-chain` `0.1.0` draft](../ontology/contracts/fixtures/supply-chain.catalog.json)
+as a draft, with preserved definitions, mappings, governance bytes and source
+provenance. No fabricated approval, release, use-case assignment, binding,
+business-instance data or hosted/UI cutover. Keep the `ontology_i2` name;
+this proposal neither renames it nor recreates the installed shell.
+
+This is the desired result of a future separately approved implementation and
+live attempt, not a capability supplied by this proposal.
+
+## Verified implementation gaps
+
+- [`sql_contract.py`](../ontology/sql_contract.py#L1-L14) explicitly refuses
+  StoreState bootstrap, authenticated use, draft authoring/publication and
+  activation. Existing refusals remain unchanged.
+- [`SqlDependencies`](../ontology/sql_repository.py#L114-L145) accepts synthetic
+  collaborators only. Replacing them with live clients is not deployment.
+- The [pinned physical format](../ontology/migrations/0001_i2_direct_dependency.sql#L28-L75)
+  permits only `published`/`retired` catalog revisions and constrains ChangeSet
+  origin and release approval origin to `mock-import`. The fixture is a draft
+  with no reviewer/publication timestamps. It cannot honestly be loaded as-is
+  under the current contract.
+- [Existing baseline import](../ontology/sql_repository.py#L629-L675) is not
+  catalog-only: it imports a mock-published release and first assignment as
+  part of the operational-group workflow, which also writes evidence/binding
+  state. Do not invoke that workflow to manufacture a catalog import.
+
+Consequently, a two-row seed alone would not enable catalog loading. Do not
+make another mock-only bootstrap-preparation library the next deliverable.
+
+## Decisions required before implementation
+
+| Decision | Recommendation / unresolved approval |
+|---|---|
+| Initial lifecycle | Draft-first, with no release or approval claims. Approve an explicit draft-persistence contract rather than manufacturing a published fixture. |
+| Physical compatibility | Design the minimum separately versioned extension for draft state, authenticated administrative provenance and its audit/genesis records. Preserve the existing pinned SQL/manifests; any deployed change needs a new reviewed migration and compatibility decision. |
+| Write entry point | A bounded, default-off operator-only bootstrap/import path with a reviewed transaction-owning write boundary. No UI/API mount, arbitrary SQL runner, startup seed or live substitution into synthetic I2 dependencies. |
+| Identity and authority | Specify the trusted human identity, current target/catalog scope, authorized administrative action and independent authority/genesis provider. DDL approval, mock roles, unsigned token-claim inspection and private permit files are not publication or durable-authority services. |
+
+The identity, authority and transaction mechanism is an actual blocking design
+decision, not an already implemented component. Reconcile it with
+[ADR 0004](adr/0004-delegated-ontology-access-and-governed-writes.md),
+[ADR 0005](adr/0005-bounded-ontology-migration-and-recovery.md) and the existing
+[authority/fence contract](../ontology/sql_contract.py#L83-L125).
+Do not silently relax the independent journal/frontier requirement or invent
+an approved journal service. If the proposed bounded operation cannot satisfy
+it, return for an explicit architecture decision before implementation.
+
+## Proposed implementation sequence, only after separate authorization
+
+1. **Approve the exact persistence contract and migration design.**
+   Specify draft representation, new physical-version/retained-reader
+   compatibility, administrative origin/audit semantics, generation genesis,
+   expected revisions, request identity, finite limits and transaction
+   ownership. Existing format IDs/readers must not be redefined. Keep JSON
+   Schema 1.0.0 authoritative for catalog content; physical/store versions
+   remain separate. This does not authorize applying a migration.
+2. **Implement one bounded bootstrap/import operation, not a new framework.**
+   Reuse applicable Government profile validation, canonicalization, protected
+   configuration, deadline/custody and strict argument patterns. The schema-only
+   initializer remains unchanged and must still refuse an existing namespace.
+   The new operation requires its own reviewed contract, fixed parameterized
+   writes and fresh authorization; no generic SQL or grant management.
+3. **Define bootstrap and import as explicit transaction boundaries.**
+   Bootstrap concerns FormatRegistry plus StoreState only: exact retained
+   format bytes/hash, supplied fresh generation and a zero initial checkpoint.
+   First catalog import concerns one version/revision plus the required
+   administrative change/audit/receipt records, with a non-null valid head at
+   commit. Enumerate the exact row set and checkpoints in the approved contract.
+   A separate or combined transaction must be chosen and justified there;
+   never leave a partially initialized state and call it usable.
+4. **Preserve authority and refusal behavior.**
+   [`restore_mode`](../ontology/sql_repository.py#L285-L313) must not be cleared
+   to bypass `_control`. A fenced bootstrap is not an active store. Define
+   genesis, independently durable intent/outcome acknowledgement and the
+   permitted visibility boundary before writing anything. Missing authority or
+   uncertain outcome remains fenced; activation is a separate scope.
+5. **Load exact synthetic definitions, not operational evidence.**
+   Validate the unchanged draft; distinguish raw-input SHA-256 from canonical
+   document digest. Preserve array order, IDs, key mappings, source declarations,
+   original governance and `2026-12-01` snapshot metadata. Keep logical
+   connection/policy handles as metadata, not resolved connections or grants.
+   Record trusted import provenance without claiming physical source validation.
+   Do not insert Release, assignment/binding, dataset or business-record rows.
+6. **Test and independently review the selected operation.**
+   Use focused existing unittest suites with injected clients: exact expected
+   rows/canonical bytes, default-off behavior, wrong target/format/generation,
+   draft retained as draft, unauthorized scope, existing/partial state,
+   revision/request conflicts, rollback and unknown commit/acknowledgement.
+   No separate harness or modelled-only feature milestone. Mocked tests do not
+   qualify live transactions or permissions. Concurrent-user isolation
+   acceptance remains customer-owned, not a reopened operator backlog item.
+
+## Failure policy and separate live gates
+
+Reject existing/conflicting control/catalog rows; no upsert, overwrite, adoption,
+generation reset, automatic retry or resume. Validate current target state under
+fresh approval, not the old empty-shell captures. A confirmed rollback must leave
+no partial rows. Unknown commit, lost authority acknowledgement or unconfirmed
+closure means unknown/fenced, not rollback success. Separately approved receipt
+inspection is not permission to re-execute, repair or clean up.
+
+Before any live change: approve the completed contract, exact migration and
+implementation; qualify the selected Government identity/write boundary,
+authority/genesis and transaction failure behavior; review exact synthetic
+input/output expectations and finite budgets; then obtain fresh target-specific
+migration/read/write permits and a coordinated window. Migration, bootstrap,
+draft load, publication, activation and hosted integration are not interchangeable
+approvals. All prior permits remain consumed or expired.
+
+After an explicitly approved future load, require independent reconciliation
+of exact rows, canonical content, revisions, source/governance provenance and
+audit/authority receipts, plus zero unintended releases, assignments, bindings
+or evidence rows. Hosted reads still require certificate-backed per-user OBO;
+no service-identity SQL fallback. Existing fixture UI/API and hosted app remain
+unchanged. Current authorization ends at this proposal's review checkpoint.
+
+---
+
+# Completed checkpoint: Fabric schema created — VERIFIED_INERT_SHELL
 
 PR #73 merged as `63c0ef65b997a374b7c6c030efdb49506cb8786d`. The user then
 explicitly approved one live schema-only attempt with active PIM and a

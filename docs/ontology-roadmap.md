@@ -11,15 +11,25 @@ This is an empty, inactive shell, not populated catalogs, native Fabric IQ
 ontology, application integration or operational/permission qualification.
 No seeding, grants, application activation or further live attempt is authorized.
 
-**Next authorized work: proposal only.** The user authorized a bounded
-[bootstrap and first synthetic catalog-loading proposal](plan.md#proposed-next-scope-governed-bootstrap-and-first-synthetic-catalog-load),
-not implementation or live writes. Independent Planner review approved the
-proposal's accuracy and scope, not implementation. The current I2 format accepts only
-published/retired mock-import catalog revisions; the checked-in catalog is a
-draft. The proposal recommends a separately versioned draft-first contract
-before bootstrap/loading, with identity, authority/genesis and transaction
-decisions explicitly unresolved. No draft is promoted, schema changed or new
-mock-only preparation feature authorized.
+**Next selected checkpoint: independent authority foundation design.** After
+PR #75 merged, the user authorized development without live migrations/data
+writes, chose to preserve the independent pre-write gate and selected designing
+a new separate Government SQL journal plus independent witness first.
+The [current sequence](plan.md#current-proposed-checkpoint-independent-authority-foundation-design),
+[proposed provider contract](api-contract.md#17-proposed--independent-government-authority-foundation)
+and [ADR 0006](adr/0006-independent-government-authority-foundation.md) specify a
+separately administered SQL journal, Government App Service witness, independent
+immutable Blob checkpoints, separate CAS head and Key Vault/root custody.
+Independent Planner review approved the design checkpoint with no blockers.
+No provider, permissions or Government durability/currentness properties are
+established by these design documents or that review.
+
+The [prior draft-first proposal](plan.md#prior-proposed-scope-governed-bootstrap-and-first-synthetic-catalog-load)
+remains downstream. Current I2 accepts only published/retired mock-import
+catalog revisions; the fixture is a draft. Authority establishment does not
+silently enable catalog bootstrap, publication or application access. A reviewed
+versioned catalog extension and fresh live approvals remain necessary; no draft
+is promoted, schema changed or mock-only preparation feature authorized here.
 
 **Earlier implementation baseline:** I1–I5 merged in PRs #53–57; the mock-only harness merged in
 PR #58 and inert integration preparation merged in PR #59. Recovery verified

@@ -1,4 +1,83 @@
-# Proposed next scope: governed bootstrap and first synthetic catalog load
+# Current proposed checkpoint: independent authority foundation design
+
+## User decisions and authority boundary
+
+PR #75 merged as `bc68a0e`. The user authorized contract/implementation work
+with **no live migrations or data writes**, then explicitly chose to preserve
+the independent pre-write authority gate rather than allow pre-authority draft
+staging. The next selected task is to **design a new separate Government SQL
+journal and independent witness**. Bootstrap and catalog loading remain blocked.
+
+The concrete candidate is [Architect-authored contract section 17](api-contract.md#17-proposed--independent-government-authority-foundation)
+and [proposed ADR 0006](adr/0006-independent-government-authority-foundation.md).
+These documents select a reviewable topology; they do not establish qualified
+services, actual role separation, permission grants or live authority.
+
+## Proposed provider, not an installed service
+
+| Component | Proposed responsibility |
+|---|---|
+| Separate Fabric Government SQL database | Full reconstructable intents, ordered outcomes, policy projections and receipts; separate administration/recovery from `ontology_catalog`. |
+| Dedicated Government App Service witness/coordinator | Authenticated human admission, OBO journal access, closed provider protocol and currentness verification. Not mounted in the current app or local prototype. |
+| Independently administered immutable Government Blob ledger | Signed complete event checkpoints under qualified locked retention and complete non-rollback inventory. Hashes or a stored signature alone are insufficient. |
+| Separate Blob head account | Conditional-write serialization and pending/busy state; a recoverable projection, never proof of currentness by itself. |
+| Government Key Vault and independent root/approval custody | Pinned runtime signing key, distinct approval keys and externally retained root/genesis; no "latest" key, implicit trust or SQL-admin-only approval. |
+
+Journal SQL reads/writes require authenticated human certificate-backed OBO.
+The witness has a separate explicitly configured certificate-backed credential
+for its Storage/Key Vault operations only; no SQL service-identity fallback,
+default credential chain or change to existing hosted identity behavior.
+Roles and their exclusions are design requirements, not provisioned principals.
+
+The initial provider supports only its own genesis, bounded administrative
+policy changes and admitted checks/receipt inspection. All ontology operations
+remain disabled. This is not a generic event/SQL API, automatic bootstrap,
+publication service, evidence loader or app activation.
+
+## Delivery sequence and real remaining gates
+
+| Step | Scope and exit condition |
+|---|---|
+| AF1 — current design checkpoint | Independently review section 17, ADR 0006 and this sequence for currentness, identity/custody, crash/restore and retained-format compatibility. No implementation or live actions in this checkpoint. |
+| AF2 — subsequent implementation | Implement the actual closed SQL/witness provider and focused offline tests against the reviewed contract, not another mock-only preparation library. Keep existing I2 dependencies/refusals and pinned SQL/initializer registries unchanged. |
+| AF3 — separately approved qualification/genesis | Select protected exact resources/principals, verify custody/permissions and Government storage/transaction/identity behavior, approve finite retention/operating interval and qualify failure/restore behavior before establishing live provider genesis. Implementation or mock tests do not close this gate. |
+| AF4 — subsequent draft-first work | Resume the separately versioned catalog contract/migration, exact bootstrap/import transaction and authority adapter only with the established provider and their own reviewed scope. No reuse of old permits or schema-creation authority. |
+
+The current native initializer verifies autocommit-on and binds only its
+database-name probe. It is not a binary-DML/transaction writer. Provider byte,
+proof and deadline bounds are separate; no promise that old helpers can serve
+the new provider unchanged.
+
+## Currentness and failure acceptance
+
+The trust model requires a complete current immutable namespace, externally
+pinned genesis/root and verified independent custody. Compare the entire
+bounded SQL/immutable histories and head; do not accept a latest-only prefix,
+cached policy, timestamp, nonce or valid old signature as current authority.
+SQL/head rollback, missing or orphan records, fork, pending intent and unknown
+outcome fence rather than trigger tail adoption or automatic recovery.
+
+Qualification must establish the exact proposed Government features, immutable
+protection at creation, inventory/currentness assumptions and enforceable
+credential surfaces. Public endpoint tables and generic WORM/CAS documentation
+are design references, not proof of those properties. If the assumptions cannot
+be established, stop and revisit the provider design; do not weaken the gate.
+Concurrent-user isolation acceptance remains customer-owned; protocol
+correctness/failure tests do not reopen that operator acceptance backlog.
+
+Independent Planner review approved this design checkpoint with no blockers;
+it is not user acceptance or platform/security/operational qualification.
+Only design documentation is authored here. No code, SQL artifacts, private
+inputs, tenant/principal identifiers, target inspection, credentials, data,
+permissions, infrastructure or running service changes. The documentation-backed
+query-registry test and whitespace checks pass; no provider test or qualification
+result is claimed.
+
+---
+
+<a id="proposed-next-scope-governed-bootstrap-and-first-synthetic-catalog-load"></a>
+
+# Prior proposed scope: governed bootstrap and first synthetic catalog load
 
 **Authorization: proposal only. No implementation, schema alteration, data
 write, grant, publication, activation or new live inspection is authorized.**

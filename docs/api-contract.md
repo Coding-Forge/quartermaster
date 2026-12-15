@@ -6,6 +6,10 @@ Planner, per supplied final dispositions in `docs/plan.md`. Bounded I3
 additions in §12 are Architect-authored and await independent review.
 No authenticated route implementation, deployment or self-review is claimed.
 
+**New design checkpoint:** §17 and ADR 0006 propose a concrete independent
+authority foundation. They await independent review and authorize neither
+implementation nor provisioning. Earlier sections retain their own dispositions.
+
 ## 1. Authority and compatibility boundary
 
 This is the task-specific S4 REST/envelope and UX specification for the
@@ -3956,3 +3960,628 @@ before implementation. Reconcile only the successor plan's contract-location
 references to this user-selected existing artifact; do not duplicate §16 in
 the plan or modify §15. Preserve unrelated `.github/agents/` and
 `docs/architecture/InteractiveUIforOntology.md` unread and unchanged.
+
+## 17. PROPOSED — independent Government authority foundation
+
+**Date:** 2026-12-15 UTC. **Status:** Architect-authored proposal; independent
+Planner review approved the design checkpoint with no blockers.
+Security/identity/Backend/records/operations qualification remains pending.
+User selected the design direction:
+new separate Government SQL journal plus independent witness, preserving the
+pre-write authority gate. Implementation waits for review. No service is
+provisioned, no platform capability qualified, and no live action authorized.
+Decision and alternatives: [ADR 0006](adr/0006-independent-government-authority-foundation.md).
+
+### 17.1 Exact result and compatibility boundary
+
+The smallest useful result is a real, default-off provider capable of durably
+establishing its own independently approved genesis and current administrative
+policy, recording their full history, and refusing stale/incomplete authority.
+It is not another mock-only preparation library. Its eventual implementation
+includes the SQL and witness adapters; mocked tests alone cannot qualify it.
+
+This section implements the *design* obligations of architecture §10.4,
+ADRs 0003–0005 and `ontology/sql_contract.py:AuthorityFence`, not their live
+activation. It does not redefine or wire that synthetic Python interface.
+The existing I2 dependencies remain synthetic-only. Existing local SQLite,
+loopback API/UI, hosted application, native initializer/query registry, SQL
+artifacts/manifests, physical/format IDs and refusal behavior remain unchanged.
+
+The first provider has one registered prospective ontology target and one
+provider history. It can establish provider genesis, replace the bounded
+administrative policy and inspect its own fence/receipts. All ontology
+operations are disabled: no bootstrap, catalog import, release, assignment,
+binding, evidence, reads/plans/execution or application activation. The future
+first-draft writer, its schema extension, transaction/outcome-verification
+profile and authority adapter require their own reviewed contract. This
+foundation does not grant those operations by naming the prospective target.
+No arbitrary event, SQL, repair, grant, policy language or target-registration API.
+
+### 17.2 Concrete topology and independent trust
+
+| Component | Selected proposed implementation and responsibility |
+|---|---|
+| Journal | A separate Fabric Government SQL **database**, preferably in a separately administered workspace, outside `ontology_i2` backup/restore and ordinary ontology administration. Contains full canonical intents, ordered outcomes and current projections. Not merely another schema in the ontology database. |
+| Witness/coordinator | A separately administered Government App Service application, dedicated to this provider. Validates human assertions; uses certificate-backed human OBO for journal SQL; owns the closed transaction protocol and authenticated witness responses. No existing hosted-app or initializer mount. |
+| Immutable witness ledger | Dedicated Government Blob account/container with locked, inherited immutability effective at object creation, no overwrite/delete/version removal during the approved operating interval. One signed, reconstructable checkpoint per journal event at a deterministic sequence key. Independently administered from both SQL databases and the mutable head account. |
+| Serialization head | Separate Government Blob account containing one conditional-write/CAS head object. Serializes witness operations and records busy/pending state. Recoverable projection only; **not** the independent proof of currentness. No lease-expiry-based recovery. |
+| Signing | Government Key Vault asymmetric signing key, exact version pinned; witness may sign/verify only. Custodians control key management and retained public verification material. Separate approval keys, inaccessible to witness runtime, authorize genesis/policy/recovery decisions. |
+| Root of trust | Independently approved deployment/root manifest pins provider epoch, exact storage/database identities, immutable namespace, retained formats/build and approval/signing public-key versions. Records/security custody retains the signed root and genesis outside the two SQL restore domains. Requests cannot replace these pins. |
+
+Government endpoint families are proposed allowlist constraints, not wildcard
+grants: Entra `login.microsoftonline.us`, Fabric SQL
+`*.high-database.fabric.microsoft.us`, App Service `*.azurewebsites.us`, Blob
+`*.blob.core.usgovcloudapi.net`, Key Vault `*.vault.usgovcloudapi.net`.
+Use exact protected identities, explicit qualified audiences/scopes and primary
+storage endpoints; no commercial defaults, secondary/geo failover, redirects,
+automatic account discovery or implicit credential chains.
+
+The official [Government endpoint comparison](https://learn.microsoft.com/en-us/azure/azure-government/compare-azure-government-global-azure)
+and [generic immutable Blob overview](https://learn.microsoft.com/en-us/azure/storage/blobs/immutable-storage-overview),
+plus the supplied [generic concurrency reference](https://learn.microsoft.com/en-us/azure/storage/blobs/concurrency-manage)
+(strong consistency and `If-Match`/HTTP 412), are design references supplied
+during assessment. They do **not** establish
+Government availability of the selected conditional-write/immutability APIs,
+strong listing/read semantics, regional durability or the necessary permissions.
+The concurrency article's fetch/retry pattern is **not** this protocol: a 412
+ends the attempted transition as a conflict/unknown outcome according to its
+stage, never an automatic fetch/retry, refreshed-head write or tail adoption.
+
+**Non-rollback assumption, explicit and qualification-blocking:** the immutable
+namespace must offer a complete current primary-endpoint inventory, immutable
+create-only slots and protection against removal/namespace rollback for the
+entire operating interval. Exact container/account identity must remain pinned.
+Restoring/replacing/rewinding that namespace is not an allowed maintenance
+operation. The head and SQL may be restored only into quarantine.
+
+If this assumption cannot be qualified, this candidate cannot establish a
+trusted current frontier. Stop; require a separately designed independently
+monotonic witness. Do not substitute TTLs, timestamps, nonces, signatures,
+cached manifests or a mutable pointer for the missing guarantee.
+
+The trusted computing base includes approved witness code/deployment, current
+identity verification and the independently administered storage controls.
+Collusion/compromise of these trust domains is not defeated by a hash chain or
+Key Vault signature. SQL administrators alone must not be able to forge a
+current accepted witness state. Privileged deployment/configuration and
+permission changes require independent recorded approval; no tamper-proof claim.
+
+### 17.3 Role custody, identity and credentials
+
+Roles describe separation of duties, not selected people or provisioned grants.
+Actual tenant/principal/object IDs remain protected configuration.
+
+| Role | Authority; prohibited combination for this pilot |
+|---|---|
+| Journal Operator | Authenticated human allowed to execute the closed provider routines in exact scope; cannot approve own genesis/policy/recovery or administer witness storage/signing. |
+| Security Authority Approver | Approves root, scope and policy using an independently controlled approval key; distinct from initiating operator and runtime/deployment/storage administrators. |
+| Records/Recovery Approver | Independently approves retention/custody and genesis/recovery manifests; distinct from initiating operator and Security Authority Approver. |
+| Journal Administrator | DDL/recovery only in separately approved windows; no witness account/key administration or routine operational approval. |
+| Witness Deployment/Head Custodian | Approved App Service deployment and head account administration; no immutable-ledger/key/SQL administration or approval-key use. |
+| Immutable Records Custodian | Locked Blob retention/holds and inventory custody; no SQL/head administration or witness deployment. |
+| Signing Custodian | Key lifecycle/public verification custody; no witness deployment, SQL/head/immutable-account administration or operational approval. |
+| Witness Runtime | Narrow data-plane access below; cannot approve, deploy itself, change retention, rotate keys or administer accounts. |
+
+Security/records owners must verify these role exclusions and approve break-glass
+custody before provisioning. Break-glass use immediately fences the provider;
+it never silently enables a direct-DML or signature bypass.
+
+Human API authentication validates Government issuer/tenant, signature, audience,
+lifetime, approved client, delegated scope and tenant-local oid before any
+resource lookup. Reject app-only tokens, mock/asserted actors and policy supplied
+through headers. Current approved policy maps validated identities to roles and
+scope. Approval signatures are checked against pinned role keys/current policy;
+an approval file's presence, owner label or private permit is not authority.
+
+Two explicit, distinct certificate-backed confidential clients:
+
+* **Journal OBO client:** validates the incoming human assertion and obtains
+  that user's delegated SQL token. Journal routines enforce a nonspoofable
+  correspondence between SQL delegated principal and authenticated tenant/oid;
+  caller-writable session context is insufficient. No application-only SQL
+  permission. Journal reads, reconciliation reads and receipt inspection also
+  require current human OBO. Future ontology verification reads must obey the
+  same per-user rule and are not enabled here.
+* **Witness-only client:** explicitly injected certificate credential for
+  Government Storage and Key Vault data-plane calls only. Custom least-privilege
+  surfaces permit immutable-ledger read/list/create, head read/CAS-update and
+  exact-version key sign/verify; no immutable overwrite/delete, retention/key
+  management, SQL or Entra policy mutation. Validate that the selected platform
+  can enforce those surfaces. It never authenticates the human or supplies
+  missing SQL delegation.
+
+No managed identity, default credential chain, Azure CLI credential, SQL service
+principal or alternative authentication fallback in this provider. Runtime
+certificates are protected deployment inputs under credential custody, distinct
+from the Key Vault signing/approval keys; do not introduce a circular
+"fetch the only bootstrap credential using itself" setup. All token caches are
+request-local/in-memory. Rotation requires approved pinned-config changes and
+retention of old verification material; never select "latest".
+
+No background journal polling/reconciliation with an application SQL identity.
+Without an admitted human/OBO session the service remains unavailable for
+currentness checks. This availability cost is deliberate for the bounded
+operator foundation, not a proposal for unattended application activation.
+
+### 17.4 Logical storage, bytes and finite capacity
+
+New provider physical ID: `authority-foundation-1`; canonical event format:
+`authority-foundation-json-1`. These do not replace I2/I1 IDs. New DDL is a
+future deliverable, not included or authorized here.
+
+| Proposed journal structure | Required keys/invariants |
+|---|---|
+| `ProviderState` | Singleton; provider UUID/epoch, last event sequence/hash, current policy version/hash, prospective target root hash, fenced mode. Expected epoch checked under SERIALIZABLE update lock before receipt interpretation or effects. |
+| `JournalEvent` | PK sequence, unique event UUID; operation UUID and phase; prior event hash; provider epoch; authenticated actor reference; operation/intent hash; recorded UTC; exact canonical bytes/hash. Append-only. Unique `(operation UUID, phase)`. |
+| `ProviderPolicy` | Append-only version/full canonical bytes/hash; originating event FK. No overwriting past policy. |
+| `OperationReceipt` | Unique operation UUID; initiating tenant/oid reference, request hash, terminal outcome `committed|aborted`, terminal event reference and safe result bytes/hash. SQL terminal event/policy projection/receipt commit together. Receipt is not usable as a terminal result until witnessed. No terminal receipt for a prepare alone. |
+
+All proposals are relational constraints plus trusted routine validation;
+constraints alone cannot authenticate actors or validate signatures.
+
+Canonical JSON uses sorted object keys, ASCII escaping, compact separators,
+no nonfinite numbers/duplicate keys, preserved array order and bounded UTF-8
+input, consistent with retained I1 encoding but under a distinct hash domain.
+Hash the canonical document with the self-hash/signature fields excluded;
+sign `domain || canonical checkpoint bytes` with the exact pinned key version.
+Domain strings distinguish requests, intents, events, policy, approvals and
+checkpoints (`authority-foundation-<kind>-v1`). Retain original submitted
+manifest SHA-256 separately from canonical intent hash. A digest alone is
+never a reconstructable intent.
+
+Each immutable slot is named by a fixed-width sequence (1..128) in the single
+pinned epoch namespace. Its signed checkpoint retains **the complete canonical
+journal event**, including complete before/after provider state and policy for
+genesis/policy intent, or an exact immutable prepare-slot reference/hash for an
+outcome. Thus copying the immutable namespace plus root/retained formats can
+reconstruct every proposed change and its outcome without either SQL backup.
+The checkpoint includes event hash, previous slot hash, operation/phase,
+pending operation ID, acknowledged terminal frontier, policy version/hash,
+provider epoch, target-root hash, signing-key version and checkpoint hash.
+No tokens, passwords, private keys or connection strings in these bytes.
+
+The mutable head contains those frontier fields, exact latest checkpoint
+reference/hash and `phase=idle|busy`, `busy_operation_id: UUID|null`, plus storage
+ETag. ETag is used only for conditional writes, never as durable authority.
+No caller chooses object names, keys, accounts, SQL identifiers or signing keys.
+
+Proposed hard bounds (qualification may reject them, not silently widen them):
+
+* One provider epoch, one prospective ontology target, one in-flight operation;
+  no queue, batching, paging, parallel writers or automatic retry.
+* At most 128 journal events/checkpoints, 32 distinct **mutating administrative
+  operation UUIDs** (genesis, policy changes and approved recovery operations),
+  16 policy subjects and 16 committed policy versions. Prepares/outcomes for the
+  same UUID consume one mutation allowance, not one each. Confirmed aborts and
+  uncertain mutations consume their allowance; never refund it. Read-only
+  checks/receipt inspections do not consume these 32 allowances or append
+  journal events. Exhaustion stops new mutations, not admitted inspection
+  within the operating window. No automatic epoch/namespace rotation.
+  Reservation of a mutation in the head consumes its allowance before effects;
+  carry the cumulative count in ProviderState, head and signed checkpoints.
+  A head-only failed reservation stays fenced until approved reconciliation
+  durably accounts for it; do not infer a refund from absent SQL/event rows.
+  Conflicts/authentication/input failures before reservation consume no mutation
+  allowance. Every request, including reads/rejections, is independently subject
+  to the single-in-flight/no-queue rule and the 60-second request bound.
+* HTTP decoded request <=64 KiB, response <=128 KiB, error <=8 KiB; intent
+  <=32 KiB, canonical event <=48 KiB, signed checkpoint <=64 KiB. Entire immutable
+  inventory <=8 MiB. All limits apply before allocation/write/signing.
+* JSON depth <=12, strings <=1,024 characters except fixed canonical byte
+  fields; role/operation lists <=8 items. UUID/hash/counter types from §3;
+  provider event counters restricted to 0..128.
+* Each verification scans the whole bounded immutable inventory (<=128 slots,
+  at most 129 list entries to detect overflow), and the matching complete SQL
+  event history. No prefix-only/latest-only acceptance or hidden continuation.
+  At most 16 list pages per scan; continuation after that fails closed.
+  At most three full verification scans per request (read-only admission,
+  under-barrier proof, final disclosure proof), <=24 MiB immutable bytes and
+  48 list pages total. These are sequential phases, not retry attempts.
+* Per downstream call <=15 seconds; overall request/SQL transaction <=60
+  seconds including authentication, signing, storage and cleanup. No SDK
+  retries, redirects or unbounded waits. A deadline does not expire a busy fence.
+* Retention duration is **not assigned** here. Records approval of a finite
+  operating interval and retention covering all events, approvals, verification
+  keys and recovery evidence is required before genesis. Stop before that
+  interval ends or protection could lapse. No automatic purge/hold release.
+
+The approved operating window is the immutable root/genesis interval
+`[approved_operating_start, approved_operating_end)`, not a request option or
+policy-change extension. Use a qualified UTC clock with a configured maximum
+error <=1 second; inability to bound the clock fails closed. Before admission
+proof reads, head reservation, every SQL/Blob/signing effect, terminal
+acknowledgement and disclosure, the entire current clock-error interval must be
+inside that window. Before reservation additionally require that its upper
+bound plus the full 60-second request budget is strictly before the end.
+Recheck at each stage and immediately before output; an earlier check is not
+permission to finish after expiry. No proof/receipt success outside the window.
+Expiry or clock uncertainty after reservation leaves the operation fenced and
+the result unknown; no automatic abort, fence release or window extension.
+Out-of-window recovery/records inspection needs a separately approved ceremony,
+not an exception in these routes. The clock/window limits admission only; they
+do not establish frontier currentness or expire an unresolved intent.
+
+These are provider administrative bounds, not the 1 MiB catalog-storage limit.
+No existing operator helper/native transport is assumed to implement them.
+
+### 17.5 Genesis and full currentness proof
+
+**Genesis is an explicitly approved ceremony, not first-request auto-seeding.**
+The two independent approvers sign the exact root/genesis intent: provider
+epoch, pinned resources/formats/build/keys, initial full policy, deny-all
+ontology capability, prospective target identity hash, finite operating window
+and retention approval reference. Signatures authorize only those exact bytes.
+Runtime also requires the currently authenticated initiating operator and
+independently checked role bindings. Protected initial root/key bindings are
+installed through approved deployment custody, not accepted from the request.
+
+Before effects verify complete absence of journal rows, head and immutable
+objects under the exact preapproved namespace. Existing/partial state is a
+conflict, never adoption/reset. Reserve the absent head using create-only CAS;
+write and commit event 1 plus initial policy/receipt using human OBO, then create
+and verify the locked immutable genesis checkpoint. Apply the final-admission,
+cleanup and release rules below before CAS to idle or genesis success.
+Return genesis success only after independent-inventory and SQL equality checks
+and admission under the now-established initial policy. Genesis's pre-reservation
+admission comes only from the independently approved root/role bindings and
+signatures, not a nonexistent current policy.
+The provider is now `established`, but the ontology remains
+`uninitialized-and-fenced`: no ontology generation or StoreState is created.
+Initial absence alone proves nothing about another target/namespace; exact
+identities and no prior provider epoch are independently approved in the root.
+
+**Every check/write/outcome starts with fresh verification, not a cached
+certificate of currentness:**
+
+1. **Preliminary authentication is not current-policy admission.** Validate
+   human identity, protected tenant/client/operator admission and human OBO
+   first. These checks permit only bounded read-only verification through the
+   closed SQL verification surface; they grant neither head access effects nor
+   disclosure of policy/frontier to the caller. Unknown subjects fail here.
+   Read the head without writing. Busy/missing head fails closed. A cached or
+   backup-local policy must never authorize reservation.
+2. **Read-only current-policy admission before reservation:** enumerate the
+   entire immutable history and compare complete SQL/head/policy as in steps
+   4–5 below, using the observed idle head. Reread the head and require its
+   ETag/frontier unchanged throughout this proof. Require the exact action and
+   target scope under that proven current policy (and same initiating subject
+   for receipt inspection). An unadmitted/revoked subject causes no head CAS,
+   SQL write, signature or durable fence. If currentness cannot be proven,
+   return a safe refusal without attempting to "establish" it by reservation.
+3. Only the currently admitted subject may reserve `idle -> busy` using that
+   **same** verified ETag and frontier, including any client expected-frontier
+   precondition. A concurrent policy transition changes the head, so a stale
+   admission cannot reserve it: CAS failure ends the request without retry or
+   refreshed-head adoption. A missing head after genesis is a fault.
+4. With the serialization barrier held, enumerate the **entire** pinned
+   immutable namespace from the qualified primary endpoint. Require contiguous
+   slots 1..N, exact signatures/format/epoch/root and prior-hash chain, no extra
+   objects/versions/unrecognized keys, and no unexplained outcome/prepare.
+   Verify locked immutability/protection through the approved operating window.
+5. Under the journal lock compare all SQL events/projections/receipts against
+   that complete chain and the exact head frontier; verify current full policy.
+   Require no pending intent for a normal check/new operation. Head phase
+   reservation by this request is the only permitted transient difference.
+   Revalidate action, subject, scope and approvals under this current policy
+   before any journal mutation or disclosure.
+6. Require the externally held root/genesis pins and deployment/role custody
+   still valid. For the final full proof, use the actual terminal policy, not
+   the policy that admitted the request. Recheck identity/delegation validity,
+   current action/subject/scope, operating window, cancellation/deadline and
+   output bounds before releasing any data. Complete fallible journal/OBO/
+   signing/read-client cleanup while the head is still busy. Only a fully
+   verified terminal result or read observation may release the barrier by
+   exact CAS; do not release an unresolved prepare. Subsequent authority use
+   must recheck; this response is never an execution grant.
+
+Timeout/cancellation or cleanup uncertainty after reservation suppresses all
+normal success/proof/receipt output and retains the busy fence. No `finally`
+block may unconditionally unlock it. The final head-release exchange itself
+can have an uncertain outcome: do not claim the head is still busy if its CAS
+may have committed. In that case the provider enters **operational quarantine**
+and serves no authority output even if storage shows idle. One active witness
+instance, no automatic authority-serving restart/failover, and fail-closed
+startup are required. Process death/restart or uncertain release/closure
+requires the independently approved recovery procedure before serving again;
+an idle head alone cannot clear quarantine. If the deployment cannot enforce
+that operational gate, it fails qualification. There is no cleanup retry or
+head re-adoption to manufacture success.
+
+Why this detects rollback: a rewound head or SQL backup leaves immutable slots
+beyond its claimed frontier; exhaustive current inventory exposes the tail.
+Head ahead, SQL ahead, missing slots, divergent bytes, duplicate slots/versions,
+wrong epoch, unresolved prepares and immutable-only or SQL-only events all
+fence. **Do not move a lagging head forward or truncate a tail automatically.**
+An attacker who can hide/remove/rewind the immutable namespace defeats this
+proof; independent administration and qualified non-rollback inventory, not
+nonce/TTL/signing alone, are the explicit trust requirement.
+
+A check linearizes at its verified barrier release, not forever through network
+delivery. Before any future ontology SQL commit and before success/delivery the
+coordinator must perform the prescribed fresh checks under the operation's
+fence. No distributed atomicity with an HTTP response is promised.
+
+### 17.6 Prepare/outcome, policy, crash and restore protocol
+
+The witness barrier serializes all provider checks/changes; the journal lock
+serializes all journal writes. Future target writers additionally own their
+target StoreState lock. Lock order is coordinator barrier -> journal lock;
+future target integration must specify deadlock-free acquisition and bounded
+holding of the target lock before it is enabled. No target transaction exists
+in this foundation.
+
+For a policy change, perform §17.5's read-only current admission and conditional
+reservation, reverify the old frontier/policy, and validate both approval signatures
+over full old/new policy, expected epoch/frontier, operation UUID and request
+hash. Append a full **prepare** event in SQL; commit once. Sign/create the
+matching immutable slot under locked retention, read it back, then conditionally
+advance the busy head to that slot with the pending operation retained.
+Only now is preparation independently durable.
+
+Apply the exact prepared policy in a second journal SQL transaction, appending
+the **commit** outcome and terminal receipt atomically with the projection.
+Persist/verify its immutable checkpoint, then advance the still-busy head to
+that terminal frontier with no pending intent. Apply §17.5's final proof,
+current-policy admission, cleanup and release before any result is returned.
+The new policy applies conservatively during uncertainty: no ordinary operation
+may use either version until resolved. Revocation is never undone by consulting
+the old policy.
+
+**Confirmed abort is a distinct durable terminal outcome.** It is allowed only
+after independently verified closure/rollback of the effect transaction and
+proof that the prepared replacement policy was not applied. Append an abort
+event referencing the exact prepare UUID/sequence/intent hash, evidence
+reference/hash and unchanged effective policy version/hash. In the **same SQL
+transaction**, insert `OperationReceipt(terminal_outcome=aborted)` and advance
+ProviderState's event/hash frontier, leaving the old effective policy projection
+unchanged. Retain the full prepare and any consumed mutation allowance; do not
+insert a new effective ProviderPolicy version, reuse the aborted request UUID
+or claim that no administrative history was written. Persist/read back the
+matching immutable abort checkpoint and conditionally advance the busy head
+to that frontier. Only after SQL/immutable/head agreement, final current
+admission/cleanup and release may an `aborted` terminal result/receipt be
+disclosed. A missing outcome, prepare-only receipt, unsigned abort assertion or
+rollback/closure uncertainty remains `unknown` and fenced. Confirmed abort is
+not success of the requested policy change and never causes replay. No new
+abort HTTP route or timeout-driven abort is introduced; controlled abort of an
+in-flight prepared change and independently approved reconciliation use these
+same obligations. Partial genesis is not an ordinary prepared-policy abort:
+it remains unknown/fenced pending the separate recovery ceremony.
+
+**Self-revocation:** a valid policy change may remove the initiating operator,
+provided another operator and both independent approver roles remain. Recheck
+against the committed replacement policy before output. If it removes the
+initiator's action/scope, deliver no ProviderResult, receipt or frontier under
+the old policy. Return only safe 403 with `outcome=unknown` (nondisclosure, not
+an assertion of rollback); do not undo the committed revocation. When the
+terminal state and cleanup are otherwise fully verified, the barrier may be
+released without disclosing data, so other currently admitted operators can
+continue. A now-revoked initiator also cannot inspect its old receipt. Any
+remaining custody investigation is out-of-band, not an inspection-role bypass.
+Timeout/cancellation/cleanup uncertainty still leaves the provider fenced/
+quarantined, even when nondisclosure alone would not require a fence.
+
+Absence of a commit marker is never proof of abort.
+There is no policy revocation source outside this versioned pilot policy.
+Adding one later requires an equally durable current revocation frontier.
+
+Provider genesis is the special initial combined event described in §17.5,
+with approval/root independent of the absent journal. Policy changes and
+provider recovery never manufacture ontology authorization.
+
+For later ontology integration, the existing prepare/acknowledge/aborted
+obligations remain mandatory: complete reconstructable intent and independent
+prepare **before target commit**; exact target-generation/event/change-hash
+verification via human OBO and durable journal/immutable commit acknowledgement
+**before success**. A caller's `committed=true` or digest is insufficient.
+Target rollback requires confirmed transaction closure before abort. The
+operation-specific verifier/row set is not supplied here: all such operations
+remain unavailable until separately designed and reviewed.
+
+| Crash/fault boundary | Required result |
+|---|---|
+| Before any reservation/effect | Fixed rejection; not-applied only when proven. |
+| After busy-head reservation, before SQL commit | Busy fence survives restart; do not clear by TTL/lease or assume rollback. |
+| SQL commit uncertain, or committed SQL with missing checkpoint | Unknown/fenced; SQL-ahead detection; no target write or success. |
+| Checkpoint exists but head lags, or SQL rolled back/restored | Orphan/tail/lag; unknown/fenced even if checkpoint signature is valid. |
+| Immutable create/sign/readback/head-CAS failure | Unknown/fenced; no overwrite, alternate object name or compensating deletion. |
+| Terminal journal/immutable outcome disagrees or reply/cleanup lost | No normal success; retain busy fence, or operational quarantine if final head release may already have committed; explicit admitted receipt inspection/reconciliation only, never automatic re-execution. |
+| Window/clock/deadline/cancellation fails after reservation | Unknown/fenced; no proof/receipt success, expiry-based abort, unconditional unlock or automatic reopening. |
+| Two writers/fork/conflicting policy or root | Conditional conflict/fenced; never choose the highest sequence/hash or longest chain. |
+
+Recovery is **not an API repair flag**. Disable ingress/target use, independently
+freeze administrative writers and collect exact full SQL/immutable/head/root
+inventories under human OBO. Security + Records/Recovery approvers authorize a
+reconciliation manifest naming every mismatch, confirmed outcome evidence,
+current restrictive policy and exact proposed repair. Missing proof stays
+unresolved; an orphan signed intent is never automatically adopted.
+
+Restore journal SQL into quarantine, not over the only copy. The immutable
+ledger/root custody supplies the independently current high-water manifest,
+including pending intents, not a backup-local frontier. Approved reconciliation
+may rebuild verified projections/events from exact immutable bytes; missing SQL
+tail checkpoints or ambiguous outcomes require independent investigation, not
+fabricated history. Retain the old epoch/history and append an approved recovery
+record/checkpoint before reopening; if current history cannot be preserved,
+remain closed pending a separately reviewed new-epoch protocol. This checkpoint
+does not define an executable recovery tool or allow counter resets.
+Head restoration alone never reopens. Immutable-account recovery, retention
+expiry, lost keys/root custody or loss of the complete inventory blocks
+reopening; a restored signed old prefix cannot stand in for the missing tail.
+
+### 17.7 Closed proposed administrative REST surface
+
+Dedicated HTTPS origin only; prefix `/authority-foundation/v1`. These routes
+are **not implemented or mounted**. Default-off startup requires explicit
+protected configuration and approved genesis mode versus established mode.
+No browser UI/CORS: reject browser Origin requests, query tokens, cookies,
+unapproved Host/proxy headers and request-selected connection details.
+Authorization uses bearer headers only. TLS/mTLS transport, if configured, is
+additional protection, never a substitute for human authentication/OBO.
+
+Pydantic-style notation, strict/extra-forbid and §3 primitive types:
+
+```text
+Frontier = {
+  provider_epoch: UUID, sequence: StrictInt[0..128], event_hash: Hash|null,
+  policy_version: StrictInt[0..16], policy_hash: Hash|null
+}
+Subject = {tenant_id: UUID, oid: UUID,
+           roles: list["journal-operator"|"security-approver"|"records-approver",
+                       min=1, max=3]}
+Policy = {
+  version: StrictInt[1..16], subjects: list[Subject, min=3, max=16],
+  prospective_target_root_hash: Hash,
+  permitted_actions: ["provider-check", "provider-policy-change",
+                      "provider-receipt-inspect"],
+  ontology_operations_enabled: false
+}
+Approval = {
+  role: "security-approver"|"records-approver",
+  approval_key_version_ref: Id, approver_tenant_id: UUID, approver_oid: UUID,
+  signed_intent_hash: Hash, signature: Base64url[max=1024]
+}
+Approvals = list[Approval, min=2, max=2]  # exactly one of each role
+GenesisBody = {
+  request_id: UUID, expected_root_manifest_hash: Hash,
+  provider_epoch: UUID, initial_policy: Policy,
+  approved_operating_start: UtcInstant, approved_operating_end: UtcInstant,
+  retention_approval_ref: Id, raw_manifest_sha256: Hash,
+  approvals: Approvals
+}
+PolicyBody = {
+  request_id: UUID, expected_frontier: Frontier, policy: Policy,
+  raw_manifest_sha256: Hash, approvals: Approvals
+}
+CheckBody = {request_id: UUID, expected_frontier: Frontier}
+ProviderResult = {
+  request_id: UUID, frontier: Frontier, checkpoint_hash: Hash,
+  provider_state: "established", ontology_state: "uninitialized-and-fenced",
+  outcome: "committed"|"aborted"|"observed", correlation_id: UUID
+}
+ReceiptView = {
+  request_id: UUID, request_hash: Hash, frontier: Frontier,
+  outcome: "committed"|"aborted"|"unknown",
+  terminal_event_sequence: StrictInt[1..128]|null,
+  checkpoint_hash: Hash|null,
+  ontology_state: "uninitialized-and-fenced", correlation_id: UUID
+}
+FoundationError = {
+  code: FixedCode, request_id: UUID, correlation_id: UUID,
+  outcome: "not-applied"|"unknown"|"not-applicable", retryable: false
+}
+```
+
+The signed intent is the domain-separated canonical full request excluding
+`approvals`, plus initiating authenticated tenant/oid, fixed action/path and
+root hash; signatures cannot authorize another subject, action or frontier.
+Initial policy.version=1; policy replacements increment by exactly one and
+preserve at least one operator and both independent approver roles. An aborted
+proposal does not consume an effective policy-version number; a new request
+can propose the next version only after abort is durably closed and under
+fresh approvals/frontier. Role-exclusion checks prohibit
+assigning incompatible roles to one subject. Signature algorithm is
+RSA-PSS/SHA-256 with a pinned 3072-bit Key Vault key; no algorithm negotiation.
+Retain public key bytes/fingerprint, not just a vault URI. Keys for approvals
+and witness checkpoints are distinct.
+
+| Method/path | Request / success | Admission and exact meaning |
+|---|---|---|
+| `POST /genesis` | GenesisBody / 201 ProviderResult(committed) | Genesis-only deployment mode, current human operator, independent approvals and complete absence. Exactly once; never startup seed. |
+| `POST /policy-changes` | PolicyBody / 200 ProviderResult(committed or witnessed aborted) | Current operator with `provider-policy-change`, exact expected frontier, two approvals; full prepared change. Aborted means replacement not applied, not mutation success. No ontology grants. |
+| `POST /checks` | CheckBody / 200 ProviderResult(observed) | Current admitted operator, exact expected frontier and full fresh proof; no reusable authority token. |
+| `GET /operations/{request_id}` | Required `provider_epoch`, no other query / 200 ReceiptView | Current journal-operator with `provider-receipt-inspect`, same initiating tenant/oid, exact provider/target scope; epoch first, complete currentness proof, then witnessed receipt only. Not replay/resume. |
+
+`permitted_actions` is the exact fixed three-action list above, not a
+caller-defined grant language. For each action the subject must currently hold
+`journal-operator` in the matching provider/target policy. Approver roles alone
+grant none of these actions. `provider-check` does not imply receipt inspection;
+`provider-receipt-inspect` additionally requires exact receipt-initiator equality.
+Genesis alone uses the root ceremony rather than those established-mode rules.
+The same action rule applies in read-only pre-admission, under the barrier and
+immediately before disclosure; no historical-role or self-revocation exception.
+
+A terminal ReceiptView requires non-null terminal_event_sequence and
+checkpoint_hash matching the witnessed commit or abort event; `frontier` is the
+currently verified provider frontier, which may be later than that event.
+An abort receipt confirms only that the specified prepared effect was not
+applied, while its prepare/abort journal history remains durable. For `unknown`,
+both terminal fields are null; never expose an unacknowledged SQL terminal row
+as committed or aborted. A witnessed-abort policy response uses the abort
+frontier/checkpoint and the unchanged effective policy. Genesis returns only
+201 committed; a check returns only observed.
+
+Provider receipt inspection returns `unknown` only when the exact current
+policy/identity/inspection rule and operating window can still be fully proven,
+the request's outcome is nonterminal, and disclosure causes no fence release
+or authority assertion. If a busy/unresolved frontier prevents this proof,
+return 503 instead; no stale-policy diagnostic exception. A missing receipt
+is 404, never proof of rollback.
+No route returns raw actor lists, policy documents, intents, private object
+names or signatures to general clients. Current frontier hashes are restricted
+administrative metadata. No route lists arbitrary targets/events.
+
+HTTP errors: 400 malformed syntax; 401 missing/invalid human assertion; 403
+current role/approval/origin/delegation denied; 404 absent/existence-hidden
+operation; 409 expected epoch/frontier/request-ID conflict or existing genesis;
+413 byte/capacity input overflow; 415 non-JSON/compressed request; 422 strict
+schema/signature-format/unsupported operation; 429 concurrent/admission budget;
+502 verified integrity mismatch; 503 unavailable SQL/OBO/signing/storage,
+busy/fenced/unknown outcome; 504 deadline. Invalid approval cryptography is
+403, not a leaked key/role diagnostic. No automatic retries or `Retry-After`
+execution advice. Unsafe internal exceptions map to fixed safe codes only.
+Operating-window closure/clock uncertainty is 503 `operating-window-closed`:
+not-applied before reservation/effects, unknown after a possible effect, and
+not-applicable for a refused read. Current-disclosure denial after a committed
+self-revocation is safe 403/unknown, never a successful stale-policy response.
+Every response uses `Cache-Control: no-store`, server UUID correlation and
+`X-Ontology-Contract: authority-foundation-v1-proposed`; errors <=8 KiB.
+Malformed request IDs are replaced with server IDs, not reflected.
+
+Diagnostics contain only safe correlation/operation IDs, fixed stage/result
+codes, counts and latency. No SQL, raw intents/policy, signatures, tenant/oid,
+tokens, endpoint IDs, certificates or exception text in general logs.
+Restricted authoritative records retain approved actor/approval provenance.
+Audit/cleanup failure suppresses normal success; cancellation never implies
+rollback or releases a busy fence.
+
+### 17.8 Review, implementation and later qualification gates
+
+Review this section and ADR 0006 before implementation. The user has selected
+the platform/custody **design**, not approved grants, retention or live setup.
+No further unspecified "choose a provider" decision is deferred here.
+
+Later approval/qualification blockers are concrete:
+
+1. **Platform/storage:** exact Government Fabric SQL transaction/routine and
+   nonspoofable principal support; primary-endpoint complete/strong inventory,
+   immutable-at-creation locked retention, create-only writes, ETag CAS and
+   enforceable no-delete/no-overwrite roles on the selected Blob configuration.
+   If non-rollback/current inventory cannot be established, reject this design's
+   deployment rather than weaken §17.2.
+2. **Identity/security:** human Government OBO into the separate journal,
+   certificate audiences/scopes, two confidential-client separation, Key Vault
+   signing algorithm/version support, exact role exclusions, root/key/deployment
+   custody and break-glass procedure.
+3. **Records/operations:** finite retention/operating interval and legal holds,
+   regional residency, numerical durability/restore targets, availability cost
+   of mandatory human OBO and bounded whole-history verification.
+4. **Failure acceptance:** independently exercised process death at every
+   reservation/SQL/checkpoint/head boundary; restored SQL/head, orphan/fork/
+   missing-tail/expired-protection cases; no false fresh success, no
+   auto-adoption, current-policy pre-reservation denial of revoked callers,
+   witnessed-abort receipt/projection equality, self-revocation nondisclosure,
+   exact mutation-count accounting, operating-window boundary refusal, and
+   fail-closed restart/quarantine after uncertain release/cleanup. Mocks are necessary
+   but insufficient for permission, transaction and durability claims.
+5. **Separate future task:** reviewed first-draft physical extension, target
+   transaction-owning writer and exact OBO outcome verifier, genesis linkage and
+   pre-write gate integration. All remain blocked, even after provider
+   implementation; subsequent named-target live authorizations are separate.
+
+**HANDOFF:** Independent Planner design review complete; user acceptance and a
+separately reviewed implementation checkpoint remain necessary. Backend,
+identity/security, records and operations qualification is not established by
+this review. No author self-approval, code, migration, provider tests, private
+reads, cloud/token/SQL/native action, provisioning, delegation or activation
+performed.

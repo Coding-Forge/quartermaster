@@ -83,6 +83,40 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Q14 entry-snapshot candidate - editor observations and offline scope
+
+The user supplied Fabric editor screenshots after the retained operator failure.
+The full original controls/Q14 comparison returned
+`0, 1, 5000, 0, 1, 1, 1, 1, 1, 1, 0`. A subsequent simpler batch setting
+implicit transactions off, declaring int/smallint entry indicators and selecting
+both captured and live count/state returned **`0, 0, 0, 0`**. These are separate,
+user-run batches reported on 2026-12-15 UTC, not proof of the underlying cause,
+PIM effects or full revised ODBC behavior. Screenshots are not added to Git.
+
+The offline candidate changes only Q14 text: two fixed typed declarations
+capture transaction count/state before the full projection. All eleven output
+aliases/types and the strict `0/0` requirement remain, along with every other
+session check, the existing controls, operation order, single-result-set
+requirement, budgets, custody and independent admission gates. No active
+transaction is accepted, repaired or silently committed/rolled back.
+
+The registry fingerprint changes, invalidating earlier-query permits; the
+pinned schema SQL/manifests/statement map remain unchanged. New regression
+coverage includes stale read/DDL permit rejection, strict entry-value rejection
+before and after DDL, typed projection/native single-batch transport and refusal
+of an extra result set. Mocked transport cannot establish T-SQL engine behavior.
+From the repository root, offline unittest discovery of
+`test_operator_initialization*.py` passed **92 tests**, then the full adapter
+`test_*.py` discovery passed **162 tests**; `git diff --check` passed. These use
+the existing locked ontology environment without installing dependencies.
+Independent Architect review approved the offline contract/implementation with
+no blocking defect; it did not independently rerun these tests. Entry sampling
+does not establish state throughout or after the probe, and no target engine
+behavior is inferred.
+No live agent connection, token request, SQL execution or initialization followed
+the user-supplied comparisons. The full revised batch still requires separate
+live approval and fresh bound permits.
+
 ### Post-PIM initialization - retained Q14 transaction-state mismatch
 
 **2026-12-14; directly observed, merged source `bbca00c` (PR #72).**

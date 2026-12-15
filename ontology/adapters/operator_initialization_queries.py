@@ -167,9 +167,12 @@ FROM sys.internal_tables
 WHERE is_ms_shipped = 0
 ORDER BY parent_id, internal_type, object_id;""",
         (("object_id", 4), ("parent_id", 4), ("internal_type", -6))),
-    "Q14": Query("""SELECT
-    @@TRANCOUNT AS transaction_count,
-    XACT_STATE() AS transaction_state,
+    "Q14": Query("""DECLARE @entry_count int = @@TRANCOUNT;
+DECLARE @entry_state smallint = XACT_STATE();
+
+SELECT
+    @entry_count AS transaction_count,
+    @entry_state AS transaction_state,
     @@LOCK_TIMEOUT AS lock_timeout_ms,
     CAST(CASE WHEN (@@OPTIONS & 2) = 2
         THEN 1 ELSE 0 END AS int) AS implicit_transactions,

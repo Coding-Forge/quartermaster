@@ -11,6 +11,16 @@ This is an empty, inactive shell, not populated catalogs, native Fabric IQ
 ontology, application integration or operational/permission qualification.
 No seeding, grants, application activation or further live attempt is authorized.
 
+**Next authorized work: proposal only.** The user authorized a bounded
+[bootstrap and first synthetic catalog-loading proposal](plan.md#proposed-next-scope-governed-bootstrap-and-first-synthetic-catalog-load),
+not implementation or live writes. Independent Planner review approved the
+proposal's accuracy and scope, not implementation. The current I2 format accepts only
+published/retired mock-import catalog revisions; the checked-in catalog is a
+draft. The proposal recommends a separately versioned draft-first contract
+before bootstrap/loading, with identity, authority/genesis and transaction
+decisions explicitly unresolved. No draft is promoted, schema changed or new
+mock-only preparation feature authorized.
+
 **Earlier implementation baseline:** I1–I5 merged in PRs #53–57; the mock-only harness merged in
 PR #58 and inert integration preparation merged in PR #59. Recovery verified
 the merged baseline `16632e2` on 2026-12-14. Their

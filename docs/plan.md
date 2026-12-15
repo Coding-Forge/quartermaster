@@ -1,4 +1,215 @@
-# Current checkpoint: Government Linux VM witness topology/DNS amendment — plan pending independent Architect review
+# Current checkpoint: offline protected-root hostname eligibility — pending independent Architect plan review
+
+## Goal
+
+**2026-12-15.** Implement only the design-approved hostname eligibility contract
+at `ontology/authority_foundation/config.py:Root.check()`, replacing its
+App-Service-only syntax restriction while retaining exact protected pinning.
+The user reports PR #84 merged and authorizes this narrowly bounded offline
+continuation; merge ancestry and deployed state are not independently verified.
+
+Planner independently reviewed Architect `fa4d103a`'s hostname grammar
+clarification in `docs/api-contract.md` §17.2 and returns **APPROVED** for that
+Architect-authored documentation: all previously missing syntax choices and
+legacy-compatibility effects are explicit, with no expanded trust, egress or
+suffix-based residency inference. That review is distinct from this plan's
+authorship; **this plan is not self-reviewed or approved**. Architect must
+independently review this plan before implementation/test authoring.
+
+This session changes only `docs/plan.md`. No runtime or protected inputs are
+read in this session; earlier read-only source inspection supplies the source
+trace below. No code/tests/new specification files are authored.
+
+## Scope / Out of scope
+
+### Exact contract and minimum source boundary
+
+- **Normative authority:** existing API §17.2 hostname clarification, together
+  with ADR 0006's dated Linux VM/DNS amendment and ADR 0008 §6.4.
+- **Backend implementation:** only
+  `ontology/authority_foundation/config.py:Root.check()`'s `api_host` syntax
+  eligibility check, using existing validation patterns and no dependency.
+  Keep `422 invalid-protected-configuration` for syntax failure.
+- **Grammar, without transformation:** lowercase ASCII letters/digits/hyphens/
+  dots only; 3–253 total characters; at least two labels of 1–63 characters;
+  each label fully matches `[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?`;
+  final label starts with a letter; no label starts with `xn--`.
+  Single-character labels and repeated interior hyphens are allowed; numeric
+  labels are allowed only before the final label.
+- **No interpretation:** reject Unicode/IDNA, IP literal spellings, empty
+  labels, trailing dots, uppercase, whitespace, underscores, wildcards, URLs,
+  userinfo, paths, queries, fragments, escapes, brackets and ports. No trimming,
+  case folding, URL parsing, resolver, discovery, defaults or normalization.
+- **Pinning remains exact:** preserve root digest checks and the exhaustive,
+  unmodified `manifest["api_host"] == root.api_host` comparison. Syntactic
+  eligibility does not establish approval, DNS control, TLS qualification or
+  Government placement.
+- **Deliberate compatibility:** conforming lowercase non-IDNA
+  `<label>.azurewebsites.us` hosts remain eligible; conforming non-App-Service
+  names become eligible. Previously accepted leading/trailing-hyphen,
+  overlength and `xn--` labels are intentionally rejected. No grandfathering,
+  root rewriting or compatibility fallback.
+- **Read-only dependency traces, not change targets:**
+  `ontology/authority_runtime/config.py:_load()` reads the protected manifest,
+  constructs `Root` and calls `root.check()`; `RootPins.api_host` remains `str`.
+  `ontology/authority_runtime/assembly.py` rechecks Root.
+  `ontology/authority_runtime/launcher.py` retains exact DNS SAN membership,
+  certificate pinning/key separation and direct TLS >=1.2.
+  `ontology/authority_foundation/api.py:Boundary._prepare()` retains raw ASCII
+  exact Host equality, duplicate/header bounds and forbidden-header rejection.
+- **Tests:** Unit Tester authors only targeted synthetic regressions in existing
+  `ontology/contracts/authority_foundation/test_af2.py` and
+  `ontology/contracts/authority_foundation/test_runtime.py`. Use existing
+  synthetic fixture/temporary-file patterns and network guards. Runtime tests
+  must not invoke artifact builders, listeners, native probes or live adapters.
+- **Docs:** after independent Code Reviewer approval, narrowly reconcile current
+  executable-gap statements in existing `docs/api-contract.md` §17.2,
+  `docs/adr/0006-independent-government-authority-foundation.md`,
+  `docs/adr/0008-authority-witness-runtime.md` and `docs/authority-runtime.md`.
+  Preserve dated history; distinguish offline eligibility from qualification.
+  These are downstream tasks, not authorization to edit them in this session.
+
+**Unchanged security/control constraints:** actual direct ASGI TLS >=1.2,
+exact bare Host (no `:443`), no aliases or forwarded/proxy/platform-identity
+trust, human bearer validation/certificate-backed human OBO, all Government
+endpoint/audience/scope pins including shared Storage audience; independent
+root/current-key custody, qualified SYSTEM UTC uncertainty <=1s/bounded calls,
+consume-before-latch/post-claim/pre-listener gates, cross-host/clone/restore/death
+single-use exclusion, independent idle/death/uncertain-cleanup ingress quarantine,
+durable genesis retention outside both SQL restore domains, and no
+authority-serving restart/failover/retry/refund/latch reset/idle-head recovery.
+Every U-S/R/O/H/T/N owner gap remains open; `platform-custody-v1` is unavailable.
+All compute and supporting resources/services must be Government; Linux is the
+default and Windows needs demonstrated necessity and a separate decision.
+
+**Excluded:** trust-adapter implementation/registration, schema/root format/
+binding/loader/launcher/transport/auth changes, endpoint defaults, live hosting,
+target selection/qualification, provisioning, identities/grants/consent,
+protected input/key/certificate/evidence reads, cloud/SQL/native operations,
+builds, installs, evidence files, commits/pushes and CI-timeout changes.
+Do not reset, clean, stage or otherwise disturb unrelated dirty work.
+No actual protected roots are read, regenerated or migrated.
+
+**Frontend/hosted separation:** no work in `ontology/web/src/`, `ontology/api/`
+or other isolated UI/API workflows; no work in `foundry/service/web/src/`,
+`foundry/service/`, `foundry/agents/` or `foundry/tools/`. No replacement
+`frontend/` or `backend/` tree. `fabric/notebooks/` and `infra/bicep/` are
+unchanged. Neither ontology nor hosted Playwright suites are applicable.
+
+## Tasks
+
+Owner agents are assignments, not invocations or approval claims.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| HN-P | Independently review this implementation plan against approved API §17.2. | Architect, independent of plan author | Architect grammar independently Planner APPROVED | **Given** this plan and the clarified grammar, **when** reviewed, **then** return APPROVED or numbered CHANGES REQUESTED; confirm exact source boundary, intentional compatibility tightening, offline limits and retained control gates. |
+| HN-T | Author targeted hostname regressions in the two existing authority test files; do not execute until implementation handoff. | Unit Tester, separate from Backend Dev | HN-P approved | **Given** independently constructed synthetic manifests/roots and temporary deployment inputs, **when** cases are authored, **then** cover the acceptance matrix below with real Root validation, loader and Boundary rather than mocking the new validator; no network, actual protected inputs, builds or live listener is needed. Use `hostname` in every new test method name for bounded discovery. |
+| HN-B | Replace only the `api_host` syntax predicate in `Root.check()`. | Backend Dev | HN-P approved, HN-T authored | **Given** API §17.2 and the independent tests, **when** implemented, **then** the exact grammar is enforced with existing `require`/validation patterns, no new dependencies/settings/defaults, no normalization or I/O, unchanged syntax failure and exact pin/hash checks; no other authority control or module changes. |
+| HN-V | Execute only targeted offline unittest validation and report results/blockers. | Unit Tester | HN-B implementation-ready handoff | **Given** the existing prepared environment and network guards, **when** the numbered validation steps run, **then** all selected tests pass, legacy guards remain intact, results distinguish mocks from qualification, and missing dependencies/failures are reported without installs, retries that weaken guards or fabricated evidence. |
+| HN-R | Independently review implementation, independently authored tests and actual validation report. | Code Reviewer, separate from authors | HN-B, HN-V | **Given** the scoped diff and results, **when** reviewed, **then** return APPROVED or numbered CHANGES REQUESTED; verify all grammar edges, manifest mismatch failures, raw Host equality, no alternate authority/egress path and unchanged security/custody/lifecycle behavior. Missing execution is a blocker, not a pass. |
+| HN-D | Narrowly align existing current-status documentation after code approval. | Documentation author; independent Architect reviewer | HN-R APPROVED | **Given** reviewed implementation and actual results, **when** current executable-gap wording is reconciled in the existing paths above, **then** eligibility is described accurately without erasing dated history, claiming live support/approval, closing owner gaps or creating new specs/evidence. |
+| HN-F | Confirm frontend/hosted/infrastructure no-op scope at handoff. | Backend Dev; Code Reviewer verifies | HN-R | **Given** an isolated hostname-only change, **when** the scoped diff is inspected, **then** UI, hosted application, data preparation, infrastructure and CI timeout remain untouched; no Playwright/build work is added. |
+
+### Required acceptance matrix
+
+- **Eligible syntax:** Given independently repinned synthetic roots, when checked,
+  then `witness.example`, `witness-1.azurewebsites.us`, `a.b`, `1.a` and `a--b.c`
+  pass hostname eligibility; 63-character labels and a correctly constructed
+  253-character multi-label name pass. No name is thereby an authorized target.
+- **Bounds/characters:** Given independently repinned synthetic roots, when a
+  label has 64 characters, total length is 254, label count is one, a label is
+  empty, label edges are hyphens, final label starts with a digit, or any label
+  starts `xn--`, then Root rejects with `422 invalid-protected-configuration`.
+  Cover uppercase, Unicode, whitespace, newline, underscore and terminal dot;
+  no input is repaired. Exercise minimum lengths and single-character labels.
+- **Non-host forms:** Given independently repinned synthetic roots, when supplied
+  wildcard, scheme/URL, credentials, path/query/fragment, percent escape,
+  `:443`/other port, bracketed/zone IPv6, dotted IPv4, integer/short/octal/hex
+  IPv4 spelling, then syntax fails with the same fixed code.
+- **Pin integrity:** Given an otherwise valid root, when only `root.api_host`
+  changes to another eligible host without its manifest pin, then existing
+  `503 root-custody-unavailable` remains; when manifest bytes change without
+  the retained digest changing, the root likewise fails. Only an independently
+  consistent synthetic manifest/hash can reach successful validation.
+- **Real loader integration:** Given temporary synthetic deployment files, when
+  `_load()` encounters eligible non-App-Service and legacy hosts, then it
+  reaches the existing subsequent checks without an alternative validator or
+  actual production adapter; malformed names fail before any launch/listener.
+  Keep tests loader-only, not build/serve/qualification scenarios.
+- **Request boundary:** Given a valid synthetic non-App-Service root, when an
+  ASGI request presents its exact Host and HTTPS scheme, then it passes the
+  transport check and reaches existing auth; eligible alternate hosts, aliases,
+  case changes, trailing dots, ports, missing/duplicate Host, HTTP and forbidden
+  forwarded/platform assertions reject before authentication/external calls.
+  Use raw ASGI headers where an HTTP client might normalize input; do not infer
+  direct TLS qualification from a synthetic HTTPS scope.
+
+### Minimal future validation — Unit Tester only; not run by Planner
+
+1. **Purpose/prerequisites:** from explicit working directory
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, after HN-P
+   approval and HN-B handoff, use an already prepared CPython 3.13 Linux
+   isolated ontology environment with locked `authority-foundation` and
+   `authority-runtime` extras, including existing import dependencies.
+   Do not use/migrate the hosted root `.venv`. No install, sync, native probe,
+   network access or protected inputs are authorized. Missing prerequisites
+   mean stop and report the environment blocker.
+2. **Purpose: new Root/Boundary cases.** In that working directory run:
+   `uv run --offline --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_af2.py' -k hostname`
+   Expect every newly authored hostname test to execute and pass, not zero
+   tests. Report selected count, exit result and failing test/fixed code.
+3. **Purpose: protected-loader integration with synthetic inputs only.** In the
+   same explicit working directory run:
+   `uv run --offline --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_runtime.py' -k hostname`
+   Expect the new loader-only hostname tests to execute and pass under existing
+   network guards; no build/serve tests are selected. Report count/failures.
+4. **Purpose: existing transport denial regression.** In the same explicit
+   working directory run:
+   `uv run --offline --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_af2.py' -k test_http_strict_guards_reject_before_authentication_or_external_calls`
+   Expect that existing test to pass without external calls. On any failure,
+   report test name and safe fixed error/environment details, never credentials
+   or protected contents. Do not expand to builds/full suites or alter guards.
+
+These are future execution instructions, not new results. No Playwright,
+installation, build, cloud or full runtime/artifact suite is required by this
+checkpoint; known five-minute CI timeout stays unchanged.
+
+## Risks
+
+- Existing regex-accepted but now invalid legacy names will fail intentionally;
+  no real target compatibility is known and no protected root may be inspected.
+- HTTP clients can normalize authority strings and conceal regressions; use raw
+  ASGI cases and independently repinned roots, not only convenience clients.
+- A syntax pass or mocked loader/TLS scope is not DNS control, certificate
+  qualification, approved custody, Government residency or permission to launch.
+- Broad runtime discovery includes unrelated artifact/build scenarios; keep
+  this checkpoint's execution restricted to the named filters.
+- All WR-I operational gaps remain; this change cannot make the production
+  adapter available or qualify the Linux VM/supporting-service path.
+
+## Open questions
+
+1. No hostname grammar decision remains open after the independent review of
+   Architect `fa4d103a`'s API §17.2 clarification. Does the independent Architect
+   approve this separately authored implementation plan?
+2. Can Unit Tester use the already prepared locked Linux environment without
+   installation or network? If not, report the prerequisite blocker.
+3. Later accountable owners and proof for DNS/TLS/Government support,
+   custody/time/lifecycle and exact-target qualification remain unresolved and
+   outside this offline checkpoint; none needs invention to implement syntax.
+
+**HANDOFF:** Architect-authored API §17.2 hostname clarification: **APPROVED**.
+Planner authored only this checkpoint in `docs/plan.md`; independent Architect
+plan review is next, then Backend Dev implementation, separate Unit Tester
+authorship/execution and independent Code Reviewer gate. No self-review of this
+plan. No code/tests, runtime/protected reads in this session, tests/builds,
+cloud operations, installs, evidence files or commits; unrelated dirty work
+and known CI timeout preserved. Previous plan history follows unchanged except
+its heading is marked historical.
+
+---
+
+# Historical checkpoint: Government Linux VM witness topology/DNS amendment — plan pending independent Architect review at authorship
 
 ## Goal
 

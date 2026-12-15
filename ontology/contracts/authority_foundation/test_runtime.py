@@ -546,6 +546,50 @@ class RuntimeFixture(unittest.TestCase):
 
 
 class RuntimeConfigurationTests(RuntimeFixture):
+    def test_hostname_loader_preserves_new_dns_and_legacy_exact_pins(self):
+        for host in ("witness.example", "witness-1.azurewebsites.us"):
+            with self.subTest(host=host):
+                manifest = copy.deepcopy(self.root.manifest)
+                manifest["api_host"] = host
+                self.write(self.manifest_path, wire(manifest))
+                self.write(self.hash_path, (hashed("root", manifest) + "\n").encode())
+                self.envelope["tls"] = self.tls_files(host=host)
+                self.save()
+                self.child("""
+                    from authority_runtime.config import load
+                    cfg = load(config_path)
+                    expected = json.loads(config_path.read_bytes())
+                    manifest = json.loads(Path(expected["root_manifest"]["path"]).read_bytes())
+                    assert cfg.root.api_host == manifest["api_host"]
+                    assert cfg.root.manifest == manifest
+                    assert cfg.root.manifest_hash == Path(
+                        expected["retained_root_hash"]["path"]).read_text().strip()
+                    cfg.root.check()
+                """)
+                self.assertFalse((self.state / "launch.latch").exists())
+                self.assertEqual((self.state / "audit.jsonl").read_bytes(), b"")
+
+    def test_hostname_loader_rejects_repinned_malformed_names_without_launch(self):
+        # Root tests own the grammar matrix; these distinguish actual loader
+        # integration from an independent transport/schema-only validator.
+        for host in ("witness.example:443", "-witness.azurewebsites.us"):
+            with self.subTest(host=host):
+                manifest = copy.deepcopy(self.root.manifest)
+                manifest["api_host"] = host
+                self.write(self.manifest_path, wire(manifest))
+                self.write(self.hash_path, (hashed("root", manifest) + "\n").encode())
+                self.child("""
+                    from authority_runtime.config import load, RuntimeFailure
+                    try:
+                        load(config_path)
+                    except RuntimeFailure as failure:
+                        assert (failure.status, failure.code) == (2, "invalid-configuration")
+                    else:
+                        raise AssertionError("malformed-hostname-accepted")
+                """)
+                self.assertFalse((self.state / "launch.latch").exists())
+                self.assertEqual((self.state / "audit.jsonl").read_bytes(), b"")
+
     def test_valid_genesis_load_is_detached_exact_and_inert(self):
         self.child("""
             from authority_runtime.config import load

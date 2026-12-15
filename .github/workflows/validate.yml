@@ -48,3 +48,5 @@ jobs:
         run: |
           az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
           git diff --check
+      - name: Validate authority infrastructure without cloud credentials
+        run: python3 -m unittest discover -s infra/tests -p 'test_*.py'

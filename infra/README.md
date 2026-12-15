@@ -1,8 +1,9 @@
 # Infrastructure inventory and provisioning handoff
 
 Quartermaster is a **synthetic-only Azure Government / Fabric GCC High
-reference solution**, not a production-certified or one-click solution
-accelerator. This inventory identifies resources to select or request; it
+reference solution** being developed as a reusable solution accelerator, not a
+production-certified or one-click deployment. This guide identifies implemented
+Bicep provisioning artifacts and resources still to select or request; it
 does not authorize provisioning, access changes or deployment. Keep actual
 tenant/resource/principal values and custody records in approved restricted
 configuration, not public documentation. Never include credentials, CUI or real
@@ -15,12 +16,16 @@ There are two separate inventories:
 - The **authority provider** is a separate, default-off foundation for future
   ontology administration. Its implementation is independently reviewed, but
   platform/custody qualification and final provider genesis remain pending.
-  It is not part of the hosted deployment and does not initialize an ontology.
+  Separate [authority Bicep artifacts](#authority-bicep-provisioning-only) now
+  describe empty witness, ledger and head resources. They are not part of the
+  hosted deployment and do not package the provider or initialize an ontology.
 
 Authoritative boundaries are
 [API contract §17](../docs/api-contract.md#17-proposed--independent-government-authority-foundation),
 [ADR 0006](../docs/adr/0006-independent-government-authority-foundation.md)
 and the [AF3 qualification plan](../docs/plan.md#current-checkpoint-offline-af3-qualification-plan--not-qualified).
+[ADR 0007](../docs/adr/0007-authority-provisioning-only-bicep.md) and the
+[current checkpoint](../docs/plan.md) describe the provisioning-only design.
 Use the [customer deployment runbook](../docs/customer-deployment.md) for hosted
 deployment approvals, acceptance and rollback, and the
 [runtime configuration contract](../foundry/service/README.md#server-configuration)
@@ -36,10 +41,10 @@ permissions must be qualified on the exact selected resources.
 | Resource or prerequisite | Quantity / selection | Provisioning boundary and hold |
 |---|---|---|
 | Fabric Government SQL journal database | **1 additional database**, separate from the prospective ontology database and its backup/restore domain; preferably a separately administered workspace | External to Bicep. Select journal administration and restore custody. The existing `ontology_catalog` is **not** this journal; another schema in the ontology database is insufficient. Capacity/workspace reuse or additions require review, not an assumed new capacity/workspace count. Hold journal DDL, DeploymentPin installation, grants and writes for separately approved procedures. |
-| Dedicated Government App Service witness/coordinator | **1 dedicated application**, separately administered; no reuse or mount in the hosted Quartermaster app, initializer or local prototype | External to Bicep. Hosting plan placement, SKU, package/image and deployment procedure remain unresolved. Do not copy the hosted B1 template as a qualified witness deployment. Hold deployment and authority-serving launch. |
-| Immutable checkpoint ledger | **1 dedicated Government Blob account and ledger container**, independently administered from both SQL databases and the head account | External to Bicep. Requires inherited locked immutability effective at object creation and complete-currentness/non-rollback inventory for the approved interval. Selection or ordinary Blob creation does not establish these properties. Hold retention locks/holds, fixture objects and final epoch writes. |
-| Mutable serialization head | **1 different Government Blob account and head container**, containing the pinned CAS head object | External to Bicep. Select qualified primary-endpoint conditional-write semantics and head custody. This recoverable head is not the independent proof of currentness. Hold head creation and mutation. |
-| Checkpoint signing key | **1 exact-version RSA 3072-bit PS256 key** in an approved Government Key Vault | External to Bicep. Select vault/key custody and retain public verification bytes/fingerprint. Witness access is exact-version sign/verify only, not key management. No additional vault count is prescribed; any vault reuse must satisfy custody and permission exclusions. Hold key creation/import, grants and signing. |
+| Dedicated Government App Service witness/coordinator | **1 dedicated application and dedicated Linux plan**, separately administered; no reuse or mount in the hosted Quartermaster app, initializer or local prototype | Authored in `bicep/authority/witness.bicep`: disabled/offline empty shell, not guaranteed stopped. Region and consistent SKU/tier are explicit inputs, not qualified sizing recommendations. Runtime package, operational stop verification and authority-serving launch remain separately blocked. |
+| Immutable checkpoint ledger | **1 dedicated Government Blob account and empty ledger container**, independently administered from both SQL databases and the head account | Authored in `bicep/authority/ledger.bicep`: versioning and creation-time version-level immutability capability only, **no locked protection**. Requires separately established inherited locked protection before any object and qualified complete-currentness/non-rollback inventory. Hold retention locks/holds, fixture objects and final epoch writes. |
+| Mutable serialization head | **1 different Government Blob account and empty head container**, later to contain the pinned CAS head object | Authored in `bicep/authority/head.bicep`: no head object, versioning or immutability. Primary-endpoint conditional-write semantics and head custody remain unqualified. This recoverable head is not the independent proof of currentness. Hold object creation and mutation. |
+| Checkpoint signing key | **1 exact-version RSA 3072-bit PS256 key** in an approved Government Key Vault | Witness accepts optional **existing-vault/key references only**; no vault/key reads or changes. Select custody and retain public verification bytes/fingerprint. Witness access must be exact-version sign/verify only, not key management. No additional vault count is prescribed; reuse must satisfy custody and effective-rights exclusions. Hold key creation/import, grants and signing. |
 | Human journal OBO identity | **1 Entra confidential client plus its own matching certificate/private-key pair**, RSA **at least 3072 bits** | External to Bicep. Public certificate registration must match the protected runtime credential. Every journal SQL read/write, reconciliation and receipt inspection uses the authenticated human's delegated identity. Hold registration changes, certificate provisioning, delegated consent and SQL grants. |
 | Witness Storage/Key Vault identity | **1 distinct Entra confidential client plus a different matching certificate/private-key pair**, RSA **at least 3072 bits** | External to Bicep. Explicit certificate credential for ledger read/list/create, head read/CAS and the pinned key's sign/verify only. No SQL, retention/key administration or approval authority. Hold registration changes, credential installation and grants. |
 | Independent approval identities | **2 distinct approval-key identities**, one for Security Authority and one for Records/Recovery, with separately pinned versions/public verification material under §17 | External custody, separate from both runtime credentials and the checkpoint key. Approval private keys **never enter runtime**. Hold key ceremonies and approval signing for separately approved procedures. |
@@ -74,6 +79,122 @@ namespace can be deleted/reset and reused. The bounded event/operation budgets,
 finite operating window and recovery obligations are defined in §17, not by
 resource capacity alone.
 
+## Authority Bicep: provisioning only
+
+The implementation, synthetic examples and CI checks have independent static
+Code Reviewer approval. **Final independent offline validation passed:** 9 tests
+in 24.052 seconds, compiling all seven authority templates and the hosted
+template with Azure CLI/Bicep 0.46.1; `git diff --check` also passed. No cloud
+operations occurred. These results are not deployment or Government
+qualification. See the [validation record and offline steps](../docs/testing-and-validation.md#authority-bicep-provisioning-only-checkpoint).
+The existing hosted `bicep/main.bicep` and
+`parameters/customer.example.json` are unchanged.
+
+### Independent entry points, inputs and custody scopes
+
+Each resource-group-scoped entry point is independently invocable; its matching
+resource module can also be invoked directly with the same inputs. There is no
+umbrella authority deployment or requirement that one deployer administer all
+custody boundaries. Each later invocation must target its separately approved
+**existing subscription/resource group**, under that custodian's approved
+principal. No subscription, resource group or permission is created.
+
+| Resource boundary | Entry point / directly invocable resource module | Required inputs | Synthetic parameter file |
+|---|---|---|---|
+| Witness deployment/head-side custody, subject to §17.3 exclusions | `bicep/authority/witness.bicep` / `bicep/authority/modules/witness.bicep` | `appName`, `planName`, `location`, `planSkuName`, `planSkuTier`; optional `keySelection` | `parameters/authority.witness.example.json` |
+| Independent immutable-record custody | `bicep/authority/ledger.bicep` / `bicep/authority/modules/ledger.bicep` | `accountName`, `containerName`, `peerHeadAccountName`, `location`, `storageSkuName` | `parameters/authority.ledger.example.json` |
+| Mutable-head custody, separate from ledger custody | `bicep/authority/head.bicep` / `bicep/authority/modules/head.bicep` | `accountName`, `containerName`, `peerLedgerAccountName`, `location`, `storageSkuName` | `parameters/authority.head.example.json` |
+
+Paths in this table are relative to `infra/`. All examples are synthetic
+placeholders, not approved deployment inputs. Locations are explicitly selected
+from `usgovvirginia`, `usgovarizona` and `usgovtexas`. Storage redundancy is
+explicitly `Standard_LRS` or `Standard_ZRS`; the witness requires an admitted
+dedicated Linux SKU and its matching tier. Example S1/Standard and LRS choices
+are not sizing or regional-support recommendations.
+
+Both storage interfaces require a different peer account name. Reconcile
+reciprocal names, actual distinct account IDs/primary origins and effective
+custodians in the restricted dossier across invocations. Syntactic inequality,
+separate resource groups and principal labels cannot prove independent custody
+or exclude inherited/group/break-glass access.
+
+Each resource module depends on a nested
+`bicep/authority/modules/require-valid.bicep` ARM parameter guard. It accepts
+only `true` for computed name, peer-separation, SKU-consistency, key-reference
+and Government-environment checks; these are not operator approval switches.
+The guards also apply when calling resource modules directly. Compilation
+emits those constraints but does not execute ARM parameter validation.
+The offline suite models the emitted expressions with synthetic inputs; it is
+not the ARM engine or live validation.
+
+### Fixed empty-resource posture
+
+- **Witness:** a dedicated capacity-one Linux plan and site with
+  `enabled=false`, `alwaysOn=false`, HTTPS, TLS/SCM TLS 1.2, disabled FTP and
+  FTP/SCM basic publishing, no affinity and no CORS origins. Public network
+  access is disabled; site and SCM defaults deny with no allow rules.
+  No image/package, startup command, runtime identity, app settings,
+  credentials, slots or autoscale are supplied.
+  **Disabled/offline is not actually stopped:** the API's `state` is read-only,
+  and these artifacts provide no declarative stop guarantee. If required, a
+  separately approved operational procedure must stop the named site and verify
+  observed stopped status. Neither capacity one nor disabled/observed-stopped
+  status supplies a durable single-active latch or prevents platform restart.
+- **Storage:** two empty `StorageV2` accounts/containers, HTTPS/TLS 1.2,
+  shared-key and anonymous Blob access disabled, OAuth default, public network
+  access disabled, network default Deny/bypass None and no IP/VNet/resource
+  exceptions. Containers are nonpublic; Blob CORS is empty. HNS/NFS/SFTP and
+  cross-tenant replication are disabled; encryption is Microsoft-managed.
+  No private endpoints/DNS/VNet integration, connectivity or egress-isolation
+  solution is packaged. No objects, lifecycle deletion, restore automation
+  or object replication are created.
+- **Ledger capability, not protection:** Blob versioning is on and the empty
+  container is created with `immutableStorageWithVersioning.enabled=true`.
+  Treat enabling this capability as an **irreversible creation-time decision**,
+  not a removable test setting; its significance must be disclosed in later
+  named-resource provisioning approval. It supplies **no default retention,
+  lock, hold or protected object**. The head has versioning off and no
+  immutability. A separately reviewed Records/Security procedure must establish
+  and verify sufficient inherited **locked version protection before any
+  object**, including fixtures. The exact supported protection operation remains
+  unresolved and external, not a guessed ARM resource or enablement toggle.
+
+The witness uses `Microsoft.Web@2023-12-01`; Storage resources use
+`Microsoft.Storage@2023-05-01`. These pinned schema choices do not establish
+Government regional/API support, inherited-protection compatibility or the
+provider's required inventory/CAS behavior. Unsupported behavior blocks use;
+do not weaken settings or substitute commercial endpoints.
+
+### Existing Key Vault selection and restricted handoff
+
+`parameters/authority.witness-key-reference.example.json` supplies the optional
+all-fields-together `keySelection` object: `vaultResourceId`,
+`keyVersionUri`, `publicVerificationReference` and
+`publicVerificationSha256`. The URI must identify the matching Government vault
+and exact `/keys/name/version`; versionless/commercial/malformed references,
+credentials and query/fragment additions are rejected by declared constraints.
+Omission or `null` leaves key selection explicitly blocked.
+
+This is **reference-only existing-vault reuse**: no vault/key resource,
+lookup, public-key/secret retrieval, access policy, RBAC grant or key mutation.
+Static shape checks do not verify public bytes/fingerprint, independent
+retention, RSA exactly 3072-bit/PS256 suitability or enforceable exact-version
+sign/verify rights. Reuse still requires §17.3 custody/effective-rights review.
+Both confidential-client certificate pairs and both approval keys remain
+separate from checkpoint signing; approval private keys never enter runtime.
+
+Outputs are structural resource IDs, primary Government endpoint references,
+optional public key references and fixed blockers. `provisioningStatus` is
+`PROVISIONING_ONLY_NOT_QUALIFIED`; key status is
+`BLOCKED_KEY_SELECTION_MISSING` or `BLOCKED_KEY_SELECTION_UNQUALIFIED`.
+These are restricted dossier inputs, not credentials, readiness assertions,
+signed runtime configuration, root/genesis material or launch instructions.
+No provider runtime, Fabric journal/DDL, Entra registration/consent, Key Vault
+resources, RBAC roles/grants, management locks, retention policies/holds,
+operational stop, network enablement or diagnostics destinations are packaged.
+AF3 qualification, durable launch/latch/quarantine/time controls and clean final
+genesis remain separate gates.
+
 ## Hosted baseline: whole-solution prerequisites
 
 These are required for a new hosted supply-chain installation independently of
@@ -92,7 +213,7 @@ vaults, plans, SKUs or regions.
 | Effective data/service permissions | Approved users' Fabric item access and narrow Gold SQL SELECT; runtime access to Foundry, OBO secret and image registry | Only registry-scoped AcrPull is assigned by Bicep. All other grants, consent and user policy installation require separately approved procedures. Managed identity never substitutes for hosted-user SQL delegation. |
 | Operational ownership | Restricted configuration, credential rotation, release/rollback, diagnostics, acceptance and recovery owners | Customer-owned prerequisites. Passing template deployment or `/healthz` is not end-to-end readiness or production/concurrent-isolation acceptance. |
 
-### Exactly what the existing Bicep creates
+### Exactly what the existing hosted Bicep creates
 
 [`bicep/main.bicep`](bicep/main.bicep) targets a resource group and is a reference
 for a **new hosted MVP**, not an update template for the existing pilot:
@@ -109,7 +230,8 @@ Those are template choices, **not approved sizing or regional-support
 recommendations** for another customer or the witness. The template does not
 create a tenant/subscription/resource group, Fabric capacity/workspace/items,
 Foundry project/model/agent, Entra registrations/consent, Key Vault/secrets/keys,
-provider resources, private endpoints or an end-to-end operational environment.
+authority resources (which have separate entry points above), private endpoints
+or an end-to-end operational environment.
 It does not build/push the runtime image, load evidence, grant backend/user
 access, rotate credentials or qualify a deployment. Required role-assignment
 and resource-creation privileges still need approval.
@@ -183,8 +305,9 @@ Resource selection, resource creation and operational authority are different
 checkpoints. Even an approved creation request does **not** authorize consent,
 grants, journal DDL/pins, retention locks/holds, synthetic data/fixture writes,
 image deployment/start, approval signing or genesis. Hold each for its own
-reviewed, named-resource procedure and operator window; there are no execution
-commands on this inventory page.
+reviewed, named-resource procedure and operator window. This guide provides no
+deployment/live commands; linked offline validation commands grant no live
+authority.
 
 In particular, provider delivery still requires:
 

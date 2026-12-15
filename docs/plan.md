@@ -1,4 +1,183 @@
-# Current checkpoint: offline protected-root hostname eligibility — pending independent Architect plan review
+# Current checkpoint: witness-only Government Linux VM infrastructure design — independently APPROVED, DESIGN DOCUMENTATION ONLY
+
+## Goal
+
+**2026-12-15.** Deliver a bounded infrastructure **design**, not resources or
+authority-runtime implementation, for the dedicated, separately administered
+Azure Government Linux VM witness. The user expressly authorizes this
+design-only continuation under “proceed”; no additional owner input is required
+to describe the infrastructure boundaries and their unresolved dependencies.
+Linux is selected and remains the default. Windows requires demonstrated need
+and a separate reviewed decision.
+
+The supplied baseline reports PR #85 merged, hostname eligibility implemented
+in `Root.check()`, 11 focused tests PASS and independent code/test approval.
+These are supplied results, not independently verified merge ancestry or
+execution in this session. The completed hostname checkpoint and earlier
+history are retained below; their pending-at-authorship wording is historical.
+Hostname syntax eligibility does not qualify DNS, TLS, hosting or authority.
+
+Planner authored this plan; Architect `2ed99982` independently **APPROVED**
+the plan before architecture authoring. Planner `f3526ed9` independently
+**APPROVED** the Architect-authored ADR 0008 infrastructure design with no
+findings, **DESIGN DOCUMENTATION ONLY**, and confirmed its final approval
+status wording. Neither approval is author self-review or operational approval.
+Guide alignment was assessed as unnecessary; no guide edit is required.
+
+## Scope / Out of scope
+
+### Exact architecture deliverable and gate
+
+Architect extended **`docs/adr/0008-authority-witness-runtime.md` §6.4**
+with one clearly bounded infrastructure-design subsection. The authorized scope
+was to narrowly update
+§6.1/§6.5 references only where needed. Preserve dated approvals and distinguish
+this new design from the previously approved topology/DNS direction. Do not
+create a new ADR, competing specification, deployment runbook or UI/API spec.
+The existing API §17 and ADR 0008 §§1–6 remain the governing contracts.
+
+ADR 0008 §6.5 proceed/stop gate 2 admits appropriately authorized design
+refinement. Gate 3 and §4 still block production adapter implementation and
+registration pending selected, reviewed independent mechanisms and enforceable
+timing/failure semantics. API §17.8(5)–(6) retains writer/genesis and hosting
+qualification gates. This design does not select or supply those mechanisms.
+
+### Required design boundaries
+
+- **VM and administration:** describe the dedicated witness compute boundary,
+  separate administration/custody and Linux architecture/profile constraints.
+  Distinguish ordinary host management from authority admission. No real image,
+  region, SKU, subscription, resource, principal or administrator is selected.
+  Infrastructure availability, capacity one, a VM reboot or a shell's existence
+  must never imply an authorized launch or authority-serving restart.
+- **Network and transport:** describe the proposed network/NIC, ingress
+  controls, management boundary and outbound dependency boundaries. Ingress is
+  deny-by-default; no public management or witness-open default is admitted.
+  Actual TLS >=1.2 must terminate at the ASGI server with actual HTTPS scheme
+  and the exact approved bare protected Host. Account for all hops and injected
+  headers without assuming an inventory or qualified path. No TLS-terminating
+  proxy substitute, Host/scheme/header rewrite, forwarded/platform identity
+  trust, header stripping or new health/readiness bypass is allowed. Independent
+  fencing is an external unresolved requirement, not a property claimed for
+  static network rules or process health.
+- **Storage:** distinguish OS/image storage from prospective protected input,
+  TLS/client credential mounts and durable latch/audit state. Document required
+  protected parents, exclusive/durable filesystem and non-rewind semantics
+  without choosing a mount technology or claiming that a managed/persistent
+  disk satisfies them. Existing independent ledger/head accounts and journal
+  boundaries remain unchanged; no new retention or state authority is invented.
+- **Identity:** describe deployment, host administration, credential/TLS
+  custody and runtime responsibilities separately; custody exclusions are
+  requirements, not verified owner appointments. No implicit runtime managed
+  identity, credential chain, service-identity SQL fallback or request-provided
+  identity/configuration. Human bearer validation and certificate-backed human
+  OBO remain unchanged. No roles, grants, consent or registrations are created.
+- **External dependencies:** keep all U-S/R/O/H/T/N entries open. Custodian
+  supplied mounts/current-key evidence, qualified SYSTEM UTC uncertainty <=1s,
+  enforceable <=1s synchronous local calls, durable cross-host/clone/restore/
+  death single-use exclusion, independent idle/death/uncertain-cleanup fencing
+  and authenticated durable genesis retention outside both SQL restore domains
+  remain missing. No socket service, signer, permit issuer, time appliance,
+  retention service or control plane may be invented to fill a gap.
+- **Government placement:** compute and every supporting resource/service must
+  be Government. Generic documentation or endpoint syntax is not support or
+  exact-target qualification. Unsupported choices stop and return for a precise
+  decision; commercial fallback is prohibited.
+
+### Proposed parameter and artifact-boundary deliverables
+
+Within ADR 0008, provide a finite proposed parameter/interface table with each
+field's purpose, validation constraint, supplying role, non-secret/reference-only
+status and unresolved selection/qualification gate. Do not define a new
+protected runtime configuration schema or invent actual parameter values.
+
+| Parameter group | Design must make explicit; no real values selected |
+|---|---|
+| Placement and compute | Explicit Government deployment/custody scope, region, VM name, Linux image/version reference, x86-64 compatibility, SKU and OS-disk characteristics; no inferred defaults or claim of qualified runtime/native closure. |
+| Network | Proposed network/subnet/NIC attachment, explicit ingress-denial policy, management-path boundary and separately approved future ingress/egress selections. Distinguish existing references from proposed resources; no implicit public IP, open management CIDR, proxy or reachability grant. |
+| State and mounts | Proposed structural disk/state references and attachment responsibilities, separated from external protected input/credential/TLS mount contracts; no secret bytes, fabricated durable-exclusion guarantee or automatic formatting/population. |
+| Administration and identity | Non-secret custody/deployment-scope and administrator references where needed for the proposed interface; distinguish externally supplied authorization from a resource declaration. No credentials, role assignment or implicit runtime identity. |
+| DNS/TLS and external seams | Record independently approved exact DNS/TLS identity and custodian handoff as later external prerequisites, not requests to issue certificates, populate protected roots or create trust services. Explicitly identify which facts are not IaC inputs. |
+
+Map the proposed future witness IaC change to existing
+`infra/bicep/authority/witness.bicep` and
+`infra/bicep/authority/modules/witness.bicep`, with any justified future
+supporting modules confined to `infra/bicep/authority/`. Architect confirmed
+existing entry-point paths in the approved design; no files
+there were edited for this checkpoint. Describe replacement versus reuse of the historical
+App Service shell without implying migration or resource existence.
+Existing ledger/head contracts are not redesigned. Hosted
+`infra/bicep/main.bicep` remains untouched. Later parameter examples, Bicep
+implementation, focused infrastructure unittest/compilation and deployment
+each require their own scoped handoff; none is authorized here.
+
+**Excluded now:** Bicep/application/runtime/test changes; runtime install,
+startup command, bootstrap/cloud-init/extensions, package/image rollout or
+automatic authority-serving restart/failover; provisioning, cloud queries,
+what-if, live operations, protected reads, grants, certificate/key generation,
+root/signature generation, SQL/DDL/DeploymentPin writes, launch, genesis,
+recovery, writer integration, ontology population and I2 activation. No tests,
+builds, installs, evidence files, CI-timeout fix, commits or Git mutations.
+Preserve unrelated work.
+
+**Frontend/backend separation:** no changes in `ontology/web/src/`,
+`ontology/api/`, supporting executable `ontology/` modules,
+`foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+`foundry/tools/` or `fabric/notebooks/`. No replacement frontend/backend trees
+and no UI/API specification expansion where API behavior is unchanged.
+
+## Tasks
+
+The design-only tasks below are complete; the guide assessment required no edit.
+Owner agents denote independent responsibilities, not new invocations.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| VMI-P | Completed: independent plan review. | Architect `2ed99982`, independent of Planner author | User's explicit infrastructure-design authorization | **Given** this plan and existing approved contracts, **when** independently reviewed before architecture authoring, **then** Architect APPROVED the plan; no implementation or qualification approval is inferred. |
+| VMI-A | Completed: bounded infrastructure design in ADR 0008 §6.4. | Architect | VMI-P APPROVED | **Given** the approved plan, **when** authored, **then** the existing ADR contains a concrete VM/network/storage/identity boundary description, finite proposed parameter table and future existing-path IaC mapping; all real selections and U dependencies remain explicit, with no fabricated mechanisms, resources, runnable startup or API changes. |
+| VMI-R | Completed: independent architecture review and final architecture-status confirmation. | Planner `f3526ed9`, independent of architecture author | VMI-A | **Given** the Architect output, **when** independently reviewed, **then** Planner APPROVED with no findings, including actual direct TLS/exact Host/header constraints, deny-by-default ingress, administrative separation, non-reopening lifecycle, explicit parameter ownership and separation of declarative infrastructure from missing authority guarantees. Approval covers design documentation only. |
+| VMI-D | Completed: guide alignment assessed as unnecessary; guide unchanged. | Planner assessed; no DocsWriter edit or Architect guide review needed | VMI-R APPROVED | **Given** approved architecture, **when** guide impact was assessed, **then** the existing `docs/authority-runtime.md` remained accurate, preserving historical results, unavailable adapter and launch/population blockers without a new schema or deployment procedure. |
+| VMI-FB | Preserve frontend, backend, hosted and data-preparation no-op boundaries. | Architect author; Planner checks Architect output | VMI-A, VMI-R | **Given** unchanged API/application behavior, **when** architecture is delivered, **then** no UI/API spec, application implementation, hosted `main.bicep` change or data-preparation work is introduced or authorized. |
+| VMI-V | State the documentation-only validation and deferred implementation boundary at handoff. | Architect author; Planner verifies architecture scope | VMI-R; VMI-D if needed | **Given** only design documentation, **when** handed off, **then** tests/builds are explicitly not needed or executed for this checkpoint; later infrastructure unittest/compilation is deferred, no results/evidence are fabricated, and future IaC work requires a separately reviewed implementation checkpoint. |
+
+## Risks
+
+- An apparently concrete VM shell may be mistaken for an authority service.
+  Infrastructure declaration, support references, owner attestation, target
+  qualification and permission to operate are distinct.
+- Network/storage/administration choices may depend on unresolved independent
+  fencing, custody and time mechanisms. Mark those interfaces unresolved;
+  do not silently select a service to make the diagram complete.
+- Maintenance/reboot/backup defaults can conflict with non-reopening authority.
+  A no-start shell or deny rule does not establish cross-host exclusion.
+- Government feature applicability is unqualified. Do not copy commercial
+  defaults, claim availability or use design review as target evidence.
+- The historical App Service Bicep approval does not approve VM replacement;
+  ledger/head and hosted application boundaries must not expand incidentally.
+
+## Open questions
+
+1. Any later choice requiring a missing mechanism or changed trust contract must
+   return for a specific decision, not be implemented or invented.
+2. Actual region/SKU/image, network/resource/principal references, exact DNS/TLS
+   identity and all U-S/R/O/H/T/N mechanisms remain later owner selections and
+   qualification blockers. This checkpoint does not request protected inputs
+   or claim those selections are necessary to begin the bounded design.
+
+**HANDOFF:** Architect `2ed99982` independently APPROVED this Planner-authored
+plan. Planner `f3526ed9` independently APPROVED the Architect-authored
+`docs/adr/0008-authority-witness-runtime.md` §6.4 infrastructure design with
+no findings and confirmed its final status wording: **DESIGN DOCUMENTATION
+ONLY**. Guide alignment is unnecessary. This design checkpoint is complete;
+all U-S/R/O/H/T/N owner gaps, production adapter, target/AF3 qualification,
+genesis, writer integration, population and operations remain blocked.
+Future implementation requires a separately reviewed, authorized checkpoint.
+No code/Bicep/resources, tests/builds, protected reads, cloud operations,
+evidence files, CI fixes or commits are authorized here.
+
+---
+
+# Completed checkpoint: offline protected-root hostname eligibility — supplied merged/tested/reviewed result; original authorship record retained
 
 ## Goal
 

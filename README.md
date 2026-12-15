@@ -153,6 +153,8 @@ Service availability and compliance status must be revalidated for each customer
 This repository targets **Azure Government / Fabric GCC High**. It is not a
 tested commercial-Azure or multitenant SaaS deployment.
 
+- [Infrastructure inventory](infra/README.md): hosted prerequisites, separate
+  authority-provider resources, configuration handoff and approval holds.
 - [Deployment/runbook](docs/customer-deployment.md): required existing Fabric,
   model/project, Entra registrations and approvals; ordered setup and rollback.
 - [Testing and validation record](docs/testing-and-validation.md): automated and

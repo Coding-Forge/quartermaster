@@ -45,6 +45,10 @@ customer deployment, live authorization assessment or production certification.
 
 ## Prerequisites and decisions
 
+Use the [infrastructure inventory](../infra/README.md) to distinguish hosted
+baseline resources from the separate authority provider, optional components
+and operational prerequisites; it does not authorize provisioning or genesis.
+
 Use an approved Government tenant/subscription, Fabric GCC High capacity and
 default Lakehouse with SQL analytics endpoint, and an existing Foundry project
 with an approved model deployment and compatible three-tool prompt agent.

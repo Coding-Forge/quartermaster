@@ -1,4 +1,318 @@
-# Current checkpoint: witness-only Government Linux VM infrastructure design — independently APPROVED, DESIGN DOCUMENTATION ONLY
+# Current checkpoint: offline Government Linux VM shell IaC — implementation/tests APPROVED; guide alignment/publication are separate reviewed delivery steps
+
+## Goal
+
+**2026-12-15.** Completed offline implementation and independent testing of the
+dedicated Linux VM declarative shell specified in ADR 0008 §6.4, including the
+explicit initial username/one SSH public-key exception. The user reports PR #86
+merged and the completed results below; merge ancestry, tool execution and
+resource state have not been independently verified in this Planner session.
+Linux and Government-only placement remain mandatory; no actual target is chosen.
+
+**Independent architecture review: APPROVED.** Planner independently reviewed
+Architect `9ded3737`'s §6.4 initial-administrator amendment and status statement.
+The generalized-image/mandatory OS-profile contract, exact account/hostname/key
+constraints, deterministic authorized-keys path and external administration
+handoff are sufficient for this bounded offline implementation. This approves
+the Architect output, not this Planner-authored implementation plan, any actual
+administrator/key/image or permission to provision. The user reports Architect
+`9ded3737` independently APPROVED this implementation plan with no findings.
+That is supplied independent approval, not Planner self-review. Scope and
+acceptance criteria are unchanged.
+
+**Completed outcome — supplied independent results:** implementation author
+`vm-iac-author` (`bba8b77e`) completed the three witness IaC sources; independent
+test author/executor `vm-iac-tests91371c5d` reported **15 PASS in 49.164s,
+0 skips**, compiling **8 authority templates plus unchanged hosted main**
+offline. The three changed IaC sources linted clean with **Bicep 0.46.1**;
+Python was **3.13.11**. Separate Code Reviewer `ea35` gave final **APPROVED,
+no findings**, covering all three IaC sources and tests. These are supplied
+results, not checks executed or code reviewed by Planner here. Guide alignment
+and publication are separate reviewed delivery steps and confer no operations
+authority; no provisioning or qualification follows.
+
+The decoded-key requirement is implementable without a new dependency or
+validation artifact: for this fixed algorithm/exponent/two-modulus-size subset,
+ARM string operations can validate the canonical Base64 representation of the
+entire fixed RFC 4253 wire layout, including length headers, sign byte, modulus
+high bit, padding and pad bits. That is a structural equivalence check, not
+merely a textual key prefix/alphabet/length check. Independently authored Python
+standard-library decoding tests must verify that equivalence against actual
+decoded fields. The guard consumes the exact `adminSshPublicKey` used by the VM;
+no separate “validated” flag, digest, manifest, trusted preflight result or
+operator assertion is introduced. If implementation cannot enforce this full
+equivalence in emitted ARM, stop for the exact unresolved interface decision;
+do not replace enforcement with a test-only decoder or invent an artifact.
+
+This session edits only this plan. No commands, tests, builds, installations,
+cloud/protected reads, evidence files or Git mutations are performed.
+
+## Scope / Out of scope
+
+### Exact source, test and documentation boundaries (retained approved scope)
+
+The table below retains the approved task specification, not a request for
+another implementation pass. Source/test completion is recorded above;
+guide alignment and publication are separate reviewed delivery steps and
+confer no operations authority.
+
+| Path | Authorized downstream treatment |
+|---|---|
+| `infra/bicep/authority/witness.bicep` | Replace the historical witness entry-point interface with the finite VM-shell interface; forward every selection and guard; return structural IDs and fixed blocked status only. |
+| `infra/bicep/authority/modules/witness.bicep` | Replace the historical App Service composition with one Linux VM, NIC, NSG, OS-disk profile and prospective state attachment. Direct module invocation must enforce the same constraints as the entry point. |
+| `infra/bicep/authority/modules/witness-network.bicep` | ADR-proposed optional decomposition, limited to dedicated/reference topology, private NIC and denial policy; no additional network services. |
+| `infra/bicep/authority/modules/witness-storage.bicep` | ADR-proposed optional decomposition, limited to new blank state disk versus existing state-disk reference and attachment metadata. |
+| `infra/bicep/authority/modules/witness-require-valid.bicep` | Justified witness-only supporting guard, confined to the ADR's permitted authority-module boundary: computed booleans constrained to true, empty of real resources. Keeps the existing ledger/head guard interface unchanged. |
+| `infra/tests/test_authority_bicep.py` | Infra-capable test author/executor `vm-iac-tests91371c5d` updates existing compilation/compiled-ARM model checks and witness cases, adds independent decoded-key oracle and synthetic cases, preserves ledger/head and hosted regression coverage. No new test framework or dependency. |
+| `docs/authority-runtime.md`, `docs/testing-and-validation.md` | Only after code/test approval, DocsWriter may narrowly align current shell/gate descriptions and report actual offline results; Architect reviews guide alignment. Preserve dated history; no deployment runbook or new specification. These are future documentation tasks, not edits in this session. |
+
+These are source replacements at the exact approved existing witness paths,
+not resource migration, adoption, rename, stop, deletion or redeployment.
+Preserve historical App Service witness records and existing
+`infra/parameters/authority.witness.example.json` and
+`infra/parameters/authority.witness-key-reference.example.json` unchanged.
+They remain historical App Service inputs, not VM examples or test inputs for
+the new VM signature. Do not silently reinterpret them. No new committed VM
+parameter example is needed; test selections belong in synthetic test fixtures.
+
+Keep `infra/bicep/authority/{ledger,head}.bicep`, their resource modules,
+`infra/bicep/authority/modules/require-valid.bicep`, ledger/head examples,
+`infra/bicep/main.bicep` and hosted examples unchanged. Supporting witness
+modules must not turn into independently invocable unguarded creation paths.
+Do not reset, clean, stage or overwrite unrelated/pre-existing dirty work.
+
+### Finite contract to implement
+
+Use the exact field inventory in ADR 0008 §6.4, not a generic resource object:
+
+- Placement: `deploymentScopeRef`, `custodyReviewRef`, `location`.
+- Compute: `vmName`, `nicName`, `nsgName`, `osDiskName`,
+  `linuxImageVersionRef`, `imageOsState`, `nativeProfileReviewRef`,
+  `vmSize`, `osDiskProfile`.
+- Initial administration: `adminUsername`, `adminSshPublicKey`, `computerName`,
+  `administrationReviewRef`.
+- Network: `networkMode`, `networkRef`, `subnetRef`, `networkName`,
+  `subnetName`, `addressSpace`, `subnetPrefix`, `privateAddressMode`,
+  `privateAddress`, `denialPolicyReviewRef`, `managementPathReviewRef`,
+  `egressDependencyReviewRef`.
+- State: `stateAttachmentMode`, `stateDiskRef`, `stateDiskName`,
+  `stateDiskProfile`, `stateLun`.
+- External seams: `protectedMountHandoffRef`, `dnsTlsApprovalRef`,
+  `externalDependencyReviewRef`.
+
+Required selections have no region, SKU, image, address, name, principal or
+feature defaults. Mode-inapplicable fields must be absent, with sealed finite
+types/conditional guards rejecting wrong-mode data, unknown fields and missing
+selections. Disk profile objects are sealed and limited to capacity/class,
+caching and lifecycle fields identified by the ADR; no arbitrary passthrough.
+Infra implementation author `vm-iac-author` (`bba8b77e`) must make the concrete resource-specific syntax/bounds, finite
+API-defined enum surfaces and pinned API versions explicit in the implementation
+for independent review. Those schema choices select no real SKU/image/target
+and establish no Government availability. No new trust/infrastructure choice
+may be hidden as an API default or convenience feature.
+
+The fixed safety posture is not operator-selectable:
+
+- One `Microsoft.Compute/virtualMachines`, Linux x86-64, exact immutable image
+  reference with `imageOsState='Generalized'`, OS disk `FromImage`, mandatory
+  nonempty `osProfile`; no specialized image, OS-disk adoption, ephemeral OS,
+  `latest`, replica, scale set or failover.
+- Exactly the ADR's username and computer-name grammar/reserved-name rejection;
+  one canonical `ssh-rsa` public key with exponent 65537 and positive minimal
+  3072/4096-bit modulus. Map the exact strings without normalization. Fix
+  password authentication disabled and derive
+  `/home/<adminUsername>/.ssh/authorized_keys`. Do not output/log the username,
+  key or destination.
+- No `adminPassword`, OS-profile secrets, customData/userData, key generation,
+  secret retrieval, extension, deployment script, run-command, package,
+  cloud-init payload, runtime/startup installation or runtime managed identity.
+  The deliberate public administration exception grants initial OS access
+  semantics only; it is not witness/data/approval authority.
+- `Microsoft.Network/networkInterfaces` with private attachment and dedicated
+  `Microsoft.Network/networkSecurityGroups`; optional dedicated
+  `Microsoft.Network/virtualNetworks`/subnet or existing network/subnet references,
+  never both. Explicit inbound and outbound deny-all rules precede platform
+  default allow rules, including intra-VNet/default load-balancer access.
+  No allow-rule input, SSH/probe exception, public IP, NAT, gateway, Bastion,
+  peering, load balancer, DNS resource or management mechanism.
+- Explicit dynamic/static private allocation selection, address only for static
+  mode. Validate structural CIDR/address/scope consistency offline; actual
+  availability, conflicts, inherited routing/custody and platform-channel
+  effectiveness remain external gates. Deny rules do not claim to block
+  non-filterable platform traffic or implement the independent runtime fence.
+  Any need for a platform exception returns for a precise decision.
+- State is either an existing `Microsoft.Compute/disks` reference or one new
+  blank managed disk, never both, attached at the explicit LUN with explicit
+  profile. State is preserved on VM deletion; no automatic replacement,
+  formatting, mount, directory/permission change, backup/restore or state reset.
+  OS and state are separate. Disk persistence is not non-rewind/exclusion.
+- Enforce `AzureUSGovernment` and exact declared deployment scope at template
+  evaluation, not by CLI context or resource-ID syntax alone. Consistent explicit
+  placement and syntactically matching reference scopes are required. No cloud
+  lookup can establish support or owner approval in this checkpoint.
+- Outputs identify declared VM/NIC/NSG/disk resources and fixed blockers only:
+  no old site/plan/endpoint/key-selection outputs, credentials, protected pins,
+  `ready=true`, launch permission, observed isolation or provisioning-success
+  claim. Reviews and handoff references remain opaque, not authenticated grants.
+
+All required external administration approval must bind the scope, exact
+image/state, account, computer name, canonical key and derived destination as
+specified by the ADR. IaC must not claim to authenticate that opaque reference.
+Real approval, sanitized image/native profile, exact-target Government support
+and every U-S/R/O/H/T/N owner mechanism remain later gates. No actual reference
+or protected evidence is requested to implement/test this synthetic shell.
+
+**Application separation:** frontend and application backend tasks are no-ops.
+Do not change `ontology/web/src/`, `ontology/api/`, supporting executable
+`ontology/` modules, `foundry/service/web/src/`, `foundry/service/`,
+`foundry/agents/`, `foundry/tools/` or `fabric/notebooks/`. No replacement
+frontend/backend tree, UI/API expansion or Playwright run is warranted.
+
+**Excluded:** provisioning, resource reads/changes, deployment validation/
+what-if, GitHub/CI mutation or timeout fix, installs/downloads/cloud restores,
+protected inputs, actual administrator/key/image/region/SKU/DNS selection,
+owner-mechanism selection, principal/grant/consent/certificate/key operations,
+runtime bootstrap/start/listeners, root/genesis/writer integration/population,
+live qualification, evidence artifacts and commits. Direct ASGI TLS/exact Host,
+human bearer/OBO and all authority lifecycle/custody gates remain unchanged.
+
+## Tasks
+
+**Status:** VMS-P, VMS-B1–B3, VMS-T and VMS-R are complete per the supplied
+independent approvals/results above. VMS-D guide alignment/publication and
+VMS-N documentation handoff are separate reviewed delivery steps and confer
+no operations authority; VMS-N's offline source/test outcome is recorded above.
+The table retains original task
+definitions, dependencies and acceptance criteria without modification.
+
+Owners are separate responsibilities. The user reports
+the custom Backend Dev and Unit Tester declined infrastructure paths because
+of their role-only edit restrictions and neither touched files; this was not
+an organizational content-policy denial. The assigned replacements are distinct
+infra-capable general-purpose agents: implementation author `vm-iac-author`
+(`bba8b77e`) and independent test author/executor `vm-iac-tests91371c5d`.
+Code Reviewer remains separate from both. No scope or acceptance criterion
+changes accompany this ownership correction.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| VMS-P | Independently review this implementation plan. | Architect, independent of Planner author | User authorization; architecture review above | **Given** the approved ADR and explicit administration exception, **when** reviewed, **then** Architect approves this bounded plan or names exact issues before code/test authoring; architecture approval is not plan self-approval. |
+| VMS-B1 | Implement finite entry-point/module types and witness-only prerequisite guard at the exact paths above. | Infra-capable general-purpose `vm-iac-author` (`bba8b77e`), implementation author | VMS-P APPROVED | **Given** synthetic declarations, **when** either witness entry point or resource module is evaluated, **then** unknown/wrong-mode/missing/malformed/scope/cloud inputs reject before any resource changes; every resource has a dependency path to computed guards; no caller-supplied validity switch bypasses validation. |
+| VMS-B2 | Implement generalized-image VM, exact initial administration mapping and full RSA wire-format enforcement. | Infra-capable general-purpose `vm-iac-author` (`bba8b77e`), implementation author | VMS-B1 | **Given** the fixed ADR grammar and binary layout, **when** the exact key parameter is checked, **then** emitted ARM guards enforce all decoded constraints through equivalent canonical encoding checks, not prefix-only checks; VM consumes that same parameter, has mandatory mapped OS profile, one derived-path key, password authentication disabled and all forbidden payloads absent. |
+| VMS-B3 | Implement only private network denial and state/OS storage boundaries. | Infra-capable general-purpose `vm-iac-author` (`bba8b77e`), implementation author | VMS-B1, VMS-B2 | **Given** either permitted network mode and either state mode, **when** compiled/evaluated, **then** the graph contains only the finite declared resource types, explicit deny-all policy, private NIC and preserved distinct state attachment, without management/runtime services, hidden allowances or output readiness claims; untouched ledger/head/hosted sources and historical examples remain unchanged. |
+| VMS-T | Author and execute focused infrastructure regressions and independent decoded-key oracle. | Infra-capable general-purpose `vm-iac-tests91371c5d`, independent test author/executor; not implementation author | VMS-P; execution after VMS-B1–B3 | **Given** compiled ARM and independent synthetic fixtures, **when** the focused suite runs, **then** both entry/direct-module paths and all mode combinations are covered; malformed keys/inputs reject through emitted guards and valid structural fixtures agree with the separate standard-library decoder; ledger/head/hosted regressions remain intact. Missing tools fail/block rather than install, fetch, skip-to-pass or change timeouts. |
+| VMS-R | Independently review implementation, test source and actual validation report. | Code Reviewer, separate from implementation and test authors | VMS-B1–B3, VMS-T | **Given** the scoped diff and Unit Tester results, **when** independently reviewed, **then** reviewer explicitly approves or requests changes, including guard dependency ordering, full key equivalence, forbidden-resource/payload absence, unchanged historical artifacts and offline-only limits; no author self-approval. |
+| VMS-D | Align existing guide/current-status statements only if needed. | DocsWriter author; Architect independent guide reviewer | VMS-R APPROVED | **Given** approved code/tests, **when** guides are aligned, **then** current VM shell is distinguished from historical App Service examples/results and unqualified operational gates, with actual results only; no new deployment procedure/parameter example/evidence artifact is introduced. |
+| VMS-N | Preserve frontend/backend/data and live-operation no-op boundaries; deliver redacted handoff. | `vm-iac-author` (`bba8b77e`) and `vm-iac-tests91371c5d`; separate Code Reviewer verifies | VMS-R; VMS-D if needed | **Given** completed offline work, **when** handed off, **then** report names changed paths, actual checks/blockers and independent reviews, without claiming resource existence, reachable administration, authority launch or target qualification. |
+
+### Retained offline validation procedure (independent infra test author/executor)
+
+The reported execution outcome is recorded above. The original procedure below
+is retained for reproducibility, not a request to execute checks in this session.
+
+Working directory for every step:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: independent plan approval, scoped implementation ready, existing
+root `.venv` Python and existing local Bicep executable. No dependency setup,
+Azure login, subscription selection, package restore or cloud credentials.
+
+1. **Tool gate / safe harness.** `vm-iac-tests91371c5d` updates the existing subprocess
+   harness to resolve only an already installed local `bicep` executable from
+   PATH or the existing `$HOME/.azure/bin/bicep` file. No `az bicep` command that
+   can auto-install, remote schema restore, module registry or template-link
+   retrieval. Keep compilation in captured stdout/in-memory JSON with
+   `build --no-restore --stdout`; unavailable executable or metadata blocks the
+   affected checks with a fixed reason. Do not increase existing timeouts.
+   The test model remains a fail-closed subset, not the ARM engine; extend only
+   emitted syntax needed by this implementation.
+2. **Focused compiled-ARM unittest**, using the existing standard-library suite:
+   `.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`.
+   The suite compiles the explicit updated authority inventory plus unchanged
+   hosted main once; no separate duplicate build command is needed. It must
+   retain existing ledger/head behavior and hosted-baseline assertions while
+   replacing current-witness App Service assumptions with VM assertions.
+   Missing `.venv`/Bicep blocks execution; do not create/install replacements.
+3. **Lint, only if supported by that already installed executable.** For the
+   existing Azure-CLI-managed binary location, the exact command per changed
+   Bicep file is
+   `"$HOME/.azure/bin/bicep" lint --no-restore <changed-Bicep-path>`.
+   If the binary was resolved from PATH instead, use `bicep` in that command.
+   Substitute only the changed witness paths listed above; report unsupported
+   lint or missing tooling as blocked, not passed. No tool upgrades.
+4. **Whitespace check:** `git diff --check -- docs/plan.md infra/bicep/authority/witness.bicep infra/bicep/authority/modules/witness.bicep infra/bicep/authority/modules/witness-network.bicep infra/bicep/authority/modules/witness-storage.bicep infra/bicep/authority/modules/witness-require-valid.bicep infra/tests/test_authority_bicep.py`.
+   Distinguish pre-existing dirty changes from this checkpoint; never clean
+   unrelated files to make a check pass.
+
+Expected results: focused tests pass with each changed template compiled and
+guards exercised, lint has no unresolved diagnostics, whitespace check is
+clean for this work. Report command, return status, test count, actual tool
+versions and only redacted fixed diagnostic codes/relative paths on failure;
+no raw keys/usernames/derived login paths or exception payloads. These are
+retained validation instructions, not an additional execution report or an
+evidence-file requirement.
+
+The independent test oracle uses only `base64`/`binascii`, length-prefix parsing
+(`struct` or equivalent), `int.from_bytes`, `bit_length` and re-encoding equality.
+Use fixed synthetic public-only byte fixtures, never generate a keypair or
+read an operator key. Cover both modulus sizes, bad length fields/algorithm/
+exponent, negative/nonminimal/zero mpints, missing sign/high bit, trailing bytes,
+bad padding/pad bits/alphabet, whitespace/comments/options/multiple keys and
+bounds. Check compiled guard rejection, not just Python rejection. Add username,
+computer-name, review-reference, mode/scope, image-state, disk/LUN, denial-policy,
+output and forbidden-payload mutations; model guard failures before resources.
+
+## Risks
+
+- Canonical Base64 layout checks can be subtly wrong at byte boundaries.
+  Independent decoded fixtures/mutations and Code Reviewer inspection are
+  mandatory; a test-only validator or opaque approval reference is not a guard.
+- Bicep compilation and the small expression model are not ARM deployment
+  validation. API/enum/schema choices do not establish Government availability,
+  image sanitization, x86-64 compatibility or effective approval/custody.
+- Default NSG rules/platform traffic and image provisioning requirements can
+  conflict with total denial. Do not silently add an exception or claim full
+  effective isolation; exact-target policy compatibility remains blocked.
+- VM power-on is not authority launch; preserved managed disks are not durable
+  independent exclusion or authenticated anti-rollback/genesis retention.
+- Existing witness source paths change signature; historical App Service inputs
+  must not be used as current VM inputs or treated as a migration procedure.
+- Existing dirty artifacts and test inventory assumptions require narrowly
+  scoped adaptation, not unrelated cleanup, weakened checks or a CI-timeout fix.
+
+## Open questions
+
+1. No additional normative decision is currently required for this offline
+   checkpoint, provided full key enforcement remains in the emitted guard.
+   Any demonstrated inability returns only the exact missing decision to
+   Architect; no speculative validator/artifact/interface substitution.
+2. The independent executor reported Bicep 0.46.1 and Python 3.13.11 for the
+   completed validation; Planner did not recheck tooling here. No installation
+   or cloud restore is authorized.
+3. Real scope/region/SKU/image, administrator/public key and approved handoff,
+   network/storage targets, DNS/TLS and every U-S/R/O/H/T/N prerequisite remain
+   intentionally unanswered owner/qualification gates for future work.
+
+**HANDOFF:** Architect `9ded3737`'s initial-administrator amendment is
+independently **APPROVED** for the bounded design contract above; same-reviewer
+confirmation found the final ADR exception heading and closing status consistent
+with completed DESIGN/INTERFACE ONLY approval. The user reports Architect
+`9ded3737` independently **APPROVED** this Planner-authored implementation plan
+with no findings; no Planner self-review occurred. Infra-capable general-purpose
+`vm-iac-author` (`bba8b77e`) completed implementation; distinct infra-capable
+general-purpose `vm-iac-tests91371c5d` completed independent test authorship/
+execution: 15 PASS, 49.164s, 0 skips; 8 authority templates plus hosted main
+compiled offline, three changed IaC sources linted clean (Bicep 0.46.1,
+Python 3.13.11). Separate Code Reviewer `ea35` gave final APPROVED with no
+findings for all three IaC sources and tests. Guide alignment and publication
+are separate reviewed delivery steps and confer no operations authority.
+Scope and acceptance criteria are unchanged; all live,
+owner and qualification gates remain open. No implementation or checks were
+performed in this Planner status-update session; no provisioning/operation
+follows.
+
+---
+
+# Completed checkpoint: witness-only Government Linux VM infrastructure design — independently APPROVED, DESIGN DOCUMENTATION ONLY
 
 ## Goal
 

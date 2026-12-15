@@ -1,6 +1,6 @@
 # Authority witness runtime: offline packaging and launch blockers
 
-**Offline handoff updated — 2026-12-15; this reconciliation awaits Architect review.**
+**WR-I design alignment — 2026-12-15; these guide updates await independent Architect review.**
 The prior source-alignment documentation (Docs Writer `f7922814`) was Architect
 approved (`e4e82161`). Existing independent CodeReviewer approval of source,
 builder, dependencies and CI, including the CA-bundle bound, SSL-environment
@@ -19,8 +19,13 @@ not commands executed by this documentation author, release qualification,
 deployment or launch approval.
 
 [ADR 0008](adr/0008-authority-witness-runtime.md) is the configuration/runtime
-design authority, not this guide. Its displayed status separately tracks the
-CA/outbound-trust amendment review; source approval does not update that status.
+design authority, not this guide. Per the supplied independent-review handoff,
+the WR-I [plan](plan.md) is Architect **APPROVED**, and the Architect-authored
+[§6 integration/hosting addendum](adr/0008-authority-witness-runtime.md#6-wr-i-trusted-integration--hosting-addendum--design-approved-operationally-blocked)
+is Planner **APPROVED with no findings**, now recorded in ADR 0008.
+Acceptance is **design documentation only**: the addendum records a blocked
+design, selects no production mechanism or qualified hosting path, and changes
+no normative runtime or HTTP contract.
 [API contract §17](api-contract.md#17-proposed--independent-government-authority-foundation)
 retains the provider protocol and qualification gates. See
 [operational approvals](customer-deployment.md) and
@@ -53,6 +58,7 @@ connections. Help/version avoid importing the server and native clients.
 
 | Milestone | Meaning |
 |---|---|
+| WR-I design accepted, integration blocked | Independent approval of the plan/addendum permits this guide alignment, not implementation, production adapter registration, qualification or operation. |
 | `constructed-launch-blocked` | Builder success message and manifest status; retained synthetic construction evidence exists, not target-runtime qualification. |
 | Package-complete/launch-blocked | A later release supported by independent archive, dependency and actual runtime-profile evidence; not claimed here. |
 | Authorized operation | Still blocked by reviewed trust/hosting integration, qualification and separate operational approvals. |
@@ -60,6 +66,40 @@ connections. Help/version avoid importing the server and native clients.
 Neither a source ZIP, successful build, synthetic test nor previously provisioned
 empty resource shell establishes an image, App Service readiness or a running
 authority service.
+
+### WR-I owner facts and authority boundaries
+
+The approved design leaves **all U-S/R/O/H/T/N entries open** in
+[ADR 0008 §6.1](adr/0008-authority-witness-runtime.md#61-fact-attestation-option-and-unresolved-decision-register).
+No external-mechanism owner attestation, applicable hosting support reference
+or exact-target qualification is established by that approval. Owner labels
+are requested responsibilities, not named appointments or verified separation.
+
+| Missing owner-supplied facts | Required non-sensitive description/reference; still blocked |
+|---|---|
+| **Security / signing and credential custodians (U-S)** | Existing independent custody mechanism and authenticated local interface; complete launch-binding approval provenance, current complete human JWT keys and exact-version checkpoint/approval-key acceptability; freshness, revocation, replay/rollback protection and separate client/TLS mount custody. |
+| **Records/Recovery / immutable-record custodians (U-R)** | Existing independent durable retention outside both SQL restore domains, exact canonical genesis/root binding and authenticated durable acknowledgement; retention/operating interval, holds, residency and custody exclusions. FileAudit, local files and ordinary Blob-write acknowledgements are insufficient. |
+| **Operations with platform owners (U-O)** | Durable single-use launch consumption and one-active-launch enforcement across hosts, clones, restores and process death; lost-ack handling, protected latch/audit parents and independent idle/death/uncertain-cleanup ingress fencing. |
+| **Government hosting/platform owners (U-H)** | Applicable support references for actual direct ASGI TLS, exact bare Host and complete injected-header path; protected mounts, durable exclusive filesystem and lifecycle/no-authority-serving-restart enforcement. Support documentation and later exact-target proof are separate requirements; neither is supplied. |
+| **Platform/time owners with Security (U-T)** | Qualified SYSTEM UTC covering JWT, token assertions, Blob dates, certificates, TLS and Budget; measured uncertainty ≤1s, step/staleness detection, observation validity and enforceable ≤1s synchronous local calls with bounded trust-loss enforcement. |
+| **Release/native-runtime owners with platform and Security (U-N)** | Observed exact CPython 3.13 Linux x86-64 profile, selected cached wheels, unixODBC/Driver 18/native closure and effective HTTPX/ODBC CA trust, independently reconciled against actual artifacts. |
+
+Any later authorized owner response supplies only safe owner/source references,
+assertion validity, applicable scope, control and independence/exclusions, plus
+remaining qualification—not protected bindings, configuration or evidence
+contents. An attestation is not qualification; a reference is not permission
+to retrieve its protected source. Missing mechanisms remain blockers, not
+adapter implementation choices.
+
+[§6.2–§6.5](adr/0008-authority-witness-runtime.md#62-components-bindings-and-finite-trusted-seam-map)
+map the existing finite seams, required failure sequences, hosting decisions
+and proposed later acceptance scenarios. Those scenarios have **not run**.
+Production integration selection/refinement and implementation require their
+own authorization and independent review; release completeness requires
+actual artifact/profile evidence. Exact-target/AF3 qualification, operational
+approvals, deployment, launch and clean final genesis remain separate gates.
+Design acceptance closes none of them and authorizes no protected-input access,
+cloud operation or runnable launch procedure.
 
 ### Retained evidence boundary
 
@@ -196,13 +236,20 @@ production dependency override. It constructs no request Session or native
 connection. Only non-CLI typed seams accept trusted integration; independent
 tests may supply synthetic doubles there, not a deployable trust source.
 
-Before any adapter registration, owners must supply a reviewed integration
-addendum covering authenticated current build/root/approval/key bindings,
-complete human issuer keys and exact-version key acceptability, qualified
-**system** UTC (including JWT/token/Blob/certificate/TLS uses), cross-host and
-process-death launch exclusion, idle ingress quarantine and independent genesis
-retention. Local signatures, configured clock error and true callbacks cannot
-replace those facts.
+The approved WR-I addendum maps these obligations but does **not** supply the
+missing owner mechanisms or authorize adapter registration. Before any separately
+authorized production implementation/registration, owner facts and selections
+must satisfy its complete binding, current-key, qualified **system** UTC,
+cross-host/process-death exclusion, idle ingress quarantine and independent
+retention obligations under independent review. Local signatures, configured
+clock error and true callbacks cannot replace those facts.
+
+The ≤1s synchronous local-call bounds are design obligations, not guarantees
+from elapsed-time checks after return: blocked calls cannot be interrupted by
+those checks, and `prepare`/`close` are not wrapped by that helper. Likewise,
+the idle monitor's 0.25s sleep is not a wall-clock quarantine guarantee under
+event-loop/process blockage. Owners must supply enforceable bounds and
+independent ingress fencing; this guide selects no mechanism or monitoring SLA.
 
 With such an approved integration, the implemented path checks protected
 files/release and continuing trust, preflights durable audit append/fsync and
@@ -227,6 +274,11 @@ automatic restarts are incompatible with this boundary pending reviewed
 integration. Do not rewrite scheme, strip headers or enable forwarded-header
 trust to make it work. Hosting/TLS/Host/persistent-exclusion compatibility
 requires evidence or a reviewed amendment; this guide claims none.
+The approved §6.4 matrix leaves the Government App Service candidate unresolved,
+not proven compatible or impossible. Unsupported requirements stop that
+candidate and return for a separately specified/reviewed amendment; no hosting
+move, proxy trust, scheme rewrite, header stripping or automatic restart is
+authorized by the design acceptance.
 
 There is no managed identity, default credential chain, Azure CLI credential,
 app-only SQL or proxy-asserted identity fallback. Government endpoints and
@@ -243,7 +295,9 @@ ADR 0008 §5.
 
 These exact commands remain **future-executor examples**, not the commands
 recorded in the retained evidence or a request to run them in this authoring
-session. All paths below are synthetic: `/example/quartermaster` denotes the
+session. WR-I design approval does not authorize these builds/tests or any
+launch; the listed executor approvals remain separate prerequisites.
+All paths below are synthetic: `/example/quartermaster` denotes the
 repository root; `/example/witness-release` and `/example/offline-check` are
 outside it. An authorized executor must substitute approved local paths.
 Do not use production files, credentials, root generation, deployment, listeners
@@ -253,8 +307,8 @@ remains inaccessible through the current production CLI.
 1. **Confirm scope and pre-existing prerequisites.**
    Working directory: repository root `/example/quartermaster`.
    Prerequisite/approval: authorization for offline validation of the reviewed
-   source and approved plan/design; separate Architect review of this handoff
-   reconciliation remains pending. Action: confirm an existing CPython 3.13 executable, reviewed
+   source and approved plan/design; independent Architect review of these guide
+   updates remains pending. Action: confirm an existing CPython 3.13 executable, reviewed
    lock/source, explicitly classified profile at the path in step 3, empty
    builder-owned non-writable-to-others release directory, and existing outside
    check directory. For tests, require existing uv and an already synchronized
@@ -341,7 +395,7 @@ Examples below are fixed diagnostics, not observed results:
 | `root-pin-mismatch` / `genesis-pin-mismatch` | Stop for independent custody reconciliation; do not regenerate pins or approve local bytes. |
 | `state-storage-refused` / `state-storage-changed` | Keep ingress closed; qualified state custody must resolve the failure. Never delete/reset a latch. |
 | `runtime-prerequisite-unavailable` / `runtime-profile-unverified` / `runtime-profile-mismatch` | Reconcile preprovisioned versions, artifacts and evidence; synthetic or absent facts are not production qualification. |
-| `trusted-integration-unavailable` | Expected current CLI blocker after valid configuration; obtain the reviewed external integration decision, not a switch/plugin/fallback. |
+| `trusted-integration-unavailable` | Expected current CLI blocker after valid configuration. Approved §6 records missing owner facts; it does not register an adapter. Resolve those facts and obtain separately authorized/reviewed integration, not a switch/plugin/fallback. |
 | `outbound-trust-override-refused` / `outbound-trust-mismatch` | Escalate environment/CA provisioning to owners. Never silently unset overrides or substitute bundles. |
 | `clock-unqualified` / `tls-refused` / `launch-refused` / `integration-cleanup-uncertain` | Remain fenced; independent owners must resolve uncertainty under the reviewed protocol. No retry/refund/recovery is authorized here. |
 

@@ -272,6 +272,14 @@ unknown visibility, missing database CONTROL/SELECT/VIEW DEFINITION or owner
 mismatch also block. There is no arbitrary SQL, retry, reconnect, resume,
 adoption, repair, cleanup, rollback, seed, grants or activation.
 
+Q14 captures transaction count/state into typed local variables before its full
+projection. Both entry values must still be exactly `0`; all other session
+checks remain mandatory. This is a fixed batch with one result set, no table
+reads and no transaction repair. Its revised query-set fingerprint requires
+fresh approved permits even though the pinned DDL artifacts are unchanged.
+Editor comparisons and mocked tests do not qualify the full revised batch or
+authorize another live attempt; nonzero values or extra driver results stop.
+
 ### Offline checks (no live approval needed)
 
 1. **Purpose:** validate mocked behavior and unchanged catalog contracts.

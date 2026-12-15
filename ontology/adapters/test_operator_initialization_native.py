@@ -232,6 +232,33 @@ class NativeTests(OfflineCase):
                 self.assertLessEqual(library.SQLFetch.call_count, 513)
                 library.SQLBindParameter.assert_not_called()
 
+    def test_q14_entry_batch_preserves_projection_types_and_one_resultset(self):
+        row = [0, 0, 5000, 0, 1, 1, 1, 1, 1, 1, 0]
+        for more_results in (100, 0):
+            with self.subTest(more_results=more_results):
+                native, library = self.native()
+                self.setup_rows(native, library, "Q14", [row])
+                library.SQLMoreResults.return_value = more_results
+                sql = queries.QUERIES["Q14"].sql
+                if more_results == 100:
+                    raw = native.execute("Q14", sql, "Synthetic")
+                    captured = json.loads(raw)
+                    self.assertEqual(captured["rows"], [row])
+                    self.assertEqual(captured["columns"], [
+                        "transaction_count", "transaction_state", "lock_timeout_ms",
+                        "implicit_transactions", "ansi_nulls", "ansi_padding",
+                        "ansi_warnings", "arithabort", "concat_null_yields_null",
+                        "quoted_identifier", "numeric_roundabort",
+                    ])
+                else:
+                    self.rejects(native.execute, "Q14", sql, "Synthetic", code="result-invalid")
+                library.SQLExecDirectW.assert_called_once()
+                args = library.SQLExecDirectW.call_args.args
+                self.assertEqual(bytes(args[1]).decode("utf-16-le"), sql + "\0")
+                self.assertEqual(args[2], len(sql))
+                library.SQLBindParameter.assert_not_called()
+                library.SQLMoreResults.assert_called_once()
+
     def test_projection_type_and_extra_results_fail_without_drain_or_retry(self):
         for changes in ({"metadata_type": -9}, {"metadata_name": "unexpected"},
                         {"more_results": 0}):

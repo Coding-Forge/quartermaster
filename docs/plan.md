@@ -1,4 +1,113 @@
-# Current successor: complete worker rejected-capture custody — offline correction
+# Current checkpoint: Q14 batch-entry snapshot — offline-reviewed candidate
+
+## Evidence and limited interpretation
+
+After the retained operator result below, the user supplied two session-only
+Fabric SQL editor comparisons (reported 2026-12-15 UTC). The full original
+controls/Q14 batch returned **`0, 1, 5000, 0, 1, 1, 1, 1, 1, 1, 0`**.
+A simpler batch setting implicit transactions off, declaring typed local
+variables for transaction count/state, then selecting both saved and live
+indicators returned **`0, 0, 0, 0`**.
+
+These are user-supplied observations in separate batches, not agent-reproduced
+qualification of the revised full Q14 over ODBC. They establish that the simple
+batch had no active transaction and that the full projection's result is not
+isolated to the native operator. They do not prove why the observations differ,
+that PIM caused the original failure, or that accepting an active transaction
+would be safe.
+
+The user's earlier explicit permission to apply needed patches covers preparing
+this narrowly scoped offline candidate; it does not authorize another live
+initialization, reuse of consumed permits or changing the required zero values.
+
+## Revised fixed Q14 contract
+
+The exact SI2.5 definition below now captures @@TRANCOUNT into an int local
+variable, then XACT_STATE() into a smallint local variable, before the full
+SELECT projects them under the same transaction_count/transaction_state aliases.
+This intentionally samples the **entry to the probe batch**, rather than
+evaluating transaction indicators inside the larger projection. It still
+requires exact integer **0/0** and every existing lock/implicit/ANSI/arithmetic
+value; active/uncommittable/null/invalid transaction results must still stop.
+
+Use the same fixed declarations as the successful simpler manual comparison.
+The rest of the full SELECT, all eleven aliases/types, scalar bound, single
+result-set requirement, the three Q14 positions, nine controls, 38 pinned DDL
+statements, independent worker/controller gates, autocommit verification and
+closure/custody rules remain unchanged. No table access, transaction-control
+statement, dynamic SQL, added result set, guard bypass or COMMIT/ROLLBACK.
+The complete revised batch has not yet been executed against the target; extra
+driver results or a nonzero entry snapshot must fail closed, not be drained or
+normalized into success.
+
+Only Q14 executable text changes. The query-set hash changes from
+`803d18abba449100efb768992bfa24b5411fb10da323f951927ef9aab5c4ef26` to
+`53a5c5c2eec01e496356d340a75b0d3f789e759c926006ba978b63f97c4f59e5`.
+New read/DDL approvals and permits must bind the revised registry; old permits
+remain invalid/consumed. Source/candidate SQL, manifests and statement-map
+hashes are unchanged. Deadlines, reservations, buffers, frame/envelope/custody
+limits, tool flags, public results and no-retry behavior are unchanged.
+
+The 92-test operator subset and full 162-test adapter suite pass, including
+strict zero-entry rejection, stale-query-permit rejection, native
+single-batch/projection/type checks and unexpected-result-set rejection;
+`git diff --check` passes. Mocked transport does not execute T-SQL or establish
+target behavior. Independent Architect review approved this offline candidate
+with no blocking defect, after tracing the contract, native transport and both
+admission gates. Entry sampling is not a guarantee of transaction state
+throughout/after the probe. Fresh explicit live approval remains separate.
+
+---
+
+# Historical checkpoint: Q14 transaction-state mismatch identified — before DDL
+
+PR #72 merged as `bbca00c`, with all seven checks successful. Following the
+user's reported PIM activation and explicit instruction to try again, one fresh
+schema-only attempt used new read/DDL permits bound to
+`2026-12-14T22:50:50Z`–`23:50:50Z`. The attempt ran from `22:51:04Z` to
+`22:51:12Z`: exit `1`, `BLOCKED_BEFORE_DDL`, `code=eligibility-denied`,
+confirmed client closure, incomplete capture, zero confirmed DDL and no
+in-flight DDL ordinal.
+
+The complete worker/controller/custody path now retained the rejected Q14:
+**16 intents, seven query captures, nine session-control completions and zero
+DDL intents**. Offline inspection reconciled both consumed-permit linkages,
+artifact/query/configuration bindings, the six preliminary captures, control
+completions, the private final receipt and the rejected result.
+
+The only Q14 mismatch was **`XACT_STATE() = 1` instead of `0`**;
+`@@TRANCOUNT = 0`, lock timeout, implicit-transaction setting and all required
+ANSI/arithmetic options matched. The preliminary database identity/permission/
+absence checks passed. Do not describe this as an observed permission denial,
+attribute prior failures to PIM or infer that the transaction is safe. The
+earlier missing results remain missing.
+
+[Microsoft's XACT_STATE contract](https://learn.microsoft.com/en-us/sql/t-sql/functions/xact-state-transact-sql?view=sql-server-ver17)
+defines `1` as an active committable user transaction, not no transaction.
+General documentation does not qualify this observed combination as a benign
+ODBC/Fabric exception. There is no evidenced safe code patch yet: retain the
+exact gate; do not accept `1`, issue COMMIT/ROLLBACK or retry DDL to discover
+whether it works. The next investigation should distinguish engine/request
+context from client behavior with separately scoped session-only evidence,
+not another unmodified initialization attempt.
+
+An initial local preparation helper stopped while fsyncing the parent directory
+after writing one unused owner-only read permit: it mistakenly applied a
+private-file permission requirement to the trusted, readable `.local/` directory.
+The session-only helper was corrected without changing permissions or production
+guards; a differently named fresh permit pair was then prepared. This failure
+preceded SQL connection/token acquisition. Preserve the unused partial permit
+as well as all consumed permits and custody; the temporary helper was removed.
+
+No schema or tables were created. Both actual-attempt permits are consumed;
+the previous window is not reusable authority. No further SQL request, driver
+connection, repair, rollback, cleanup, guard relaxation, seed, grant or activation
+followed. No runtime, query, schema artifact or operational-budget patch is
+included in this evidence checkpoint.
+
+---
+
+# Reviewed baseline: complete worker rejected-capture custody — offline correction
 
 ## Latest attempt and incomplete prior correction
 
@@ -58,7 +167,9 @@ publication are separate from live authority. All 159 adapter tests passed,
 including the new worker/controller/custody integration. Independent Code
 Reviewer approved both stop gates, the handoff, tests and documentation without
 substantive findings, and separately passed 47 affected tests (a subset).
-Publication remains pending; no further live attempt is authorized.
+Published in PR #72, merged as `bbca00c`, with all seven checks successful.
+The separately authorized attempt above establishes live rejected-capture
+retention, not successful initialization or general platform qualification.
 
 ---
 
@@ -1527,10 +1638,21 @@ unexpectedly populated table. Null/missing/denied/1 fails verification.
 
 **Q14 — DDL-session state, only under the later DDL permit**
 
+The entry-snapshot revision below captures transaction indicators in typed local
+variables before the full SELECT projection. Its required transaction values
+remain exactly **0, 0**; this does not accept an active or uncommittable entry
+transaction. The fixed batch has no table access, transaction-control statement
+or extra result set, and still fits one existing Q14 submission/reservation.
+Other projected values, controls and operation order are unchanged. This query
+revision changes the query-set fingerprint and requires newly approved permits.
+
 ```sql
+DECLARE @entry_count int = @@TRANCOUNT;
+DECLARE @entry_state smallint = XACT_STATE();
+
 SELECT
-    @@TRANCOUNT AS transaction_count,
-    XACT_STATE() AS transaction_state,
+    @entry_count AS transaction_count,
+    @entry_state AS transaction_state,
     @@LOCK_TIMEOUT AS lock_timeout_ms,
     CAST(CASE WHEN (@@OPTIONS & 2) = 2
         THEN 1 ELSE 0 END AS int) AS implicit_transactions,

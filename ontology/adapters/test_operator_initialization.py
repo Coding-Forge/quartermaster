@@ -87,6 +87,24 @@ class OfflineCase(unittest.TestCase):
 
 
 class AdmissionTests(OfflineCase):
+    def test_q14_entry_transaction_values_must_both_be_zero(self):
+        baseline = [0, 0, 5000, 0, 1, 1, 1, 1, 1, 1, 0]
+        columns = [name for name, _ in queries.QUERIES["Q14"].columns]
+        for after_ddl in (False, True):
+            oi.AdmissionState().check(
+                "Q14", {"columns": columns, "rows": [baseline], "diagnostics": []},
+                after_ddl=after_ddl)
+            for count, state in ((0, 1), (0, -1), (1, 0), (1, 1), (2, 1),
+                                 (None, 0), (0, None), (0, True)):
+                with self.subTest(after_ddl=after_ddl, count=count, state=state):
+                    row = [count, state, *baseline[2:]]
+                    self.rejects(
+                        oi.AdmissionState().check, "Q14",
+                        {"columns": columns, "rows": [row], "diagnostics": []},
+                        after_ddl=after_ddl,
+                        code="result-invalid" if state is True else
+                        "verification-failed" if after_ddl else "eligibility-denied")
+
     def test_disabled_before_any_io_import_identity_or_runtime(self):
         with patch.object(oi, "Runtime", side_effect=AssertionError("runtime")), \
              patch.object(oi, "read_snapshot", side_effect=AssertionError("read")), \
@@ -316,6 +334,15 @@ class SnapshotTests(OfflineCase):
 
 
 class RegistryAndIPCTests(OfflineCase):
+    def test_pre_entry_snapshot_query_permits_are_rejected(self):
+        data = permit()
+        data["query_set_sha256"] = (
+            "803d18abba449100efb768992bfa24b5411fb10da323f951927ef9aab5c4ef26")
+        for mode in ("read", "initialize"):
+            with self.subTest(mode=mode):
+                old = {**permit(mode), "query_set_sha256": data["query_set_sha256"]}
+                self.rejects(oi.validate_permit, old, mode, NOW, code="permit-invalid")
+
     def test_sql_matches_reviewed_si2_definitions_not_a_duplicate_code_oracle(self):
         plan = (Path(__file__).resolve().parents[2] / "docs" / "plan.md").read_text()
         section = plan.split("### SI2.5 —", 1)[1].split("### SI2.6", 1)[0]

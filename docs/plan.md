@@ -1,4 +1,250 @@
-# Current checkpoint: independent authority provider implementation
+# Current checkpoint: offline AF3 qualification plan — NOT qualified
+
+## Goal
+
+**2026-12-15. PR #77 (AF2) is merged, as reported in the user-approved task.**
+The user authorized this **offline plan only after that merge**. This checkpoint
+plans how to establish, or reject, the live properties required by
+[contract §17](api-contract.md#17-proposed--independent-government-authority-foundation)
+and [ADR 0006](adr/0006-independent-government-authority-foundation.md).
+It records no completed qualification, live authorization or provider genesis.
+Architect must independently review this authored checkpoint.
+
+### Baseline and delivery situation
+
+The available local metadata identifies branch
+`feat/ontology-authority-provider`, local tip
+`ff4fe19cc6d89ff6a01f27dd52529e3c34c5c1bd`, and cached `origin/main`
+`16278975ebef3638714652b248f365ca46d698fa` (PR #76). That cache is not proof
+that PR #77 is unmerged. Conversely, the task's merge report is not an
+independently observed merge SHA, current remote head or ancestry check.
+
+This authoring session has file-reading/patch tools but no command-execution
+tool: read-only `git`/`gh` verification, initial/final working-tree status and
+`git diff --check` cannot be executed here. The exact merged baseline, clean
+delivery scope and Git whitespace check remain **unverified delivery gates**.
+No checkout, fetch, pull, reset, stash, cleanup, commit or push is authorized
+by this checkpoint. Only `docs/plan.md` is edited; do not remove or incorporate
+unrelated tracked changes or untracked files. Historical checkpoints below are
+retained, not reinterpreted as current live observations.
+
+## Scope / Out of scope
+
+**Now:** this documentation checkpoint, bounded qualification stages, evidence
+requirements, prerequisites and separate approval gates. Use the existing
+[AF2 validation record](testing-and-validation.md#independent-authority-foundation-implementation-af2)
+for historical offline results; do not relabel or add overlapping test counts.
+
+**Later, only with new explicit approvals:** named-resource/principal selection,
+restricted evidence custody, qualification-runbook/harness review, Government
+platform qualification, fault/restore exercises, and a distinct final genesis
+ceremony. Planning a stage neither authorizes nor completes it.
+
+**Excluded now:** private-input reads; credentials/tokens; cloud, SQL or native
+driver operations; setup/deployment; consent, grants or role changes; retention
+locks/holds; journal DDL or DeploymentPin writes; any genesis, policy/data write,
+migration, schema/loader implementation or tests. No application or test code
+is authored or run. No resource/customer/secret values belong in this document.
+Even future provider qualification leaves ontology bootstrap/import, publication,
+assignments/bindings/evidence and activation disabled. Old schema permits cannot
+be reused.
+
+### Implemented mechanisms versus properties still requiring proof
+
+| Existing AF2 mechanism | Missing live proof / deliverable |
+|---|---|
+| [Closed provider](../ontology/authority_foundation/provider.py), [verification](../ontology/authority_foundation/verification.py), and default-off [API factory](../ontology/authority_foundation/api.py) | Approved dedicated deployment and operator entry point; no current hosted/local mount, live qualification CLI or fault runner is established. Routes in §17.7 are not a deployment/runbook. |
+| [Journal SQL](../ontology/authority_foundation/journal.sql) and fixed-routine [transport](../ontology/authority_foundation/transports.py) | Artifact remains unexecuted in this record. Qualify exact Fabric Government SQL DDL, transaction/locking, canonical bytes/result sets, delegated individual SID correspondence and confirmed closure. Separate DeploymentPin installation is deployment custody, not automatic genesis. |
+| Complete bounded Blob inventory, create-only slots, head ETag CAS and exact-version Key Vault signing | Qualify the exact Government API versions, configuration, response headers/listing representation, enforceable permissions and complete non-rollback primary inventory; SDK/REST checks and signatures do not establish these properties. |
+| Protected root pins, five distinct key identities, [StartupGate and Budget](../ontology/authority_foundation/config.py), restricted [FileAudit](../ontology/authority_foundation/custody.py) | Independently operated root/genesis/key custody, trusted identity-key currentness, qualified clock, stable exclusive latch storage, durable single-instance/no-failover launch control and retained audit evidence. Callback names and a local latch do not prove these services or controls exist. |
+| [Synthetic AF2 unittest suite](../ontology/contracts/authority_foundation/test_af2.py), optional CI job and bounded failure handling | Mocks prove neither actual permissions/durability nor fault/restore recovery. No executable recovery/reopening tool is supplied; do not invent commands, repair flags or endpoints. |
+
+## Tasks
+
+All acceptance criteria below are **future exit conditions**, not results.
+Only AF3-DOC is authorized now. Owner agents are accountable author/reviewer
+roles; actual qualified human operators and custodians must be separately named.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| AF3-DOC | Draft this checkpoint and obtain independent review; preserve earlier checkpoints. | Planner (author); Architect (review) | User's offline-plan approval after PR #77 | **Given** AF2 source/contract/validation docs, **when** the plan is drafted, **then** only `docs/plan.md` changes, live work is explicitly pending, and Architect's review plus baseline/diff evidence are required before delivery. |
+| AF3-0 | Establish merged baseline and local change inventory, without branch/history changes. | Delivery agent | AF3-DOC | **Given** repository/GitHub read access, **when** the numbered offline delivery checks below run, **then** PR #77 state/merge SHA/base, local HEAD and ancestry are recorded, unrelated status entries are preserved, and mismatches block delivery rather than trigger checkout/pull. |
+| AF3-1 | Prepare a restricted named-resource/principal and approval dossier; no provisioning. | Architect + Security/Records owners | AF3-0; fresh approval to select/read protected inputs | **Given** §17.2–17.4, **when** independent owners approve the exact dossier described below, **then** each resource, role exclusion, key, credential surface, build, window and evidence custodian is bound to an approval reference; no generic role label or old permit counts as authorization. |
+| AF3-2 | Specify and independently review the missing qualification harness and operator runbooks, including evidence capture and recovery/reopening. | Backend/Operations agents; Test agent; Architect review | AF3-1; separate runbook/harness design approval | **Given** only the existing closed factory/transports/SQL, **when** procedures are reviewed, **then** each case has an exact entry point/action, directory, operator, prerequisites/approval, bounded budget, expected evidence, stop condition and safe failure report; absent tools/operators block execution. Implementation/testing would require a further scoped approval. |
+| AF3-3 | Qualify exact Government platform, storage/currentness, identity and custody controls in approved qualification resources. | Platform/Identity/Security agents; independent human custodians | AF3-2; separate setup, grants, journal DDL/pin and live qualification approvals | **Given** approved exact resources/principals, **when** authorized positive/negative probes run, **then** the evidence matrix below is independently accepted or the deployment is rejected; no commercial defaults, SQL identity fallback or weaker inventory proof is allowed. |
+| AF3-4 | Exercise bounded faults, restore and recovery/quarantine before final genesis. | Test/Operations agents; Security + Records/Recovery approvers | AF3-3; separately approved destructive qualification fixtures, fixture genesis/writes, fault and restore windows | **Given** the reviewed fault matrix and retained independent root/history, **when** each boundary is interrupted/restored, **then** required refusal/fencing, closure and reconciliation evidence is retained; no false success, tail adoption, latch deletion or automatic reopening occurs. Untestable cases remain blockers. |
+| AF3-5 | Independently accept qualification and authorize one exact final provider genesis ceremony. | Security Authority + Records/Recovery approvers; distinct Journal Operator | AF3-3, AF3-4; all findings closed; fresh final-resource readiness and genesis approvals | **Given** signed exact root/policy/build/window bytes and fresh absence evidence, **when** the authorized ceremony completes, **then** §17.5 full SQL/immutable/head equality, independently retained genesis, final admission/cleanup and safe disclosure are evidenced; provider alone is established and ontology remains uninitialized-and-fenced. Partial/uncertain genesis blocks reopening. |
+| AF3-6 | Record qualified scope, expiry, residual limits and explicit AF4 boundary in existing docs. | Documentation agent; Architect review | AF3-5, or a documented stop/rejection | **Given** independently accepted restricted evidence references, **when** a later docs checkpoint is approved, **then** it separates observed results from unresolved gates, states stop/recovery obligations and grants no ontology write/activation authority. |
+| AF3-FE | Preserve isolated and hosted frontend boundaries; no UI implementation. | Frontend agent (future boundary check only) | Any later implementation proposal | **Given** `ontology/web/src/` and `ontology/api/` remain isolated, **when** future scope is reviewed, **then** no provider UI/mount or changes to `foundry/service/web/src/` are introduced implicitly. Existing unittest/Playwright checks are selected only if those layers change. |
+| AF3-BE | Preserve all non-provider backend/data/infrastructure boundaries. | Backend agent (future boundary check only) | Any later implementation proposal | **Given** provider work belongs to `ontology/authority_foundation/` and supporting `ontology/` modules, **when** future changes are scoped, **then** `foundry/service/`, `foundry/agents/`, `foundry/tools/`, `fabric/notebooks/` and `infra/bicep/` remain excluded absent separate approval; no replacement `frontend/` or `backend/` tree is planned. |
+
+### Named-resource prerequisites and separate approvals
+
+The protected dossier must name, without copying values here: tenant/region,
+separate journal database/workspace and restore administrators; dedicated witness
+App Service/origin/build and deployment/head custodian; **two distinct** Blob
+accounts with pinned ledger container/epoch namespace and head object; exact
+Key Vault signing-key version/public bytes; two independent approval-key
+versions/public bytes; the OBO and witness-only client registrations and
+certificate custody; API audience/scope/approved clients and human verification
+key-refresh custody; each human operator/approver/admin and effective direct,
+group, inherited and break-glass rights. Pin one prospective target by approved
+identity/hash without inspecting or writing it under this task.
+
+Keep qualification fixtures and final ceremony resources explicitly distinguished.
+Any fixture genesis, policy changes, malicious-object injection or restore is a
+real live write/destructive action needing its own named-resource authorization.
+Plan event/operation budgets per approved history in advance; fixtures are not
+permission for automatic new epochs, namespace reuse, deletion or counter reset.
+Final genesis cannot adopt a previously exercised fixture history.
+
+Required approvals are distinct, even if coordinated in one reviewed packet:
+
+- **Protected-input access and selection:** permission for exact dossier reads;
+  none is granted by this offline plan.
+- **Security/identity:** §17.3 actual role exclusions, effective permissions,
+  certificate provisioning/rotation, delegation/consent and break-glass custody.
+  Initiator, Security Authority Approver and Records/Recovery Approver are
+  distinct; runtime/deployment/storage/SQL/key administrators cannot silently
+  assume approval roles. Five cryptographic identities remain distinct:
+  OBO credential, witness credential, checkpoint key and two approval keys.
+- **Platform/setup:** exact creation/deployment/network controls, separate journal
+  DDL and DeploymentPin installation, each grant and its operator/window.
+  Resource selection is not approval to perform any of these actions.
+- **Records/custody:** locked inherited protection effective at creation, holds,
+  retention duration, residency, independently retained root/genesis/full evidence
+  and public verification material, and numerical durability/RPO/RTO targets.
+  Records and Security approve a finite operating interval and stop lead time;
+  protection and verification evidence must cover that interval and required
+  recovery custody. No purge/hold release or automatic window extension.
+- **Qualification execution:** exact read/token/probe and write scopes, approved
+  synthetic fixtures, bounded cases/attempts and budget, evidence recipients,
+  no-competing-writer window, stop/escalation owner. Inspection, grants, DDL,
+  fixture writes, process death and restore are not interchangeable approvals.
+- **Recovery/reopening and final genesis:** separate two-approver manifests and
+  operator windows for each repair/relaunch and for the final ceremony. Passing
+  qualification or merging its tools never signs the final root/genesis intent.
+
+### Qualification acceptance evidence
+
+The future runbook must bind each observation to approved resource/build/key
+pins, case/attempt, UTC window, operator/approval references and independent
+review disposition in restricted custody. General reports contain only safe
+case/correlation IDs, fixed codes, counts and evidence references, not tokens,
+principal/resource values, raw policies/intents/signatures or exception text.
+Use §17.8 and the validation record as the source of requirements, not a second
+contract.
+
+| Stage / proof obligation | Required evidence and stop condition |
+|---|---|
+| AF3-3 Government compatibility | Actual selected-region/API support for authored SQL/routines, serializable locks and atomic policy/event/receipt transitions; ODBC closure and result/canonical-byte compatibility; Blob inheritance/list/CAS representations and pinned Key Vault PS256/3072-bit version. Public endpoint/WORM documentation is supporting context only. Unsupported semantics stop the attempt and return to Architect. |
+| AF3-3 full currentness / immutable inventory | Complete current primary-endpoint inventory, including version/snapshot/deleted/uncommitted representations used by the adapter, create-only deterministic slots, no overwrite/delete/version removal or namespace rollback throughout the window, and enforcement against actual permitted administrators. Prove complete SQL/head/immutable equality and externally pinned root/genesis; test missing/extra/tail/fork/stale-prefix rejection within §17.4 bounds. A locked header or successful signature alone is insufficient; unprovable non-rollback inventory rejects deployment. |
+| AF3-3 OBO versus witness credential | Actual authenticated Government human assertion, exact delegated individual SQL SID/tenant correspondence, app-only/group/impersonated/session-context substitution denial, no direct table/helper execution grants, and OBO on reconciliation/read/receipt paths. Separately prove witness-only Storage read/list/create, head read/CAS and exact-key sign/verify; deny SQL, delete/overwrite/retention/key-management/approval powers. No CLI/default-chain/managed-identity SQL fallback. |
+| AF3-3 window and custody | Independently evidenced root/key/build/role custody and qualification of UTC error <=1 second. Demonstrate full 60-second pre-reservation runway, checks before reads/effects/disclosure, expiry/uncertain-clock refusal and no successful out-of-window receipt. Verify retained approval/evidence/key material and stop before protection can lapse; finite window is not frontier currentness. |
+| AF3-4 fault boundaries | Interrupt before/after head reservation, each SQL commit/closure, checkpoint sign/create/readback, busy-head advance, audit/cleanup, final release and ASGI delivery. Include late native connection disposal, lost replies, deadline/cancellation and process death. Evidence distinguishes not-applied, witnessed committed/aborted and unknown; uncertain release may leave idle head but must quarantine. No partial-response retry or authority-serving restart/failover. |
+| AF3-4 policy/bounds | Pre-reservation revoked-caller denial causes no durable fence/effects; stale ETag conflicts never retry. Self-revocation suppresses initiator disclosure without undoing policy; receipt inspection requires current action/scope and initiating subject. Confirmed abort requires independent closure evidence and atomic event/receipt/frontier with unchanged effective policy. Demonstrate consumed uncertain/aborted mutation accounting, whole-history capacity limits and no refunds/resets. |
+| AF3-4 restore/reopening | Restore SQL/head only into quarantine; retain original copies and independent current inventory/root. Exercise old signed prefix, orphan/pending/missing-tail and head-only rollback; no auto-adoption/truncation/longest-chain choice. Independently authorize exact reconciliation, preserve history and append required recovery evidence before reopening. Absent executable reviewed recovery tooling, uncertain outcomes or immutable/root/key/protection loss means remain closed, not invent a repair route. |
+| AF3-5 final genesis | Independently approve no prior epoch and exact resource identities; prove absence of provider history/head/slots, not absence of approved deployment pins/schema. Two signatures bind full root/initial deny-all ontology policy, initiating operator, retained build/keys, interval and retention reference. Verify full terminal equality, external genesis retention, policy admission and cleanup/release; independently approve established-mode deployment/launch custody rather than treating an idle head as restart permission. |
+
+Single active witness, stable exclusive startup-latch custody, ingress stop,
+no automatic authority-serving restart/failover, safe diagnostics and qualified
+launch/recovery authorization must be demonstrated as deployed controls. No
+operator may delete a consumed latch to make a demonstration pass. Numerical
+durability/restore targets and customer-owned concurrent-user isolation
+acceptance remain separate decisions; protocol mocks do not satisfy them.
+
+### Numbered delivery validation — offline plan only
+
+These are **unexecuted handoff instructions**, not reported results. Every step
+uses directory
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: authorized repository access, installed `git`/`gh`, and existing
+GitHub read authentication for step 2 only. Do not log in, install dependencies
+or change configuration under this task. Commands read repository/GitHub
+metadata only; do not send file contents to external services.
+
+1. **Establish local baseline and preserve scope.** In the directory above run
+   `git status --short --untracked-files=normal`,
+   `git branch --show-current`, `git rev-parse HEAD`, and
+   `git diff --name-status`; also run `git diff --cached --name-status`.
+   Expected: explicit branch/SHA and separate staged/unstaged/untracked inventory;
+   this plan does not assume a clean tree. Record unrelated entries without
+   opening, staging or removing them. If Git fails or unexpected staged plan
+   edits exist, report the command/exit status and safe summary; stop delivery.
+   The initial pre-edit status was not captured in this session, so do not claim
+   all observed differences were authored here.
+2. **Verify merge without synchronizing.** In the same directory, with approved
+   GitHub metadata read access, run
+   `gh pr view 77 --repo Coding-Forge/quartermaster --json number,state,mergedAt,mergeCommit,baseRefName,headRefName`.
+   Expected: PR 77, `MERGED`, non-null merge time/SHA and intended base.
+   Then run `git log -1 --format='%H %s' HEAD` and
+   `git log -1 --format='%H %s' refs/remotes/origin/main`.
+   Using the returned merge SHA as the literal argument, run
+   `git merge-base --is-ancestor <merge-SHA-from-PR77> HEAD`.
+   Expected exit 0 only if the local branch contains that merged commit; exit 1
+   means it does not, and a missing object/error is not merge evidence.
+   Report merge/base/local differences and stop for a separately approved
+   delivery strategy. Do not checkout/pull/fetch/rebase to fix them here.
+3. **Validate the scoped patch and whitespace.** In the same directory run
+   `git diff -- docs/plan.md`, `git diff --cached -- docs/plan.md`,
+   `git diff --check -- docs/plan.md`, and
+   `git diff --cached --check -- docs/plan.md`; repeat
+   `git status --short --untracked-files=normal`.
+   Expected: this author's additions confined to the new checkpoint and
+   historical heading adjustment, preserved history/unrelated files, and both
+   whitespace checks silent with exit 0. Report failing command/exit status and
+   safe path/line diagnostics; do not auto-fix unrelated changes. Deliver the
+   diff/evidence to Architect for independent review, with no commit/push yet.
+
+Authoring validation: a repository text scan of `docs/plan.md` found no trailing
+spaces/tabs or merge-conflict markers; required checkpoint headings are present.
+This is not a substitute for the pending Git diff/whitespace checks above.
+
+No runtime suite is required or run for this docs-only checkpoint. If separately
+authorized later, the existing affected-layer validation is the AF2 unittest
+command in the linked validation record and
+[repository instructions](../.github/copilot-instructions.md), not a newly
+invented live test command. Hosted or ontology API/Playwright suites become
+relevant only if their respective layers change under new scope. Dependency
+setup, test execution and cloud qualification are not requested here.
+
+## Risks
+
+- Merged-PR/local-branch divergence and unknown pre-existing work can obscure
+  delivery attribution; AF3-0 blocks delivery until read-only evidence resolves it.
+- The selected Government storage/principal semantics may be unavailable or
+  unenforceable. Reject the deployment rather than weaken §17 currentness/OBO.
+- A file latch, callbacks, signatures and safe logs do not establish independent
+  custody, durable anti-restart controls or complete non-rollback inventory.
+- Qualification consumes immutable storage and finite mutation/window budgets;
+  destructive cases cannot run against the final genesis namespace or be reset.
+- Missing harness, recovery tooling and named qualified operators are real
+  dependencies, not implied AF2 capabilities. Mandatory human OBO, whole-history
+  proof and quarantine deliberately reduce availability.
+
+## Open questions
+
+1. What are PR #77's independently verified merge SHA/base and the approved
+   later delivery path from the existing feature branch, preserving other work?
+2. Who will be the distinct human operators, approvers and custodians, and where
+   will their restricted named-resource/effective-permission dossier be retained?
+3. Who will design/review/operate the missing qualification and recovery
+   harness/runbooks, under what separate implementation and execution approvals?
+4. Can the exact Government deployment prove non-rollback complete inventory,
+   delegated individual SQL identity and durable no-restart/no-failover custody?
+5. What finite operating/retention intervals, stop margin, residency, legal holds,
+   RPO/RTO/durability targets and bounded destructive-fixture budgets will the
+   independent owners approve? How will final clean resources be distinguished?
+
+**HANDOFF:** Planner-authored offline AF3 plan only; Architect independent review
+pending. PR #77 is reported merged, not independently verified here. Git baseline,
+scope and diff-whitespace validation remain pending command-capable handoff;
+no qualification/genesis, private reads, cloud/setup/grants/migrations/data writes,
+application/test changes, commit or push occurred.
+
+---
+
+# Historical checkpoint: independent authority provider implementation (AF2)
 
 The user merged design PR #76 as `16278975ebef3638714652b248f365ca46d698fa`
 and instructed proceeding. AF2 now implements the approved closed provider:

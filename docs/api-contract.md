@@ -4004,10 +4004,17 @@ No arbitrary event, SQL, repair, grant, policy language or target-registration A
 
 ### 17.2 Concrete topology and independent trust
 
+**2026-12-15 Linux VM/DNS amendment — APPROVED, DESIGN DOCUMENTATION ONLY.**
+Independent Planner `0c38b6a2` returned APPROVED with no findings, as relayed
+in the review handoff; not author self-approval.
+The witness topology/identity text below proposes the witness-only change to
+ADR 0006's originally accepted App Service selection. Prior approvals retain
+their original scope; this amendment is not executable or deployment approval.
+
 | Component | Selected proposed implementation and responsibility |
 |---|---|
 | Journal | A separate Fabric Government SQL **database**, preferably in a separately administered workspace, outside `ontology_i2` backup/restore and ordinary ontology administration. Contains full canonical intents, ordered outcomes and current projections. Not merely another schema in the ontology database. |
-| Witness/coordinator | A separately administered Government App Service application, dedicated to this provider. Validates human assertions; uses certificate-backed human OBO for journal SQL; owns the closed transaction protocol and authenticated witness responses. No existing hosted-app or initializer mount. |
+| Witness/coordinator | A dedicated, separately administered Azure Government Linux VM running the separate witness. Validates human assertions; uses certificate-backed human OBO for journal SQL; owns the closed transaction protocol and authenticated witness responses. No existing hosted-app or initializer mount. Linux is the default; Windows requires a demonstrated requirement and a new design decision. |
 | Immutable witness ledger | Dedicated Government Blob account/container with locked, inherited immutability effective at object creation, no overwrite/delete/version removal during the approved operating interval. One signed, reconstructable checkpoint per journal event at a deterministic sequence key. Independently administered from both SQL databases and the mutable head account. |
 | Serialization head | Separate Government Blob account containing one conditional-write/CAS head object. Serializes witness operations and records busy/pending state. Recoverable projection only; **not** the independent proof of currentness. No lease-expiry-based recovery. |
 | Signing | Government Key Vault asymmetric signing key, exact version pinned; witness may sign/verify only. Custodians control key management and retained public verification material. Separate approval keys, inaccessible to witness runtime, authorize genesis/policy/recovery decisions. |
@@ -4015,11 +4022,32 @@ No arbitrary event, SQL, repair, grant, policy language or target-registration A
 
 Government endpoint families are proposed allowlist constraints, not wildcard
 grants: Entra `login.microsoftonline.us`, Fabric SQL
-`*.high-database.fabric.microsoft.us`, App Service `*.azurewebsites.us`, Blob
+`*.high-database.fabric.microsoft.us`, Blob
 `*.blob.core.usgovcloudapi.net`, Key Vault `*.vault.usgovcloudapi.net`.
 Use exact protected identities, explicit qualified audiences/scopes and primary
 storage endpoints; no commercial defaults, secondary/geo failover, redirects,
 automatic account discovery or implicit credential chains.
+
+**Witness identity is not a suffix allowlist:** one independently approved
+exact bare DNS hostname is pinned in the protected root. Demonstrate DNS
+control, independently approve its matching TLS certificate identity and
+maintain separate protected TLS-key custody. No wildcard admission, aliases,
+discovery, request-selected host, port suffix or host rewrite is permitted.
+A DNS suffix or certificate alone proves neither Government hosting nor
+independent control. Compute and every supporting resource/service must be
+Government; no actual DNS name, region, SKU, principal, DNS/certificate
+issuance/control mechanism or service feature availability is selected.
+Commercial-Azure fallback is forbidden.
+
+**Unchanged executable restriction:** `Root.check()` in
+`ontology/authority_foundation/config.py` still requires
+`[a-z0-9-]+\.azurewebsites\.us`. It rejects a nonmatching hostname even if that
+identity would satisfy this proposed design. Documentation does not enable
+new hosts: separate authorization, reviewed implementation/validation and
+network-blocked tests are required before later exact-target qualification
+or new-host deployment. No root/config/schema/binding/loader/launcher change
+is made or authorized here. Direct ASGI TLS/exact Host remain §17.7;
+all WR-I owner gaps and the unavailable production adapter remain blockers.
 
 The explicitly pinned Storage OAuth scope is
 `https://storage.azure.com/.default`. Microsoft documents
@@ -4070,7 +4098,7 @@ Actual tenant/principal/object IDs remain protected configuration.
 | Security Authority Approver | Approves root, scope and policy using an independently controlled approval key; distinct from initiating operator and runtime/deployment/storage administrators. |
 | Records/Recovery Approver | Independently approves retention/custody and genesis/recovery manifests; distinct from initiating operator and Security Authority Approver. |
 | Journal Administrator | DDL/recovery only in separately approved windows; no witness account/key administration or routine operational approval. |
-| Witness Deployment/Head Custodian | Approved App Service deployment and head account administration; no immutable-ledger/key/SQL administration or approval-key use. |
+| Witness Deployment/Head Custodian | Approved witness VM/host deployment and head account administration; no immutable-ledger/key/SQL administration or approval-key use. |
 | Immutable Records Custodian | Locked Blob retention/holds and inventory custody; no SQL/head administration or witness deployment. |
 | Signing Custodian | Key lifecycle/public verification custody; no witness deployment, SQL/head/immutable-account administration or operational approval. |
 | Witness Runtime | Narrow data-plane access below; cannot approve, deploy itself, change retention, rotate keys or administer accounts. |
@@ -4435,6 +4463,15 @@ unapproved Host/proxy headers and request-selected connection details.
 Authorization uses bearer headers only. TLS/mTLS transport, if configured, is
 additional protection, never a substitute for human authentication/OBO.
 
+For the design-approved §17.2 amendment, actual TLS ≥1.2 terminates at the ASGI
+server, with actual HTTPS scheme and the one exact bare protected Host
+matching the independently approved TLS identity. `Boundary._prepare` remains
+the unchanged exact-Host/duplicate/header-bounds/forbidden-header source trace.
+No aliases, port suffixes, Host/scheme rewrites, forwarded-header or platform
+identity trust, opportunistic header stripping or proxy TLS-termination
+substitute. The topology/DNS delta changes no REST path, method, strict
+request/response schema, status, error, auth/OBO, CORS or logging contract.
+
 Pydantic-style notation, strict/extra-forbid and §3 primitive types:
 
 ```text
@@ -4594,6 +4631,19 @@ Later approval/qualification blockers are concrete:
    transaction-owning writer and exact OBO outcome verifier, genesis linkage and
    pre-write gate integration. All remain blocked, even after provider
    implementation; subsequent named-target live authorizations are separate.
+6. **Design-approved Linux VM/DNS amendment:** independently establish Government
+   placement/support of compute and every supporting resource/service, DNS
+   control, approved exact bare DNS/TLS identity and separate TLS-key custody.
+   Qualify the actual direct-ASGI TLS ≥1.2/Host/complete-header path, protected
+   durable exclusive state, maintenance/death/clone/restore single-use
+   exclusion and independent idle/death/uncertain-cleanup ingress fencing.
+   Preserve qualified SYSTEM UTC uncertainty ≤1s, bounded synchronous calls,
+   consume-before-latch, post-claim/pre-listener refusal, independent durable
+   genesis retention and no authority-serving restart/failover or automatic
+   recovery. All U-S/R/O/H/T/N gaps remain open; the unavailable production
+   adapter and unchanged `Root.check()` restriction in §17.2 separately block
+   use. Public documentation, a VM, capacity one, a local latch or ordinary
+   Blob acknowledgement closes none of these gates.
 
 **HANDOFF:** Design accepted; AF2 code, unexecuted SQL, mocked tests and
 documentation are independently Code Reviewer approved. Identity/security, platform,

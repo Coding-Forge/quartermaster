@@ -1,6 +1,6 @@
 # Authority witness runtime: offline packaging and launch blockers
 
-**WR-I design alignment — 2026-12-15; these guide updates await independent Architect review.**
+**Government Linux VM/DNS design alignment — 2026-12-15; these guide updates require independent Architect review.**
 The prior source-alignment documentation (Docs Writer `f7922814`) was Architect
 approved (`e4e82161`). Existing independent CodeReviewer approval of source,
 builder, dependencies and CI, including the CA-bundle bound, SSL-environment
@@ -19,15 +19,24 @@ not commands executed by this documentation author, release qualification,
 deployment or launch approval.
 
 [ADR 0008](adr/0008-authority-witness-runtime.md) is the configuration/runtime
-design authority, not this guide. Per the supplied independent-review handoff,
-the WR-I [plan](plan.md) is Architect **APPROVED**, and the Architect-authored
+design authority, not this guide. The original WR-I plan was Architect
+**APPROVED**, and the Architect-authored
 [§6 integration/hosting addendum](adr/0008-authority-witness-runtime.md#6-wr-i-trusted-integration--hosting-addendum--design-approved-operationally-blocked)
-is Planner **APPROVED with no findings**, now recorded in ADR 0008.
-Acceptance is **design documentation only**: the addendum records a blocked
-design, selects no production mechanism or qualified hosting path, and changes
-no normative runtime or HTTP contract.
-[API contract §17](api-contract.md#17-proposed--independent-government-authority-foundation)
-retains the provider protocol and qualification gates. See
+was independently Planner **APPROVED with no findings**.
+Per the supplied independent-review handoff, the Linux checkpoint in the
+[plan](plan.md) is Architect **APPROVED**; the
+[dated ADR 0006 topology/DNS amendment](adr/0006-independent-government-authority-foundation.md#2026-12-15-amendment--government-linux-vm-and-exact-dns-identity),
+[API §§17.2](api-contract.md#172-concrete-topology-and-independent-trust),
+[17.3](api-contract.md#173-role-custody-identity-and-credentials),
+[17.7](api-contract.md#177-closed-proposed-administrative-rest-surface) and
+[17.8](api-contract.md#178-review-implementation-and-later-qualification-gates),
+and affected ADR 0008 sections were authored by Architect `24a38377` and
+independently **APPROVED** by Planner `0c38b6a2`.
+These approvals are **design documentation only**: the amendment selects the
+Government Linux VM/exact DNS design, not an implemented new-host-compatible
+runtime, production trust mechanism or qualified target. The original approval
+history retains its original scope. The provider protocol and all qualification
+gates remain intact. See
 [operational approvals](customer-deployment.md) and
 [validation evidence](testing-and-validation.md) for their respective records.
 
@@ -58,7 +67,7 @@ connections. Help/version avoid importing the server and native clients.
 
 | Milestone | Meaning |
 |---|---|
-| WR-I design accepted, integration blocked | Independent approval of the plan/addendum permits this guide alignment, not implementation, production adapter registration, qualification or operation. |
+| Linux VM/DNS design accepted, integration blocked | Independent approval of the plan/amendment permits this guide alignment, not executable hostname changes, production adapter registration, qualification or operation. |
 | `constructed-launch-blocked` | Builder success message and manifest status; retained synthetic construction evidence exists, not target-runtime qualification. |
 | Package-complete/launch-blocked | A later release supported by independent archive, dependency and actual runtime-profile evidence; not claimed here. |
 | Authorized operation | Still blocked by reviewed trust/hosting integration, qualification and separate operational approvals. |
@@ -66,6 +75,32 @@ connections. Help/version avoid importing the server and native clients.
 Neither a source ZIP, successful build, synthetic test nor previously provisioned
 empty resource shell establishes an image, App Service readiness or a running
 authority service.
+
+The approved design replaces **only the witness's** original App Service
+hosting/hostname eligibility with a dedicated, separately administered
+**Azure Government Linux VM** and **one independently approved exact bare DNS
+hostname pinned in the protected root**. Linux is the default; Windows requires
+a documented need and new design decision. Journal, immutable ledger, separate
+CAS head, signing and custody exclusions are unchanged. Compute and **every
+supporting resource/service must be Government**; no commercial fallback.
+
+Demonstrated DNS control, independently approved matching TLS certificate
+identity and separate protected TLS-key custody remain required. A DNS suffix
+or certificate alone proves neither Government placement nor independent
+control. No actual hostname, region, SKU, resource, principal, DNS/certificate
+issuance/control mechanism or supporting-service availability is selected here.
+No wildcard admission, aliases, discovery, request-selected host, port suffix
+or Host rewrite is permitted.
+
+**This is design, not implemented compatibility.** Unchanged
+`ontology/authority_foundation/config.py:Root.check()` still requires
+`[a-z0-9-]+\.azurewebsites\.us` for `api_host`; a nonmatching DNS identity is
+rejected even if it would meet the approved design. There is no
+new-host-compatible runtime, production trust adapter or qualified VM target.
+Separately authorized and independently reviewed implementation/validation,
+including network-blocked tests, is a future dependency before exact-target
+qualification—not permission to edit the regex, root/config/schema, binding,
+loader, launcher or tests under this guide.
 
 ### WR-I owner facts and authority boundaries
 
@@ -80,7 +115,7 @@ are requested responsibilities, not named appointments or verified separation.
 | **Security / signing and credential custodians (U-S)** | Existing independent custody mechanism and authenticated local interface; complete launch-binding approval provenance, current complete human JWT keys and exact-version checkpoint/approval-key acceptability; freshness, revocation, replay/rollback protection and separate client/TLS mount custody. |
 | **Records/Recovery / immutable-record custodians (U-R)** | Existing independent durable retention outside both SQL restore domains, exact canonical genesis/root binding and authenticated durable acknowledgement; retention/operating interval, holds, residency and custody exclusions. FileAudit, local files and ordinary Blob-write acknowledgements are insufficient. |
 | **Operations with platform owners (U-O)** | Durable single-use launch consumption and one-active-launch enforcement across hosts, clones, restores and process death; lost-ack handling, protected latch/audit parents and independent idle/death/uncertain-cleanup ingress fencing. |
-| **Government hosting/platform owners (U-H)** | Applicable support references for actual direct ASGI TLS, exact bare Host and complete injected-header path; protected mounts, durable exclusive filesystem and lifecycle/no-authority-serving-restart enforcement. Support documentation and later exact-target proof are separate requirements; neither is supplied. |
+| **Government hosting/platform owners, with Security and DNS/TLS custodians (U-H)** | Applicable Government Linux compute and supporting-service placement/support references; demonstrated DNS control, approved exact bare DNS/matching TLS identity and separate TLS-key custody; actual direct ASGI TLS, exact Host and complete injected-header path; protected mounts, durable exclusive filesystem and lifecycle/no-authority-serving-restart enforcement. Support documentation and later exact-target proof are separate requirements; neither is supplied. |
 | **Platform/time owners with Security (U-T)** | Qualified SYSTEM UTC covering JWT, token assertions, Blob dates, certificates, TLS and Budget; measured uncertainty ≤1s, step/staleness detection, observation validity and enforceable ≤1s synchronous local calls with bounded trust-loss enforcement. |
 | **Release/native-runtime owners with platform and Security (U-N)** | Observed exact CPython 3.13 Linux x86-64 profile, selected cached wheels, unixODBC/Driver 18/native closure and effective HTTPX/ODBC CA trust, independently reconciled against actual artifacts. |
 
@@ -268,17 +303,33 @@ removes/resets the latch. Uncertain native closure is not proven clean
 termination; ingress/recovery must remain fenced. `FileAudit` has no close
 method and is not independent retention.
 
-Direct ASGI TLS and the **exact bare protected Host** remain mandatory.
-Ordinary App Service TLS termination to HTTP, injected forbidden headers and
-automatic restarts are incompatible with this boundary pending reviewed
-integration. Do not rewrite scheme, strip headers or enable forwarded-header
-trust to make it work. Hosting/TLS/Host/persistent-exclusion compatibility
-requires evidence or a reviewed amendment; this guide claims none.
-The approved §6.4 matrix leaves the Government App Service candidate unresolved,
-not proven compatible or impossible. Unsupported requirements stop that
-candidate and return for a separately specified/reviewed amendment; no hosting
-move, proxy trust, scheme rewrite, header stripping or automatic restart is
-authorized by the design acceptance.
+Actual **TLS ≥1.2 terminates directly at the ASGI server**, with actual HTTPS
+scheme and the **exact bare protected Host** matching the approved TLS identity.
+`Boundary._prepare` retains exact-Host, duplicate/header-bound and forbidden-header
+checks. No aliases, port suffixes, Host/scheme rewrites, forwarded/proxy/platform
+identity trust, opportunistic header stripping or proxy TLS-termination
+substitute is allowed.
+
+The approved
+[§6.4 hosting matrix](adr/0008-authority-witness-runtime.md#64-hosting-decision-matrix-and-amendment-boundary)
+selects the Government Linux VM design in place of the original unresolved
+App Service candidate. Microsoft's public
+[App Service documentation, “Detect HTTPS session”](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container#detect-https-session)
+describes front-end TLS termination with TLS not reaching the app; that path
+does not satisfy direct ASGI TLS. Linux App Service or a custom domain alone
+does not fix it. This is topology rationale, not an exhaustive platform
+impossibility claim or Government VM/network/feature support proof.
+
+Applicable Government support and later exact-target TLS/Host/complete-header,
+mount, persistence and lifecycle proof remain separate blockers. A VM,
+capacity-one setting or local latch establishes none of them. Maintenance,
+reboot, backup/clone/restore or process death must never reopen authority:
+cross-host single-use exclusion, independent idle/death/uncertain-cleanup
+ingress fencing and no authority-serving restart/failover remain mandatory.
+Unsupported requirements stop the candidate and return for a specific reviewed
+decision, not a workaround. Design acceptance authorizes no provisioning,
+credential mounts, deployment, launch, genesis, retry/refund/latch reset or
+idle-head recovery.
 
 There is no managed identity, default credential chain, Azure CLI credential,
 app-only SQL or proxy-asserted identity fallback. Government endpoints and
@@ -390,7 +441,7 @@ Examples below are fixed diagnostics, not observed results:
 | Diagnostic | Operator/developer action |
 |---|---|
 | `build-input-refused` | Check required absolute profile/output arguments, empty output, explicit source inventory and locked wheel/profile facts offline. Do not fetch missing inputs. |
-| `invalid-arguments` / `invalid-configuration` | Use only the documented grammar and ADR envelope. Unknown fields/modes and malformed files are not ignored. |
+| `invalid-arguments` / `invalid-configuration` | Use only the documented grammar and ADR envelope. Unknown fields/modes and malformed files are not ignored. The approved DNS design does not relax current `Root.check()` hostname rejection; no regex/pin/Host rewrite workaround. |
 | `protected-file-refused` / `protected-file-capacity` | Return to approved file custody/bounds, including the CA-only exception and aggregate budget. No weakening or runtime repair. |
 | `root-pin-mismatch` / `genesis-pin-mismatch` | Stop for independent custody reconciliation; do not regenerate pins or approve local bytes. |
 | `state-storage-refused` / `state-storage-changed` | Keep ingress closed; qualified state custody must resolve the failure. Never delete/reset a latch. |

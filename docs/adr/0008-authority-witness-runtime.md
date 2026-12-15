@@ -17,6 +17,14 @@ of their existing scope, not approval of §6. The user separately authorized
 this design-only authoring after independent approval of the WR-I plan.
 No production integration or hosting capability is selected or qualified here.
 
+**2026-12-15 Linux VM/DNS amendment — APPROVED, DESIGN DOCUMENTATION ONLY.**
+Independent Planner `0c38b6a2` returned APPROVED with no findings, as relayed
+in the review handoff; not author self-approval.
+The user's Linux design direction is reflected in §§2, 5 and 6 below, with the
+proposed hosting/identity delta centered on §6.4 and aligned to ADR 0006/API
+§17.2. The original ADR and WR-I approvals above do not approve this amendment.
+No actual target or production trust mechanism is selected or qualified.
+
 ## Context
 
 The witness-package checkpoint atop `docs/plan.md` requests a real executable
@@ -187,6 +195,13 @@ Use existing Policy/Id/Hash/UUID/time validators and the exhaustive
 current root-pin dictionary plus `retained_build` and `custody_approval_ref`;
 do not invent a second catalog/permission schema or accept unknown root fields.
 
+**Design-approved Linux VM/DNS amendment trace:** unchanged
+`ontology/authority_foundation/config.py:Root.check()` still accepts only
+`[a-z0-9-]+\.azurewebsites\.us` for `api_host`. The proposed single independently
+approved exact bare DNS identity in §6.4 does not make a nonmatching host load.
+Separate reviewed implementation/validation and network-blocked tests need
+their own authorization; no root/config/schema/binding/loader change is made.
+
 Construct Root scalar/policy fields from those manifest pins; load public
 keys and client credentials from the file records and compare every reference/
 fingerprint/tenant/client against that same manifest. Public/human fingerprints
@@ -356,7 +371,7 @@ or organizational service to supply it. These choices require a short reviewed
 integration addendum before any production adapter is registered. Interface
 stubs must raise unavailable, never return success.
 
-### 5. TLS, Government transports and App Service blocker
+### 5. TLS, Government transports and historical App Service blocker
 
 The implemented launch path uses **direct TLS at the ASGI server**, TLS >=1.2,
 with a separately approved file-mounted certificate/key and exact
@@ -392,12 +407,14 @@ strip them opportunistically or set scope.scheme="https". The selected hostname
 also remains restricted to `*.azurewebsites.us` by Root.check. No alternate
 host/domain is silently authorized.
 
-**Narrow deployment decision still required:** demonstrate a supported,
-authenticated end-to-end TLS/Host/header path to this launcher on the dedicated
-Government App Service **and** qualified persistent exclusion/no authority-
-serving restart, or request a reviewed transport/hosting amendment to ADR 0006/
-§17.2 and Boundary. Ordinary capacity-one App Service settings are insufficient.
-This is not permission to move hosting, trust a proxy header, alter Bicep,
+**2026-12-15 design-approved amendment:** §6.4 selects the dedicated Government Linux
+VM design direction in place of the original unresolved App Service candidate,
+with one independently approved protected-root-pinned bare DNS identity.
+This changes proposed topology/identity eligibility, not `Boundary`, the
+executable hostname restriction or the TLS/authentication rules above.
+Actual support, exact-target TLS/Host/header behavior and persistent exclusion/
+no-authority-serving-restart remain unqualified. A VM or capacity-one setting
+is insufficient. This is not permission to implement, provision, alter Bicep,
 mount credentials, start a service or inspect live configuration.
 
 ### 6. WR-I trusted-integration / hosting addendum — design approved, operationally blocked
@@ -422,15 +439,18 @@ Options considered:
    neither source inspection nor resource-shell creation establishes those
    guarantees.
 3. **Request a separately reviewed transport/hosting or internal-time
-   amendment if existing mechanisms cannot meet the boundary.** An unselected
-   alternative only. No replacement topology, proxy trust, time provider or
-   protocol is designed or authorized by this option.
+   amendment if existing mechanisms cannot meet the boundary.** Unselected
+   in the original WR-I addendum. The dated design-approved amendment in §6.4 now
+   proposes a Linux VM/DNS replacement only; no proxy trust, time provider
+   or protocol change is selected.
 
 **Decision:** deliver a blocked integration design with explicit owner inputs
 and later acceptance gates. `platform-custody-v1` remains reserved/unavailable.
-All rules in §§1–5, ADR 0006 and API contract §17 remain unchanged. Review of
-this addendum has approved documentation only; every operational gate stays
-closed.
+The original WR-I decision left all rules in §§1–5, ADR 0006 and API contract
+§17 unchanged. The dated design-approved amendment changes only proposed witness
+hosting/identity eligibility as traced in §6.4; every other rule remains.
+Review of the original addendum approved documentation only; every operational
+gate stays closed.
 
 #### 6.1 Fact, attestation, option and unresolved-decision register
 
@@ -459,11 +479,11 @@ repository contracts, not protected evidence locations.
 | U-S / U | Authenticated independent custody, current keys and credential/mount control for every launch and continuing check. | Security Authority and signing/credential custodians, names not supplied; §4; ADR 0006; API §17.3. | Existing mechanism, authenticated local interface, approval provenance, exclusions, freshness/revocation/replay rules and timing all absent. |
 | U-R / U | Independent durable genesis retention and current non-rollback records protection. | Records/Recovery and immutable-record custodians, names not supplied; §4; API §§17.2, 17.5, 17.8. | Independent acknowledgement mechanism, interval/holds/residency and custody facts absent; full immutable inventory remains an AF3 gate. |
 | U-O / U | Durable cross-host single-use consumption, one active launch, persistent state custody and independent ingress quarantine. | Operations and platform owners, names not supplied; §§3–5; API §§17.5–17.6. | No existing exclusion/fencing mechanism, lost-ack handling or process-death enforcement supplied. |
-| U-H / U | Supported Government App Service TLS/Host/header, mounts, storage and lifecycle path. | Government hosting/platform owners, names not supplied; §5; API §17.2. | Both applicable support references and exact-target proof absent. Direct TLS and persistence compatibility remain unverified. |
+| U-H / U | Supported Government Linux VM TLS/Host/header, mounts, storage and lifecycle path under the design-approved amendment. | Government hosting/platform owners, names not supplied; §§5, 6.4; API §17.2. | Applicable Government compute/supporting-service references, DNS control/approved matching TLS identity and exact-target proof absent. Direct TLS, persistence and lifecycle compatibility remain unverified. |
 | U-T / U | Qualified SYSTEM UTC for every actual time consumer, local bounded calls and timely trust-loss detection. | Platform/time owners with Security, names not supplied; §4; `assembly.py:RuntimeAssembly.clock`; API §17.4. | Mechanism, uncertainty measurement, step/staleness detection, validity intervals and latency enforcement absent. |
 | U-N / U | Exact CPython 3.13 Linux x86-64, Python/native Driver 18 closure and effective HTTPX/ODBC CA trust. | Release/native-runtime owners with platform and Security; §§1, 5; runtime guide prerequisites. | No observed qualified target profile/cache/native reconciliation; CA equality is insufficient. |
 | P1 / P | Retain the existing boundary and stop on any U entry; later acceptance scenarios are §6.5. | Architect authored; independent Planner `a59b5137` approved design documentation; current WR-I plan. | Independent Planner `a59b5137` returned APPROVED with no findings, relayed by the delivery lead; no scenario has run. |
-| P2 / P | If requirements are unsupported, return for a separately specified amendment rather than workaround. | User/design owners; §6.4 amendment boundary. | No amendment selected; no normative delta or API edit proposed now. |
+| P2 / P | User-selected Government Linux VM design direction and one independently approved exact bare DNS identity; no trust weakening. | User/design owners; dated ADR 0006 amendment, API §§17.2–17.3/17.7–17.8 and §6.4 here. | Independent Planner `0c38b6a2` APPROVED with no findings, DESIGN DOCUMENTATION ONLY; not qualified or implemented. Unchanged Root.check rejects nonmatching hosts; every U entry remains open. |
 
 For each future owner response, record only a safe owner designation, source
 reference, assertion date/validity, applicable platform/runtime scope, claimed
@@ -607,17 +627,34 @@ instructions or claims that the currently unavailable CLI can serve**.
 
 #### 6.4 Hosting decision matrix and amendment boundary
 
-**The Government App Service candidate remains unresolved.** No applicable
-support reference or exact-target TLS/header/storage/lifecycle observation
-was supplied here. Generic Government endpoint, WORM or concurrency references
-in API §17.2 do not supply this missing hosting proof. The matrix distinguishes
-what owners must first establish as supported from what a separately approved
-executor must later qualify on the exact protected target.
+**2026-12-15 amendment — independently APPROVED, DESIGN DOCUMENTATION ONLY**
+by Planner `0c38b6a2`, with no findings. Replace only
+the proposed witness's App Service hosting and suffix eligibility with a
+dedicated, separately administered **Azure Government Linux VM** and **one
+independently approved exact bare DNS identity pinned in the protected root**.
+Linux is selected and remains the default; Windows requires a demonstrated
+requirement and new decision. No actual name, region, SKU, principal, resource,
+DNS/certificate issuance/control mechanism or supporting-service feature is
+selected. Compute and every supporting resource/service must be Government;
+commercial fallback is forbidden.
+
+The original WR-I addendum left App Service unresolved. Microsoft's public
+[custom-container documentation, “Detect HTTPS session”](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container#detect-https-session)
+describes front-end TLS termination with TLS not reaching the app, incompatible
+with unchanged actual ASGI TLS. Merely choosing Linux App Service or a custom
+domain does not repair that path. This rationale is neither an exhaustive
+platform impossibility claim nor Government VM/network/feature qualification.
+Generic Government endpoint, WORM or concurrency references in API §17.2
+likewise supply no hosting proof.
+
+No applicable exact-path Government support proof or target observation is
+established. The matrix retains separate support and exact-target gates; the
+VM is a design direction, not a qualified path or missing external mechanism.
 
 | Concern / owner | Required supported path; support status now | Later exact-target pass condition / stop condition |
 |---|---|---|
 | TLS termination and ASGI scheme / platform + Security | Actual TLS ≥1.2 terminates at the ASGI server with approved separate file-mounted identity; actual `scope.scheme == "https"`. **U-H: unsupported/unverified as a candidate, not proven impossible or available.** | Pass only with applicable Government hosting support and observed authentic path satisfying §5. Ordinary front-end TLS → backend HTTP, scheme rewriting or inferred HTTPS stops. Re-encrypted proxy paths are not presumed compliant. |
-| Exact Host / platform + Security | One exact bare protected `Root.api_host`, presently constrained to `*.azurewebsites.us`, no port suffix, alias or substituted domain. **U-H.** | Exact target path preserves that Host and TLS identity. Added port, internal hostname, duplicate Host or host rewrite workaround stops. |
+| Exact DNS/Host/TLS identity / platform + Security + DNS/TLS custodians | Demonstrated DNS control and independently approved matching TLS certificate identity for one exact bare protected `Root.api_host`, with separate protected TLS-key custody. A suffix alone proves neither control nor Government placement. **U-H/S; executable Root.check remains azurewebsites.us-only.** | Exact target path preserves that Host and TLS identity after separately approved implementation/testing. Missing/unapproved control, TLS-name mismatch, wildcard admission, alias, discovery, request-selected host, added port, internal hostname, duplicate Host or host rewrite workaround stops. |
 | Complete ingress/header path / platform + foundation owner | Document every hop and all platform-injected headers, including health/auth/diagnostic paths; none may violate `Boundary`. **U-H; no header inventory supplied.** | Exact-target inventory has no forbidden headers or duplicates; allowed additions convey no authority and fit existing bounds. Unexpected/unknown path stops pending assessment, not opportunistic stripping. |
 | Independent ingress fencing / Operations + platform | Fencing survives idle trust loss, event-loop blockage, death and uncertain cleanup; bypass paths excluded. **U-O/H.** | Qualification demonstrates bounded enforcement without relying solely on process cooperation, stale readiness or absent traffic. Health probes cannot bypass auth/gates or trigger genesis. No new health/readiness route is selected. |
 | Latch/audit storage and parents / Operations + storage/platform | Qualified durable exclusive filesystem; protected pre-existing parents, fsync/create/exclusion semantics and non-rewind state custody under §§2–4. **U-O/H.** | Exact mount/UID/parent and crash/clone/restore behavior preserves consumption, audit and path identities. Ephemeral storage, shared-write ambiguity, backup rollback or missing durable fsync semantics stops. A persistent mount alone is insufficient. |
@@ -637,25 +674,33 @@ checks remain unchanged. No CORS, cookies, browser UI, proxy assertions or
 request-provided grants/configuration are added.
 
 If supported hosting cannot meet any row, **stop this candidate** and request
-a specific reviewed amendment. No normative change is proposed here, so
-**no edits to ADR 0006 or `docs/api-contract.md` are required or made**.
-Any future concrete alternative must identify exact replacement text for:
+a specific reviewed decision, not a workaround. The design-approved amendment changes
+ADR 0006's witness-only option-3 selection and affected consequences, API
+§17.2's topology/DNS rule and §17.3's deployment-custodian wording without
+changing exclusions. API §17.7 clarifies unchanged transport only; §17.8 adds
+explicit DNS/TLS/Government-compute qualification gates. No other provider
+component, REST path/method/schema/status/error/audit contract or §2 ontology
+API boundary changes.
 
-- ADR 0006 Decision's selected option-3 topology and affected custody or
-  one-active/no-restart obligations; API §17.2's witness topology/root and any
-  affected independence assumptions.
-- API §17.3 only for a specifically changed custody/credential rule, and
-  §17.8 for the resulting explicit qualification gates.
-- This ADR §§2–5 and the existing `Boundary` requirements if transport/Host/
-  headers/time interfaces would change; API §17.7 **only** if an actual HTTP
-  interface/transport rule changes, with paths, methods, strict Pydantic-style
-  schemas, status codes and errors reconciled rather than assumed.
+**Executable incompatibility remains:** §2's `Root.check()` still rejects a
+nonmatching DNS identity. Separately authorized implementation/validation
+and network-blocked tests are future dependencies, not permission to change
+the regex, root/config/schema, binding format, loader, launcher or tests now.
+`Boundary._prepare` remains unchanged; actual ASGI TLS ≥1.2 and exact bare
+Host are not replaced by proxy termination/re-encryption, forwarded trust,
+scheme rewriting or header stripping. Auth/OBO, strict validation, Government
+endpoint/scope pins (including the shared Storage audience), no CORS, protected
+non-environment configuration, separate secrets custody, redacted fixed-code
+logging and fail-closed errors remain §§2–5/API §17.
 
-This list identifies review targets, not permission to weaken them or an
-implicit alternative design. Existing REST paths/schemas/status/error/audit
-contracts remain API §17.7; auth, strict validation, Government endpoint/scope
-pins, no CORS, protected non-environment configuration, secrets custody,
-redacted fixed-code logging and fail-closed errors remain §§2–5/API §17.
+All LaunchBinding/TrustedRuntime seams, authenticated custody/current-key and
+SYSTEM UTC uncertainty/call-bound requirements, consume-before-latch,
+post-claim/pre-listener checks, independent cross-host/clone/restore/death
+single-use exclusion, idle/death/uncertain-cleanup ingress quarantine, durable
+genesis retention outside both SQL restore domains, persistence and no
+authority-serving restart/failover survive unchanged. VM maintenance, reboot
+or backup cannot refund/reopen authority; local latch, ordinary Blob
+acknowledgement, capacity one or idle head supplies none of these guarantees.
 
 #### 6.5 Owner blockers, dependencies and later proposed acceptance
 
@@ -682,15 +727,18 @@ conferred by design approval.
 | Latch collision/write/fsync/parent substitution or audit append/fsync failure / U-O/H / Operations + storage owner | Preflight failure prevents listening; post-consumption latch failure never refunds; parent/state custody continues. | A local latch/audit success claimed as independent exclusion/retention, or unsafe parent/persistence: stop. |
 | Idle key/custody loss, blocked loop or failed ingress enforcement / U-S/O/H/T / Operations + platform + Security | Demonstrate required bounded local and independent closure; active requests suppress unsafe output and retain protocol fencing. | Reliance solely on 0.25s sleep, healthy process, no requests or SQL workload polling: stop. |
 | Lost, stale, wrong-checkpoint or unverifiable retention acknowledgement / U-R / Records/Recovery + immutable-record custodian | Exact canonical genesis binding independently retained under approved interval/custody; authenticated durable acknowledgement arrives while busy. | Local file/FileAudit/ordinary Blob acknowledgement or uncertain retention: no genesis success; unknown/fenced, no retry/adoption. |
-| TLS scheme/Host or any forbidden/injected header mismatch / U-H / platform + Security | Supported and exact-target-qualified direct-TLS/Host/header path, unchanged `Boundary`. | HTTP backend, proxy assertion, header stripping/scheme rewrite workaround or unknown path: stop candidate; amendment requires separate review. |
+| DNS control/approval, TLS scheme/name/Host or any forbidden/injected header mismatch / U-H/S / platform + Security + DNS/TLS custodians | Independently approved exact bare DNS/TLS identity, demonstrated control and supported exact-target-qualified direct-TLS/Host/header path after separately approved executable compatibility work; unchanged `Boundary`. | Missing/unapproved DNS control, TLS-name mismatch, wrong/duplicate/ported Host, HTTP backend, forwarded/proxy assertion, header stripping/scheme rewrite workaround or unknown Government support/path: refuse/stop or quarantine after launch, never reopen. |
 | Native/CA/profile mismatch or unsupported persistence/restart behavior / U-N/H/O / release + platform + Operations | Reconcile selected actual artifacts/trust/storage/lifecycle, not supplied inventory strings alone. | Missing native facts, CA override, ephemeral/rewind state or automatic authority-serving restart: stop. |
 | Cancellation, repeated signal, uncertain native close or uncertain final CAS/delivery / U-O / Operations + runtime/native owners | Preserve bounded cleanup-before-release, outer cleanup and independent quarantine even if head is idle; dispose resources without releasing exclusion. | Forced-success cleanup, retry/refund/reset, orphaned authority listener or inferred clean recovery: no success/reopen. |
 
 **Proceed/stop gates:**
 
-1. **Documentation independently approved:** Independent Planner `a59b5137`
+1. **Original WR-I documentation independently approved:** Independent Planner `a59b5137`
    returned APPROVED with no findings, relayed by the delivery lead. Missing facts remain
    explicit blockers; no unavailable mechanism is fabricated by that approval.
+   Independent Planner `0c38b6a2` APPROVED the dated Linux VM/DNS amendment
+   with no findings, DESIGN DOCUMENTATION ONLY;
+   the original approval does not cover it.
 2. **Owner-input/design refinement only after appropriate authorization:**
    receive non-sensitive descriptions/references, confirm accountable owners
    and exclusions, and keep U/A/qualification status distinct. Unsupported
@@ -713,13 +761,14 @@ conferred by design approval.
    install, cloud probe, CI-timeout fix or commit is part of this authoring.
 
 **Consequences:** the addendum is usable as an owner-input and decision checklist
-without asserting a nonexistent production adapter or supported App Service
+without asserting a nonexistent production adapter or qualified Linux VM
 path. It deliberately does not resolve absent independent trust, native/CA,
 time, persistence or hosting facts. Greater availability, proxy tolerance,
 automatic restart/recovery or weaker custody would require a separately
 specified and reviewed decision, not an implementation convenience.
 
-**WR-I HANDOFF:** Independent Planner `a59b5137` returned APPROVED for §6 design
+**Historical original WR-I handoff (not approval of the Linux VM/DNS amendment):**
+Independent Planner `a59b5137` returned APPROVED for §6 design
 documentation with no findings, relayed by the delivery lead; no author self-review or self-approval
 is claimed. Return this status-only update to Planner for final byte/status
 confirmation, then await the separate Docs Writer handoff for independent guide
@@ -754,7 +803,8 @@ refuses **before listener creation**; it never becomes a public configuration
 endpoint, readiness claim or warning. Build/test evidence is not qualification,
 deployment, authorized launch, grant, retention approval or genesis.
 
-**HANDOFF:** Initial ADR approval remains recorded in `docs/plan.md`; original
+**Historical original ADR handoff (not approval of the Linux VM/DNS amendment):**
+Initial ADR approval remains recorded in `docs/plan.md`; original
 Planner independently APPROVED this narrowly scoped amendment as recorded above.
 Backend implementation and CodeReviewer verification remain separate; amendment
 approval does not establish actual outbound-trust proof or launch authority.
@@ -764,3 +814,11 @@ integration and App Service transport/exclusion decisions before production
 adapter registration or launch can be claimed complete. Only this ADR authored;
 no commands, builds, tests, application/test edits, API edits, cloud/private
 credential reads, launches, commits, delegation or self-review performed.
+
+**AMENDMENT HANDOFF:** Independent Planner `0c38b6a2` APPROVED the dated Linux
+VM/DNS amendment with no findings, DESIGN DOCUMENTATION ONLY; not self-approved.
+The original approval scopes
+remain historical. All U-S/R/O/H/T/N owner gaps, unavailable production adapter,
+unchanged executable hostname restriction, release/native/CA reconciliation,
+AF3 qualification, separate operational approvals, launch and genesis remain
+blocked. No implementation/provisioning/live permission follows.

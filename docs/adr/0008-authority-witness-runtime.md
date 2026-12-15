@@ -25,6 +25,16 @@ proposed hosting/identity delta centered on §6.4 and aligned to ADR 0006/API
 §17.2. The original ADR and WR-I approvals above do not approve this amendment.
 No actual target or production trust mechanism is selected or qualified.
 
+**2026-12-15 §6.4 witness VM infrastructure-design amendment — APPROVED,
+DESIGN DOCUMENTATION ONLY.**
+Independent Planner `f3526ed9` returned APPROVED with no findings, as relayed
+in the review handoff; not author self-approval.
+The separately authored infrastructure-design plan received independent
+Architect APPROVED before this authoring. Earlier approvals retain only their
+recorded scopes and do not approve this new subsection. This is proposed
+design documentation, not IaC, provisioning, mechanism selection or permission
+to operate.
+
 ## Context
 
 The witness-package checkpoint atop `docs/plan.md` requests a real executable
@@ -709,6 +719,237 @@ genesis retention outside both SQL restore domains, persistence and no
 authority-serving restart/failover survive unchanged. VM maintenance, reboot
 or backup cannot refund/reopen authority; local latch, ordinary Blob
 acknowledgement, capacity one or idle head supplies none of these guarantees.
+
+##### Witness-only Linux VM infrastructure design — independently approved, design documentation only
+
+**Context and decision scope.** The approved Linux VM direction needs a
+structural resource/interface design to inform a later shell-IaC checkpoint.
+The existing witness Bicep is an App Service shell, not a VM implementation.
+This subsection proposes the replacement design only; no resource existence,
+effective access, supported Government feature or readiness is established.
+All resource types below are candidate declarative responsibilities, subject
+to Government support and exact-target gates, not selected API versions.
+
+**Options and tradeoffs.**
+
+1. **Dedicated Linux VM, NIC and restrictive network boundary, separated
+   persistent state attachment, no authority bootstrap:** selected structural
+   design. It avoids assuming an HTTP platform front end while exposing OS,
+   native-runtime, administration and storage obligations that still need
+   qualification. One VM is not cross-host exclusion or a high-availability
+   authority.
+2. **Reuse the historical App Service witness shell:** rejected for the
+   proposed VM implementation; its site/plan settings cannot implement direct
+   ASGI TLS, VM disk custody or the missing independent mechanisms. Historical
+   shell approval is not replacement or migration approval.
+3. **Choose a proxy, automatic failover, managed custody/time service or
+   certificate bootstrap to complete the infrastructure:** rejected. These
+   would change trust or invent mechanisms absent from §§4/6.1. Windows is
+   unselected; only demonstrated need and a separate reviewed decision can
+   replace the Linux default.
+
+**Proposed resources and ownership.** Ownership denotes responsibilities to
+be appointed and verified, not named principals, grants or confirmed custody.
+No shared hosted-app deployment identity or application mount is assumed.
+
+| Structural component | Proposed declaration/reference boundary | Responsibility and limit |
+|---|---|---|
+| Deployment scope | One explicitly supplied Government subscription/resource-group scope under witness deployment custody; reference the approved scope rather than create organizational authority. | Witness Deployment/Head Custodian with Security verifies exclusions under API §17.3. Resource-group separation alone proves no effective-rights separation. |
+| Compute | One dedicated `Microsoft.Compute/virtualMachines` candidate, Linux x86-64, exact immutable image/version reference, explicit capacity/SKU and OS-disk profile; no scale set, worker pool or failover peer. | Deployment/host Operations manages the shell. U-N/H still blocks runtime/native/CA qualification; no application installation, launcher invocation or startup configuration is declared. |
+| Network attachment | One dedicated NIC, private address attachment and dedicated restrictive NSG; a dedicated witness subnet is preferred within a separately administered network boundary. Existing network/subnet references are an alternative only after effective inherited routes/rules/peering and custody are assessed. | Platform supplies the topology and scope. No implicit public IP, NAT, load balancer, gateway, DNS zone/link, peering or cross-network reachability is created. Shared-subnet constraints may reject the reuse alternative. |
+| Durable storage | Explicit OS managed-disk candidate plus a separate prospective durable data-disk attachment for latch/audit state. Existing state-disk reference versus new blank disk declaration is explicit and mutually exclusive. | Operations/storage custody supplies identities and attachment controls. Neither disk class supplies non-rewind or independent exclusion; a blank attachment is not a prepared filesystem or permission to launch. |
+| Protected material | External handoff only for protected envelope/root/public verification material, two distinct client credentials and separate TLS material. No secret store, mount extension or population resource is selected. | Security/credential/TLS custodians retain material and continuing mount/parent control. Declaration of the VM confers no read or key-management right. |
+| External services | Existing independent ledger/head, journal SQL and pinned signing-key contracts remain outside this replacement design. | Existing custodians retain their exclusions. No new account, journal, signing service, retention service or policy authority is introduced by this shell. |
+
+**Network alternatives, flows and denial.** The initial proposed shell admits
+no witness or management ingress. A dedicated NIC NSG must explicitly deny
+all inbound traffic, including intra-VNet traffic otherwise admitted by
+platform defaults; no default SSH, broad management CIDR, load-balancer probe
+exception or authenticated-witness exception is permitted. Later rules must
+be higher-priority, narrowly scoped exceptions reviewed under their own
+authorization, not defaults hidden behind an “enabled” parameter. No rule
+change in this checkpoint is authorized.
+
+The later ingress alternatives are (a) private routed access to the NIC,
+preferred for assessment because no public endpoint is required, or (b)
+explicitly approved public-address/L4 pass-through access if a demonstrated
+need justifies the additional exposure and every path can be qualified.
+Neither alternative is selected as an actual target; public resources are
+absent from the base shell design. A separately approved management path
+must be distinct from witness traffic and fail closed when unspecified.
+No bastion, VPN, SSH service, administrative principal or remote-execution
+mechanism is selected here. The no-ingress shell is deliberately not yet a
+usable remotely administered authority.
+
+Future authorized witness flow is: admitted human client -> fully inventoried
+Government network hops -> NIC -> **actual TLS ≥1.2 at the ASGI server** ->
+unchanged Boundary/human authentication -> certificate-backed human OBO for
+journal routines. L4 alternatives must pass original TLS/HTTP bytes without
+TLS termination/re-encryption, PROXY protocol, Host/port/scheme rewriting,
+header injection/stripping or forwarded/platform identity trust. The exact
+approved protected bare DNS Host and certificate identity remain mandatory;
+an internal IP or DNS route is not an alternative Host identity. Every
+management, health, diagnostic and data-path hop requires later classification.
+No health/readiness route, authentication exemption or probe-triggered launch
+is added. Static NSGs/routing are not the independent idle/death/uncertain-
+cleanup ingress fence, whose mechanism remains U-O/H.
+
+Outbound intent is also deny-by-default, including implicit intra-network
+access; no “allow Internet” or blanket Government-domain rule is admitted.
+Later explicit dependency rules may cover only exact protected Government
+Entra, journal SQL, ledger/head Blob and signing Vault destinations and
+separately approved infrastructure needs such as name resolution. Time
+qualification cannot be replaced by simply allowing a time endpoint.
+Government service tags, private endpoints, DNS services, address mappings,
+platform management channels and NSG effectiveness are not presumed available
+or sufficient: the exact dependency inventory, any required exceptions and
+enforcement layer must be separately reviewed. If denying implicit/platform
+traffic is unenforceable or prevents safe provisioning/management, stop for
+a precise decision, not a broad bypass. No environment proxy, endpoint
+discovery, credential chain, commercial fallback or background SQL probe is
+permitted. This describes required future policy, not deployed isolation.
+
+**Storage and lifecycle.** OS/image storage contains no protected state or
+credential payload in this design. An exact Linux image reference is not
+qualification of CPython 3.13's patch level, unixODBC/Driver 18/native closure,
+effective CA trust or SYSTEM UTC. No image rollout/build, cloud-init/custom
+data, VM extensions, package download/install, run-command, socket activation,
+service unit, scheduled task or startup script is part of the shell. Ordinary
+host power-on/reboot is distinct from authority launch; no bootstrap or
+automatic authority-serving start/restart/failover is configured or authorized.
+Maintenance and platform recovery cannot refund an earlier launch.
+
+The prospective state disk is distinct from OS, temporary/ephemeral disks,
+build trees and protected read-only inputs. Later state preparation must
+satisfy §2's separate latch/audit paths, pre-existing dedicated 0700 parents,
+preprovisioned single-link 0600 audit file, absent latch and qualified
+exclusive creation/fsync/append semantics, with continuing parent custody.
+There is no formatting, directory creation, mount population, ownership
+change, audit initialization, latch deletion/reset or destructive detach/
+replacement procedure here. Runtime UID and actual filesystem/mount identity
+are external custody facts, not VM defaults.
+
+Managed/persistent disks, encryption or retention-oriented deletion settings
+do not establish anti-rollback. Snapshots, backup restore, image capture,
+disk copy, clone, reattachment to another VM, host repair and concurrent
+attachment must not create another admissible launch or rewind consumed
+state. Preservation-on-VM-deletion and no automatic state-disk replacement
+are requirements for later IaC design; no feature support is claimed.
+No backup/restore automation or state import/export is introduced. U-O/H must
+establish independent durable cross-host/clone/restore/death exclusion and
+fencing before use; changing a disk ID or using a fresh directory is no
+recovery path. FileAudit/state disks are neither the immutable ledger nor
+authenticated independent genesis retention outside both SQL restore domains.
+
+**Identity, administration and secret boundary.** Deployment authority,
+host administration, credential/TLS custody and runtime data-plane authority
+are distinct responsibilities. Host root access can compromise local bytes;
+an owner label, separate resource group or POSIX mode alone does not establish
+independent custody. Security must resolve effective privileged access and
+break-glass fencing against API §17.3 before provisioning/operation. No
+administrator, principal, SSH key or credential is appointed by this design.
+
+The base VM declares **no runtime managed identity**. A later infrastructure
+management need could justify a separately reviewed, explicitly scoped
+managed identity, but none is selected or granted here. Managed identity must
+not become a Fabric/journal SQL fallback, human authentication substitute,
+approval signer, custody/current-key oracle, exclusion/retention authority,
+or a means to retrieve/populate protected mounts implicitly. No roles, access
+policies, consent, client registrations, key permissions or trust grants are
+resources in the shell. The two certificate-backed client roles and separate
+TLS credential remain unchanged. VM administration credentials cannot be
+smuggled in via parameters, image metadata or extensions; the independently
+approved administrative access/handoff mechanism remains an implementation
+blocker rather than an invented provisioning recipe.
+
+**Finite proposed non-secret parameter/interface surface.** This is a future
+IaC design inventory, **not** a protected runtime configuration schema or an
+implemented Bicep signature. All entries are required declarations or explicit
+“not selected/not created” states; no inferred region, image, SKU, network,
+identity or readiness defaults. Fields grouped in a row are the finite
+structural fields proposed here. Public/reference-only means no secret bytes
+or dereferencing permission; actual protected identifiers/values are not
+recorded in this ADR or committed examples.
+
+| Proposed fields / purpose | Required validation constraint | Supplying responsibility | Classification; unresolved gate |
+|---|---|---|---|
+| `deploymentScopeRef`, `custodyReviewRef` / placement and custody | Exact approved Government scope, nonempty safe review reference; no scope inferred from CLI context or reference syntax. | Deployment custodian + Security | Non-secret references only; actual scope, exclusions and support U-S/H. |
+| `location` / resource placement | Explicit approved Government region consistent across proposed resources and residency decisions; no copied regional allowlist asserted supported. | Platform + Records | Non-secret selection; no region selected, U-H/R. |
+| `vmName`, `nicName`, `nsgName`, `osDiskName` / proposed resource names | Explicit valid resource-specific bounded names; collision/existing ownership assessed later; no name implies adoption or overwrite. | Deployment/platform | Non-secret structural values; exact naming constraints/API versions deferred to reviewed IaC, U-H. |
+| `linuxImageVersionRef`, `nativeProfileReviewRef` / OS/profile binding | Immutable exact image version, Linux x86-64; reject moving `latest`/unversioned selectors; review reference cannot assert qualification by itself. | Release/native + platform | Non-secret references only; image and full native/CA profile U-N/H. |
+| `vmSize`, `osDiskProfile` / compute and OS persistence | Explicit SKU and bounded disk capacity/class/OS caching and lifecycle choices; forbid ephemeral OS selection for this design; no unsupported combination accepted. | Platform/storage | Non-secret structural selections; concrete choices/support U-H/N. |
+| `networkMode`, `networkRef`, `subnetRef` / attachment topology | Exactly dedicated-network declaration or existing-network/subnet reference mode; no simultaneous create/adopt, implicit peering or public-address mode; scope/routes/dependencies reviewed. | Platform + network custodian | Non-secret mode/references; actual topology and Government support U-H/O. |
+| `networkName`, `subnetName`, `addressSpace`, `subnetPrefix` / dedicated alternative | Required only for dedicated creation, absent in reference mode; explicit nonoverlapping approved private ranges and valid names; no guessed ranges. | Network custodian | Non-secret structural values; address plan and inherited controls U-H. |
+| `privateAddressMode`, `privateAddress` / NIC addressing | Explicit allocation mode; address only when required by that mode, valid within approved subnet and conflict checked; not DNS/Host approval. | Network custodian | Non-secret values; actual allocation and stable identity implications U-H/O. |
+| `denialPolicyReviewRef`, `managementPathReviewRef`, `egressDependencyReviewRef` / policy boundaries | Nonempty safe references to independently reviewed requirements; baseline denies ingress/egress; references cannot generate allow rules, management credentials or grants. | Platform/network + Security + Operations | Non-secret review references only; management and exact later exception inventory U-H/O/S/T. |
+| `stateAttachmentMode`, `stateDiskRef`, `stateDiskName`, `stateDiskProfile`, `stateLun` / prospective state | Exactly existing-reference or new-blank declaration; mutually exclusive identity fields; explicit capacity/class/caching/preserve-on-delete intent and collision-free attachment; no format/mount/restore payload. | Operations/storage | Non-secret structural values/references; filesystem, exclusive durability and non-rewind U-O/H. |
+| `administrationReviewRef`, `protectedMountHandoffRef` / responsibility seams | Safe review/handoff references only; no principal/key/password, OS profile credential, path lookup, vault secret URI resolution or role assignment inferred. | Security + host/credential/TLS custodians | Non-secret references only; actual access and continuing custody U-S/H. |
+| `dnsTlsApprovalRef`, `externalDependencyReviewRef` / later prerequisites | Safe approval/status references only; no hostname-to-root update, DNS record, certificate issuance, trust-service creation or assumption that approval exists. | DNS/TLS + Security/Records/Operations/platform | Non-secret references only; actual DNS/TLS identity and all U-S/R/O/H/T/N remain external. |
+
+The parameter surface excludes arbitrary objects/scripts, runtime configuration
+bytes, SQL/data, root manifests/digests/signatures, launch permits, certificates,
+public/private keys, tokens, secret values, role-assignment specifications and
+request-supplied identity/configuration. It also excludes actual protected
+file paths, runtime UID/mount contents, exact protected DNS/TLS pins and
+custody/time/exclusion/retention evidence: those are later external handoffs
+under existing §§2–4, not new IaC inputs. Referencing approval never grants it.
+If VM creation requires an unresolved administrative or platform dependency,
+later implementation stops pending a reviewed interface decision; it must
+not add secret parameters or generate credentials as a convenience.
+
+Later implementation must reject unknown fields, wrong-mode fields, missing
+selections, malformed or mismatched scope references and unsupported features
+before resource changes. No template may fetch protected contents to validate
+references. These are future validation obligations, not current validation
+results. Structural outputs may identify declared VM/NIC/disk/NSG resources
+and fixed blocked-status codes only, never secrets, protected pins, launch
+permission or `ready=true`. Preserve redacted fixed-code logging and fail-
+closed errors; no raw deployment/configuration/credential exception contents
+or new authority HTTP error contract is introduced.
+
+**Future repository mapping and non-migration boundary.**
+
+| Path | Inspected current role | Proposed future change, separately authorized |
+|---|---|---|
+| `infra/bicep/authority/witness.bicep` | Existing resource-group entry point forwards App Service names/SKU/location and optional public key references to its module; returns site/plan references and blocked status. | Replace witness-only interface with reviewed VM-shell parameters and structural blocked outputs. Do not retain App Service SKU/site outputs as if they describe a VM. |
+| `infra/bicep/authority/modules/witness.bicep` | Existing Linux App Service plan/site shell, disabled/public-network-denied settings and publishing policies; not a VM/NIC/disk implementation. | Replace witness compute composition with the reviewed VM/NIC/NSG/OS/state-attachment boundary. No runtime, credential or authority initialization. |
+| `infra/bicep/authority/modules/witness-network.bicep`, `infra/bicep/authority/modules/witness-storage.bicep` | Proposed paths only; no existence or implementation asserted. | Optional decomposition only if justified during later IaC review; network mode/denial and disk attachment responsibilities only, confined to `infra/bicep/authority/`. |
+| `infra/bicep/authority/ledger.bicep`, `infra/bicep/authority/head.bicep` and their existing modules | Independent ledger/head contracts, not replacement targets. | Unchanged; no retention, custody, account or journal redesign. |
+| `infra/bicep/main.bicep` | Hosted application infrastructure, separate from witness. | Unchanged; no dependency, deployment or hosted-runtime modification. |
+
+Source replacement is not resource migration. This design neither creates,
+adopts, mutates, redeploys, stops nor deletes any historical App Service or
+other live resource, and does not assume one exists. Deployment mode, existing
+resource inventory, naming collisions, historical-shell disposition and
+destructive-change prevention require a separately authorized implementation/
+deployment handoff. No deployment command, parameter example or resource
+cleanup procedure is supplied here.
+
+**Consequences and remaining blockers.** A finite structural shell can now be
+specified without a new authority mechanism, at the cost of intentionally
+unresolved provisioning/access and operational dependencies. Parameterization
+is neither permission nor support/effective-rights proof. Every U-S/R/O/H/T/N
+entry remains open: authenticated custody/current complete keys and protected
+mounts, qualified SYSTEM UTC uncertainty ≤1s and enforceable ≤1s synchronous
+local calls, durable consume-before-latch cross-host exclusion, independent
+idle/death/uncertain-cleanup fencing and authenticated durable genesis retention
+outside both SQL restore domains. No local socket/signer/permit/time/retention
+service is invented. Native/CA qualification, complete AF3 inventory/failure/
+identity/platform acceptance, genesis and first-draft writer/integration
+remain blocked independently of the VM shell. No API shape/auth/OBO/CORS
+change, ontology population, runtime launch or I2 activation follows.
+
+**Amendment handoff:** independent Planner `f3526ed9` APPROVED the new amendment
+header and §6.4 infrastructure design with no findings, DESIGN DOCUMENTATION
+ONLY, as relayed in the review handoff; not author self-approval or operational
+completion. Planner reports the guide remains accurate; Docs Writer/guide
+edits are skipped as unnecessary. No IaC, application,
+test, guide, plan or API-contract edits; tests/builds are not needed or executed
+for this documentation-only checkpoint. Future shell IaC, focused
+infrastructure unittest/compilation, target qualification, provisioning and
+operation each require their own scoped review/authorization. No protected
+reads, installs, cloud operations, evidence files, CI-timeout changes or
+commits accompany this authoring.
 
 #### 6.5 Owner blockers, dependencies and later proposed acceptance
 

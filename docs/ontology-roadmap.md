@@ -1,6 +1,17 @@
 # Ontology and governed planning roadmap
 
-**Current baseline:** I1–I5 merged in PRs #53–57; the mock-only harness merged in
+**Latest operator checkpoint (2026-12-15 UTC):** PR #73 merged as `63c0ef6`.
+One explicitly approved schema-only attempt confirmed all 38 pinned DDL
+statements, created `ontology_i2` and its 29 tables, and captured all required
+verification in the existing Fabric SQL target. Independent offline
+reconciliation established **VERIFIED_INERT_SHELL** for those captures.
+See the [execution and offline
+reconciliation evidence](testing-and-validation.md#fabric-schema-initialization-evidence).
+This is an empty, inactive shell, not populated catalogs, native Fabric IQ
+ontology, application integration or operational/permission qualification.
+No seeding, grants, application activation or further live attempt is authorized.
+
+**Earlier implementation baseline:** I1–I5 merged in PRs #53–57; the mock-only harness merged in
 PR #58 and inert integration preparation merged in PR #59. Recovery verified
 the merged baseline `16632e2` on 2026-12-14. Their
 [recorded validation](testing-and-validation.md#inert-sql-integration-preparation-checkpoint)
@@ -14,7 +25,7 @@ connectivity, configured database-name match and bounded metadata summary.
 Visible non-Microsoft table/view/procedure counts were all zero, with database
 `VIEW DEFINITION` granted. These are permission-filtered, non-atomic observations,
 not universal emptiness, hosted OBO or physical SQL qualification.
-No schema, data or permissions were changed.
+That preliminary metadata preflight changed no schema, data or permissions.
 Earlier candidate results and pending-checkpoint language below are historical.
 **Scope:** the isolated ontology and agent-driven discovery/planning track, not
 a replacement or deployment record for the existing hosted Quartermaster app.
@@ -53,7 +64,8 @@ availability investigation. The user confirmed workspace `ontology` and database
 display name `ontology_catalog`; display names are not physical connection
 identifiers. The separately approved preflight above confirmed the configured
 physical database-name match and bounded metadata observations, not the
-workspace/display-name association; no database was provisioned or migrated.
+workspace/display-name association. The database was pre-existing; only the
+separately approved schema creation described above has now been performed.
 Full host/generated InitialCatalog strings are intentionally omitted.
 
 The supplied final handoff records these **independent proposal approvals**,
@@ -107,7 +119,9 @@ hosted synthetic Lakehouse/Gold workflow. I1–I4 leave those runtime paths
 unchanged; I5 adds only a separate explicit offline inspection entry, not a
 replacement client or authenticated runtime.
 I2 implements a disabled injectable SQL repository/history library and authored
-SQL/manifest artifacts, **not an installed schema or real migration**. There is
+SQL/manifest artifacts, **not runtime activation or a completed application
+migration**. Their schema was installed only by the separate operator attempt
+above. There is
 no DDL runner, SQL driver/identity import, environment discovery, SQL execution,
 cloud/authentication work or DB/API/UI/launcher/startup change in I2.
 I3 adds separate, default-empty router and injected read-boundary libraries,

@@ -83,6 +83,84 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Fabric schema initialization evidence
+
+**2026-12-15 UTC; directly observed, merged source `63c0ef6` (PR #73).**
+The user explicitly approved one live schema-only attempt and confirmed active
+PIM plus a coordinated 60-minute window without competing schema writers.
+Local installed-manager/driver-registration checks passed in **0.014 s**.
+Fresh read/DDL permits bound the revised query fingerprint and unchanged
+target/operator/artifacts to **`03:49:43Z`–`04:49:43Z`**. Historical identity
+provenance was checked against its own old registry/custody, not treated as fresh
+query authority; no new Graph lookup or account switching.
+
+| Observation | Result |
+|---|---|
+| Single invocation | `04:02:06Z`–`04:02:23Z` |
+| Attempt | `0f55e6f4-1dd3-4c4a-9ef1-e9f0528a0648` |
+| Tool exit/disposition | `0` / `CREATED_UNVERIFIED`, `code: null` |
+| Confirmed DDL prefix | **38/38**, no in-flight statement |
+| Capture / client closure | Complete / confirmed |
+| Ordered custody | 105 intents; 58 query captures; 9 controls; 38 DDL completions |
+| Exact private attempt files | 212 |
+| Total custody bytes, including consumption records | 77,580 of 8,388,608 |
+| Subsequent independent offline disposition | **VERIFIED_INERT_SHELL** |
+
+Offline custody reconciliation checked canonical capture/frame bytes, complete
+ordered filenames, source/candidate/config/query/statement-map/permit hashes,
+both durable consumed-permit authorizations, timestamps and the final receipt.
+All matched. No extra result set, unhandled diagnostic or missing completion
+was reported. The full revised batch completed this one approved attempt; that
+does not establish the original mismatch's cause or general target behavior.
+
+The authored `ontology_i2` schema and its 29 tables were created and all
+verification was captured. Independent Code Reviewer reconciliation against
+the pinned SQL, manifest and SI2 source-semantics contract completed with
+**no unresolved mismatch or missing metadata evidence**. Its approved
+recommendation, combined with the separate custody reconciliation, establishes
+**VERIFIED_INERT_SHELL** for this captured attempt; the original tool receipt
+remains `CREATED_UNVERIFIED` and is not rewritten.
+
+| Independently reconciled metadata | Result |
+|---|---|
+| Authored objects | 155: 29 tables, 29 PKs, 7 UQs, 37 CHECKs, 53 FKs |
+| Ordered columns | 160; types, lengths, precision/scale, collations, nullability and projected flags matched |
+| Indexes / ordered key entries | 41 / 79; 36 constraint-backed, 5 explicit, both filtered predicates matched |
+| CHECKs | 37 equivalent expression trees; enabled/trusted, no replication exceptions |
+| FKs / ordered endpoint pairs | 53 / 81; exact referenced keys, enabled/trusted, immediate NO ACTION |
+| Ownership | Exact dbo schema owner; all authored objects inherit ownership |
+| Extra user objects / DDL triggers / explicit permissions | 0 / 0 / 0 |
+| Engine-internal rows | 51, unchanged in all three captures |
+| Q1 and Q14 | All three occurrences satisfy their exact contracts |
+| Empty tables | 29/29 integer-zero results, including FormatRegistry and StoreState |
+
+The reviewer used read-only standard-library artifact/scalar, structural/index,
+CHECK syntax-tree and FK/key-reference comparisons. All artifact pins and 38
+statement-slice hashes matched. CHECK comparison preserved precedence, NULL
+predicates and exact literals, not whitespace-stripped hashes.
+Specifically reviewed representations included parentheses, equivalent IN/OR
+expansion and numeric decimal rendering. `CK_I2_FormatBytes` is attached to its
+sole referenced column in metadata although authored at table level; exact
+name/table/column/predicate/enforcement matched with no row-predicate or NULL
+semantic change. Initial review-script assumptions about catalog rendering and
+identifier casing were corrected, not repository files or server definitions.
+
+The reviewer also approved the new documentation summaries before this final
+disposition was recorded. No installation, file mutation or live client was
+used by the reviewer. This is not ongoing server-change monitoring.
+There was no retry, repair, COMMIT/ROLLBACK, seeding, grant,
+application cutover or store activation, and no further live request followed.
+This is operator user-role schema creation, not hosted OBO, authenticated
+application persistence, native Fabric IQ ontology or general permissions,
+concurrency, recovery, history, security/retention or production qualification.
+
+No runtime or SQL artifact changes are part of this evidence-only checkpoint.
+The one documentation-backed query-registry test and `git diff --check` passed;
+no full suite was rerun. PR #73's 162 offline adapter passes and seven successful
+CI checks remain separate evidence, not proof of schema semantics.
+Raw captures, private endpoints/principals, permits and receipts stay only in
+ignored private custody.
+
 ### Q14 entry-snapshot candidate - editor observations and offline scope
 
 The user supplied Fabric editor screenshots after the retained operator failure.

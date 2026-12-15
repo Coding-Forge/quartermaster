@@ -9,6 +9,14 @@ Approval evidence: prior session `2cfa0fbd-6d49-4ef2-bf21-a1b0edf09f7a`,
 event `49973d4d-304f-47c9-a126-7a09fbbb36f5`.
 Offline implementation/build/test design only, not deployment or launch approval.
 
+**WR-I §6 addendum — 2026-12-15: APPROVED for design documentation only.**
+Independent Planner `a59b5137` returned APPROVED with no findings, relayed by
+the delivery lead; this records independent review, not author self-approval.
+The prior approval and amendment provenance above remain historical approvals
+of their existing scope, not approval of §6. The user separately authorized
+this design-only authoring after independent approval of the WR-I plan.
+No production integration or hosting capability is selected or qualified here.
+
 ## Context
 
 The witness-package checkpoint atop `docs/plan.md` requests a real executable
@@ -391,6 +399,335 @@ serving restart, or request a reviewed transport/hosting amendment to ADR 0006/
 §17.2 and Boundary. Ordinary capacity-one App Service settings are insufficient.
 This is not permission to move hosting, trust a proxy header, alter Bicep,
 mount credentials, start a service or inspect live configuration.
+
+### 6. WR-I trusted-integration / hosting addendum — design approved, operationally blocked
+
+#### Context, options and decision
+
+This addendum fulfills WR-I-A/V in the current [plan](../plan.md). It describes
+the missing integration contract around the finite seams in §4, not a new
+authority service, adapter implementation or operational procedure. The
+runtime guide remains an operator/status guide, not another schema. No owner
+responses, protected records, live observations or platform support findings
+were obtained in this authoring session.
+
+Options considered:
+
+1. **Keep §§4–5 intact and map existing independent mechanisms, or record
+   blocking gaps.** Selected for this design document. It preserves the
+   boundary but may yield no implementable integration; that is preferable to
+   manufacturing trust.
+2. **Assume App Service direct TLS/persistence works, or treat local signatures,
+   hashes, a configured clock error or a latch as external custody.** Rejected:
+   neither source inspection nor resource-shell creation establishes those
+   guarantees.
+3. **Request a separately reviewed transport/hosting or internal-time
+   amendment if existing mechanisms cannot meet the boundary.** An unselected
+   alternative only. No replacement topology, proxy trust, time provider or
+   protocol is designed or authorized by this option.
+
+**Decision:** deliver a blocked integration design with explicit owner inputs
+and later acceptance gates. `platform-custody-v1` remains reserved/unavailable.
+All rules in §§1–5, ADR 0006 and API contract §17 remain unchanged. Review of
+this addendum has approved documentation only; every operational gate stays
+closed.
+
+#### 6.1 Fact, attestation, option and unresolved-decision register
+
+Classification is per claim, not per document:
+
+- **V — verified repository fact:** established by read-only source/document
+  inspection only; not a runtime observation or independent trust proof.
+- **A — owner-attested but unqualified:** an identified owner supplies a
+  non-sensitive description/reference; exact-target qualification remains
+  outstanding. No external-mechanism owner attestation has been supplied here.
+- **P — proposed option/acceptance obligation:** not implemented or proven by
+  its inclusion here.
+- **U — unresolved:** required owner, mechanism, applicability or proof missing.
+  Silence is not an attestation; placeholders do not authorize a default.
+
+Owner labels below are requested responsibilities, **not named appointments,
+verified role separation or new grants**. Source references identify ordinary
+repository contracts, not protected evidence locations.
+
+| ID / class | Claim and applicability | Responsible owner / non-sensitive source | Remaining qualification or gap |
+|---|---|---|---|
+| V1 / V | The production adapter selector always refuses; typed test seams do not register a production implementation. Applies to current CLI. | Runtime maintainer; `ontology/authority_runtime/custody.py:production_adapter`, `launcher.py:main`; runtime guide “What exists”. | Static behavior only; no CLI execution or release qualification performed. |
+| V2 / V | Binding construction, continuing checks and direct-TLS launch path exist in repository source. | Runtime maintainer; `custody.py:LaunchBinding`, `assembly.py:assemble/RuntimeAssembly`, `launcher.py:LifespanGuard/_serve`; §§3–5. | No real custody, TLS handshake, native cleanup, scheduling bound or hosting proof follows. |
+| V3 / V | `Boundary` requires actual HTTPS/exact Host and rejects the header families in §6.4. | Foundation maintainer; `ontology/authority_foundation/api.py:Boundary._prepare`; §5 and API §17.7. | No platform header-path observation or compatibility established. |
+| V4 / V | The retained guide reports synthetic construction, historical tests and an aarch64 observation, not selected x86-64 qualification or package completeness. | Release/documentation owners; `docs/authority-runtime.md`, “Retained evidence boundary”. | The record itself was not opened; no new result, build or evidence reconciliation claimed. User-reported PR #82/#81 status remains a reported baseline, not verified ancestry/deployment. |
+| U-S / U | Authenticated independent custody, current keys and credential/mount control for every launch and continuing check. | Security Authority and signing/credential custodians, names not supplied; §4; ADR 0006; API §17.3. | Existing mechanism, authenticated local interface, approval provenance, exclusions, freshness/revocation/replay rules and timing all absent. |
+| U-R / U | Independent durable genesis retention and current non-rollback records protection. | Records/Recovery and immutable-record custodians, names not supplied; §4; API §§17.2, 17.5, 17.8. | Independent acknowledgement mechanism, interval/holds/residency and custody facts absent; full immutable inventory remains an AF3 gate. |
+| U-O / U | Durable cross-host single-use consumption, one active launch, persistent state custody and independent ingress quarantine. | Operations and platform owners, names not supplied; §§3–5; API §§17.5–17.6. | No existing exclusion/fencing mechanism, lost-ack handling or process-death enforcement supplied. |
+| U-H / U | Supported Government App Service TLS/Host/header, mounts, storage and lifecycle path. | Government hosting/platform owners, names not supplied; §5; API §17.2. | Both applicable support references and exact-target proof absent. Direct TLS and persistence compatibility remain unverified. |
+| U-T / U | Qualified SYSTEM UTC for every actual time consumer, local bounded calls and timely trust-loss detection. | Platform/time owners with Security, names not supplied; §4; `assembly.py:RuntimeAssembly.clock`; API §17.4. | Mechanism, uncertainty measurement, step/staleness detection, validity intervals and latency enforcement absent. |
+| U-N / U | Exact CPython 3.13 Linux x86-64, Python/native Driver 18 closure and effective HTTPX/ODBC CA trust. | Release/native-runtime owners with platform and Security; §§1, 5; runtime guide prerequisites. | No observed qualified target profile/cache/native reconciliation; CA equality is insufficient. |
+| P1 / P | Retain the existing boundary and stop on any U entry; later acceptance scenarios are §6.5. | Architect authored; independent Planner `a59b5137` approved design documentation; current WR-I plan. | Independent Planner `a59b5137` returned APPROVED with no findings, relayed by the delivery lead; no scenario has run. |
+| P2 / P | If requirements are unsupported, return for a separately specified amendment rather than workaround. | User/design owners; §6.4 amendment boundary. | No amendment selected; no normative delta or API edit proposed now. |
+
+For each future owner response, record only a safe owner designation, source
+reference, assertion date/validity, applicable platform/runtime scope, claimed
+control, independence/exclusions and still-required qualification. Change U to
+A only for the specific attested claim, never to V/qualified by assertion.
+Do not copy protected bindings, principals, key material, endpoints, evidence
+contents or configuration paths into this ADR. Non-sensitive references do
+not confer permission to retrieve their underlying records.
+
+#### 6.2 Components, bindings and finite trusted-seam map
+
+Logical data flow, **not a selected transport**:
+
+```text
+independent Security / Records / Operations / platform controls (all U)
+          -> authenticated local observations (mechanism unresolved)
+          -> TrustedRuntime bound to one checked LaunchBinding
+          -> StartupGate / Budget / idle monitor / retention callback
+human bearer -> unchanged Boundary/authentication -> human OBO journal routines
+          -> unchanged complete SQL/immutable/head proof and disclosure gates
+```
+
+Independent retention and external ingress/exclusion enforcement are outside
+the runtime's self-approval domain. The witness-only client remains limited to
+the existing Blob/Key Vault data plane; it does not become a custody authority,
+human identity, SQL credential or background currentness checker. Existing
+immutable-ledger proof and independent genesis retention are separate duties.
+
+The binding is server-owned and immutable for this assembly. Source
+`custody.py:LaunchBinding` and `assembly.py:assemble` provide these fields;
+they are **not** a new JSON/HTTP schema:
+
+| Existing binding material | What external custody must authenticate, not merely compare locally |
+|---|---|
+| `release` (`build_hash`, `archive_hash`, `dependency_hash`, `runtime_profile_hash`, `profile`) | Approval of the exact actual release and independently reconciled Python/native/CA profile. The manifest-byte `build_hash` and reported inventory are not signed approval by themselves. |
+| `envelope_hash`, `root_hash`, `epoch`, `mode`, `retained_genesis_hash` | Independently approved complete protected configuration/root, exact epoch and explicit mode; established mode's canonical retained genesis and root binding. Root pins carry exact resource identities, policy, approvals and operating interval. |
+| `verification_pins` | Complete approved human issuer key set; exact-version checkpoint/approval-key acceptability; both distinct client IDs/certificate pins and retained approval/build references. Successful old signature verification does not establish current acceptability. |
+| `tls_certificate_hash`, `ca_bundle_hash` | Separate approved TLS identity/matching key and actual effective inbound/outbound trust profile, not a convenient replacement certificate or bundle. |
+| `protected_files` | Checked input/directory/state identities, mount provenance and continuing parent protection. Local inode/path metadata does not prove storage durability, cross-host exclusion or restore resistance. |
+| `process_id`, `launch_id` | This exact process launch, tied to independently authenticated host/execution and persistent-state scope. PID reuse or a locally generated UUID alone cannot prevent replay across clones/restores. |
+
+No field is request-selectable. Owner-supplied descriptions cannot replace the
+runtime binding, silently extend the envelope or hot-swap keys/root/profile.
+If the existing interface cannot express an essential authenticated binding,
+stop and return for a narrow reviewed design change; do not smuggle it through
+an environment value, caller header, plugin or undocumented callback protocol.
+
+| Existing seam / consumers | Required trust input and responsibility (mechanism currently U) | Timing, failure and ownership |
+|---|---|---|
+| `prepare(binding)` / startup | U-S/O/H/T/N authenticate the entire binding and independent approval/currentness; establish protected credential/state mounts, clock coverage and exclusion/ingress prerequisites. | §4's synchronous local ≤1s obligation applies; no network discovery, launch consumption or request Session. It may acquire only integration-owned observation resources. Partial preparation requires disposal; unavailability refuses before listening. |
+| `authorize_launch()` / `StartupGate.claim` | U-O with U-S supplies durable atomic single-use consumption for this binding and enforces one active launch across hosts, clones, restores and process deaths. | ≤1s local call; true only after authenticated durable consumption. False/error/timeout/lost acknowledgement never permits a retry or refund. No later local latch outcome can unconsume it. |
+| `custody_current()` / Budget, startup and idle monitoring | U-S/O/H/T/N continuously re-evaluate complete bindings, exact current key acceptability, mount/state protection, exclusion, ingress and clock validity. | ≤1s local call; unavailable/stale/replayed/substituted observations fail closed. No “last good” grace, key refresh, network discovery or workload-identity SQL polling. |
+| `clock()` / Budget, credential and TLS checks | U-T authenticates measured SYSTEM UTC and maximum uncertainty ≤1s, covering the actual OS clock used by JWT validation, assertions, Blob dates, certificates and TLS, not just the returned datetime. | ≤1s local call, UTC/finite bound and qualified validity throughout use; steps, stale qualification or unbounded error refuse/quarantine. System-now proximity checks are sanity checks only. |
+| `retain_genesis(checkpoint)` / genesis while head busy | U-R authenticates durable retention of the exact canonical checkpoint/root/epoch outside both SQL restore domains, under approved custody and interval. | Async within the unchanged overall request deadline, no retry. True requires authenticated durable acknowledgement for these exact bytes/binding. Timeout/lost/unverifiable acknowledgement stays unknown/fenced even if retention may have happened. |
+| `close()` / outer cleanup, including partial startup | U-O/S and integration owner dispose only integration-owned resources after admission closure; platform/Operations retain independent fencing/exclusion. | §4's synchronous bound applies; cleanup exception/overrun/uncertain native closure is not success. Never release consumption/exclusion, reset latch, acknowledge a journal outcome or authorize recovery. |
+
+Freshness is not a chosen numeric TTL here: owners must identify the
+authenticated observation source, currentness/revocation frontier, maximum
+observation age/validity and bounded propagation/loss-detection interval for
+each control. Bind observations to the full launch and protected control
+generation; reject rollback, replay, stale acceptance and cross-launch
+substitution. Validity must cover the relevant effect/disclosure; an earlier
+check is not indefinite authority. If instant revocation/required stage
+checks cannot compose with the proposed observation lifetime, that is a
+blocker, not permission to invent a grace period.
+
+All synchronous bounds are obligations on the actual local mechanism and
+scheduling, not proof provided by elapsed-time checks after a callback
+returns. Source `assembly.py:bounded` detects late returns but cannot interrupt
+a blocked call; `prepare`/`close` are not wrapped by that helper. The idle
+watch's 0.25s sleep is not a guaranteed wall-clock quarantine bound under a
+blocked event loop/process. Owners must specify and later qualify enforceable
+call bounds and independent ingress-loss enforcement; no implementation fix
+or numeric monitoring SLA is selected here. Retention and request/native
+cleanup keep the existing ≤15s downstream/≤60s total bounds in API §17.4.
+
+Runtime owns provider/admission/listeners and integration-resource disposal;
+each request owns its real Session/tokens/native connections. External owners
+retain state-parent protection, durable exclusion, custody/currentness and
+ingress fencing beyond process lifetime. No resource ownership transfer can
+turn `close()` or process exit into permission to reopen.
+
+#### 6.3 Startup, continuing custody, loss and shutdown sequences
+
+These are required sequences for a future reviewed integration, **not launch
+instructions or claims that the currently unavailable CLI can serve**.
+
+1. **Initial deny / configuration:** external ingress stays closed. Validate
+   §§1–2 protected files, exact release/profile and Root without request
+   Sessions, tokens or native connections. Current production adapter refusal
+   occurs after configuration and before assembly/audit/latch/listener. No
+   synthetic trust is substituted to pass it.
+2. **Prepare / preflight:** only after separately approved registration,
+   construct the bound assembly; authenticate §6.2 custody and qualified system
+   time, check continuing protection and approved windows. Preflight bounded
+   audit append/fsync, then validate separate TLS material. Any missing fact,
+   stale key/time, mount/CA mismatch or audit failure stops before listener;
+   dispose partially acquired integration resources without changing state
+   into an approved/reusable launch.
+3. **Consume then latch:** enter enabled lifespan once. Recheck custody/time;
+   atomically consume external launch permission, then exclusively create,
+   write/fsync the persistent local latch and fsync its parent. Lost external
+   acknowledgement, latch collision/write/fsync failure, cancellation or death
+   after possible consumption leaves consumption uncertain/consumed and
+   quarantined. Never try another host/path/UUID to obtain permission again.
+4. **Post-claim before listener:** require protected claimed-state identity,
+   active/nonquarantined provider, continuing custody, qualified system time
+   and Budget/window reserve checks. Only then may listener startup occur.
+   Bind/TLS/lifespan failure still consumes the launch. External admission
+   cannot open merely because a socket exists; owner enforcement must compose
+   with all these gates. A prebound listener/socket-activation path is excluded.
+5. **Continuing / request:** idle monitoring and existing per-stage Budget
+   checks both remain mandatory. Human bearer validation, current admission,
+   per-user certificate-backed OBO and full SQL/immutable/head proof remain
+   unchanged. `custody_current()` cannot stand in for journal currentness.
+   Missing/replayed custody, key revocation, clock step/staleness, state-parent
+   substitution, forbidden environment override or provider quarantine closes
+   admission/listeners and invokes independent ingress fencing even when idle.
+   No stale result or authority output is permitted on failure.
+6. **Genesis retention:** under the unchanged ceremony, retain the exact
+   canonical checkpoint independently while the head remains busy, before
+   advancing/releasing it or declaring genesis success. Missing/lost retention
+   acknowledgement prevents success and leaves uncertainty fenced; an ordinary
+   successful Blob create, local audit entry or matching hash is insufficient.
+   Established startup never invents or adopts a missing genesis pin.
+7. **Shutdown / uncertain delivery:** close admission/listeners, stop/quarantine
+   the provider and complete the existing bounded request/native cleanup with
+   the head held busy until the protocol's verified release. Retain the outer
+   cleanup around partial lifespan startup and signal ownership through
+   cleanup. A possibly committed release CAS may leave an idle head; failed
+   delivery/uncertain cleanup still requires operational quarantine. Do not
+   issue a compensating CAS, repeat a native operation or assert clean closure.
+   Integration `close()` disposes observation resources only.
+8. **Process death / platform restart / clone / restore:** runtime cleanup
+   cannot be relied on. Independent ingress/exclusion/state custody must keep
+   authority closed; the persisted consumed authorization/latch cannot be
+   rolled back, deleted, refunded or implicitly superseded. No authority-serving
+   restart/failover, automatic reauthorization, idle-head recovery or fresh
+   state directory is allowed. Independently approved recovery remains a
+   separate unavailable ceremony, not a path introduced by this addendum.
+
+#### 6.4 Hosting decision matrix and amendment boundary
+
+**The Government App Service candidate remains unresolved.** No applicable
+support reference or exact-target TLS/header/storage/lifecycle observation
+was supplied here. Generic Government endpoint, WORM or concurrency references
+in API §17.2 do not supply this missing hosting proof. The matrix distinguishes
+what owners must first establish as supported from what a separately approved
+executor must later qualify on the exact protected target.
+
+| Concern / owner | Required supported path; support status now | Later exact-target pass condition / stop condition |
+|---|---|---|
+| TLS termination and ASGI scheme / platform + Security | Actual TLS ≥1.2 terminates at the ASGI server with approved separate file-mounted identity; actual `scope.scheme == "https"`. **U-H: unsupported/unverified as a candidate, not proven impossible or available.** | Pass only with applicable Government hosting support and observed authentic path satisfying §5. Ordinary front-end TLS → backend HTTP, scheme rewriting or inferred HTTPS stops. Re-encrypted proxy paths are not presumed compliant. |
+| Exact Host / platform + Security | One exact bare protected `Root.api_host`, presently constrained to `*.azurewebsites.us`, no port suffix, alias or substituted domain. **U-H.** | Exact target path preserves that Host and TLS identity. Added port, internal hostname, duplicate Host or host rewrite workaround stops. |
+| Complete ingress/header path / platform + foundation owner | Document every hop and all platform-injected headers, including health/auth/diagnostic paths; none may violate `Boundary`. **U-H; no header inventory supplied.** | Exact-target inventory has no forbidden headers or duplicates; allowed additions convey no authority and fit existing bounds. Unexpected/unknown path stops pending assessment, not opportunistic stripping. |
+| Independent ingress fencing / Operations + platform | Fencing survives idle trust loss, event-loop blockage, death and uncertain cleanup; bypass paths excluded. **U-O/H.** | Qualification demonstrates bounded enforcement without relying solely on process cooperation, stale readiness or absent traffic. Health probes cannot bypass auth/gates or trigger genesis. No new health/readiness route is selected. |
+| Latch/audit storage and parents / Operations + storage/platform | Qualified durable exclusive filesystem; protected pre-existing parents, fsync/create/exclusion semantics and non-rewind state custody under §§2–4. **U-O/H.** | Exact mount/UID/parent and crash/clone/restore behavior preserves consumption, audit and path identities. Ephemeral storage, shared-write ambiguity, backup rollback or missing durable fsync semantics stops. A persistent mount alone is insufficient. |
+| Lifecycle / Operations + platform | One active launch across hosts/slots/clones; no authority-serving restart/failover, reload or supervisor. **U-O/H.** | Recycle, scaling, maintenance, failed bind, deployment swap and restore never reopen authority or issue fresh permission. Capacity-one settings alone do not pass. Unsupported lifecycle enforcement stops. |
+| Protected input/TLS/credential mounts / Security + platform | Noncircular, separately controlled mounts, no automatic key generation/replacement and continuing file/parent custody. **U-S/H.** | Exact-target protection and role exclusions hold without exposing material. Two client credentials and separate TLS custody remain distinct; platform-asserted identities are not substituted. |
+| Runtime/native/CA/system time / release + platform/time + Security | Exact CPython 3.13 Linux x86-64 patch, locked wheels, unixODBC/Driver 18/native closure and approved effective CA profile; qualified SYSTEM UTC. **U-N/T/H.** | Independently reconcile actual artifacts and trust used by HTTPX/ODBC/TLS and qualify all clock consumers. Synthetic inventories, aarch64 smoke, package import, CA equality or configured uncertainty do not pass. |
+
+For traceability, the existing `Boundary._prepare` forbidden header predicate
+is case-insensitive after lowercasing. Exact names: `origin`, `cookie`,
+`x-demo-actor`, `forwarded`, `remote-user`, `remote-addr`. Prefix families:
+`x-forwarded-`, `x-ms-client-principal`, `x-actor`, `x-user`, `x-identity`,
+`x-auth-`, `x-ms-token-`, `x-tenant`, `x-oid`, `x-object-`, `x-principal`,
+`x-role`, `x-scope`, `x-client-id`, `x-original-`. Duplicate names are rejected;
+total header bytes remain ≤32768. This is a source trace, not a new allowlist:
+every injected header still needs classification, and content/media/body/query
+checks remain unchanged. No CORS, cookies, browser UI, proxy assertions or
+request-provided grants/configuration are added.
+
+If supported hosting cannot meet any row, **stop this candidate** and request
+a specific reviewed amendment. No normative change is proposed here, so
+**no edits to ADR 0006 or `docs/api-contract.md` are required or made**.
+Any future concrete alternative must identify exact replacement text for:
+
+- ADR 0006 Decision's selected option-3 topology and affected custody or
+  one-active/no-restart obligations; API §17.2's witness topology/root and any
+  affected independence assumptions.
+- API §17.3 only for a specifically changed custody/credential rule, and
+  §17.8 for the resulting explicit qualification gates.
+- This ADR §§2–5 and the existing `Boundary` requirements if transport/Host/
+  headers/time interfaces would change; API §17.7 **only** if an actual HTTP
+  interface/transport rule changes, with paths, methods, strict Pydantic-style
+  schemas, status codes and errors reconciled rather than assumed.
+
+This list identifies review targets, not permission to weaken them or an
+implicit alternative design. Existing REST paths/schemas/status/error/audit
+contracts remain API §17.7; auth, strict validation, Government endpoint/scope
+pins, no CORS, protected non-environment configuration, secrets custody,
+redacted fixed-code logging and fail-closed errors remain §§2–5/API §17.
+
+#### 6.5 Owner blockers, dependencies and later proposed acceptance
+
+Every U entry in §6.1 is open. Named accountable owners and non-sensitive
+mechanism/support references are themselves missing inputs. Dependencies:
+U-S + U-N + U-T authenticate preparation; U-O + U-H compose consumption,
+persistence and ingress; U-R + U-S establish retention acknowledgement and
+custody exclusions. None can be inferred from another owner's attestation.
+AF3's complete-current-inventory, platform/identity/records qualifications and
+clean final-genesis obligations remain additional gates, not WR-I achievements.
+
+The following are proposed later scenarios, **not tests, observations, evidence
+records or instructions to execute**. All require prior independent design
+review and a separately scoped user authorization; protected target scenarios
+also require the applicable Security/Records/Operations/platform approvals
+and explicit protected-input/live-operation permission. No such permission is
+conferred by design approval.
+
+| Scenario / blocker / accountable owner | Required later pass behavior | Refuse/stop criterion |
+|---|---|---|
+| Missing, substituted, stale or replayed binding/approval observations; complete JWT key set or exact signing/approval-key revocation / U-S / Security + signing custodian | Authenticate full bound provenance/currentness at startup and required continuing stages; reject cross-launch reuse. | Any unknown/old key acceptability, incomplete set, unbounded observation age or unverifiable source: no listener, or quarantine/no disclosure after launch. |
+| Clock uncertainty, step, stale synchronization, expired window/certificate / U-T / time owner + Security | Qualify actual SYSTEM UTC across JWT, assertions, Blob dates, certificates, TLS and Budget; all ≤1s uncertainty/call bounds and existing window checks hold. | Returned timestamp alone, blocked call, detection gap or unqualified consumer: refuse/quarantine; no independent injected-clock substitute. |
+| Two simultaneous launches, host clone, process death/restore, lost consumption acknowledgement / U-O / Operations + platform | At most one bound launch can consume; ambiguity remains consumed/uncertain with independent fencing after death. | Replay/new path/new UUID, state rollback, timeout refund, restart or second active launch possible: registration/launch blocked. |
+| Latch collision/write/fsync/parent substitution or audit append/fsync failure / U-O/H / Operations + storage owner | Preflight failure prevents listening; post-consumption latch failure never refunds; parent/state custody continues. | A local latch/audit success claimed as independent exclusion/retention, or unsafe parent/persistence: stop. |
+| Idle key/custody loss, blocked loop or failed ingress enforcement / U-S/O/H/T / Operations + platform + Security | Demonstrate required bounded local and independent closure; active requests suppress unsafe output and retain protocol fencing. | Reliance solely on 0.25s sleep, healthy process, no requests or SQL workload polling: stop. |
+| Lost, stale, wrong-checkpoint or unverifiable retention acknowledgement / U-R / Records/Recovery + immutable-record custodian | Exact canonical genesis binding independently retained under approved interval/custody; authenticated durable acknowledgement arrives while busy. | Local file/FileAudit/ordinary Blob acknowledgement or uncertain retention: no genesis success; unknown/fenced, no retry/adoption. |
+| TLS scheme/Host or any forbidden/injected header mismatch / U-H / platform + Security | Supported and exact-target-qualified direct-TLS/Host/header path, unchanged `Boundary`. | HTTP backend, proxy assertion, header stripping/scheme rewrite workaround or unknown path: stop candidate; amendment requires separate review. |
+| Native/CA/profile mismatch or unsupported persistence/restart behavior / U-N/H/O / release + platform + Operations | Reconcile selected actual artifacts/trust/storage/lifecycle, not supplied inventory strings alone. | Missing native facts, CA override, ephemeral/rewind state or automatic authority-serving restart: stop. |
+| Cancellation, repeated signal, uncertain native close or uncertain final CAS/delivery / U-O / Operations + runtime/native owners | Preserve bounded cleanup-before-release, outer cleanup and independent quarantine even if head is idle; dispose resources without releasing exclusion. | Forced-success cleanup, retry/refund/reset, orphaned authority listener or inferred clean recovery: no success/reopen. |
+
+**Proceed/stop gates:**
+
+1. **Documentation independently approved:** Independent Planner `a59b5137`
+   returned APPROVED with no findings, relayed by the delivery lead. Missing facts remain
+   explicit blockers; no unavailable mechanism is fabricated by that approval.
+2. **Owner-input/design refinement only after appropriate authorization:**
+   receive non-sensitive descriptions/references, confirm accountable owners
+   and exclusions, and keep U/A/qualification status distinct. Unsupported
+   requirements return to the user with the precise needed design decision.
+3. **Production registration/implementation does not proceed under WR-I:**
+   all seam/hosting selections and enforceable timing/failure semantics need
+   independent review, plus separate implementation authorization. A/“supported”
+   alone is not target-qualified. Missing mechanisms stop registration.
+4. **Qualification/operation do not proceed:** later independently authorized
+   implementation may use the existing network-blocked
+   `ontology/contracts/authority_foundation/` `unittest` validation. Such tests
+   cannot qualify real custody, hosting, time, identity or durability. Exact-
+   target/AF3 acceptance, approvals and explicit deployment/launch/genesis
+   authorization remain separate; no grant, SQL/DDL/DeploymentPin write,
+   signature/root generation, recovery or I2 activation is authorized here.
+5. **Downstream guide:** only after Planner approves the architecture may Docs
+   Writer narrowly align `docs/authority-runtime.md` to the reviewed decisions,
+   preserving historical results and launch-blocked status. No guide edit,
+   evidence artifact (`validation-results.json` or substitute), test/build,
+   install, cloud probe, CI-timeout fix or commit is part of this authoring.
+
+**Consequences:** the addendum is usable as an owner-input and decision checklist
+without asserting a nonexistent production adapter or supported App Service
+path. It deliberately does not resolve absent independent trust, native/CA,
+time, persistence or hosting facts. Greater availability, proxy tolerance,
+automatic restart/recovery or weaker custody would require a separately
+specified and reviewed decision, not an implementation convenience.
+
+**WR-I HANDOFF:** Independent Planner `a59b5137` returned APPROVED for §6 design
+documentation with no findings, relayed by the delivery lead; no author self-review or self-approval
+is claimed. Return this status-only update to Planner for final byte/status
+confirmation, then await the separate Docs Writer handoff for independent guide
+review. §§1–5 and their historical approvals remain intact; no normative API
+delta is selected and `docs/api-contract.md` remains unchanged. All U-S/R/O/H/T/N
+owner gaps, production adapter registration, target qualification, launch and
+genesis remain blocked. The original consequences/handoff below retain their
+historical scope; §6 approval is separately recorded above.
 
 ## Consequences
 

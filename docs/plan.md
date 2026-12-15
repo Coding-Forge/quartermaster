@@ -1,4 +1,180 @@
-# Current checkpoint: real witness runtime package and fail-closed launcher — offline implementation authorized; launch blocked
+# Current checkpoint: WR-I trusted-integration / hosting — plan and architecture independently approved; operationally blocked
+
+## Goal
+
+**2026-12-15.** Plan the user-approved next **trusted-integration/hosting
+DESIGN-ONLY** checkpoint under WR-I. Architect `wri-architect` independently
+approved this plan before architecture authoring, as relayed by the delivery
+lead. Planner `a59b5137` independently APPROVED Architect-authored ADR 0008 §6
+with no material findings, then confirmed the original Architect's final
+approval/status wording. These approvals cover design documentation only.
+This status-only plan reconciliation awaits the **same Architect's independent
+review**; Planner does not approve their own plan changes.
+This is a new bounded authorization,
+not a continuation of the historical implementation permission below.
+Planner authors this plan; no self-review or approval of this plan is claimed.
+
+User-supplied baseline: **PR #82 merged the offline runtime**; **PR #81
+provisioned empty resource shells, not launch**. Git ancestry and deployed
+state are not independently verified here. The CI timeout is intentionally
+untouched. The inspected [runtime guide](authority-runtime.md) describes the
+production adapter as unavailable and retained construction/testing as
+synthetic/offline, not package-complete or target-qualified. No new test result,
+TLS handshake, native-runtime reconciliation or operational approval is claimed.
+
+The trusted boundary remains [ADR 0008 §§4–5](adr/0008-authority-witness-runtime.md),
+[ADR 0006](adr/0006-independent-government-authority-foundation.md) and
+[API contract §17](api-contract.md#17-proposed--independent-government-authority-foundation).
+Architecture review cannot manufacture missing independently controlled
+mechanisms or establish direct-TLS compatibility with Government App Service.
+
+## Scope / Out of scope
+
+**This authoring session:** edit only `docs/plan.md`, preserving all existing
+history and unrelated dirty work. Read only repository instructions, the
+existing plan/runtime guide and directly referenced architecture. Do not fetch
+protected configuration, local evidence, credentials, certificates or keys.
+Do not synchronize, reset, clean, stage, commit or push.
+
+**Approved design deliverable — authored and independently reviewed:** one
+narrow WR-I integration/hosting addendum **in existing
+`docs/adr/0008-authority-witness-runtime.md`, §6**, with only necessary
+alignment of §§4–5. Its approved scope remains:
+
+1. A verified-fact / owner-attested-but-unqualified / proposed-option / unresolved
+   decision register, identifying owner, non-sensitive source reference,
+   applicability and remaining qualification for every claimed capability.
+   No actual protected bindings or evidence contents belong in public docs.
+2. A responsibility and trust-boundary map for existing external mechanisms,
+   mapped to `LaunchBinding` and each existing `TrustedRuntime` seam. Define
+   authenticated provenance, binding completeness, freshness/revocation/replay
+   rules, timing bounds, failure/uncertainty behavior, resource ownership and
+   shutdown semantics. This is a contract description, not adapter code or a
+   newly invented authority service/protocol.
+3. Startup/continuing-custody/idle-loss/shutdown and process-death sequences,
+   including ambiguous launch consumption, latch failure, stale keys/time,
+   retention acknowledgement loss and uncertain native cleanup. Preserve
+   consume-before-latch, post-claim checks, pre-listener refusal and quarantine;
+   never refund, retry, reset a latch or infer recovery from an idle head.
+4. A hosting decision matrix tracing real TLS termination, ASGI scheme, exact
+   bare Host, all injected/forbidden headers, ingress fencing, durable state,
+   lifecycle/restarts/clones/restores and runtime/native/CA prerequisites.
+   Distinguish documented platform support from later exact-target proof.
+   Supported direct TLS on the selected App Service is an **unresolved
+   candidate**, not an assertion. A transport/hosting amendment is a separate
+   proposed option requiring explicit review, not permission to move hosting,
+   trust proxy headers, rewrite scheme or weaken `Boundary`.
+5. A blocker/owner/dependency register and proposed later qualification
+   scenarios, required approvals and pass/refuse outcomes, without executing
+   qualification or producing evidence artifacts.
+
+**Conditional documentation only:** if a proposed option changes a normative
+topology, trust or interface rule, Architect identifies exact proposed edits to
+`docs/adr/0006-independent-government-authority-foundation.md` and
+`docs/api-contract.md` (§17.2 topology, §17.3 custody, §17.8 gates; §17.7 only
+if an actual HTTP contract change is proposed). The approved addendum selects
+no normative API/topology change; `docs/api-contract.md` remains unchanged.
+Unchanged rules are referenced, not duplicated. Independent design review is
+complete; narrowly aligning the blocker/status summary in `docs/authority-runtime.md`
+and independent Architect review of that guide remain pending confirmation;
+it remains an operator guide, not another schema. No other specs/notes are
+planned, and none of these other documents are edited in this reconciliation.
+
+**Excluded throughout this checkpoint:** runtime/adapter implementation,
+packaging/builds, test code or execution, installs, CI/timeout changes,
+protected-input access, identity/grants/consent/key changes, cloud queries,
+provisioning/deployment/start/stop, live qualification, SQL/DDL/DeploymentPin
+writes, root/approval/signature generation, genesis, recovery and ontology/I2
+activation. Do not create `validation-results.json` **or any replacement
+evidence file/report**. Owner facts are requested as non-sensitive descriptions
+and references, not permission to retrieve their underlying protected records.
+
+## Tasks
+
+Acceptance criteria below retain their approved wording. Current status:
+
+- **WR-I-P complete:** Architect independently approved the original plan.
+  This status-only reconciliation still requires that Architect's review.
+- **WR-I-A/V complete for design documentation:** Architect authored ADR 0008
+  §6 with explicit missing-fact entries and proposed later acceptance scenarios;
+  no scenarios were executed.
+- **WR-I-AR complete:** independent Planner APPROVED the architecture with no
+  material findings and confirmed the Architect-authored approval/status update.
+- **WR-I-S/RC/O/H pending:** no owner facts or mechanisms are established by
+  those approvals; all ADR §6 U-S/R/O/H/T/N blockers remain open.
+- **WR-I-D pending confirmation:** bounded guide alignment may proceed, but
+  neither its completion nor independent Architect approval is claimed here.
+- **WR-I-BOUND ongoing:** documentation-only scope and preservation requirements
+  remain in force. Implementation, target qualification/AF3, deployment, launch
+  and genesis are not completed or authorized by design approval.
+
+Owner agents remain responsibility assignments; this reconciliation invokes none.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| WR-I-P | Independently review this plan before any architecture authoring. | Architect | User design-only authorization | **Given** this plan and the existing boundary, **when** Architect reviews, **then** APPROVED or numbered CHANGES REQUESTED is returned, with design-only limits and deliverable paths checked; plan authorship is not self-approval. |
+| WR-I-S | Obtain Security/signing-custodian facts, without protected-input retrieval. | Security owners; Architect records gaps | WR-I-P approval | **Given** no selected production mechanism, **when** facts are supplied, **then** they name existing independent control and authenticated local interface, approval/role separation, exact build/profile/envelope/root/epoch/process/state/TLS bindings, complete current human JWT set and exact-version checkpoint/approval-key acceptability; freshness, revocation, rollback/replay protection and bounded unavailable behavior are specified or each absence remains a named blocker. Two client credentials and separate TLS custody/noncircular mounts are described without exposing material or changing identity. |
+| WR-I-RC | Obtain independent-retention and records-custody facts. | Records/Recovery and immutable-record owners | WR-I-P approval | **Given** `retain_genesis` and the existing non-rollback boundary, **when** Records responds, **then** the existing mechanism, independence outside both SQL restore domains, canonical checkpoint/root binding, authenticated durable acknowledgement, retention/operating interval, holds/residency and custody exclusions are stated or blocked. Timeout, lost acknowledgement or unverifiable retention stays uncertain/fenced; FileAudit, a local file or ordinary Blob-write acknowledgement is not promoted to independent retention. Full current immutable inventory remains an AF3 obligation. |
+| WR-I-O | Obtain Operations launch-exclusion and quarantine facts. | Operations owners with platform owners | WR-I-P approval | **Given** local latch exclusion is insufficient, **when** the design is assessed, **then** owners identify existing durable single-use authorization and one-active-launch enforcement across hosts/clones/restores/process death, lost-ack consumption, persistent latch/audit parent protection, independent ingress closure during idle trust loss or uncertain cleanup, and non-reopening shutdown behavior. No authority-serving restart/failover, retry/refund/reset or workload-identity SQL polling is introduced; unenforceable guarantees remain blockers. |
+| WR-I-H | Obtain platform/time/hosting facts and classify options without claiming compatibility. | Government platform/time owners; Architect | WR-I-P approval; Security/Operations coordination | **Given** ADR 0008 requires direct ASGI TLS and exact bare protected Host, **when** hosting is assessed, **then** owners provide applicable support references for the actual TLS/scheme/Host/header path, ingress/lifecycle controls, durable exclusive filesystem and protected mounts, plus CPython 3.13 Linux x86-64/native Driver 18/CA prerequisites. Qualified system UTC uncertainty ≤1s must cover JWT/token/Blob/certificate/TLS/Budget uses, detect steps/staleness and meet ≤1s synchronous custody/time call bounds. Missing facts or later target proof are explicit blockers; no generic platform reference or capacity-one setting attests compatibility. |
+| WR-I-A | Author the five-part ADR 0008 §6 addendum and only necessary normative deltas. | Architect | WR-I-P approval; WR-I-S/RC/O/H responses or explicit missing-fact entries | **Given** owner responses and unresolved choices, **when** the addendum is authored, **then** each existing trusted seam and launch/idle/failure path is mapped to a named existing mechanism or a blocking gap, with fact/option/qualification status explicit. Unsupported App Service paths trigger an unapproved amendment option or blocked decision, not a guessed mechanism. Conditional ADR 0006/API edits identify precise changed rules and preserve all other provider/currentness/identity gates. A blocked design may be delivered without selecting or fabricating a mechanism. |
+| WR-I-V | Specify acceptance scenarios by document inspection only; no test/evidence authoring or execution. | Architect; independent Planner checks Architect output | WR-I-A | **Given** the proposed design, **when** review traces adverse cases, **then** missing/stale/replayed custody, key/time loss, clone/restart, lost launch/retention acknowledgement, latch/audit failure, idle ingress loss, TLS/Host/header mismatch and uncertain cleanup each have an owner, fail-closed outcome and later qualification gate. Existing ontology authority-foundation `unittest` validation is identified for any separately authorized implementation; it cannot prove hosting/trust. No unittest, Playwright, build, Bicep or live check runs now. |
+| WR-I-AR | Independently review Architect-authored addendum and conditional contract deltas. | Planner reviews Architect output only | WR-I-A/V | **Given** the authored architecture, **when** Planner reviews, **then** APPROVED or numbered CHANGES REQUESTED addresses traceability, trust independence, finite seams/time bounds, failure/quarantine and unverified hosting claims. APPROVED with explicit blockers approves design documentation only; unavailable production registration and launch gates remain closed. This is neither review of Planner's own plan nor operational acceptance. |
+| WR-I-D | Align existing runtime-guide status only after design review. | Documentation author; Architect independently reviews guide changes | WR-I-AR approval | **Given** reviewed decisions and remaining blockers, **when** the guide is aligned, **then** it links to the normative addendum, distinguishes merged offline runtime from target-qualified/authorized operation and preserves historical results without claiming a new pass, package completeness or launch. No validation/evidence file or replacement report is created. |
+| WR-I-BOUND | Preserve frontend/backend/test/infrastructure boundaries and unrelated work. | Architect and documentation author; independent reviewer | All WR-I tasks | **Given** this documentation-only checkpoint, **when** the scoped change inventory is reviewed, **then** no application/test edits exist: `ontology/authority_runtime/` and `ontology/authority_foundation/` are reference-only; `ontology/web/src/`, `ontology/api/` and supporting ontology/I2 modules, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/`, `fabric/notebooks/` and `infra/bicep/` are unchanged by this work. Existing dirty files are preserved, no replacement frontend/backend tree is planned, and CI timeout remains untouched. |
+
+## Risks
+
+- Owners may have no existing authenticated local mechanism meeting the finite
+  seams, timing and independence requirements. The correct deliverable is a
+  blocked design with precise missing facts, not a fabricated trust source.
+- App Service may not support the required direct-TLS/Host/header and
+  persistent exclusion/no-authority-serving-restart model. A different option
+  needs separately reviewed normative amendments and later authorization.
+- Security, Records, Operations and platform controls must compose across
+  launch and continuing custody. Independent-looking labels, hash equality,
+  configured clock error or old signatures do not establish that composition.
+- Public support references and owner descriptions do not qualify an exact
+  protected deployment. Synthetic tests, PR #82 and #81 cannot close AF3,
+  native/CA, immutable-inventory, identity or final-genesis obligations.
+- Historical implementation permission and instructions below could be
+  mistaken for current authority. They are retained history only; this
+  design-only checkpoint governs current work.
+
+## Open questions
+
+1. Which named owners can supply the non-sensitive WR-I-S/RC/O/H facts, and
+   which facts are unknown versus owner-attested but still unqualified?
+2. Does an existing independent authenticated local custody/exclusion channel
+   meet all bindings, revocation/freshness and ≤1s call bounds without discovery
+   inside Budget? If not, what narrow design decision must return to the user?
+3. Can system-clock qualification cover every actual time consumer? If not,
+   is a separately reviewed internal time-injection amendment necessary?
+4. Can the selected Government App Service preserve actual TLS, exact Host,
+   forbidden-header rejection, idle ingress fencing and persistent exclusion?
+   If not, which transport/hosting amendment should be proposed for review,
+   without treating its proposal as authorization?
+5. Who independently authenticates durable genesis retention and launch
+   consumption after lost acknowledgement, and who keeps ingress fenced after
+   process death/uncertain native closure? Missing answers block registration
+   and launch despite the addendum's completed design review.
+
+**HANDOFF:** Only the current WR-I checkpoint's status metadata in `docs/plan.md`
+is reconciled; approved normative scope, criteria and all following history
+are preserved. Original plan approval by Architect and independent Planner
+approval/final status confirmation of Architect-authored ADR §6 are complete.
+Return these status-only plan changes to the **same Architect** for independent
+APPROVED / CHANGES REQUESTED; no Planner self-review is claimed. Bounded guide
+alignment and its independent Architect review remain pending confirmation.
+Owner facts, production integration, implementation and AF3 remain unresolved.
+No code/tests/builds,
+protected-input access, installs, cloud/identity/deployment/live qualification,
+evidence files, commits, pushes or self-review performed or authorized here.
+All production adapter registration, launch and genesis remain blocked.
+
+---
+
+# Historical checkpoint: real witness runtime package and fail-closed launcher — offline implementation authorized; launch blocked
 
 ## Goal
 

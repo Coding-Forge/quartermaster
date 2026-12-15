@@ -83,6 +83,122 @@ and its separate acceptance supersede that assumption.
 
 ## 2. Automated test compilation
 
+### Authority Bicep provisioning-only checkpoint
+
+**2026-12-15; final independent offline validation passed.** Independent
+Code Reviewer static approval covers the authority implementation, CI and
+synthetic examples. The independent tester reports
+`python3 -m unittest discover -s infra/tests -p 'test_*.py'` passed **9 tests in
+24.052 seconds**. The suite compiled all seven authority templates plus hosted
+`main.bicep` using Azure CLI/Bicep 0.46.1. `git diff --check` also passed.
+No cloud operations occurred. This checkpoint is separate from the historical
+hosted and AF2 results below; it does not revise, sum or reuse them as
+infrastructure qualification.
+
+The [infrastructure guide](../infra/README.md#authority-bicep-provisioning-only)
+documents the independently invocable witness/ledger/head entry points, direct
+resource modules and existing-vault reference-only handoff. The
+[reviewed design](adr/0007-authority-provisioning-only-bicep.md) and
+[current plan](plan.md) retain the separate approval and AF3 gates.
+Hosted `infra/bicep/main.bicep` and
+`infra/parameters/customer.example.json` remain unchanged.
+
+`infra/tests/test_authority_bicep.py` compiles all seven authority Bicep files
+(three entry points, three resource modules and the nested parameter guard)
+and the existing hosted template through `az bicep build --stdout`. It inspects
+compiled resource graphs and uses a fail-closed, limited ARM-expression model
+for positive/negative synthetic parameters. Assertions cover direct and wrapped
+interfaces, reciprocal/different account names, name/region/SKU constraints,
+Government environment and exact optional key references, resource dependencies
+on guards, disabled/offline witness settings, denied-network empty Storage,
+ledger capability versus absent retention, structural outputs/blockers,
+forbidden resource/actions and preserved hosted artifact fingerprints.
+The credential-free infrastructure step is wired into
+`.github/workflows/validate.yml`; wiring is not evidence that CI has passed.
+
+The nested `modules/require-valid.bicep` guard constrains computed Boolean
+parameters to `true` before dependent resource creation. Offline compilation
+does not submit parameters to ARM. The test model exercises the compiled
+constraints, not a live ARM validator, Azure-generated identities, resource
+existence or effective custody/rights. No `validate`, what-if or deployment
+request is part of these checks.
+
+#### Numbered offline validation procedure
+
+These are instructions for a separately assigned validator, **not results of
+this documentation checkpoint**. Every step runs from the explicit repository
+root `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: the reviewed source and synthetic examples, Python 3.13,
+Git and Azure CLI with the Bicep compiler and required type data already
+installed/cached for offline use. Missing tooling/cache blocks this procedure
+pending separate setup approval; do not install, log in or make cloud calls.
+No cloud, deployment, private-input or live-operation approval is granted or
+required for these offline-only commands.
+
+1. **Compile the hosted baseline and every authority file without writing
+   generated templates.** From the repository root above:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   for file in \
+     infra/bicep/main.bicep \
+     infra/bicep/authority/witness.bicep \
+     infra/bicep/authority/ledger.bicep \
+     infra/bicep/authority/head.bicep \
+     infra/bicep/authority/modules/witness.bicep \
+     infra/bicep/authority/modules/ledger.bicep \
+     infra/bicep/authority/modules/head.bicep \
+     infra/bicep/authority/modules/require-valid.bicep
+   do
+     printf 'Building %s\n' "$file"
+     az bicep build --file "$file" --stdout > /dev/null || {
+       status=$?
+       printf 'Build failed: %s exit=%s\n' "$file" "$status"
+       break
+     }
+   done
+   ```
+
+   Expect a successful build for each of the eight listed paths and no
+   unexplained diagnostics. The loop stops at the first compiler failure;
+   require all eight builds, not merely a shell exit code. Report the failing
+   repository-relative path, compiler diagnostic code and exit status; do not
+   include private parameter values.
+2. **Exercise focused synthetic graph/input checks.** From the same explicit
+   repository root, with the same offline compiler prerequisites:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   python3 -m unittest discover -s infra/tests -p 'test_*.py'
+   ```
+
+   Expect exit zero and `OK`, with no credentials or network calls. This suite
+   recompiles the files itself. Report failing test IDs, safe repository paths,
+   fixed diagnostic codes and exit status, not raw private inputs or credentials.
+3. **Check whitespace without changing files.** From that repository root,
+   with Git installed:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   git diff --check
+   ```
+
+   Expect exit zero and no whitespace errors. Report repository-relative
+   path/line diagnostics and exit status. Preserve unrelated work; do not
+   stage, clean up, commit or deploy as part of this procedure.
+
+Even a successful offline run establishes neither Government API/SKU availability
+nor actual ARM acceptance, stopped App Service state, inherited locked
+protection, complete non-rollback Blob inventory, conditional-write behavior,
+exact-key rights, OBO/custody, qualified clock or durable startup safety.
+`enabled=false` requests disabled/offline behavior, **not a declarative stop
+guarantee**. Ledger version-level immutability capability at creation is an
+irreversible choice, **not locked retention**; no objects may precede separately
+approved and verified inherited locked protection. Operational stop/verification,
+networks, protection, permissions, Fabric/Entra/Key Vault ceremonies, runtime
+packaging/launch, Government AF3 qualification and clean final genesis remain
+separate, unperformed gates. This slice authorizes none of them.
+
 ### Independent authority foundation implementation (AF2)
 
 The separate `ontology/authority_foundation/` component implements the approved

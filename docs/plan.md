@@ -1,4 +1,234 @@
-# Current checkpoint: offline AF3 qualification plan — NOT qualified
+# Current checkpoint: scoped authority infrastructure Bicep — implementation/test parser and documentation results approved; offline validation passed; plan correction re-review and final delivery pending
+
+## Goal
+
+**2026-12-15.** Following the user's “let’s continue with bicep for now,”
+plan usable, modular **resource provisioning artifacts**, not a running authority
+provider. This authorization supersedes the earlier infrastructure exclusion
+only for this bounded implementation scope. This Planner session authors
+`docs/plan.md` only. Architect approved the plan and authored
+[ADR 0007](adr/0007-authority-provisioning-only-bicep.md); Planner independently
+approved that ADR after the disabled/offline versus actually-stopped clarification.
+The plan is independently Architect **APPROVED**; ADR 0007 is independently
+Planner **APPROVED**, including the disabled-not-stopped clarification.
+Implementation, modules, examples and CI are independently Code Reviewer
+**APPROVED**, including the `any()` guard fix. The independent persistent tester
+reports the final offline suite passed: **9 tests in 24.052s**, compiling all
+**7 authority templates plus hosted `main.bicep`** via Azure CLI/Bicep **0.46.1**;
+`git diff --check` also passed. Initial compiler findings were fixed; they are
+not additional tests. The same Code Reviewer **APPROVED** the final
+`infra/tests/test_authority_bicep.py` parser changes with no findings.
+Documentation results updates are Architect **APPROVED**; this plan correction
+awaits same-Architect re-review, and final delivery remains pending.
+These are reported offline results, not live qualification or provisioning.
+[Contract §17](api-contract.md#17-proposed--independent-government-authority-foundation),
+[ADR 0006](adr/0006-independent-government-authority-foundation.md) and the
+preserved AF3 checkpoint below remain authoritative qualification boundaries.
+
+Local `infra/README.md` contains the resource guide. An independent delivery
+read-only check verified **PR #79 merged at 2026-12-15T12:53:18Z**, with
+merge/main **`648b188` (short observed SHA)**. This is delivery metadata, not
+live-cloud evidence; no command repeat is needed. No Git/PR commands or tests
+were executed in this Planner follow-up.
+Preserve unrelated changes; do not checkout, synchronize, commit or change
+branches under this task.
+
+## Scope / Out of scope
+
+**Implemented scope:** separate authority Bicep entry points/modules under
+`infra/bicep/`; a dedicated, disabled/offline Government App Service shell and dedicated
+plan; **two different** Storage accounts and their empty ledger/head containers;
+optional reference to an **existing** approved Government Key Vault and exact
+checkpoint key version; synthetic parameter examples, offline validation and
+clear blocked-prerequisite outputs. Keep hosted `main.bicep` behavior unchanged.
+Use separately invocable custody-boundary modules, not a single deployer assumed
+to administer ledger, head and key. Artifact paths below identify this slice.
+
+**Not included:** any actual provisioning, cloud query/what-if/deployment,
+private-input read, credential handling, grants/consent, retention locks/holds,
+key creation/import/rotation/signing, runtime package/image deployment, launch
+entry point or qualification harness. No Fabric/Entra automation, journal DDL,
+DeploymentPin/head/ledger-object writes, genesis or ontology operations.
+No SDK/API/UI changes, including `ontology/authority_foundation/`,
+`ontology/api/`, `ontology/web/src/`, supporting `ontology/` modules,
+`foundry/service/`, `foundry/service/web/src/`, `foundry/agents/`,
+`foundry/tools/` or `fabric/notebooks/`. No replacement frontend/backend trees.
+No operational-readiness claim.
+
+### Practical resource and gate decisions
+
+- **Witness shell:** reuse hosting *hardening patterns*, not the hosted runtime
+  template wholesale. Dedicated explicit approved SKU/region, capacity one,
+  HTTPS/TLS, disabled basic publishing/FTP and deny-by-default site/SCM ingress.
+  Keep the site disabled with no start switch, runtime image, startup command,
+  slot, autoscale, ACR, runtime managed identity or identity/credential settings.
+  `enabled=false` requests disabled/offline behavior, not a guarantee that the
+  site is actually stopped. The API's read-only `state` is not a declarative
+  workaround: do not emit `state: 'Stopped'`. If actual stopped status is needed,
+  a later, separately approved operational procedure must stop the named site
+  and verify its observed stopped status; no scripts or live operations are
+  implemented or authorized here. A disabled/offline shell is useful
+  provisioning, not a selected provider package.
+  Platform restarts and capacity one cannot enforce single-active authority,
+  durable exclusive startup latch or no automatic authority-serving failover.
+- **Storage:** separate account names/IDs, scopes and custody for ledger versus
+  head; explicit approved Government region/redundancy, TLS, no anonymous Blob
+  access or shared-key runtime authorization, deny-by-default network rules and
+  no automatic failover/lifecycle deletion. Do not expose keys/connection strings
+  or add private endpoints/network dependencies implicitly. Network reachability
+  remains blocked until separately designed and approved.
+- **Ledger protection:** Architect must select ARM settings/API versions that
+  match the existing transport's versioning-enabled inventory and inherited
+  **locked-at-object-creation** checks, not just ordinary container WORM.
+  Provision structural versioning/immutability capability at creation where
+  required; initial entry points create **no objects and no retention lock**.
+  An empty unprotected container is explicitly unusable. A separately reviewed,
+  named-resource Records/Security procedure must establish and verify inherited
+  locked protection *before the first object*. If the exact supported API cannot
+  express a step safely, document an external blocked prerequisite; never invent
+  an ARM resource or silently weaken protection. No arbitrary retention days,
+  automatic hold, append-write exception, purge or lock toggle in normal examples.
+- **Key Vault reuse:** reference only, with no modification, secret retrieval,
+  access policy or role assignment. Require an exact Government vault/key/version
+  reference plus independently retained public verification material; never
+  “latest.” Checkpoint signing is RSA **exactly 3072-bit**, PS256; runtime may
+  sign/verify only, not manage keys. Effective version restriction must be
+  qualified, not inferred from a versioned URI or key-scoped RBAC. Existing-vault
+  reuse is acceptable only with §17.3 custody/effective-rights exclusions.
+  No new vault/key ceremony is needed in this first slice. Keep both confidential
+  client certificates and both approval keys separate; approval private keys
+  never enter runtime. No managed-identity/default-chain fallback.
+- **Approval gates:** initial templates contain no retention/hold, key-management,
+  role-definition or role-assignment resources. Document these as distinct future
+  named-resource procedures requiring independent approval; a parameter boolean
+  or successful compile is not an approval mechanism. Broader Storage data roles
+  are not substitutes for enforceable ledger create-only/head-CAS/exact-key rights.
+- **Outputs:** only safe structural IDs/primary endpoint references for restricted
+  handoff, and explicit static “provisioning-only / not qualified” blocker labels.
+  Never output credentials, a ready/live flag, a generated root/genesis or a
+  runnable provider command. Resource IDs are not approval or a signed runtime
+  configuration. Blank optional key selection remains an explicit prerequisite.
+
+Bicep can declare separation, capability settings and a disabled hardened host.
+It cannot establish complete current primary inventory, non-rollback namespace
+custody, actual no-overwrite/no-delete enforcement, independent administrators,
+retention sufficiency, protected root/genesis, OBO identity, qualified time or
+durable launch/latch controls. The AF3 evidence and failure/restore gates remain
+open even if every template builds. Fabric journal and Entra registration,
+delegation and permission surfaces remain external, unsupported/unverified
+automation prerequisites; do not substitute Azure SQL or guessed Graph resources.
+
+## Tasks
+
+The acceptance criteria below retain the agreed exit conditions. BIC-0 design
+reviews and BIC-1/BIC-2 implementation review are approved; the BIC-3 offline
+run passed, and the same Code Reviewer **APPROVED** the final test parser
+changes with no findings. BIC-4 documentation results updates are Architect
+**APPROVED**; this plan correction awaits same-Architect re-review, and final
+delivery remains pending.
+The reported offline results do not close any live qualification gate.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| BIC-0 | Record completed design review and delivery baseline; preserve unrelated-work inventory. Architect approved the plan and authored ADR 0007; Planner independently approved the clarified ADR. | Architect; delivery agent for metadata | User authorization; reviewed plan and ADR 0007 | **Given** the approved design and independently verified PR #79 merge metadata above, **when** implementation continues, **then** that delivery baseline is retained without repeating the metadata check, unrelated work is preserved, Government support uncertainties stay explicit, and no API contract change occurs unless an actual contract change is identified and separately reviewed. Design approval does not close implementation/testing gates. |
+| BIC-1 | Implement separately invocable witness shell/plan and ledger/head Storage modules with thin authority entry points and synthetic parameter examples. | Infrastructure implementation agent | BIC-0 approval | **Given** explicit names, regions, SKU/redundancy, scopes and network selections, **when** artifacts compile, **then** their resource graph has one disabled dedicated site/plan and two distinct account/container roles, enforces separation at the supported validation boundary, emits no provider objects, credentials or grants, and leaves hosted `main.bicep` unchanged. One deployer is not required across incompatible custody scopes. |
+| BIC-2 | Add optional existing-vault/key reference handoff and explicit retention/key/RBAC/launch blocker outputs; no gated mutations hidden in normal deployment. | Infrastructure implementation agent; Security/Records design input | BIC-0; BIC-1 interface design | **Given** absent or exact-version synthetic Government key references, **when** examples are validated, **then** missing prerequisites stay blocked, malformed/commercial/versionless references are rejected by declared offline validation, no vault/key is modified, and no output claims effective permissions, retention, custody, single-instance safety or readiness. |
+| BIC-3 | Independently add focused offline infrastructure validation and wire it into existing credential-free CI. | Test agent (independent of implementation author) | BIC-1, BIC-2 | **Given** compiled templates and synthetic valid/invalid inputs, **when** builds and focused unittest checks run, **then** tests detect same-account reuse, unsafe start/identity/ingress defaults, wrong ledger capability settings, invalid key pins, secret outputs, forbidden grant/lock/key resources and accidental hosted changes; every authority entry point/module is compiled, without cloud authentication or what-if. Tests state which assertions are static rather than live guarantees. |
+| BIC-4 | Update resource guide and validation record, preserving AF3 and PR #79 work; document separate custody invocation and approval holds without live commands. | Documentation agent; Architect review | BIC-1–BIC-3 | **Given** reviewed artifacts and actual offline results, **when** docs are updated, **then** each resource is distinguished as authored/provisionable versus externally blocked, examples remain synthetic, retained protection/key/RBAC/launch decisions are explicit, and no runtime deployment, qualification or genesis is claimed. |
+| BIC-FE/BE | Preserve frontend, provider and hosted backend boundaries; implement no application changes. | Frontend/Backend agents (boundary only) | BIC-0–BIC-4 | **Given** the excluded paths above, **when** the final change inventory is checked, **then** no SDK/API/UI/ontology/data-preparation source or tests changed; application unittest/Playwright expansion is unnecessary for this infrastructure-only slice. |
+
+### Implementation artifact paths
+
+- Added: `infra/bicep/authority/` thin independently invocable entry points;
+  `infra/bicep/authority/modules/{witness,ledger,head}.bicep`;
+  `infra/parameters/authority.*.example.json` with placeholders only.
+  Existing-vault selection belongs in reference inputs/outputs, not a mutating module.
+- Added: `infra/tests/test_authority_bicep.py` for standard-library unittest
+  validation of compiled graphs and synthetic parameter cases. No provider
+  dependency or cloud client is needed.
+- Update scope: `.github/workflows/validate.yml`, `infra/README.md`,
+  `docs/testing-and-validation.md`, and this checkpoint. CI is independently
+  approved; documentation results updates are Architect **APPROVED**.
+  Same-Architect re-review of this plan correction and final delivery remain pending.
+- Architect-authored, independently Planner-approved:
+  `docs/adr/0007-authority-provisioning-only-bicep.md`.
+  Prefer no `docs/api-contract.md` change.
+- Do not refactor hosted `infra/bicep/main.bicep` or
+  `infra/parameters/customer.example.json` as part of this slice.
+
+### Independent offline validation record — passed; test parser and documentation results approved
+
+The independent persistent tester reports the following final offline results
+from `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`:
+
+- `python3 -m unittest discover -s infra/tests -p 'test_*.py'`:
+  **PASSED — 9 tests in 24.052s**.
+- The suite compiled all **7 authority templates plus hosted `main.bicep`**
+  via Azure CLI/Bicep **0.46.1**. This compilation coverage is part of the
+  reported suite, not an additional test count.
+- `git diff --check`: **passed**.
+
+Initial compiler findings were corrected, including the independently reviewed
+`any()` guard fix. Implementation/modules/examples/CI have independent Code
+Reviewer approval. The same Code Reviewer **APPROVED** the final
+`infra/tests/test_authority_bicep.py` parser changes with no findings.
+Documentation results updates are Architect **APPROVED**. Same-Architect
+re-review of this plan correction and final delivery remain pending.
+
+This Planner follow-up records supplied independent evidence only; it reruns
+no commands or tests and performs no self-review. Existing hosted and isolated
+ontology unittest/Playwright results are not added to this infrastructure count.
+Compilation and static checks do not prove Government API availability,
+effective rights, inherited retention protection, actual stopped state, live
+qualification, provisioning or authority readiness. No cloud query, validate,
+what-if, deployment, private-input access or operational approval follows.
+
+## Risks
+
+- Government regional/API support and exact ARM immutability representations are
+  unverified. Build success cannot qualify transport compatibility or non-rollback
+  inventory; unsupported properties remain blockers, not commercial fallbacks.
+- Retention locks can be irreversible and custody/RBAC cannot be inferred from
+  resource-group separation. Empty provisioning is intentionally not writable
+  provider readiness; later approved protection and effective-rights proof are mandatory.
+- App Service may restart despite capacity one. Missing durable latch, quarantine,
+  package and qualified launch controls keep authority serving blocked.
+- PR #79's verified delivery baseline does not resolve unrelated working-tree
+  changes; reconcile guide edits additively, never overwrite unrelated work.
+
+## Open questions
+
+1. Can Architect map the transport's exact inherited versioning/locked protection
+   expectations to supported Government ARM APIs without runtime changes?
+2. Which approved Government region, explicit plan SKU/storage redundancy,
+   separate custody scopes and network design should later restricted parameters use?
+3. Can the selected platform enforce ledger create-only and exact-version signing
+   rights under effective inherited/break-glass permissions? If not, stop for design review.
+4. Who owns the separate Records retention ceremony, existing-vault custody review,
+   external Fabric/Entra setup, durable latch/launch control and AF3 qualification?
+PR #79's delivery-baseline question is resolved by the independent metadata
+record above; it is not evidence about live resources.
+
+**HANDOFF:** Same-Architect re-review requested for this
+`docs/plan.md`-only status correction; final delivery remains pending.
+Documentation results updates are Architect **APPROVED**.
+Plan and clarified ADR design approvals are
+recorded, as are independent implementation/modules/examples/CI approval and
+the tester-reported 9-test offline pass (24.052s), compilation of all 7 authority
+templates plus hosted main with Bicep 0.46.1, and passing `git diff --check`.
+The same Code Reviewer **APPROVED** the final
+`infra/tests/test_authority_bicep.py` parser changes with no findings.
+No live qualification or provisioning
+is claimed. Historical checkpoints are preserved verbatim.
+No self-review, delegation, code/test edits, commands,
+validation runs, scripts, live/private operations, commits or branch changes
+were performed in this Planner follow-up.
+
+---
+
+<a id="current-checkpoint-offline-af3-qualification-plan--not-qualified"></a>
+
+# Historical checkpoint: offline AF3 qualification plan — NOT qualified
 
 ## Goal
 

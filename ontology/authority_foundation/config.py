@@ -152,7 +152,11 @@ class Root:
                     422, "invalid-protected-configuration")
         require(re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", self.head_name) and ".." not in self.head_name,
                 422, "invalid-protected-configuration")
-        require(re.fullmatch(r"[a-z0-9-]+\.azurewebsites\.us", self.api_host),
+        host_labels = self.api_host.split(".")
+        require(3 <= len(self.api_host) <= 253 and len(host_labels) >= 2
+                and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                        and not label.startswith("xn--") for label in host_labels)
+                and re.match(r"[a-z]", host_labels[-1]),
                 422, "invalid-protected-configuration")
         require(bool(self.api_audience) and bool(self.delegated_scope)
                 and 1 <= len(self.approved_clients) <= 8 and bool(self.human_signing_keys),

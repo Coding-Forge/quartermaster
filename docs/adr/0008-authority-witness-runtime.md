@@ -195,12 +195,14 @@ Use existing Policy/Id/Hash/UUID/time validators and the exhaustive
 current root-pin dictionary plus `retained_build` and `custody_approval_ref`;
 do not invent a second catalog/permission schema or accept unknown root fields.
 
-**Design-approved Linux VM/DNS amendment trace:** unchanged
-`ontology/authority_foundation/config.py:Root.check()` still accepts only
-`[a-z0-9-]+\.azurewebsites\.us` for `api_host`. The proposed single independently
-approved exact bare DNS identity in §6.4 does not make a nonmatching host load.
-Separate reviewed implementation/validation and network-blocked tests need
-their own authorization; no root/config/schema/binding/loader change is made.
+**2026-12-15 current-source alignment — pending independent Planner review:**
+`ontology/authority_foundation/config.py:Root.check()` now accepts API §17.2's
+approved strict exact DNS grammar for `api_host`, retaining the exact
+unmodified manifest pin and root-hash checks. The former
+`[a-z0-9-]+\.azurewebsites\.us` restriction is historical. The separately
+implemented offline validator change does not establish approval/control of
+any DNS identity, Government placement, TLS/Host qualification or deployment.
+No root/config/schema/binding/loader change is made by this source-trace update.
 
 Construct Root scalar/policy fields from those manifest pins; load public
 keys and client credentials from the file records and compare every reference/
@@ -403,15 +405,17 @@ or ODBC; that remains an independent runtime qualification requirement.
 
 Direct TLS is not claimed to work through the existing App Service ingress:
 HTTP backend scheme or injected forbidden headers will be rejected. Do not
-strip them opportunistically or set scope.scheme="https". The selected hostname
-also remains restricted to `*.azurewebsites.us` by Root.check. No alternate
-host/domain is silently authorized.
+strip them opportunistically or set scope.scheme="https". The historical
+`*.azurewebsites.us` restriction in Root.check has been replaced by the
+approved strict exact DNS grammar; §2 records the current source trace.
+No alternate host/domain is silently authorized by syntax acceptance.
 
 **2026-12-15 design-approved amendment:** §6.4 selects the dedicated Government Linux
 VM design direction in place of the original unresolved App Service candidate,
 with one independently approved protected-root-pinned bare DNS identity.
-This changes proposed topology/identity eligibility, not `Boundary`, the
-executable hostname restriction or the TLS/authentication rules above.
+This changes proposed topology/identity eligibility, not `Boundary` or the
+TLS/authentication rules above. The later offline Root.check-only grammar
+implementation is recorded in §2; it does not implement a VM deployment.
 Actual support, exact-target TLS/Host/header behavior and persistent exclusion/
 no-authority-serving-restart remain unqualified. A VM or capacity-one setting
 is insufficient. This is not permission to implement, provision, alter Bicep,
@@ -483,7 +487,7 @@ repository contracts, not protected evidence locations.
 | U-T / U | Qualified SYSTEM UTC for every actual time consumer, local bounded calls and timely trust-loss detection. | Platform/time owners with Security, names not supplied; §4; `assembly.py:RuntimeAssembly.clock`; API §17.4. | Mechanism, uncertainty measurement, step/staleness detection, validity intervals and latency enforcement absent. |
 | U-N / U | Exact CPython 3.13 Linux x86-64, Python/native Driver 18 closure and effective HTTPX/ODBC CA trust. | Release/native-runtime owners with platform and Security; §§1, 5; runtime guide prerequisites. | No observed qualified target profile/cache/native reconciliation; CA equality is insufficient. |
 | P1 / P | Retain the existing boundary and stop on any U entry; later acceptance scenarios are §6.5. | Architect authored; independent Planner `a59b5137` approved design documentation; current WR-I plan. | Independent Planner `a59b5137` returned APPROVED with no findings, relayed by the delivery lead; no scenario has run. |
-| P2 / P | User-selected Government Linux VM design direction and one independently approved exact bare DNS identity; no trust weakening. | User/design owners; dated ADR 0006 amendment, API §§17.2–17.3/17.7–17.8 and §6.4 here. | Independent Planner `0c38b6a2` APPROVED with no findings, DESIGN DOCUMENTATION ONLY; not qualified or implemented. Unchanged Root.check rejects nonmatching hosts; every U entry remains open. |
+| P2 / P | User-selected Government Linux VM design direction and one independently approved exact bare DNS identity; no trust weakening. | User/design owners; dated ADR 0006 amendment, API §§17.2–17.3/17.7–17.8 and §6.4 here. | Independent Planner `0c38b6a2` APPROVED with no findings, DESIGN DOCUMENTATION ONLY. Root.check now implements the approved strict DNS grammar, not hosting or identity qualification; every U entry remains open. |
 
 For each future owner response, record only a safe owner designation, source
 reference, assertion date/validity, applicable platform/runtime scope, claimed
@@ -654,7 +658,7 @@ VM is a design direction, not a qualified path or missing external mechanism.
 | Concern / owner | Required supported path; support status now | Later exact-target pass condition / stop condition |
 |---|---|---|
 | TLS termination and ASGI scheme / platform + Security | Actual TLS ≥1.2 terminates at the ASGI server with approved separate file-mounted identity; actual `scope.scheme == "https"`. **U-H: unsupported/unverified as a candidate, not proven impossible or available.** | Pass only with applicable Government hosting support and observed authentic path satisfying §5. Ordinary front-end TLS → backend HTTP, scheme rewriting or inferred HTTPS stops. Re-encrypted proxy paths are not presumed compliant. |
-| Exact DNS/Host/TLS identity / platform + Security + DNS/TLS custodians | Demonstrated DNS control and independently approved matching TLS certificate identity for one exact bare protected `Root.api_host`, with separate protected TLS-key custody. A suffix alone proves neither control nor Government placement. **U-H/S; executable Root.check remains azurewebsites.us-only.** | Exact target path preserves that Host and TLS identity after separately approved implementation/testing. Missing/unapproved control, TLS-name mismatch, wildcard admission, alias, discovery, request-selected host, added port, internal hostname, duplicate Host or host rewrite workaround stops. |
+| Exact DNS/Host/TLS identity / platform + Security + DNS/TLS custodians | Demonstrated DNS control and independently approved matching TLS certificate identity for one exact bare protected `Root.api_host`, with separate protected TLS-key custody. A suffix alone proves neither control nor Government placement. **U-H/S; Root.check now enforces the approved strict exact DNS grammar, not control or qualification.** | Exact target path preserves that Host and TLS identity under separately authorized target qualification; offline grammar implementation/testing is not that proof. Missing/unapproved control, TLS-name mismatch, wildcard admission, alias, discovery, request-selected host, added port, internal hostname, duplicate Host or host rewrite workaround stops. |
 | Complete ingress/header path / platform + foundation owner | Document every hop and all platform-injected headers, including health/auth/diagnostic paths; none may violate `Boundary`. **U-H; no header inventory supplied.** | Exact-target inventory has no forbidden headers or duplicates; allowed additions convey no authority and fit existing bounds. Unexpected/unknown path stops pending assessment, not opportunistic stripping. |
 | Independent ingress fencing / Operations + platform | Fencing survives idle trust loss, event-loop blockage, death and uncertain cleanup; bypass paths excluded. **U-O/H.** | Qualification demonstrates bounded enforcement without relying solely on process cooperation, stale readiness or absent traffic. Health probes cannot bypass auth/gates or trigger genesis. No new health/readiness route is selected. |
 | Latch/audit storage and parents / Operations + storage/platform | Qualified durable exclusive filesystem; protected pre-existing parents, fsync/create/exclusion semantics and non-rewind state custody under §§2–4. **U-O/H.** | Exact mount/UID/parent and crash/clone/restore behavior preserves consumption, audit and path identities. Ephemeral storage, shared-write ambiguity, backup rollback or missing durable fsync semantics stops. A persistent mount alone is insufficient. |
@@ -682,10 +686,14 @@ explicit DNS/TLS/Government-compute qualification gates. No other provider
 component, REST path/method/schema/status/error/audit contract or §2 ontology
 API boundary changes.
 
-**Executable incompatibility remains:** §2's `Root.check()` still rejects a
-nonmatching DNS identity. Separately authorized implementation/validation
-and network-blocked tests are future dependencies, not permission to change
-the regex, root/config/schema, binding format, loader, launcher or tests now.
+**Current executable trace:** §2's `Root.check()` now implements the approved
+strict exact DNS grammar; the azurewebsites.us-only implementation gap is
+historical. The supplied handoff reports the Root.check-only offline change,
+11 focused tests PASS in 23.386s and independent CodeReviewer `3925fa6e`
+APPROVED code/tests, not author-executed tests or target qualification.
+This source alignment authorizes no further regex/root/config/schema,
+binding-format, loader, launcher or test changes. No DNS identity/VM is
+qualified or deployed, and no production adapter is supplied.
 `Boundary._prepare` remains unchanged; actual ASGI TLS ≥1.2 and exact bare
 Host are not replaced by proxy termination/re-encryption, forwarded trust,
 scheme rewriting or header stripping. Auth/OBO, strict validation, Government
@@ -727,7 +735,7 @@ conferred by design approval.
 | Latch collision/write/fsync/parent substitution or audit append/fsync failure / U-O/H / Operations + storage owner | Preflight failure prevents listening; post-consumption latch failure never refunds; parent/state custody continues. | A local latch/audit success claimed as independent exclusion/retention, or unsafe parent/persistence: stop. |
 | Idle key/custody loss, blocked loop or failed ingress enforcement / U-S/O/H/T / Operations + platform + Security | Demonstrate required bounded local and independent closure; active requests suppress unsafe output and retain protocol fencing. | Reliance solely on 0.25s sleep, healthy process, no requests or SQL workload polling: stop. |
 | Lost, stale, wrong-checkpoint or unverifiable retention acknowledgement / U-R / Records/Recovery + immutable-record custodian | Exact canonical genesis binding independently retained under approved interval/custody; authenticated durable acknowledgement arrives while busy. | Local file/FileAudit/ordinary Blob acknowledgement or uncertain retention: no genesis success; unknown/fenced, no retry/adoption. |
-| DNS control/approval, TLS scheme/name/Host or any forbidden/injected header mismatch / U-H/S / platform + Security + DNS/TLS custodians | Independently approved exact bare DNS/TLS identity, demonstrated control and supported exact-target-qualified direct-TLS/Host/header path after separately approved executable compatibility work; unchanged `Boundary`. | Missing/unapproved DNS control, TLS-name mismatch, wrong/duplicate/ported Host, HTTP backend, forwarded/proxy assertion, header stripping/scheme rewrite workaround or unknown Government support/path: refuse/stop or quarantine after launch, never reopen. |
+| DNS control/approval, TLS scheme/name/Host or any forbidden/injected header mismatch / U-H/S / platform + Security + DNS/TLS custodians | Independently approved exact bare DNS/TLS identity, demonstrated control and supported exact-target-qualified direct-TLS/Host/header path; offline Root.check grammar compatibility alone is insufficient; unchanged `Boundary`. | Missing/unapproved DNS control, TLS-name mismatch, wrong/duplicate/ported Host, HTTP backend, forwarded/proxy assertion, header stripping/scheme rewrite workaround or unknown Government support/path: refuse/stop or quarantine after launch, never reopen. |
 | Native/CA/profile mismatch or unsupported persistence/restart behavior / U-N/H/O / release + platform + Operations | Reconcile selected actual artifacts/trust/storage/lifecycle, not supplied inventory strings alone. | Missing native facts, CA override, ephemeral/rewind state or automatic authority-serving restart: stop. |
 | Cancellation, repeated signal, uncertain native close or uncertain final CAS/delivery / U-O / Operations + runtime/native owners | Preserve bounded cleanup-before-release, outer cleanup and independent quarantine even if head is idle; dispose resources without releasing exclusion. | Forced-success cleanup, retry/refund/reset, orphaned authority listener or inferred clean recovery: no success/reopen. |
 
@@ -818,7 +826,9 @@ credential reads, launches, commits, delegation or self-review performed.
 **AMENDMENT HANDOFF:** Independent Planner `0c38b6a2` APPROVED the dated Linux
 VM/DNS amendment with no findings, DESIGN DOCUMENTATION ONLY; not self-approved.
 The original approval scopes
-remain historical. All U-S/R/O/H/T/N owner gaps, unavailable production adapter,
-unchanged executable hostname restriction, release/native/CA reconciliation,
+remain historical. The current-source update is pending independent Planner
+review, not self-approved. Root.check now implements the approved strict exact
+DNS grammar; the former suffix restriction is historical. All U-S/R/O/H/T/N
+owner gaps, unavailable production adapter, target x86-64/native/CA reconciliation,
 AF3 qualification, separate operational approvals, launch and genesis remain
 blocked. No implementation/provisioning/live permission follows.

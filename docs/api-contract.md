@@ -4039,15 +4039,68 @@ Government; no actual DNS name, region, SKU, principal, DNS/certificate
 issuance/control mechanism or service feature availability is selected.
 Commercial-Azure fallback is forbidden.
 
-**Unchanged executable restriction:** `Root.check()` in
-`ontology/authority_foundation/config.py` still requires
-`[a-z0-9-]+\.azurewebsites\.us`. It rejects a nonmatching hostname even if that
-identity would satisfy this proposed design. Documentation does not enable
-new hosts: separate authorization, reviewed implementation/validation and
-network-blocked tests are required before later exact-target qualification
-or new-host deployment. No root/config/schema/binding/loader/launcher change
-is made or authorized here. Direct ASGI TLS/exact Host remain §17.7;
-all WR-I owner gaps and the unavailable production adapter remain blockers.
+**Hostname grammar clarification — independently Planner APPROVED;
+implemented in the separately authorized offline checkpoint.**
+`Root.api_host` is syntactically eligible **only if all** of
+the following hold on the supplied string, without transformation:
+
+- It contains only lowercase ASCII letters `a`–`z`, digits `0`–`9`, hyphens
+  and ASCII dots; total length is 3–253 ASCII characters (bytes).
+- It consists of at least two nonempty dot-separated labels, each 1–63
+  characters. Each label must fully match
+  `[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?`: first/last characters are
+  alphanumeric; hyphens are interior only. Repeated interior hyphens are
+  allowed except for the IDNA exclusion below.
+- The final label additionally starts with `[a-z]`. Single-character labels
+  are allowed, including the final label; single-label hostnames are not.
+  Numeric-only labels are allowed before the final label, never as that label.
+- No label starts with `xn--`. Unicode names and ASCII IDNA A-labels are both
+  rejected; no IDNA encode/decode or Unicode normalization is performed.
+
+Thus empty labels, leading/trailing dots, uppercase/mixed case, whitespace,
+underscores, wildcards, URLs/schemes, userinfo, paths, queries, fragments,
+percent escapes, brackets and port suffixes are rejected, not repaired.
+IPv4/IPv6 literals are rejected, including bracketed IPv6, zone identifiers
+and integer/short/octal/hexadecimal IPv4 spellings: dots/label count,
+letter-leading final label and the character rules exclude these forms.
+No trimming, lowercasing, trailing-dot removal, URL parsing, DNS resolution,
+search-domain expansion, alias discovery, default or request-derived host
+selection is permitted by this eligibility check.
+
+This deliberately chooses a bounded native-ASCII DNS subset over general
+DNS/IDNA acceptance; the letter-leading final label excludes numeric-address
+ambiguity without a resolver or new dependency. It uses the existing
+`re.fullmatch`/`require` validation pattern in `Root.check()`, retaining
+`422 invalid-protected-configuration` for syntax failure. Syntax alone
+confers no admission: retain the exact, unmodified manifest `api_host` pin
+comparison and root hash checks, direct ASGI TLS, exact certificate DNS SAN
+identity and exact ASCII Host equality (no `:443`) under §17.7. Neither
+`azurewebsites.us` nor any other suffix establishes Government placement,
+DNS ownership or independent approval; those remain separately required.
+
+**Deliberate compatibility:** lowercase non-IDNA legacy
+`<label>.azurewebsites.us` names satisfying these bounds remain syntactically
+eligible (for example, synthetic `witness-1.azurewebsites.us`); independently
+approved names such as synthetic `witness.example` become syntactically
+eligible too, not authorized targets. The old regex also accepted invalid
+labels such as `-witness.azurewebsites.us`, `witness-.azurewebsites.us` and
+labels longer than 63 characters; the new grammar rejects them without a
+legacy exception. Formerly regex-accepted `xn--` labels are also deliberately
+excluded. No existing root is rewritten or grandfathered, and no actual
+target/live compatibility or readiness is asserted.
+
+**Current executable state:** the separately authorized offline checkpoint
+replaced only `Root.check()`'s `api_host` syntax predicate in
+`ontology/authority_foundation/config.py`. It now enforces the grammar above
+rather than the historical `[a-z0-9-]+\.azurewebsites\.us` restriction.
+Per the supplied handoff, implementation and independently authored tests
+are Code Reviewer APPROVED following focused offline validation. This closes
+only the hostname-syntax implementation gap, not exact-target qualification,
+deployment or live-use gates. Manifest/hash pinning, root format, binding,
+loader, launcher and API behavior are unchanged. Direct ASGI TLS/exact Host
+remain §17.7; all WR-I owner gaps and the unavailable production adapter
+remain blockers. No actual root migration, target/live compatibility or
+readiness is established.
 
 The explicitly pinned Storage OAuth scope is
 `https://storage.azure.com/.default`. Microsoft documents
@@ -4640,9 +4693,10 @@ Later approval/qualification blockers are concrete:
    Preserve qualified SYSTEM UTC uncertainty ≤1s, bounded synchronous calls,
    consume-before-latch, post-claim/pre-listener refusal, independent durable
    genesis retention and no authority-serving restart/failover or automatic
-   recovery. All U-S/R/O/H/T/N gaps remain open; the unavailable production
-   adapter and unchanged `Root.check()` restriction in §17.2 separately block
-   use. Public documentation, a VM, capacity one, a local latch or ordinary
+   recovery. All U-S/R/O/H/T/N gaps remain open; the production adapter remains
+   unavailable and use remains blocked. The offline hostname implementation
+   in §17.2 closes only the former syntax restriction, not these qualification
+   gates. Public documentation, a VM, capacity one, a local latch or ordinary
    Blob acknowledgement closes none of these gates.
 
 **HANDOFF:** Design accepted; AF2 code, unexecuted SQL, mocked tests and

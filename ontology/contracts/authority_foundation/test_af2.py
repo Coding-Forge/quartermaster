@@ -1020,6 +1020,202 @@ class AF2BoundsTests(AF2Fixture):
         self.assertEqual((raised.exception.status, raised.exception.code), (504, "deadline"))
 
 
+class AF2HostnameTests(AF2Fixture):
+    """HN: synthetic eligibility and exact authority, not DNS/TLS qualification."""
+
+    def setUp(self):
+        super().setUp()
+        # Eligibility must not resolve or discover a target. TestClient uses
+        # in-memory ASGI transport, never an IP listener.
+        for target in (
+            "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex",
+            "socket.gethostbyaddr", "socket.socket.bind",
+        ):
+            guard = patch(target, side_effect=AssertionError("network forbidden"))
+            guard.start()
+            self.addCleanup(guard.stop)
+
+    def hostname_root(self, host):
+        manifest = copy.deepcopy(self.root.manifest)
+        manifest["api_host"] = host
+        return replace(self.root, api_host=host, manifest=manifest,
+                       manifest_hash=hashed("root", manifest))
+
+    def assert_hostname_rejected(self, host):
+        root = self.hostname_root(host)
+        with self.assertRaises(c.Failure) as raised:
+            root.check()
+        self.assertEqual((raised.exception.status, raised.exception.code),
+                         (422, "invalid-protected-configuration"))
+        # A failed check must not repair either the value or its protected pin.
+        self.assertEqual(root.api_host, host)
+        self.assertEqual(root.manifest["api_host"], host)
+        self.assertEqual(self.cloud.calls, [])
+
+    def test_hostname_accepts_exact_dns_and_conforming_legacy(self):
+        for host in (
+            "witness.example", "witness-1.azurewebsites.us",
+            "a.b", "1.a", "a--b.c", "123.456.a", "a.b1", "a.b--c",
+        ):
+            with self.subTest(host=host):
+                root = self.hostname_root(host)
+                root.check()
+                self.assertEqual(root.api_host, host)
+                self.assertEqual(root.manifest["api_host"], host)
+                self.assertEqual(root.manifest_hash, hashed("root", root.manifest))
+        self.assertEqual(self.cloud.calls, [])
+
+    def test_hostname_accepts_label_and_total_length_limits(self):
+        # 63 + 63 + 63 + 61 label characters and three dots = 253.
+        longest = ".".join(("a" * 63, "b" * 63, "c" * 63, "d" * 61))
+        for host in ("a" * 63 + ".b", "a." + "b" * 63, longest):
+            with self.subTest(host=host):
+                self.hostname_root(host).check()
+        self.assertEqual(self.cloud.calls, [])
+
+    def test_hostname_rejects_label_and_total_length_overflow(self):
+        # Every label of the 254-character case is individually within bounds.
+        too_long = ".".join(("a" * 63, "b" * 63, "c" * 63, "d" * 62))
+        for host in ("a" * 64 + ".b", "a." + "b" * 64, too_long):
+            with self.subTest(host=host):
+                self.assert_hostname_rejected(host)
+
+    def test_hostname_rejects_invalid_labels_and_old_regex_exceptions(self):
+        for host in (
+            "", "a", "ab", "witness", ".a.b", "a..b", "a.b.",
+            "-a.b", "a-.b", "a.1", "a.1b",
+            # These four were eligible under the App-Service-only regex.
+            "-witness.azurewebsites.us", "witness-.azurewebsites.us",
+            "a" * 64 + ".azurewebsites.us", "xn--witness.azurewebsites.us",
+            # IDNA exclusion applies to every label, not just the first.
+            "a.xn--b.c", "a.xn--b",
+        ):
+            with self.subTest(host=host):
+                self.assert_hostname_rejected(host)
+
+    def test_hostname_rejects_case_unicode_and_normalization(self):
+        for host in (
+            "Witness.example", "witness.EXAMPLE",
+            "w\u00e9tness.example", "we\u0301tness.example",
+            "witness\u3002example", "witness\uff0eexample",
+            " witness.example", "witness.example ", "witness.example\n",
+            "\twitness.example", "wit ness.example", "wit_ness.example",
+        ):
+            with self.subTest(host=host):
+                self.assert_hostname_rejected(host)
+
+    def test_hostname_rejects_non_host_forms_and_ip_spellings(self):
+        for host in (
+            "*.example", "https://witness.example", "//witness.example",
+            "user@witness.example", "witness.example/path",
+            "witness.example?query", "witness.example#fragment",
+            "witness%2eexample", "witness.example:443", "witness.example:8443",
+            "[witness.example]", "127.0.0.1", "2130706433", "127.1",
+            "0177.0.0.1", "0x7f000001", "0x7f.0x0.0x0.0x1",
+            "::1", "[::1]", "[fe80::1%25eth0]",
+        ):
+            with self.subTest(host=host):
+                self.assert_hostname_rejected(host)
+
+    def test_hostname_preserves_exact_manifest_pin_and_retained_hash(self):
+        root = self.hostname_root("witness.example")
+        root.check()
+        alternate = "other.example"
+        changed_manifest = copy.deepcopy(root.manifest)
+        changed_manifest["api_host"] = alternate
+        for label, modified in (
+            ("root-only", replace(root, api_host=alternate)),
+            ("manifest-only-rehashed", replace(
+                root, manifest=changed_manifest,
+                manifest_hash=hashed("root", changed_manifest))),
+            ("manifest-stale-digest", replace(root, manifest=changed_manifest)),
+            ("both-stale-digest", replace(
+                root, api_host=alternate, manifest=changed_manifest)),
+        ):
+            with self.subTest(change=label):
+                with self.assertRaises(c.Failure) as raised:
+                    modified.check()
+                self.assertEqual((raised.exception.status, raised.exception.code),
+                                 (503, "root-custody-unavailable"))
+        self.hostname_root(alternate).check()
+        self.assertEqual(self.cloud.calls, [])
+
+    def test_hostname_raw_http_authority_rejects_before_authentication(self):
+        root = self.hostname_root("witness.example")
+        root.check()
+        gate = StartupGate(Path(self.temp.name) / "hostname-launch",
+                           lambda: True, lambda: True, self.gate.retain_genesis)
+        provider = Provider(root=root, clock=self.clock, startup_gate=gate,
+                            audit=self.provider.audit, mode="genesis")
+        app = create_app(enabled=True, provider=provider)
+        exact = [(b"host", b"witness.example")]
+        cases = (
+            ("exact-reaches-auth", "https", exact, 401, "human-assertion-invalid"),
+            ("alternate", "https", [(b"host", b"other.example")], 403, "transport-denied"),
+            ("legacy-alias", "https", [(b"host", b"synthetic.azurewebsites.us")],
+             403, "transport-denied"),
+            ("case", "https", [(b"host", b"Witness.example")], 403, "transport-denied"),
+            ("terminal-dot", "https", [(b"host", b"witness.example.")],
+             403, "transport-denied"),
+            ("default-port", "https", [(b"host", b"witness.example:443")],
+             403, "transport-denied"),
+            ("other-port", "https", [(b"host", b"witness.example:8443")],
+             403, "transport-denied"),
+            ("missing", "https", [], 403, "transport-denied"),
+            ("duplicate-identical", "https", exact + exact, 400, "invalid-headers"),
+            ("duplicate-mixed-case", "https", exact + [(b"Host", b"other.example")],
+             400, "invalid-headers"),
+            ("http", "http", exact, 403, "transport-denied"),
+            ("forwarded", "https", exact + [(b"forwarded", b"proto=https;host=witness.example")],
+             403, "transport-denied"),
+            ("forwarded-host", "https", exact + [(b"x-forwarded-host", b"witness.example")],
+             403, "transport-denied"),
+            ("forwarded-proto", "https", exact + [(b"x-forwarded-proto", b"https")],
+             403, "transport-denied"),
+            ("platform-identity", "https", exact + [(b"x-ms-client-principal", b"synthetic")],
+             403, "transport-denied"),
+            ("forwarded-cannot-rescue", "https",
+             [(b"host", b"other.example"), (b"x-forwarded-host", b"witness.example")],
+             403, "transport-denied"),
+        )
+
+        async def exercise():
+            for label, scheme, headers, status, code in cases:
+                with self.subTest(case=label):
+                    # Raw bytes avoid client URL/Host case, port or dot normalization.
+                    # No bearer: exact authority must reach the real auth dependency;
+                    # transport failures must win over that same missing assertion.
+                    scope = {
+                        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+                        "method": "POST", "scheme": scheme, "path": c.PREFIX + "/checks",
+                        "raw_path": (c.PREFIX + "/checks").encode(), "query_string": b"",
+                        "root_path": "", "server": ("witness.example", 443),
+                        "client": ("127.0.0.1", 12345),
+                        "headers": headers + [(b"content-type", b"application/json")],
+                    }
+                    messages = []
+
+                    async def receive():
+                        return {"type": "http.request", "body": b"{}", "more_body": False}
+
+                    async def send(message):
+                        messages.append(message)
+
+                    await app(scope, receive, send)
+                    starts = [m for m in messages if m["type"] == "http.response.start"]
+                    self.assertEqual([m["status"] for m in starts], [status])
+                    response = json.loads(b"".join(
+                        m.get("body", b"") for m in messages
+                        if m["type"] == "http.response.body"))
+                    self.assertEqual(response["code"], code)
+                    self.assertEqual(response["outcome"], "not-applicable")
+                    self.assertEqual(self.cloud.calls, [])
+                    self.assertEqual(self.cloud.sql_calls, [])
+
+        with TestClient(app, base_url="https://witness.example"):
+            asyncio.run(exercise())
+
+
 class AF2HttpIdentityTransportTests(AF2Fixture):
     def test_default_off_and_no_implicit_startup_seed(self):
         self.assertEqual(self.cloud.snapshot["events"], [])

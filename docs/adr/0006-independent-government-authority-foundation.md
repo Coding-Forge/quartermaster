@@ -183,12 +183,20 @@ all Government pins and the existing shared Storage OAuth audience.
 
 ### Consequences
 
-The VM replaces App Service only in the amended design, not in deployed or
-executable behavior. Unchanged `ontology/authority_foundation/config.py:Root.check()`
-accepts only `[a-z0-9-]+\.azurewebsites\.us`; a nonmatching approved DNS name
-still fails. New-host use needs separately authorized and reviewed validation/
-implementation and network-blocked tests before later target qualification.
-No root/config/schema/binding/loader/launcher/code/test change is authorized.
+The VM replaces App Service only in the amended design, not in deployed
+topology. **2026-12-15 current-source alignment — pending independent Planner
+review:** `ontology/authority_foundation/config.py:Root.check()` now accepts
+the approved strict exact DNS grammar in API §17.2, retaining exact manifest
+pin/root-hash checks. The former `[a-z0-9-]+\.azurewebsites\.us` restriction
+and its implementation gap are historical, not current enforcement.
+The supplied handoff reports BackendDev `7b8926e8`'s Root.check-only change,
+11 focused tests PASS in 23.386s and CodeReviewer `3925fa6e` APPROVED code/tests;
+these are reported results, not tests executed by this author.
+Syntax eligibility is not independently approved identity, DNS control,
+Government placement, TLS/Host-path qualification or deployment. No host/VM
+is qualified or deployed by this offline change. No further root/config/schema/
+binding/loader/launcher/code/test change is authorized by this ADR; target
+qualification and all production/ontology writer/population gates remain.
 
 A VM supplies none of the missing U-S/R/O/H/T/N mechanisms in
 [ADR 0008 §6](0008-authority-witness-runtime.md#6-wr-i-trusted-integration--hosting-addendum--design-approved-operationally-blocked).

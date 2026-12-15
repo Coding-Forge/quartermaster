@@ -1,6 +1,6 @@
 # Authority witness runtime: offline packaging and launch blockers
 
-**Government Linux VM/DNS design alignment — 2026-12-15; these guide updates require independent Architect review.**
+**Offline hostname implementation reconciliation — 2026-12-15; authored for independent Architect review.**
 The prior source-alignment documentation (Docs Writer `f7922814`) was Architect
 approved (`e4e82161`). Existing independent CodeReviewer approval of source,
 builder, dependencies and CI, including the CA-bundle bound, SSL-environment
@@ -18,6 +18,17 @@ for provenance, checks and limitations. These are retained/reported observations
 not commands executed by this documentation author, release qualification,
 deployment or launch approval.
 
+**Separate hostname checkpoint, reported in the supplied handoff:** Backend Dev
+`7b8926e8` authored the hostname-only implementation; Code Reviewer `3925fa6e`
+returned **APPROVED**. Unit Tester `2f72eeed` added **10 new tests** in the
+existing `test_af2.py` and `test_runtime.py`. Independent focused validation
+passed **11 tests**, including the existing transport guard, in **23.386s**
+on Linux / Python **3.13.11**; diff check **PASS**, with independent Code
+Reviewer approval of the tests. These results are separate from, and not
+additive to, the historical 123-test run and corrected two-test runs above.
+No new full-suite result, deployed-host compatibility or target qualification
+is reported. This documentation author ran no tests or evidence checks.
+
 [ADR 0008](adr/0008-authority-witness-runtime.md) is the configuration/runtime
 design authority, not this guide. The original WR-I plan was Architect
 **APPROVED**, and the Architect-authored
@@ -32,11 +43,11 @@ Per the supplied independent-review handoff, the Linux checkpoint in the
 [17.8](api-contract.md#178-review-implementation-and-later-qualification-gates),
 and affected ADR 0008 sections were authored by Architect `24a38377` and
 independently **APPROVED** by Planner `0c38b6a2`.
-These approvals are **design documentation only**: the amendment selects the
-Government Linux VM/exact DNS design, not an implemented new-host-compatible
-runtime, production trust mechanism or qualified target. The original approval
-history retains its original scope. The provider protocol and all qualification
-gates remain intact. See
+Those amendment approvals remain **design documentation only**: they select the
+Government Linux VM/exact DNS design, not a production trust mechanism or
+qualified target. The separate approved offline checkpoint above implements
+only hostname eligibility. The original approval history retains its original
+scope. The provider protocol and all qualification gates remain intact. See
 [operational approvals](customer-deployment.md) and
 [validation evidence](testing-and-validation.md) for their respective records.
 
@@ -67,7 +78,7 @@ connections. Help/version avoid importing the server and native clients.
 
 | Milestone | Meaning |
 |---|---|
-| Linux VM/DNS design accepted, integration blocked | Independent approval of the plan/amendment permits this guide alignment, not executable hostname changes, production adapter registration, qualification or operation. |
+| Linux VM/DNS design accepted; hostname eligibility implemented offline | The separately reviewed hostname-only change removes the App-Service-only syntax restriction. Production adapter registration, target qualification and operation remain blocked. |
 | `constructed-launch-blocked` | Builder success message and manifest status; retained synthetic construction evidence exists, not target-runtime qualification. |
 | Package-complete/launch-blocked | A later release supported by independent archive, dependency and actual runtime-profile evidence; not claimed here. |
 | Authorized operation | Still blocked by reviewed trust/hosting integration, qualification and separate operational approvals. |
@@ -92,15 +103,44 @@ issuance/control mechanism or supporting-service availability is selected here.
 No wildcard admission, aliases, discovery, request-selected host, port suffix
 or Host rewrite is permitted.
 
-**This is design, not implemented compatibility.** Unchanged
-`ontology/authority_foundation/config.py:Root.check()` still requires
-`[a-z0-9-]+\.azurewebsites\.us` for `api_host`; a nonmatching DNS identity is
-rejected even if it would meet the approved design. There is no
-new-host-compatible runtime, production trust adapter or qualified VM target.
-Separately authorized and independently reviewed implementation/validation,
-including network-blocked tests, is a future dependency before exact-target
-qualification—not permission to edit the regex, root/config/schema, binding,
-loader, launcher or tests under this guide.
+**Current implementation: strict hostname eligibility, not deployed compatibility.**
+`ontology/authority_foundation/config.py:Root.check()` now enforces the
+[API §17.2 hostname grammar](api-contract.md#172-concrete-topology-and-independent-trust)
+instead of the old App-Service-only syntax predicate:
+
+- Lowercase ASCII letters, digits, hyphens and dots only; 3–253 total
+  characters and at least two nonempty labels, each 1–63 characters.
+- Every label fully matches
+  `[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?`; the final label starts with a
+  letter, and no label starts with `xn--`. Single-character labels and
+  repeated interior hyphens are allowed; numeric-only labels are allowed
+  before, but not as, the final label.
+- Unicode/IDNA, IP literal spellings, uppercase, whitespace, underscores,
+  empty labels, trailing dots, wildcards, URLs, credentials, paths, queries,
+  fragments, escapes, brackets and ports are rejected, not repaired.
+  There is no trimming, case folding, normalization, resolution or discovery.
+
+Synthetic `witness.example`, `a.b`, `1.a`, `a--b.c` and conforming
+`witness-1.azurewebsites.us` are eligible syntax, not approved targets.
+Previously regex-accepted leading/trailing-hyphen, overlength and `xn--`
+legacy labels are **intentionally rejected**, without grandfathering, root
+rewriting or compatibility fallback.
+
+Syntax failure remains `422 invalid-protected-configuration`. Exact root
+digest and unmodified manifest `api_host` equality remain required; changing
+an eligible host without its matching protected pin/hash still fails with
+`503 root-custody-unavailable`. The real loader calls `Root.check()`; malformed
+hostname failures surface there as `invalid-configuration` (exit 2).
+
+Only the hostname eligibility predicate changed in production. Loader,
+launcher, Boundary, authentication, direct TLS, certificate checks, custody
+and lifecycle controls did not change. Exact raw ASCII Host equality still
+rejects aliases, case changes, trailing dots and ports, including `:443`.
+No suffix establishes Government residency, DNS control or approval.
+The obsolete implementation blocker is closed **only for this syntax change**;
+there is still no production trust adapter, qualified VM target or deployed
+host compatibility result. This guide authorizes no further implementation,
+protected-input access or launch.
 
 ### WR-I owner facts and authority boundaries
 
@@ -133,6 +173,7 @@ Production integration selection/refinement and implementation require their
 own authorization and independent review; release completeness requires
 actual artifact/profile evidence. Exact-target/AF3 qualification, operational
 approvals, deployment, launch and clean final genesis remain separate gates.
+Writer integration and ontology population also remain blocked.
 Design acceptance closes none of them and authorizes no protected-input access,
 cloud operation or runnable launch procedure.
 
@@ -441,7 +482,7 @@ Examples below are fixed diagnostics, not observed results:
 | Diagnostic | Operator/developer action |
 |---|---|
 | `build-input-refused` | Check required absolute profile/output arguments, empty output, explicit source inventory and locked wheel/profile facts offline. Do not fetch missing inputs. |
-| `invalid-arguments` / `invalid-configuration` | Use only the documented grammar and ADR envelope. Unknown fields/modes and malformed files are not ignored. The approved DNS design does not relax current `Root.check()` hostname rejection; no regex/pin/Host rewrite workaround. |
+| `invalid-arguments` / `invalid-configuration` | Use only the documented grammar and ADR envelope. Unknown fields/modes and malformed files are not ignored. Hostname eligibility now uses the strict DNS rules above, including intentional rejection of invalid legacy labels; no normalization, regex/pin/Host rewrite or grandfathering workaround. |
 | `protected-file-refused` / `protected-file-capacity` | Return to approved file custody/bounds, including the CA-only exception and aggregate budget. No weakening or runtime repair. |
 | `root-pin-mismatch` / `genesis-pin-mismatch` | Stop for independent custody reconciliation; do not regenerate pins or approve local bytes. |
 | `state-storage-refused` / `state-storage-changed` | Keep ingress closed; qualified state custody must resolve the failure. Never delete/reset a latch. |

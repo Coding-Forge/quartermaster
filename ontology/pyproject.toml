@@ -16,6 +16,9 @@ authority-foundation = [
     "PyJWT[crypto]>=2.10,<3",
     "pyodbc>=5.2,<6",
 ]
+authority-runtime = [
+    "uvicorn>=0.56,<0.57",
+]
 sql-preflight = [
     "pyodbc>=5.2,<6",
 ]

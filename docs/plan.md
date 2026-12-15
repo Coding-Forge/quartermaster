@@ -1,4 +1,283 @@
-# Current checkpoint: scoped authority infrastructure Bicep — implementation/test parser and documentation results approved; offline validation passed; plan correction re-review and final delivery pending
+# Current checkpoint: real witness runtime package and fail-closed launcher — offline implementation authorized; launch blocked
+
+## Goal
+
+**2026-12-15.** Deliver an actual separately deployable authority witness package
+and executable launcher, using the existing real provider/transports, not another
+mock-only preparation library. The user authorizes **offline implementation,
+build and network-blocked tests only**. This Planner follow-up corrects only
+this current checkpoint in `docs/plan.md`; all historical sections remain intact.
+Planner independently reviewed Architect-authored
+[ADR 0008](adr/0008-authority-witness-runtime.md): **APPROVED** for offline
+implementation/build/test design, not launch or operational completeness.
+Architect must independently review these plan corrections; no self-review
+or implementation approval is claimed.
+
+Baseline: user reports **PR #81 merged at `3461229`**. The current infrastructure
+guide and [provisioning record](testing-and-validation.md#empty-authority-resource-provisioning--2026-12-15)
+record successful empty-shell creation and independent management-state
+verification, **not** provider deployment or AF3 qualification. This session
+does not independently verify Git ancestry or read restricted provisioning
+evidence. Source/worktree may be stale or dirty: preserve all existing work;
+do not synchronize, reset, clean, stage or commit it.
+
+[Contract §17](api-contract.md#17-proposed--independent-government-authority-foundation),
+[ADR 0006](adr/0006-independent-government-authority-foundation.md),
+[ADR 0007](adr/0007-authority-provisioning-only-bicep.md) and the historical AF3
+checkpoint remain the gates. Buildability, deployment approval, authorized
+launch, fixture qualification and final genesis are **different milestones**.
+
+## Scope / Out of scope
+
+**In scope for subsequent implementers:** a minimal separate
+`ontology/authority_runtime/` distribution/launcher, explicit finite file
+configuration, real assembly, trusted custody interfaces, offline packaging,
+independently authored tests and narrowly necessary design/operational docs.
+Keep `ontology/pyproject.toml` uv-managed and `package=false`; do not turn the
+whole ontology workspace into a hosted service. Reuse its dependency/lock
+patterns. The `authority-foundation` extra contains FastAPI/Pydantic, HTTPX,
+cryptography, PyJWT and pyodbc; **uvicorn is currently in the separate `api`
+extra**, not the authority extra. Native ODBC Driver 18 and Linux filesystem
+semantics are runtime prerequisites, not Python dependency guarantees.
+
+**Selected artifact (ADR 0008 §1):** `authority-witness.pyz`, an allowlisted
+Python ZIP application with exactly the specified launcher/runtime/foundation
+module inventory, plus hash-locked `requirements-runtime.txt`, safe
+`build-manifest.json`, synthetic path-only `deployment.example.json` and blocked-
+launch/prerequisite documentation. No repository-wide upload/context. The ZIP
+must work outside the checkout without `sys.path` edits or imports of `ontology`,
+using separately preprovisioned **CPython 3.13 / Linux x86-64** with recorded
+patch level, Python dependency closure, unixODBC, Microsoft ODBC Driver 18,
+native shared-library closure and approved CA bundle versions/hashes.
+This is not a self-contained OS/native image. **No container work is in scope.**
+Add only a bounded `authority-runtime` uvicorn extra, preserving existing extras
+and virtual project settings; derive the selected authority-foundation plus
+uvicorn closure from the reviewed lock (currently uvicorn 0.56.0), not the
+whole multi-extra environment. No index access, startup install or native build.
+
+The ADR is the self-contained **normative configuration and runtime design**.
+`docs/authority-runtime.md` is a later operator guide, not a second schema or a
+WR-0 prerequisite. Missing production integration does not prevent offline
+archive construction or synthetic testing. A release supported by actual
+build/profile evidence is **package-complete/launch-blocked**, never operationally
+complete while the reviewed integration/hosting decisions remain absent.
+
+**Excluded:** frontend work, cloud/credential/private-key reads, actual API
+operation, deployment/start/stop/network changes, identity/grants/consent,
+retention/key operations, journal DDL/DeploymentPin writes, root/approval/
+signature generation, genesis requests, recovery/reopening tools and all
+ontology operations/I2 changes. No installs except declared manifests or
+genuinely missing tools in the later offline build environment; missing cached
+dependencies/base tooling are blockers, not permission for network access.
+No commands, builds, tests, self-review, cloud calls, commits or delegation in
+this Planner session.
+
+### Real assembly and new contract decisions
+
+- `api.create_app(*, enabled=False, provider=None)` is a factory, **not** a
+  runnable deployment. Enabled lifespan calls `Provider.start()`/`stop()`;
+  `start()` checks `Root`, requires an established genesis pin and consumes
+  `StartupGate.claim()`. Construction alone does not check the clock or all
+  continuing custody facts. Launcher must validate those before any listener
+  can serve; lifespan failures must exit nonzero without ready output.
+- Assemble `Root`/`PublicKey`/two `CertificateClient` objects,
+  `StartupGate(latch, authorize_launch, custody_current, retain_genesis)`,
+  qualified `clock() -> (UTC datetime, maximum error seconds)`, `FileAudit(path)`
+  and `Provider(root=..., clock=..., startup_gate=..., audit=..., mode=...)`.
+  Production assembly retains real `Session(root, budget, human)` and
+  `authenticate`; test injection must not become a config-selectable bypass.
+  Session creates request-owned HTTP/token/Blob/Key Vault clients and delegated
+  SQL connections, so “offline build” must never open a session or probe services.
+- Implement ADR 0008 §2's versioned, bounded, extra-forbid JSON **deployment
+  envelope**, not a new HTTP API: `authority-witness.pyz --config ABSOLUTE_FILE`;
+  explicit genesis/established selection
+  with no serving default; root manifest plus independently retained expected
+  hash, exact public verification pins/human JWT key set and fingerprints;
+  separate certificate and private-key **FILE references** for the two clients;
+  latch/audit paths; finite direct-TLS settings and the reserved
+  `platform-custody-v1` identifier. This identifier has **no registered production
+  adapter**; the default CLI rejects it as `trusted-integration-unavailable`
+  before listener creation. No inline credentials, secrets in arguments/logs, implicit env,
+  default identity chains, discovery, URL-fetched config, arbitrary import/
+  Python plugin loading, request-selected settings or fallback. Validate file
+  bounds, duplicate keys, path traversal/symlinks, file type/ownership/mode and
+  stable reads; never bundle actual private material. Root hash consistency is
+  not independent root approval.
+- Preserve exhaustive `Root.check()` pins, five distinct cryptographic
+  identities, external genesis retention, full currentness/protocol/bounds,
+  `Budget`, audit durability and request/release/delivery quarantine checks.
+  Established mode requires independently retained genesis; genesis mode only
+  exposes the existing approved ceremony route, never seeds or invokes it.
+  No API route/response change is planned. ADR 0008 supplies the complete
+  deployment-envelope design; amend §17 only if an actual new normative
+  interface is identified, without redefining currentness or approval rules.
+- Startup validates runtime/files/Root and authenticated current build/root/
+  approval/key bindings, including complete current human JWT keys and exact-
+  version checkpoint/approval key acceptability. Qualified time must cover the
+  **system clock** used by PyJWT, token assertions, Blob dates, certificates and
+  TLS, not just an injected Budget clock. Perform a durable append/fsync
+  FileAudit preflight and TLS validation, then enter the enabled lifespan once.
+  External launch authorization is consumed before the local latch; after
+  claim, recheck continuing custody and Budget/operating window before listener
+  creation. Idle trust-loss monitoring closes admission/quarantines as well.
+  An outer `finally` covers partial lifespan startup and shutdown, invokes
+  `Provider.stop()` and disposes trusted integration resources even on startup
+  failure; never invent `FileAudit.close()`, refund launch or clear the latch.
+  Failed gates/startup/TLS/bind suppress ready output and return nonzero with
+  fixed redacted codes, even if the server would otherwise return normally.
+- Launcher fixes one worker, no reload/process manager/retry/automatic restart,
+  no proxy-header trust, no access/unsafe exception logging, and bounded server
+  settings per ADR 0008 §3. The real path uses **direct TLS at ASGI** and exact
+  bare protected Host. App Service TLS termination, injected headers and
+  persistent no-restart/exclusion compatibility remain an explicit reviewed
+  integration decision, not an implementation assumption. Do not
+  trust forwarded identity/scheme headers or relax `Boundary` to make it run.
+  Any TLS credential is a separately approved file reference, never generated.
+  Stop/quarantine and failed startup cannot clear the persistent latch.
+- ADR 0008 §4 defines finite non-CLI trusted seams, not an implemented trust
+  source. Security/Records/Operations/platform owners must select existing
+  independently controlled integration, current-key evidence, qualified system
+  time, external launch exclusion/ingress enforcement and independent genesis
+  retention in a reviewed addendum before any production adapter registration.
+  Stubs raise unavailable. Independent tests may inject typed trusted doubles
+  only through non-CLI seams; no mock service, true callbacks, signed local
+  permit, arbitrary plugin or new cloud service fills these missing facts.
+
+## Tasks
+
+All criteria are proposed exit conditions, not completed results. Owner names
+assign future responsibility only; no agents are invoked by this plan.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| WR-0 | Independently review Architect ADR 0008 and obtain Architect review of these plan corrections; use the ADR alone for normative configuration. | Planner reviews Architect ADR only; Architect reviews plan | User authorization; inspected real interfaces | **Given** §17 and real interfaces, **when** ADR review is reported, **then** the decision is APPROVED (reported here) for offline design only; ZIP/native profile, fail-closed absence of trust, startup ordering and unresolved integration/hosting are explicit. **Given** the corrected plan, **when** Architect reviews it, **then** approval or concrete changes requested precedes implementation; no Planner self-review or operator-guide prerequisite. |
+| WR-I | Obtain narrow trusted-integration and App Service compatibility addendum; no adapter implementation guessed in its absence. | Security/Records/Operations/platform owners; Architect authors and Planner independently reviews design | WR-0; externally supplied mechanism/hosting decisions | **Given** no current production mechanism, **when** offline work ships, **then** registered adapters remain absent and CLI fails before listener. **Given** a later proposed integration, **when** reviewed, **then** current keys, system-clock qualification, cross-host durable launch exclusion, idle ingress quarantine, independent genesis retention and actual TLS/Host/header/persistent-no-restart compatibility are specified and evidenced before registration; otherwise launch remains blocked. This is not a prerequisite for synthetic tests or archive construction. |
+| WR-B1 | Implement bounded configuration/file readers and real assembly in `ontology/authority_runtime/{config,assembly,custody}.py` per ADR §§2–4. | Backend implementer | WR-0 plan approval | **Given** synthetic protected files and non-CLI injected trusted doubles, **when** parsed/assembled, **then** complete pins, credential separation and mode are validated without Session/network/native connection. **Given** ordinary CLI configuration, **when** no production adapter exists, **then** it refuses with fixed redacted unavailable status; hashes/old signatures/clock callbacks never establish current key or system-clock trust. Real provider/authentication/Session remain the defaults without production dependency overrides. |
+| WR-B2 | Implement `ontology/authority_runtime/{__main__,launcher}.py` and only narrowly necessary lifecycle integration; preserve provider wire contracts. | Backend implementer | WR-B1; WR-0 | **Given** missing/stale custody/current keys/system-clock qualification, audit durability, window or launch authority, **when** startup runs, **then** no listener or ready output occurs and exit is nonzero. **Given** synthetic trusted doubles through non-CLI seams, **when** real enabled lifespan runs, **then** audit append/fsync and TLS preflight precede external authorization/local latch, post-claim custody/Budget checks precede bind, and outer-finally cleanup covers partial start/bind/cancellation/shutdown without refund or latch deletion. Idle quarantine closes admission; real direct-TLS server settings match ADR §3. No genesis/API request is submitted. |
+| WR-P | Add allowlisted `ontology/authority_runtime/build.py`, release siblings and necessary ontology manifest/lock edits only. | Backend/build implementer | WR-0; WR-B1/B2 | **Given** explicit recorded native-profile input and reviewed source/lock, **when** the standard-library-only offline builder runs, **then** exact ADR ZIP inventory and selected hash-locked closure are emitted, profile/source/recipe/archive/dependency hashes bind actual bytes, and missing/extra/symlinked inputs fail. **Given** synthetic profiles in isolated tests, **when** an archive is constructed, **then** results are marked synthetic, not actual host/runtime validation. No dependency imports/install, live trust qualification or service launch is needed to construct the archive; missing actual cached/native facts block release validation/completeness claims, not synthetic construction. |
+| WR-T | Independently author `ontology/contracts/authority_foundation/test_runtime.py` and focused archive/config/startup failure tests. | UnitTester (not implementation author) | WR-0; WR-B1/B2/P interfaces | **Given** synthetic keys/files/profile/trust doubles and globally blocked sockets/network/token/native connections, **when** real loader/assembly/lifespan/direct-TLS setup is exercised outside checkout, **then** tests cover malformed/unknown/oversized config, path attacks/pins, unavailable CLI integration, stale/current-key and system-clock loss, audit write/fsync failures, post-claim custody/window failures, partial-start/bind/TLS failure cleanup/nonzero, idle quarantine, persistent latches and uncertain retention/release. Mock server/socket/external boundaries, not assembly/gates. Assert SSL-context/server configuration but do not claim a TLS handshake, actual ODBC/CA/host support or production trust from doubles; existing AF2 regressions pass. |
+| WR-R | Independently review implementation, packaging, selected lock closure and independently authored tests. | CodeReviewer | WR-B1/B2/P/T | **Given** scoped inventory and offline evidence, **when** reviewed, **then** package isolation, real assembly/direct-TLS setup, no pre-gate listener, cleanup, Government audiences, current-key/system-clock obligations and absence of mock/plugin/default-chain bypass are approved or concrete changes requested. Missing actual profile/cache/native evidence stays a blocker; synthetic success never approves hosting or trusted integration. |
+| WR-D | Write later `docs/authority-runtime.md` operator guide and update observed build/test status in validation documentation; no infrastructure implementation. | Documentation author; Architect independently reviews docs | WR-T/R; actual offline evidence | **Given** observed results only, **when** documented, **then** exact build/profile prerequisites, actual versus synthetic evidence and missing cached/native facts are recorded, ADR remains normative, and package-complete/launch-blocked is distinct from operational/deployed/qualified/authorized/genesis. Preserve historical provisioning/AF3 evidence and do not invent commands executed, counts or approvals. |
+| WR-FE | No frontend/local API/hosted/data/I2 work; verify scope only. | Backend implementer; CodeReviewer boundary check | All tasks | **Given** the isolated artifact scope, **when** changes are inventoried, **then** `ontology/web/src/`, `ontology/api/`, I2 modules, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/`, `fabric/notebooks/` and `infra/bicep/` remain unchanged; no replacement frontend/backend tree or Playwright expansion is introduced. |
+
+### Smallest offline validation handoff — proposed, not executed
+
+All steps use `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: Architect approval of this corrected plan. These are future
+executor instructions, **not commands executed or tests requested now**.
+Archive construction needs an already available CPython 3.13 standard library,
+the allowlisted source, `ontology/pyproject.toml`, `ontology/uv.lock`, builder
+recipe and explicit profile JSON. The builder uses standard-library ZIP/hash/
+JSON/TOML facilities only: no uv export, pip, packaging framework, dependency
+import, native probe or cached wheel is needed merely to construct ZIP bytes.
+Python tests additionally need existing uv and an already synchronized locked
+ontology environment with `authority-foundation` and `authority-runtime` extras.
+Do not sync/install by default; absent prerequisites are recorded, never fetched.
+
+1. **Existing affected-layer tests:** future executor runs
+   `uv run --offline --project ontology --locked --no-sync --extra authority-foundation --extra authority-runtime python -B -m unittest discover -s ontology/contracts/authority_foundation -p 'test_*.py'`.
+   Expect nonzero discovery count including independent runtime cases and all
+   AF2 tests passing under enforced network blocking.
+2. **Artifact build:** no authority builder exists yet. The future builder's
+   exact planned interface, from the repository root, is:
+   `python3.13 -B ontology/authority_runtime/build.py --runtime-profile /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/authority-runtime-input/runtime-profile.json --output ontology/.local/authority-runtime`.
+   The named input is a **pre-existing non-secret build inventory**, not
+   deployment config or evidence this session has read/created. It records
+   target Linux x86-64, exact CPython 3.13 patch, selected wheel/artifact hashes,
+   unixODBC/Driver 18 versions/hashes, native shared-library closure and CA
+   bundle identity/hash. Missing entries fail; no fabricated default satisfies
+   them. The safe manifest embeds normalized profile facts and its hash, never
+   the input's absolute path. Real release validation separately reconciles
+   those facts with actually available approved cached artifacts and a
+   preprovisioned runtime; absent observations stay explicitly unverified.
+   No live clock/custody/App Service qualification is needed to build an archive.
+   Independent builder tests supply their own complete **synthetic** profile
+   at a temporary absolute path; these prove deterministic allowlisting/hash
+   behavior, not native facts or a package-complete release.
+   Expect only ADR §1's archive/release siblings. UnitTester exercises ZIP or
+   extracted imports and real assembly/lifespan/direct-TLS setup from outside
+   checkout with synthetic files and a mocked server/socket boundary, never a
+   listener. Report missing profile/environment/cache/native evidence as
+   blockers rather than claiming the command or package validation passed.
+3. **Scope/whitespace:** future executor runs `git diff --check` and records
+   scoped file inventory without discarding unrelated edits. Report command,
+   exit status, discovered/passed counts and fixed failure codes only; redact
+   paths/identity/key contents and raw exceptions. No new pass is claimed here.
+
+No hosted/local API, browser, Bicep or data-preparation suite is selected because
+those layers must not change. If a necessary shared change is proposed, stop
+for scope review and select its existing unittest/Playwright validation first.
+
+## Risks
+
+- A package may be buildable while **all live launches correctly refuse**.
+  Shipping placeholder-true custody callbacks, a configured clock error of
+  zero or a signed-file presence check would defeat the task, not complete it.
+- App Service restarts, ephemeral/shared mounts, scale-out and TLS termination
+  may not support the required exclusive durable latch and transport model.
+  Capacity one and a local `O_EXCL` file alone are insufficient.
+- Exact inherited locked protection, create-only effective rights, exact-version
+  key rights, complete current primary inventory and independent administrators
+  remain AF3 proof obligations; empty ARM resources do not establish them.
+- Native ODBC/Python platform compatibility and offline dependency availability
+  may block release validation even when synthetic archive tests pass. Neither
+  profile declarations nor dependency-lock hashes establish actual cache/native
+  inventory. No commercial fallback, invented hash or ad-hoc install.
+- Partial startup can consume external permission/local latch before failing.
+  The outer cleanup must quarantine and exit nonzero without listener/readiness;
+  cleanup is not authorization to retry. Audit preflight alone does not ensure
+  continuing protected parent custody or independent retention.
+- Dirty/stale source can invalidate build identity. Retain the actual selected
+  source hashes; do not describe the artifact as merged PR #81 bytes without
+  separate evidence, and never overwrite unrelated work to reconcile it.
+
+## Open questions
+
+The ZIP/profile/config/launcher design is settled by ADR 0008. These are
+specific **reviewed integration/hosting dependencies**, not permission for an
+implementer to invent callback success or an extra cloud service:
+
+1. Who independently authenticates the retained root/build/approval/public-key
+   bindings and **current** human JWT key set, prevents rollback/substitution and
+   supplies freshness/revocation evidence? A manifest hash cannot self-authorize.
+2. What protected durable storage and external launch authority enforce
+   single-use launch, one active instance, no authority-serving restart/failover,
+   continuing custody checks and ingress quarantine after process death or
+   uncertain release? How is replay excluded across hosts/restores? No latch
+   deletion/reset/recovery flag is permitted.
+3. What independent mechanism implements async `retain_genesis(bytes) -> bool`
+   with verified durable retention outside both SQL restore domains before
+   acknowledgement? What authenticates that acknowledgement? Local FileAudit
+   or a writable “retained=true” file is not that mechanism.
+4. What qualified system-clock mechanism supplies defensible UTC error ≤1s,
+   detects stale/lost synchronization and steps, and covers PyJWT, token
+   assertions, Blob dates, certificate/TLS validity and `Budget` throughout use?
+   An unrelated injected clock or declared zero error does not qualify it.
+5. Which fixed, reviewed adapter implementations and authenticated local custody
+   channel can supply these facts without arbitrary plugins or network-config
+   loading? Until selected/enforceable, ship explicit unavailable adapters that
+   block serving, never a demo-start fallback; test-only doubles stay in tests.
+6. Which supported dedicated Government App Service TLS/Host/header path and
+   persistent exclusion/no-authority-serving-restart arrangement preserves the
+   selected direct-TLS contract without trusting forwarded headers? Otherwise,
+   what narrowly reviewed hosting/transport amendment is necessary? Where are
+   both credential pairs securely mounted without circular bootstrap? These
+   are architecture decisions and later operational approvals, not permission
+   to inspect current credentials or change the provisioned shell.
+
+**HANDOFF:** ADR 0008 independently Planner **APPROVED** for offline design.
+Only the current checkpoint in `docs/plan.md` changed; all history is preserved.
+Return these corrections to the original Architect for independent review,
+then implementers/independent UnitTester/CodeReviewer proceed within scope.
+Any future ADR fixes return to its original Architect author; Planner does not
+edit that ADR. Security/Records/Operations/platform owners retain WR-I decisions.
+No commands, builds, tests, code, self-review, cloud/credential reads, commits or
+delegation performed. Package-complete/launch-blocked is not operationally
+complete, authorized launch, qualification, genesis or ontology authority.
+
+---
+
+# Historical checkpoint: scoped authority infrastructure Bicep — implementation/test parser and documentation results approved; offline validation passed; plan correction re-review and final delivery pending
 
 ## Goal
 

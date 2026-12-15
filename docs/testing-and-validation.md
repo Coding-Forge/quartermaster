@@ -287,6 +287,82 @@ connection, resource inspection, provisioning, grant, migration, catalog load
 or activation was performed. Existing schema-creation evidence below is
 separate and is not reused as authority for this provider.
 
+### Authority witness runtime — offline handoff reconciliation
+
+**2026-12-15; synthetic/offline only; this documentation update awaits Architect
+review.** Prior source-alignment documentation (Docs Writer `f7922814`) was
+Architect approved (`e4e82161`). Existing independent source/builder/dependency/CI
+offline-only approval is unchanged. The final corrected-test Code Reviewer
+verdict is now **APPROVED**, with no material findings. This is not launch
+readiness or a new full-suite pass.
+
+#### Retained versus subsequent test evidence
+
+| Evidence | Observed/reported result | Boundary |
+|---|---|---|
+| Retained `full-layer-before-review-test-isolation-fixes.log` | **123 tests in 377.317s, OK** | Historical full-layer run before two test-only corrections; not rerun by the final validator. |
+| Recovered original session `2cfa0fbd-6d49-4ef2-bf21-a1b0edf09f7a` (`events.jsonl`) | Corrected targeted run: **2 PASS**, 2026-12-15 **16:17:23Z** | Session provenance, not a retained post-correction full-layer log. |
+| Subsequent independent runtime validator, reported in handoff | Exact two-test selector: exit **0**, **2 passed in 4.399s** | Corrected cases only; no full-layer rerun. |
+| Final corrected-test Code Reviewer, reported in handoff | **APPROVED**; same **2 tests passed in 5.080s**; diff check **PASS** | No material findings. Redundant broad run stopped; no new full-suite result. |
+
+The two corrected cases in
+`ontology/contracts/authority_foundation/test_runtime.py` are:
+
+- `RuntimeLifespanTests.test_tls_untrusted_chain_fails_before_external_authorization`
+  (reviewed lines 938–954): replace only the CA trust anchor, preserving a valid
+  leaf/key/SAN/fingerprint so rejection isolates certificate-chain trust.
+- `RuntimeArchiveTests.test_profile_cannot_substitute_unlocked_wheel_or_smuggle_private_path`
+  (reviewed lines 1240–1250): restore the valid wheel hash before adding the
+  unknown field, so the second rejection isolates the closed profile schema.
+
+These are test-only isolation corrections, not production behavior changes.
+The overlapping targeted runs are not summed with each other or the historical
+123 tests. There is no retained or reported completed full-layer run against the
+corrected tests.
+
+The subsequent independent validator also reports
+`uv lock --project ontology --check --offline` exit **0** (**66 packages**),
+`git --no-pager diff --check` exit **0**, and `uname -m` = **aarch64**.
+That validation performed no edits, evidence writes, install/sync, cloud calls
+or service launch. The reported whitespace checks precede this documentation
+reconciliation; they are not checks of these new edits. This documentation
+author did not execute builds/tests or independently reproduce these results.
+
+#### Existing synthetic artifact evidence and unresolved gates
+
+Safe retained evidence remains under ignored
+`ontology/.local/authority-runtime-test-release/`: the historical log above,
+`independent-evidence.json`, `synthetic-unqualified-runtime-profile.json` and
+the five siblings in `release/`. The retained build execution used
+`runpy.run_path` under the test guard with unchanged builder CLI arguments.
+The manifest records `constructed-launch-blocked`, `evidence: synthetic`,
+`native_reconciliation: not-performed-by-builder` and content-addressed worktree
+identity, not a merged SHA. Retained archive SHA-256:
+`aa6dca44e611de97f9a971b902a25bfde98b576c5d4e0a790361e32ee22b51cc`.
+These are existing records, not newly generated or rehashed artifacts.
+**`validation-results.json` does not exist; none was created, nor was any
+replacement evidence artifact.**
+
+The actual retained test host was Linux **aarch64 / CPython 3.13.11**.
+The synthetic profile asserts an x86-64 target; that is not an observed target
+inventory. Outside-checkout extraction exercised real imports, configuration,
+assembly, TLS setup and enabled lifespan, with external trust, public CA path
+and server substituted and network/native/token/listener operations forbidden.
+It proves neither a direct-TLS handshake nor effective HTTPX/ODBC trust.
+
+Still unqualified: the observed Linux x86-64/CPython target profile, approved
+selected wheel cache, unixODBC/Driver 18 and complete native closure versions/
+hashes, and approved effective CA trust. Still blocked: production trust adapter,
+current build/root/approval/key custody, qualified system UTC, durable cross-host/
+process-death launch exclusion and idle ingress quarantine, direct-TLS/exact-Host/
+hosting compatibility, AF3 qualification and clean final genesis. Synthetic
+construction and corrected-test approval establish neither a package-complete
+release nor deployment, authorized operation or closure of any launch gate.
+The [runtime guide](authority-runtime.md) describes the implemented refusal
+boundary; [operational approvals](customer-deployment.md) remain separate.
+Historical AF2, provisioning and hosted evidence are unchanged and not reused
+as qualification for this runtime.
+
 ### Fabric schema initialization evidence
 
 **2026-12-15 UTC; directly observed, merged source `63c0ef6` (PR #73).**

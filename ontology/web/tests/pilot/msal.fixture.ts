@@ -1,7 +1,14 @@
 // This module is aliased ONLY by server.mjs, never by a production build.
 // Structurally JWT-shaped but deliberately invalid; never a usable credential.
-export const SYNTHETIC_TOKEN =
-  "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzeW50aGV0aWMtb25seSIsInNjcCI6ImFjY2Vzc19hc191c2VyIn0.not-a-signature";
+// Encode explicit synthetic fields at runtime, never embed an encoded token.
+function fixtureSegment(value: Record<string, string>) {
+  return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+const syntheticHeader = { alg: "RS256", typ: "JWT" };
+const syntheticClaims = { sub: "synthetic-only", scp: "access_as_user" };
+export const SYNTHETIC_TOKEN = [
+  fixtureSegment(syntheticHeader), fixtureSegment(syntheticClaims), "not-a-signature",
+].join(".");
 export const BrowserCacheLocation = { MemoryStorage: "memoryStorage" };
 export const EventType = {
   LOGOUT_START: "logout-start",

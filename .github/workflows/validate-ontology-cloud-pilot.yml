@@ -1,0 +1,90 @@
+name: Validate ontology cloud pilot infrastructure
+
+on:
+  pull_request:
+    paths:
+      - 'infra/bicep/ontology-pilot/**'
+      - 'infra/tests/test_ontology_pilot_bicep.py'
+      - '.github/workflows/validate-ontology-cloud-pilot.yml'
+      - 'ontology/pilot/**'
+      - 'ontology/api/cloud_pilot/**'
+      - 'ontology/migrations/cloud_pilot/**'
+      - 'ontology/cloud_pilot.py'
+      - 'ontology/web/**'
+      - 'ontology/contracts/catalog.schema.json'
+      - 'docs/adr/0009-separate-synthetic-cloud-pilot.md'
+      - 'docs/adr/0010-pilot-delegated-sql-workflow.md'
+      - 'docs/adr/0011-pilot-hosting-and-deployment-stages.md'
+      - 'docs/api-contract.md'
+  push:
+    branches: [main]
+    paths:
+      - 'infra/bicep/ontology-pilot/**'
+      - 'infra/tests/test_ontology_pilot_bicep.py'
+      - '.github/workflows/validate-ontology-cloud-pilot.yml'
+      - 'ontology/pilot/**'
+      - 'ontology/api/cloud_pilot/**'
+      - 'ontology/migrations/cloud_pilot/**'
+      - 'ontology/cloud_pilot.py'
+      - 'ontology/web/**'
+      - 'ontology/contracts/catalog.schema.json'
+      - 'docs/adr/0009-separate-synthetic-cloud-pilot.md'
+      - 'docs/adr/0010-pilot-delegated-sql-workflow.md'
+      - 'docs/adr/0011-pilot-hosting-and-deployment-stages.md'
+      - 'docs/api-contract.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ontology-cloud-pilot-infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned offline-validation compiler on the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          az bicep install --version v0.46.1
+          echo "$HOME/.azure/bin" >> "$GITHUB_PATH"
+      - name: Compile and check bootstrap and application graphs with synthetic inputs only
+        run: python3 -m unittest discover -s infra/tests -p 'test_ontology_pilot_bicep.py'
+      - name: Lint every pilot template without restore or Azure access
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' template; do
+            bicep lint --no-restore "$template"
+          done < <(find infra/bicep/ontology-pilot -type f -name '*.bicep' -print0)
+          git diff --check
+
+  pilot-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: ontology/web/package-lock.json
+      - name: Install locked browser-test dependencies on the disposable runner
+        run: npm --prefix ontology/web ci
+      - name: Install Chromium runtime on the disposable runner
+        working-directory: ontology/web
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Build the isolated production pilot bundle
+        run: npm --prefix ontology/web run build:pilot
+      - name: Test pilot workspace with offline fixtures
+        run: npm --prefix ontology/web run test:pilot
+      - name: Test actual pilot bundle, real MSAL and CSP with offline fixtures
+        run: (cd ontology/web && npx --no-install playwright test --config tests/pilot/built.playwright.config.ts)

@@ -723,3 +723,595 @@ pushes are claimed. Frontend build and the two independently owned Unit Tester
 specs follow only after both UI reviews approve. Offline acceptance does not
 authorize live authentication/API activation, execution, writes, new domains,
 I6 expansion or closure of human/live qualification gates.
+
+---
+
+# Authenticated synthetic cloud pilot UI specification
+
+**2026-12-15 — CP-02; Designer-authored; pending Architect + Frontend Dev review.**
+
+This appended specification applies only to the separate cloud pilot in
+`ontology/web/`. The I5 specification above is retained history and continues
+to govern I5; its entry rules, thirteen reads, cursors and file restrictions
+do not apply to this pilot. Existing local and unrelated flows remain unchanged.
+
+Authority: the user-supplied **APPROVED** cloud-pilot checkpoint in
+`docs/plan.md`, ADRs 0009–0011, and **only §18** of `docs/api-contract.md`.
+Their historical pending/proposed headers are not changed here. This document
+does not claim new approvals, deployment, actual authentication or cloud results.
+§18 is the field/status/revision authority; no new API fields are requested
+by this specification. Any implementation gap returns to Architect, not a
+local-mode workaround.
+
+The deliverable is a functional, minimally adapted existing catalog UI:
+real Government Entra sign-in; browse/copy/edit/save; schema/reference
+Validate; independent-person Review/Publish; exact release Assign; Retire;
+Unassign; current/revision/history inspection. It is not a read-only
+substitution, governed authority, anti-rollback system or operational-data UI.
+
+## Flows
+
+### CP-F1. Entry, sign-in and session boundary
+
+1. The dedicated pilot entry/build serves `/` from `web/dist-pilot/`; the
+   MSAL bridge is `/auth/redirect`. No query flag, browser setting or error
+   can switch transport/mode. Default local entry/build/serve and I5 stay intact.
+2. Always show **“Synthetic cloud pilot — not qualified governed authority.”**
+   Supporting text: **“Synthetic catalog definitions and workflow only.
+   No business-record queries, planning or agent execution.”**
+3. Read public `GET /ontology-pilot/v1/web-config`. Validate the §18 success
+   envelope/markers before using its nonsecret Government MSAL settings.
+   Missing/invalid/unavailable config blocks sign-in and data panels; never
+   offer connection, tenant, scope, role, grant or mock-actor inputs.
+4. **Sign in with Government Entra** invokes bundled MSAL authorization-code/
+   PKCE using exactly `authority`, `client_id`, `tenant_id`, `api_scope`,
+   `redirect_uri`. Cache tokens in memory only. Do not construct a local
+   authenticated identity from an MSAL account alone.
+5. After obtaining an API token, load serially: protected `capabilities` →
+   `catalog-schema` → `catalogs` → `use-cases`. Stop on error/session change.
+   Require schema version 1.0.0, unchanged schema and §18 markers. Capabilities
+   determine affordances; actual authentication/admission/SQL enforcement is
+   server-owned. A liveness response is never proof of readiness.
+6. Ready starts with **Choose a catalog**, **Choose a version**, and no use
+   case selected, even for singleton lists. No latest/default/browsed-version
+   assignment fallback. Sign-in success alone does not choose a catalog.
+7. Account status is fixed **“Government Entra session”**, not an API-provided
+   name/OID; §18 supplies no profile DTO. Provide **Sign out**, not an in-app
+   actor/person switcher. A second reviewer must actually sign in separately.
+8. Voluntary sign-out while dirty confirms **“Discard unsaved changes and
+   sign out?”** Cancel keeps the form. Confirm invalidates/clears all client
+   data and token references before MSAL sign-out. No draft/token browser
+   persistence. A failed logout leaves the local UI cleared, with safe
+   **“Sign-out could not complete. This workspace has been cleared.”**
+9. Expiry/401, externally changed MSAL account, admission change or denial
+   clears catalog/schema/capabilities/assignment/history/forms and pending
+   results immediately; security invalidation takes precedence over dirty
+   preservation and is not cancellable. Say **“Session or access changed.
+   Workspace data and unsaved changes were cleared.”** Reauthentication
+   requires a new initialization; no replay of the failed action.
+
+Use a client session/context generation and captured resource/revision for
+each async action. Invalidate before clearing; aborted or late completions
+cannot restore data, success notices, focus or busy state for an old context.
+There is no polling or automatic mutation retry, including after token refresh.
+Acquire a token before submission. If interaction is needed before submission,
+obtain sign-in explicitly, then require a fresh selection/read and new human
+submission rather than retaining a queued write.
+
+### CP-F2. Browse and inspect
+
+- Catalog options are the existing scoped `catalogs.data` IDs/names; roles
+  join by `capabilities.data.catalogs[].catalog_id`, not a global role array.
+  Configured unused destination IDs come from capabilities, not the browse list.
+- Catalog selection clears version, definition, page continuations, release
+  and history views before requesting its versions. Version selection reads
+  the exact head; no automatic first/singleton/latest selection. Show a
+  placeholder until the user chooses.
+- Inspect the existing definition list, read-only Diagram, Details/properties,
+  source references and workflow/history panels. Definition selection is
+  presentation only. The diagram shows the last saved record, not staged edits.
+  Temporary dragging, pan/zoom and Expand/Collapse map remain; no persisted
+  layout or connection creation/reconnection/deletion.
+- Version and history pages use limit 50; **Next versions/history page**
+  uses exactly `next_after` as `after_version` or `after_revision`. First page
+  omits the continuation. Replace the visible page, do not aggregate/count.
+  Display **“Pages are not a snapshot. Refresh to read from the beginning.”**
+  Binary version order is not semver recency. An empty history page can have
+  Next; say **“No visible events on this page.”**, not “No history exists.”
+- History **Inspect revision r** reads the exact immutable revision into a
+  clearly labelled historical panel. It never replaces the mutation baseline,
+  enables historical actions, resolves a pin or silently returns to current.
+  **Return to current** clears that panel and performs a fresh exact head read.
+  Copy is launched only from current-head inspection, including an explicitly
+  inspected retired head; no copying an old revision through a nonexistent API.
+
+### CP-F3. Copy, edit, save and stale revisions
+
+1. **New draft version** opens the current authoring-style inline panel with
+   fixed source catalog/version/revision and same destination catalog ID.
+   **New ontology** instead offers only different configured destination IDs
+   with editor role, excluding IDs already in the existing catalog list.
+   This is an absence hint, not an atomic nonexistence guarantee.
+2. Both copy modes require an explicit unused version plus catalog name,
+   description and change summary, using existing field defaults/patterns.
+   Copy is a metadata-only submission, not a full-document create/upsert.
+   Do not offer definition edits/additions in either copy form: §18 `CopyDraft`
+   cannot carry them. After copy returns revision 1, use **Edit draft**.
+   Preserve source definitions, mappings, sources and owner/policy references.
+   Cleared approval/release fields are server-owned. Retired-source copy
+   explicitly says **“Creates a new draft; does not reactivate this release.”**
+3. **Edit draft** is available to editors in draft/validated/reviewed states.
+   Clone the exact current catalog in memory; make mutable-stage governance
+   draft with null reviewed/published fields as §18 requires. Retain the
+   fetched revision as immutable `expected_revision` until save or discard.
+4. Reuse existing descriptive/property forms and append-only additions:
+   catalog name/description/change summary; definition name/description/grain;
+   property name/description/data type/unit/nullability/null semantics, with
+   key nullability protected. Existing IDs, keys, bindings, relationship
+   endpoints/cardinality, source settings and owner/policy handles are read-only.
+   No raw JSON editor, deletion, remapping or new-source/provisioning form.
+5. New entity/property/relationship forms use the existing `DefinitionCreation`
+   rules: explicit mappings against existing sources, nonnullable complete
+   composite keys, same-source endpoints and every endpoint key column.
+   **Add to draft** stages only in memory. An unfinished addition locks Save
+   until staged or cancelled and participates in the dirty/unload guards.
+6. Schema enums, field limits, identifier/version patterns and cardinalities
+   come from `catalog-schema.data.schema` using the existing form logic, not
+   another editable frontend validation truth. Apply §18 transport bounds
+   additionally. Server schema/reference/preservation checks are authoritative.
+   Validation does not verify physical columns/types, units or business meaning.
+7. **Save draft** PUTs the full catalog and the captured exact revision.
+   Confirmed success consumes the returned `VersionRecord`, closes the form,
+   refreshes affected list/history reads, and announces the returned revision
+   and **“Validation and review cleared.”** Never expect 204 or assume a
+   lifecycle action left the revision unchanged.
+8. Save 409: keep all edits, staged/unfinished additions and old baseline;
+   lock Save. Show **“Stored version changed. Your edits are preserved.
+   Nothing was overwritten or retried.”** Offer **Keep editing** (local only)
+   and **Discard edits and reload**. The latter requires explicit confirmation
+   before clearing and GETting the exact head. Cancel confirmation preserves
+   everything. No merge, refreshed expected revision, rebase or retry.
+9. Copy 409 preserves copy inputs. `destination-exists` permits a deliberate
+   different destination/version and new submission; `revision-conflict`
+   locks submission until confirmed discard/reload of the source. Never
+   increment the requested version or substitute another source automatically.
+10. Ordinary definitely-unapplied save failures retain input; 422 maps safe
+    issue paths/codes to fields plus an error summary. Unknown paths remain
+    summary entries; never echo rejected submitted values. The user may
+    correct and explicitly submit again; no retry button or background retry.
+
+### CP-F4. Validate → independent Review → Publish → Retire
+
+Use current `VersionRecord.state`, per-catalog roles and the returned revision
+after **every** successful action. No historical snapshot can supply an
+expected revision. Show all workflow controls with visible prerequisite text.
+
+| Action | Known client prerequisites | Request/result and explanation |
+| --- | --- | --- |
+| Validate | editor; draft; clean current record | POST `/validate`, `{expected_revision}` → VersionRecord. Records exact schema/document validation; not source qualification. |
+| Review | reviewer; validated; clean current record | POST `/review`, same body → VersionRecord. Must be a genuinely different person from every editor of this version. |
+| Publish | publisher; reviewed; clean current record | Confirm exact catalog/version/revision and immutable-release effect, then POST `/publish`, same body → VersionRecord. Every editor is excluded. |
+| Retire | publisher; published; clean current record | Confirm **“Blocks new active resolution; retains release bytes, assignments and history.”** POST `/retire`, same body → VersionRecord. Does not unassign. |
+
+Review and publisher may be the same non-editor human. Do not call application
+person separation administrative independence/authority qualification.
+Validated/reviewed state is the envelope state; draft governance fields are
+still null. Display reviewer from `review`, not null draft governance.
+
+**Architect attention — existing contract visibility limit:** capabilities
+contains roles, but no current-person handle, cumulative-editor list or
+per-action eligibility. Therefore disable actions accurately for known
+role/state/pending/dirty prerequisites, and label Review/Publish
+**“Server also checks that you have never edited this version.”** Do not
+invent `can_review`, infer eligibility from paged history/null review fields,
+request identity/grant input, or present the button as a guarantee of
+eligibility. Person-separation denial uses the generic §18 403 handling;
+the browser cannot truthfully identify its precise cause. If reviewers require
+pre-disabling all otherwise-ineligible people, Architect must resolve that
+contract gap before implementation; it is not an implicit new API requirement.
+
+Lifecycle 409 is definitely unapplied: clear the actionable old head/release,
+keep the safe failure message, and offer **Reload current version**. A fresh
+read replaces the view, never reruns the transition or silently reapplies
+validation/review. No fresh document/revision is taken from a conflict body.
+403 clears admitted data per CP-F1, rather than silently downgrading to a
+read-only workspace.
+
+### CP-F5. Exact assignment, active check and unassignment
+
+1. **Use-case assignments** opens the existing-style inline assignment panel,
+   with explicit Use case placeholder. Options come from `use-cases.data`;
+   capabilities supply matching scope, never browser-created admission.
+2. Read the chosen use case's `assignment` and its separate history. Display
+   revision even when target is null (initial 0 or retained positive revision).
+   Null means **“Unassigned. No fallback target.”**
+3. **Assign ontology / Change assignment** opens the target form. Proposed
+   catalogs require publisher role; a current target additionally requires
+   publisher on that catalog. Choose catalog, then an exact published version
+   from its paged version summaries; both begin blank, independent of the
+   main browsed catalog/version and any current pin.
+4. Read that exact head before confirmation; require published state and
+   nonnull `release`. Present all five `ReleasePin` fields without fabrication.
+   A changed selection clears the old pin. Confirm the use case, expected
+   assignment revision and exact target; PUT `{expected_revision,target}`.
+   Target is the complete returned release pin, not catalog ID/version alone.
+5. Success consumes returned `Assignment`, clears target input and any old
+   active-check result, refreshes assignment history and announces its returned
+   assignment revision. It does not change catalog revision or live routing.
+6. **Check pinned release** explicitly GETs `/resolve`. Only that success
+   displays **“Active at this check”**, `assignment_revision` and exact target;
+   **“No continued-use guarantee or data query.”** Do not substitute catalog
+   JSON or call legacy `/published`. Clear the result on any input/context
+   change, new action, failure or reload. Retired/unassigned 409 says why active
+   resolution is unavailable and leaves no previous success or fallback.
+7. **Unassign ontology** requires a nonnull current target and publisher on it,
+   even when retired. Confirm **“New resolutions fail until an explicit
+   published release is assigned. No replacement is selected.”** POST
+   `/unassign` with exact assignment revision. Success consumes returned
+   Assignment and retains the new unassigned revision.
+8. Assignment save 409 preserves the proposed selection, locks submission,
+   clears obsolete active/pin-as-current displays and offers confirmed
+   **Discard selection and reload assignment**. It never sends against a
+   refreshed revision. Unassign 409 has no form to preserve: offer explicit
+   Reload assignment, with no replay. Denial clears protected data.
+9. Assignment history displays `previous_target` and `target` only as returned.
+   No fabricated unassigned revision-0 event and no assignment snapshot route.
+   A filtered page is not proof of complete history. Historical pin text is
+   not an active release or an automatic catalog navigation/fallback.
+
+### CP-F6. Locks, dirty guards and uncertain writes
+
+- Maintain one shared mutation/read-action pending lock across catalog,
+  authoring and assignment panels. Disable conflicting selectors, refresh,
+  lifecycle actions, save, panel navigation and double submission while
+  pending. Normal reads can be cancelled by sign-out/session invalidation;
+  no UI Cancel write promises rollback. Sign out remains reachable; while
+  a write is pending confirm that its outcome may be unknown, then clear the
+  session immediately if confirmed. Do not abort-and-report “not saved.”
+- An open authoring/assignment form locks outer context/navigation/actions,
+  even before edits, matching existing patterns. Cancel returns focus to its
+  launcher. Dirty cancellation/discard/sign-out asks confirmation; unfinished
+  additions and target selections count. Browser unload uses the standard
+  unsaved/pending guard; do not promise custom browser prompt text.
+- All mutations use exact captured catalog/assignment/source revisions. Do
+  not use latest/default, ETags, idempotency keys, local revision arithmetic
+  as response data, or automatically acquire a fresh token and resubmit.
+- A mutation transport failure, lost response, invalid success response,
+  abort/deadline after submission, `outcome:"unknown"` or
+  `outcome-unknown` is **not** a definite failed save. Show
+  **“Outcome unknown. This change may have committed. Do not submit it again.
+  Read the current record and history, then reconcile before continuing.”**
+  Preserve local edits only within the still-valid admitted session and label
+  them unconfirmed, never “unsaved” as proof of rollback.
+- Lock all mutations in that session. Offer explicit **Read current record
+  and history** for the captured exact resource (copy: exact destination plus
+  source; assignment: selected use case), with safe request ID if received.
+  Reads do not mutate or retry. A missing request ID/event is not rollback
+  proof; failed/absent reads do not unlock. After both reads succeed show
+  returned head/events beside the unconfirmed form and the fixed warning.
+  **Discard local input and continue from these reads** requires confirmation
+  that the human has reconciled; it clears forms/old baselines and uses only
+  newly read heads. It does not assert whether the old request committed.
+  If still unresolved, stop and contact the operator with the safe request ID.
+  No new recovery/status endpoint, automatic replay or durable retry queue.
+- On fresh sign-in/reload all mutation baselines require fresh admitted reads;
+  no draft or unresolved write is restored from storage. Users are warned
+  before leaving that unresolved writes must be reconciled in head/history
+  before creating a new change. Session invalidation still clears everything.
+
+## Screens
+
+These are states/panels of the existing single catalog layout, not new routes,
+tabs, dashboards or a redesign. Wireframes are descriptive documentation only.
+All protected paths below are relative to `/ontology-pilot/v1`, and field
+bindings refer to the decoded §18 `Success.data`, never local API DTO aliases.
+
+### CP-S0. Session gate and persistent shell
+
+```text
+QUARTERMASTER / SEMANTIC WORKSPACE
+Ontology catalog                         [Synthetic cloud pilot]
+Synthetic cloud pilot — not qualified governed authority.
+Synthetic catalog definitions/workflow only. No execution.
+----------------------------------------------------------------
+Government Entra session: [Signed out / Signing in / Ready]
+[Sign in with Government Entra] OR [Sign out]
+[safe status / fixed failure / request ID when available]
+----------------------------------------------------------------
+When admitted: [Catalog v] [Version v] [Refresh]
+              [Use-case assignments]
+```
+
+| State | Content/interactions | Data binding |
+| --- | --- | --- |
+| Loading | “Loading sign-in configuration…”; then “Signing in…” / named initialization step; no catalog data mounted | `/web-config`, then CP-F1 reads |
+| Empty/signed out | Sign-in button only after valid config; no preserved content | MSAL session state, not demo identity |
+| Config missing | “Cloud pilot is unavailable: sign-in configuration could not be loaded. Contact the operator.” No setup form/local fallback; explicit Reload configuration only | Safe config failure or fixed client validation error |
+| Denied | “Access denied. This workspace was cleared. Contact the operator if access is expected.” Sign out remains; no alternative read-only session | 403 codes in §18.6, no speculative role/target explanation |
+| Expired | “Sign-in expired. Workspace cleared. Sign in again.” No write replay | 401 safe codes / MSAL session invalidation |
+| Backend error | “Unable to initialize the cloud pilot.” Safe code/request ID; explicit Reload workspace performs fresh initialization, not last write | Valid Failure only; malformed responses use fixed local text |
+| Success | Ready shell and blank explicit selectors | `capabilities.catalogs[].roles`, `.use_case_ids`, `.features`; schema and scoped lists |
+
+Authentication cancellation returns signed out with a polite **“Sign-in was
+not completed.”** Raw MSAL/Entra messages/claims are never rendered.
+
+### CP-S1. Catalog, map/properties, workflow and history
+
+```text
+[Catalog v] [Version v] [Refresh]     [Use-case assignments]
+Name / description           Version / revision / workflow state
+[New ontology] [New draft version] [Edit draft]
+visible permission/prerequisite explanation
++----------------+---------------------------+---------------------+
+| Entity types   | Relationship map [Expand] | Definition details  |
+| Relationships  | read-only saved diagram   | Properties/mappings |
++----------------+---------------------------+---------------------+
+| Release workflow                    | Catalog history           |
+| [Validate] [Review] [Publish]        | event / revision / actor  |
+| [Retire] + visible prerequisites    | UTC / Inspect revision    |
+| reviewer / validation / release     | [First page] [Next page]  |
++------------------------------------+---------------------------+
+Source references (inert metadata)
+[Historical revision r — inspection only] [Return to current]
+```
+
+| State | Presentation | Data binding |
+| --- | --- | --- |
+| Loading | Clear affected old record; “Loading exact catalog version…”; region busy, actions disabled | `GET /catalogs/{id}/versions/{v}` |
+| Empty | “Choose a catalog/version”; or “No existing catalogs/versions available. An admitted source is required to copy; contact the operator if none exists.” No fixture/seed command/button | catalogs list or versions `items=[]`; capabilities may still contain unused IDs |
+| Error | No stale affected record, diagram, pin or actionable history; safe error and explicit fresh-read control; auth failures use CP-S0 | §18 Failure/client fixed failure |
+| Success | Name, description, counts, saved map/details/sources; exact state/revision; scoped workflow | `catalog.*`, `.entity_types`, `.relationship_types`, `.sources`; `revision`, `state`, `document_sha256` |
+| Validated/reviewed | Show validation document/schema hashes; reviewer handle/time only when returned | `validation.{document_sha256,schema_sha256}`, `review.{reviewer_ref,reviewed_at,document_sha256}` |
+| Published/retired | Read-only original; Copy remains possible with editor destination rights. Retired envelope state takes precedence over frozen published governance text | `state`, `release.{catalog_id,catalog_version,release_id,published_revision,release_sha256}` |
+| Historical | Separate “Historical revision r — inspection only”; same read-only definition presentation, no mutation controls/baseline adoption | `/revisions/{r}` returns VersionRecord; event revision is explicit selector |
+| History loading/empty/error | Clear previous page; show resource-specific state without claiming the current head failed if only history failed | `/history` → `items[]`, `next_after`; initial history is a separate read after head |
+
+History rows show `action`, `revision`, `actor_ref`, `occurred_at`,
+`request_id`, nullable `document_sha256`, and returned targets as appropriate.
+Use approved synthetic handles, not actor OIDs/emails. Source
+`connection_ref` is inert read-only metadata, never a connection input/link.
+There is no need to add a release download feature for this minimal pilot.
+If existing presentation needs exact release-byte inspection, Architect must
+confirm scope; the §18 release route is not an enveloped current resolver.
+
+### CP-S2. Copy/edit form and conflict/reconciliation
+
+```text
+Create draft / Create separate ontology / Edit draft [Unsaved changes]
+Source or editing: catalog / version / captured revision (read-only)
+[Destination ID v, only New ontology] [Unused version, only copy]
+[Name] [Description] [Change summary]
+Edit only: [Definition v] [Existing descriptive/property fields]
+           [New entity] [New relationship] [New property]
+           [addition fields] [Add to draft] [Cancel addition]
+[field errors / safe issues summary / preserved-edit conflict]
+[Create draft OR Save draft] [Cancel]
+On stale edit: [Keep editing] [Discard edits and reload]
+On unknown:   [Read current record and history] (writes locked)
+```
+
+| State | Behavior/binding |
+| --- | --- |
+| Loading | Schema initialized before form; if unavailable no editable form/Save. “Preparing draft…” contains no old source form |
+| Empty | Copy requires explicit destination version (and ID for new ontology); edit has cloned fields; no absent-source creation path |
+| Error | Fields retained for definite non-auth failures, issues linked to fields; 409 and uncertainty follow CP-F3/F6, not ordinary error retry |
+| Pending | “Creating draft…” / “Saving draft…”; disable fields/additions/navigation/double submit; keep status and Sign out reachable |
+| Success | Returned revision/state announced, form closed; use returned exact catalog/version selection as the result of the user's action |
+
+**Exact operation bindings:** both copy forms POST
+`/catalogs/{destination}/versions` with
+`{source_catalog_id,source_version,expected_source_revision,catalog_version,
+name,description,change_summary}` → **201 VersionRecord**.
+Do not use the local copy `expected_revision` field or local catalog-create
+route. Edit PUTs `/catalogs/{id}/versions/{v}` with
+`{expected_revision,catalog}` → **200 VersionRecord**.
+`Field`/`Choice` and additions consume `catalog-schema.data.schema` (not the
+outer `{schema,schema_sha256}` object as the schema). Keep `schema_sha256`
+available as validation context, not user-editable metadata.
+
+### CP-S3. Assignment and history panel
+
+```text
+Use-case assignments                                [Close assignments]
+[Use case v] [Reload assignment]
+Assignment revision n: Unassigned OR exact five-field release pin
+Target state: Published / Retired (retained pin; unavailable for active use)
+[Assign / Change assignment] [Unassign] [Check pinned release]
+Editing: [Proposed catalog v] [Exact published version v]
+         exact release identity + expected assignment revision
+         [Save assignment] [Cancel assignment editing]
+Assignment history: previous target -> target / actor / revision / UTC
+[First history page] [Next history page]
+[Active at this check / safe failure; no previous active result]
+```
+
+| State | Behavior / data binding |
+| --- | --- |
+| Loading | Clear old assignment/history/resolve result; resource-specific busy status | `/assignment` → Assignment; `/history` → Page[Event] |
+| Empty | “Choose a use case”; no admitted IDs: “No use cases admitted”; null target shows unassigned and exact revision; no published page candidates means “No active published versions on this page” with Next retained if present | use-case list; `target=null`, `revision`; version `items`, `next_after` |
+| Error | No previous actionable pin/result; safe error/request ID; denied clears session data; form conflict retains proposed inputs only | Failure; no local `/published`, question/tool/planning request |
+| Success | Exact current pin, separate assignment revision and `target_state`; history labels distinct from current; confirmation/new active-check are explicit | Assignment `{use_case_id,revision,target,target_state}`; Event `previous_target/target` |
+| Save/unassign success | Announce returned assignment revision; no replacement selection; clear old resolve result | PUT `/assignment` / POST `/unassign` both **200 Assignment** |
+| Resolve success/failure | Show exact returned check, not browsed version; retired/unassigned 409 never triggers fallback | GET `/resolve` → `{assignment_revision,target}` or `target-retired` / `assignment-unassigned` |
+
+### Shared failure rendering and data boundaries
+
+- Verify same-origin transport and §18 mode `synthetic-cloud-pilot`, contract
+  `ontology-cloud-pilot-v1`, common marker headers and matching server request
+  ID before consuming any envelope. Respect §18 payload/page/depth bounds.
+  Wrong local/I3 envelopes, malformed/oversize responses or mismatched
+  resource identities fail closed; no partly decoded catalog is shown.
+- Render only safe fixed messages, fixed codes, issue paths/codes and safe
+  request ID. Catalog strings/history remain literal text, never HTML,
+  executable Markdown or arbitrary external links. Do not log bodies,
+  bearer tokens, claims, SQL, connections, raw exceptions or identity arrays.
+- 400/413/415: safe request-format/size explanation; keep admitted form input
+  when definite not-applied, no bypass. 404: selected admitted object absent,
+  no substitute. 422: correct linked fields. 429: “Pilot capacity reached.
+  No change was queued.” No countdown/backoff/retry queue. 502/503/504/500:
+  backend unavailable/invalid/deadline/internal fixed message; read results
+  cleared, mutation behavior determined by `outcome`, not status alone.
+- For any mutation with ambiguous delivery or unverifiable outcome, use the
+  unknown-write lock even if no valid Failure can be decoded. A valid
+  `outcome:"not-applied"` permits later deliberate corrected submission,
+  subject to conflict/dirty guards; never silently retries.
+- Context changes clear affected selections, continuations, diagram layout,
+  details, historical inspection and resolve results before new requests.
+  Session/account/admission changes clear **all** protected state, including
+  schema and local edits, not just the visible panel.
+- UI permissions explain per-catalog roles and workflow state in adjacent
+  text, not hover-only titles. For assignment, explain missing publisher
+  on the current/proposed target; no target data is disclosed on denied reads.
+  Features absent from capabilities do not become mock alternatives; unexpected
+  pilot feature declarations are a configuration/protocol failure. No silent
+  read-only reduction of the required lifecycle.
+
+## Component inventory
+
+Logical components may be private functions; this inventory does not require
+one file per component. Proposed props are UI boundaries, **not wire fields**.
+All operations are typed pilot callbacks; shared pure views must not import
+the local `request`, `useApi`, `ApiError`, actor selector or fixture clients.
+
+| Component | Props | Variants | Used on |
+| --- | --- | --- | --- |
+| PilotShell / SessionGate | `sessionPhase`, `pending`, safe `failure`, `onSignIn`, `onSignOut`, children | config-loading / signed-out / initializing / ready / expired / denied / unavailable | CP-S0–3 |
+| PilotWarning | fixed pilot copy | persistent | Every pilot state |
+| CatalogSelectors | admitted catalogs, version page, controlled selections, lock/reasons, select/refresh/page callbacks | unchosen / loading / available / empty | CP-S1 |
+| CatalogSummary / Details | readonly exact VersionRecord, selected definition, inspection label | current / historical / published / retired | CP-S1 |
+| Diagram (reuse) | `catalog`, `select` | inline / expanded native dialog; definitions always read-only | CP-S1 |
+| Authoring presentation (extract from Authoring) | `mode`, record/baseline, schema, destination options, draft/addition state, issues, lock, copy/save/discard callbacks | copy-version / copy-ontology / edit / conflict / unconfirmed | CP-S2 |
+| Field / Choice (reuse FormFields) | existing labelled values/options, limits/patterns, required/disabled; associated error IDs as needed | text / multiline / select | CP-S2–3 |
+| DefinitionCreation (pure reuse) | existing `mode,catalog,schema,definition,onAdd,onCancel,onDirty` | entity / relationship / property; append-only | CP-S2 |
+| WorkflowControls | current record, per-catalog roles, lock, prerequisite reasons, transition callback | known-disabled / available-for-server-check / pending | CP-S1 |
+| PilotAssignments (presentation extraction only) | admitted use cases/catalog roles, current Assignment, candidate pages/head, input/dirty state, typed operations | unchosen / unassigned / assigned / retired-target / editing / conflict | CP-S3 |
+| HistoryPanel / PageControls | bounded Event page, label, loading/failure, `onFirst/onNext`, catalog revision inspect callback when applicable | catalog / assignment; empty-with-next / exhausted | CP-S1, CP-S3 |
+| ActionFeedback / Reconciliation | fixed safe message/code/request ID/issues, outcome, lock, read/reconcile callbacks | success / validation / conflict / unknown / backend-error | All |
+| Discard/action confirmation | fixed action/resource summary, confirm/cancel | dirty discard / publish / retire / assign / unassign / pending sign-out | CP-S0–3; existing native confirmation pattern |
+
+## Tokens
+
+Reuse `ontology/web/src/style.css`; any pilot-only adjustments are scoped to
+the pilot root so local/I5 presentation/behavior does not change.
+
+| Token | Existing value / requirement |
+| --- | --- |
+| Font / rhythm | Segoe UI, system-ui, sans-serif; line-height 1.5 |
+| Type sizes | H1 30px, summary title 23px, H2 18px, H3 14px; body/form 16px; supporting panel text 13px, metadata/code 12px; badge/brand 11px |
+| Text / secondary | `#203748` / `#526a7c` on white or page `#f1f5f8` |
+| Page / panel / divider | `#f1f5f8` / `#ffffff` / `#d5dfe6`; dividers decorative, not sole input boundary |
+| Primary / hover | `#164f70` / `#0c3e5b`, white text |
+| Warning | `#fff5dd` background / `#654d1b` text / `#e8cf8e` decorative border |
+| Error | `#fff0ef` / `#872e25` / `#e6b6b0` decorative border |
+| Success | Existing `#edf8f2` background, `#203748` text; message/revision, never color alone |
+| State chips | Existing draft/validated/reviewed/published/retired palette, explicit state text; published is workflow, not authority qualification |
+| Focus / control boundary | Pilot uses existing dark primary `#164f70` for 3px focus + 3px offset and meaningful control borders where inherited cyan/light borders fail 3:1 |
+| Spacing / radius | Existing 8/10/12/14/16/18/20/22/30/36px; controls 6px, panels 8px; standard minimum control height 40px |
+
+Keep the existing desktop list/map/details arrangement (190px / flexible /
+325px), workflow/history two-column grid and inline forms. At ≤1150px stack
+list, map, details and lower panels in reading order. At ≤700px use 18px page
+padding, full-width labelled controls and wrapped action rows. At 320 CSS px
+and 400% zoom prevent page-level horizontal scroll; shrink flexible graph
+container, wrap hashes/IDs/issues, allow details/history natural height.
+No new palette, font, dependency, animation, dashboard or persistent layout.
+
+## Accessibility checklist
+
+- [ ] WCAG 2.2 AA: one main/H1, ordered headings, labelled regions/fieldsets,
+  native buttons/selects/inputs; persistent visible labels and required text.
+- [ ] Keyboard/focus order follows DOM/visual order: Sign in/out → catalog →
+  version/page controls → Refresh → assignments launcher → authoring launchers/
+  opened form → definition list → map controls → details → workflow → history
+  → sources. Open assignment panel follows its launcher and locks the other
+  workspace actions. No positive tabindex or drag-only operation.
+- [ ] Move focus to the opened form/panel heading (`tabindex=-1`); restore to
+  launcher on close/save. Focus first invalid field or linked error summary
+  after failed submission. Conflict/unknown alerts leave form focus stable;
+  discard returns focus to the current panel heading.
+- [ ] Disabled actions have adjacent visible prerequisite text associated
+  with their action group; never rely only on disabled opacity/title.
+  Do not hide required lifecycle actions to disguise unavailable permissions.
+- [ ] Error summaries link to field IDs; invalid fields use `aria-invalid`
+  and `aria-describedby`. Unmapped issue paths remain safe summary text.
+  Sensitive errors use fixed messages, not inaccessible/raw exception dumps.
+- [ ] One polite `role=status` announces read/save/transition completion and
+  exact returned revision; actionable errors announced once with `role=alert`.
+  Regions expose `aria-busy`. No stale-session announcements or duplicate
+  alert/status reading of an entire document.
+- [ ] Selection/context clears recover removed focus to initiating control;
+  sign-out/expiry/denial moves focus to the session heading/sign-in affordance
+  after immediately clearing data. Async completion never focuses old content.
+- [ ] Diagram has equivalent keyboard-accessible definition list and details.
+  Expand map uses the existing labelled native dialog: focus inside on open,
+  modal Tab containment, Escape/Collapse closes, return focus to Expand.
+  Temporary node dragging is optional; no editing requires it.
+- [ ] Native confirmation supports keyboard Cancel/Confirm and focus return.
+  No custom modal framework required. Browser unload warning is supplemental,
+  not the only dirty guard. Sign-in supports password managers, paste and
+  Government Entra authentication without new cognitive challenges.
+- [ ] Text contrast ≥4.5:1 (large ≥3:1), meaningful controls/focus ≥3:1; focus
+  visible/unobscured; ≥24×24px targets (keep ≥40px standard controls).
+  Check enabled, disabled explanation, error and warning surfaces separately.
+- [ ] 320px reflow, 200% text/400% zoom, forced colors and reduced motion;
+  no timed auto-refresh, hover-only information or essential animation.
+  Long text/hash/pin values remain fully accessible without tooltip dependence.
+
+## Delivery order and component/path handoff
+
+Requirements for independent acceptance authors/reviewers, **not commands to
+run or cloud approval**:
+
+1. **First cloud acceptance is the draft slice:** actual admitted Government
+   sign-in → browse exact source → copy revision-1 draft → edit/save → reload
+   returned saved revision → a bounded competing save makes the old revision
+   stale → 409 retains local edits and requires confirmed discard/reload.
+   The deployed runtime must use the real authenticated pilot API and SQL,
+   not local actors or fake cloud transport. No result is claimed here.
+2. **Then the mandatory full lifecycle:** actual editor save/Validate →
+   actual different admitted human Review/Publish → explicit exact release
+   Assign → history/revision inspection → Retire → active Check fails closed
+   with retained pin → Unassign retains incremented assignment revision.
+   Reviewer/publisher may be one non-editor identity. Two mock personas,
+   role labels or account aliases of one person do not satisfy acceptance.
+3. Independent acceptance also covers per-action revision advancement,
+   save-reset validation/review, current/proposed catalog permissions, repeated
+   state conflicts, stale lifecycle/assignment, absent published candidates,
+   backend/config/denied/expired states, lost-write response with no replay,
+   sign-out/account/context late responses, unfinished additions and keyboard/
+   status/error behavior. Live acceptance needs the plan's separate named
+   resource, identity, migration/grant and bounded-write approvals.
+4. Draft-slice delivery is labelled as that checkpoint, not completion of the
+   full pilot. Disabled permissions are explained, not replaced by a silently
+   read-only app or fixtures. Local/I5/hosted unrelated flows remain unchanged.
+
+**Existing component sources:** `ontology/web/src/App.tsx` (layout, Details,
+workflow/history presentation only); `Authoring.tsx` (extract pure forms;
+do not reuse its actor/hooks/local create requests); `DefinitionCreation.tsx`;
+`FormFields.tsx`; `Diagram.tsx`; `UseCaseAssignments.tsx` (extract only assignment
+presentation/dirty guards, never its execution/planning imports).
+`ontology/web/src/api.ts` remains the local transport, not the pilot adapter.
+
+**Proposed Frontend destinations** (not files authored or claimed to exist):
+`ontology/web/src/pilot/main.tsx` (dedicated mount),
+`ontology/web/src/pilot/PilotWorkspace.tsx` (session shell/panels),
+`ontology/web/src/pilot/auth.ts` (memory-only MSAL),
+`ontology/web/src/pilot/api.ts` (strict §18 transport/DTOs/typed operations).
+Frontend owns minimal shared-presentation extraction in the existing files
+above and isolated pilot HTML/bridge/build configuration under `ontology/web/`,
+with output `ontology/web/dist-pilot/`. Names can be consolidated by Frontend
+without changing these boundaries. No new framework or replacement UI tree.
+Do not import `OfflineQuestion`, `ToolWalkthrough`, `MockPlanning`,
+`DependencyAnswer`, `I5Workspace`, `i5Client` or `i5Fixtures` into the pilot.
+Do not edit `foundry/service/web/src/` or broaden `ontology/api/app.py`.
+Backend's separate integration boundary is `ontology/api/cloud_pilot/`;
+no UI-authored backend/API requirement or change is introduced.
+
+**HANDOFF:** Authored only the appended cloud-pilot section in
+`docs/ui-spec.md` in worktree
+`ontology/.local/ontology-cloud-pilot-0cff1c05` (supplied branch
+`feat/ontology-cloud-pilot-0cff1c05`); prior I5 history preserved.
+Ready for independent **Architect + Frontend Dev review**, including the
+explicit cumulative-editor affordance limitation and §18 transport/form
+extraction. No self-review, code, tests/builds, cloud operations, installs,
+commits, screenshots, layout mock files or other documentation edits performed.

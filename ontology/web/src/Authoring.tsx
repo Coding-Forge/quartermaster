@@ -5,6 +5,7 @@ import type { Catalog, CatalogRecord, CatalogSchema, Entity, Property } from "./
 import type { Selection } from "./Diagram";
 import { Field } from "./FormFields";
 import { DefinitionCreation } from "./DefinitionCreation";
+import { DefinitionFields } from "./DefinitionFields";
 import type { Addition, AdditionMode } from "./DefinitionCreation";
 
 type Props = {
@@ -201,39 +202,8 @@ export function Authoring({ mode, catalogIds, record, actor, collection, selecti
           <button type="button" className="secondary" disabled={!definition}
             onClick={() => setAddition("property")}>New property</button>
         </div>
-        {definition && <>
-          <div className="form-grid">
-            <Field label="Definition name" value={definition.name} limit={limit}
-              change={value => changeDefinition("name", value)} />
-            <Field label="Definition description" value={definition.description} limit={limit} multiline
-              change={value => changeDefinition("description", value)} />
-            <Field label="Definition grain" value={definition.grain} limit={limit} multiline
-              change={value => changeDefinition("grain", value)} />
-          </div>
-          <h3>Existing properties</h3>
-          {definition.properties.length === 0 && <p className="hint">This definition has no properties. Use New property to add a mapped property.</p>}
-          <div className="property-forms">{definition.properties.map(property =>
-            <fieldset key={`${target}:${property.id}`}>
-              <legend>{property.id}</legend>
-              <Field label="Property name" value={property.name} limit={limit}
-                change={value => changeProperty(property.id, { name: value })} />
-              <Field label="Property description" value={property.description} limit={limit} multiline
-                change={value => changeProperty(property.id, { description: value })} />
-              <label>Data type<select aria-label="Data type" value={property.data_type}
-                onChange={event => changeProperty(property.id, { data_type: event.target.value })}>
-                {schema.data!.$defs.property.properties.data_type.enum.map(type => <option key={type}>{type}</option>)}
-              </select></label>
-              <Field label="Unit (blank = not declared)" value={property.unit ?? ""} limit={limit} required={false}
-                change={value => changeProperty(property.id, { unit: value.trim() ? value : null })} />
-              <label className="checkbox"><input type="checkbox" checked={property.nullable}
-                disabled={keys.includes(property.id)}
-                onChange={event => changeProperty(property.id, { nullable: event.target.checked })} />
-                Nullable{keys.includes(property.id) ? " (key properties must be non-nullable)" : ""}</label>
-              <Field label="Null semantics" value={property.null_semantics} limit={limit} multiline
-                change={value => changeProperty(property.id, { null_semantics: value })} />
-              <p className="hint">Mapped column: <code>{definition.binding.property_columns[property.id]}</code> (read only)</p>
-            </fieldset>)}</div>
-        </>}
+        {definition && <DefinitionFields key={target} definition={definition} keys={keys}
+          schema={schema.data} changeDefinition={changeDefinition} changeProperty={changeProperty} />}
       </fieldset>}
       {addition && <DefinitionCreation mode={addition} catalog={draft} schema={schema.data}
         definition={definition} onAdd={addDefinition} onDirty={setAdditionDirty}

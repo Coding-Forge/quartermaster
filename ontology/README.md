@@ -1,6 +1,6 @@
 # Ontology catalog contracts
 
-This isolated component starts with a JSON contract and a synthetic draft
+The default isolated local workspace starts with a JSON contract and a synthetic draft
 catalog, plus a deterministic offline dependency proof. It does not change the
 hosted Quartermaster API, create a Fabric database or call a model.
 The default commands remain fixture-only. An optional SQL
@@ -57,6 +57,180 @@ See the [execution and reconciliation evidence](../docs/testing-and-validation.m
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
+
+## Separate synthetic cloud-pilot backend
+
+**2026-12-15 supplied handoff:** Backend source and independent tests are
+**APPROVED by `761ec48b`**, exact hash verified. The implemented backend follows
+[API contract §18](../docs/api-contract.md#18-proposed--separate-synthetic-cloud-pilot)
+and ADRs [0009](../docs/adr/0009-separate-synthetic-cloud-pilot.md),
+[0010](../docs/adr/0010-pilot-delegated-sql-workflow.md) and
+[0011](../docs/adr/0011-pilot-hosting-and-deployment-stages.md). Their retained
+proposal labels are not deployment evidence. This checkpoint is **not
+independently witnessed or qualified governed authority**.
+
+| Boundary | Implemented behavior |
+|---|---|
+| Entry | `cloud_pilot.py` → `api.cloud_pilot.create_app`; dedicated runtime, not `local_api.py` or the legacy hosted app |
+| Wire identity | `/ontology-pilot/v1`, mode `synthetic-cloud-pilot`, contract `ontology-cloud-pilot-v1` |
+| Storage | Fixed `ontology_pilot_synthetic` routines via real ODBC adapter; never `ontology_i2`, SQLite or authority storage |
+| Local/governed preservation | Local loopback/test-identity defaults stay local-only; governed `/ontology/v1` remains separate and is not activated |
+| Scope | Catalog draft copy/save, validate/review/publish/retire, exact release pins, assign/unassign/resolve and bounded history |
+| Exclusions | No model/planning, fixture execution, business-row loading, automatic source queries, witness or promotion into governed authority |
+
+### Startup and protected settings
+
+The isolated uv extra is `cloud-pilot`, resolved by `ontology/uv.lock`; it does
+not change the root environment or legacy requirements. The actual launcher is
+`uv run --project ontology --locked --extra cloud-pilot python ontology/cloud_pilot.py`.
+This identifies the runtime entry, **not an instruction to start it here**.
+Approved configuration, native dependencies, ingress and named-resource startup
+approval must precede any live run; see the [operator hold](../docs/customer-deployment.md#separate-ontology-cloud-pilot--operational-hold).
+
+`ONTOLOGY_PILOT_ENABLED` accepts only `true` or `false`, defaults to `false`,
+and disabled launch exits with `Synthetic cloud pilot disabled.` It does not
+serve a mock fallback. Enabled launch requires `ONTOLOGY_PILOT_CONFIG` JSON
+with `enabled:true` and these strict fields (unknown fields are rejected):
+
+| Fields | Requirement |
+|---|---|
+| `public_origin`, `trusted_proxy_cidrs` | Exact lowercase HTTPS origin without path; explicit ingress CIDRs, no `/0` trust |
+| `tenant_id`, `api_client_id`, `spa_client_ids`, `web_client_id` | Government tenant, distinct API/SPA registrations; web client in approved SPA list |
+| `certificate_secret_url` | Version-pinned `https://…vault.usgovcloudapi.net/secrets/{name}/{version}` certificate reference |
+| `sql_server`, `sql_database`, `sql_schema`, `allowed_sql_targets` | Exact allowlisted Database host/database pair; `*.high-database.fabric.microsoft.us`, schema `ontology_pilot_synthetic`; Warehouse suffix rejected |
+| `schema_sha256`, `validator_sha256`, `migration_sha256` | Reviewed artifact digests; packaged schema/validator must match |
+| `admission`, `admission_sha256` | Protected manifest and digest; each entry has `tenant_id`, `oid`, immutable synthetic `person_ref`, catalog-role map and `use_case_ids` |
+| `target_qualified`, `target_qualification_ref` | Explicit owner assertion and evidence reference; setting true is not itself qualification |
+
+Enabled runtime/operator configuration requires at least two genuine,
+owner-approved human-policy entries: an editor and a distinct non-editor
+reviewer/publisher. Only the editor participates in the first
+draft/save/new-request reload/stale-409 milestone; no concurrent second-person
+sign-in is required. Missing real second-person bindings hold enabled
+configuration, not RG+ACR bootstrap, which requires no human admission.
+This is the approved configuration contract, not an open architecture decision.
+Never fabricate identities, relax admission or invent a qualification reference.
+No SQL probe, migration, seed or policy installation happens at import/startup.
+The launcher binds `0.0.0.0:8000` behind qualified ingress, disables uvicorn
+proxy-header trust and generic access logs, and is not the local demo server.
+
+### Authentication, SQL and lifecycle
+
+Transport enforces HTTPS, exact Host/Origin and explicit proxy trust; demo,
+asserted-user/role/grant and App Service principal headers are rejected.
+Protected routes validate Government delegated JWTs (RS256, exact tenant/API
+audience, `access_as_user`, approved SPA `azp`) before admission, OBO or SQL.
+Keys come from the fixed Government tenant endpoint with bounded caching.
+The versioned certificate is retrieved from Government Key Vault; a
+request-local certificate OBO exchange requests
+`https://database.usgovcloudapi.net/.default`. Managed identity may read the
+certificate, **never SQL**; there is no CLI/client-credentials SQL fallback.
+
+Each SQL operation opens a fresh caller-token Driver 18 connection, encrypted
+with certificate/hostname verification, no pooling/recovery. `read_subject`
+checks principal, person and policy/schema/validator/migration digests on that
+connection before the operation. Fixed parameterized routines derive the
+caller again from `USER_ID()` + principal SID and protected bindings; requests
+cannot provide actors, grants, SQL, connections or executable source mappings.
+Runtime rights must be separately approved execute-only rights on enumerated
+top-level routines, not private helpers/base tables or schema-wide EXECUTE.
+
+The SQL sources implement SERIALIZABLE transactions using the singleton
+`StoreLock` first, with snapshot/head/audit changes and confirmed commit before
+success output. These are authored mechanisms, **not native Fabric proof**.
+Copy/seed starts revision 1 in draft. Saves advance the revision, reset
+validation/review and accumulate editors. Validate → review → publish each
+advances the revision; every editor OID/person handle is excluded from
+review/publication. A reviewer may also publish if they are a different human
+from all editors. Published bytes are immutable; retirement preserves bytes
+and historical pins but blocks active resolution. Assignment revisions are
+separate; pins require the exact release ID/hash/published revision, with no
+latest/default/fixture fallback. Initial imports are fixture drafts only.
+
+### HTTP surface and synthetic wire examples
+
+Paths below are relative to `/ontology-pilot/v1`. See §18 for full DTOs.
+
+| Surface | Routes |
+|---|---|
+| Public, no SQL | GET `/health`, `/web-config` |
+| Authenticated, no SQL | GET `/capabilities`, `/catalog-schema`, `/use-cases` |
+| Catalogs | GET `/catalogs`; GET/POST `/catalogs/{id}/versions`; GET/PUT `/catalogs/{id}/versions/{v}` |
+| Lifecycle | POST exact-version `/validate`, `/review`, `/publish`, `/retire`, body `{"expected_revision":N}` |
+| Inspection | GET exact-version `/history`, `/revisions/{r}`, `/release` |
+| Pins | GET/PUT `/use-cases/{id}/assignment`; POST `/use-cases/{id}/unassign`; GET `/use-cases/{id}/history`, `/resolve` |
+
+**Illustrative wire data only, not captured evidence or live test instructions.**
+Public liveness request `GET /ontology-pilot/v1/health` returns HTTP 200:
+
+```json
+{"mode":"synthetic-cloud-pilot","contract":"ontology-cloud-pilot-v1","request_id":"11111111-1111-4111-8111-111111111111","data":{"status":"ok"}}
+```
+
+An admitted bearer-authenticated `GET /ontology-pilot/v1/use-cases/demo-use-case/assignment`
+for a never-assigned synthetic use case returns HTTP 200, for example:
+
+```json
+{"mode":"synthetic-cloud-pilot","contract":"ontology-cloud-pilot-v1","request_id":"22222222-2222-4222-8222-222222222222","data":{"use_case_id":"demo-use-case","revision":0,"target":null,"target_state":null}}
+```
+
+A stale `POST /ontology-pilot/v1/catalogs/supply-chain/versions/0.1.0/validate`
+with JSON body `{"expected_revision":1}` returns HTTP 409, for example:
+
+```json
+{"mode":"synthetic-cloud-pilot","contract":"ontology-cloud-pilot-v1","request_id":"33333333-3333-4333-8333-333333333333","error":{"code":"revision-conflict","message":"Revision conflict.","outcome":"not-applied","issues":[]}}
+```
+
+Save uses PUT with `{"expected_revision":N,"catalog":<complete catalog document>}`;
+copy uses POST on the versions collection with `source_catalog_id`,
+`source_version`, `expected_source_revision`, destination `catalog_version`,
+`name`, `description`, `change_summary`. No omitted fields are inferred.
+Successful copy returns 201 + exact-version `Location`; save/transitions return
+200 + a full version record. Assignment PUT supplies `expected_revision` and
+the complete release pin; unassign POST supplies only `expected_revision`.
+
+Responses have `Cache-Control:no-store`, `X-Ontology-Mode`,
+`X-Ontology-Contract` and server-generated `X-Request-ID` matching the envelope.
+The release route alone returns exact stored JSON bytes without an envelope,
+with release ID/hash, published/current revision and `historical` inspection
+headers. Inspection is not active authorization; `/resolve` checks active
+publication at its transaction point. Pages use `limit` 1–100 (default 50)
+and exclusive `after_version`/`after_revision`; filtered history may be empty
+with a continuation. Versions are binary-ordered strings, never “latest.”
+
+Bodies/responses are bounded to 1 MiB, catalogs/releases to 768 KiB, JSON depth
+to 32. Unknown/duplicate fields/query keys, compressed bodies and malformed
+UTF-8 fail closed. There are two SQL slots per process, a 30-second connection
+timeout, 15-second SQL/lock deadlines and a 60-second request budget.
+429 is not a queued write. After possible mutation dispatch, lost/invalid
+output, cancellation or deadline can return 503 `outcome-unknown`.
+**Never replay a mutation automatically**, including after token refresh.
+Reconcile an admitted head/history and request ID with a human first; absence
+of an event alone does not establish rollback.
+
+### Packaging and checkpoint limits
+
+`pilot/context.py` creates explicit allowlisted image/operator contexts outside
+the checkout, rejecting symlinks/existing destinations. `pilot/Dockerfile`
+uses owner-supplied digest-pinned Node 24, Python 3.13 and uv images, locked
+`cloud-pilot` dependencies and the separate `build:pilot` asset build. Native
+Driver 18/unixODBC/CA versions and repository checksum are required inputs, not
+qualified pins supplied by this documentation. Runtime is nonroot, default-off,
+serves only `web/dist-pilot/`, and excludes operator migrations/seeding.
+
+Backend evidence is **32 API passes; final 26 contract passes, zero skips**;
+earlier regressions are **146 API / 291 catalog passes**. Final UI source,
+shared components and browser tests are **APPROVED by `162`**; final bootstrap,
+main, tests and offline workflow are **APPROVED by `77`**, per the latest
+handoff. Browser/build/CSP and bootstrap checks passed; the Infra author's
+scoped `infra/bicep/ontology-pilot/README.md` is also Architect-approved and
+remains author-owned. Final CI wiring of both already-passing browser suites
+is a separate pending delta owned by the original author/tester/reviewer;
+the supplied local results do not assert those suites have run in CI.
+Docker/Podman were unavailable: no image build/start, native SQL or OBO proof.
+Use the [validation record](../docs/testing-and-validation.md#synthetic-cloud-pilot--supplied-offline-evidence)
+for reproduction scope and the [operational runbook](../docs/customer-deployment.md#separate-ontology-cloud-pilot--operational-hold)
+for separate migration/policy/draft-seed approvals and troubleshooting.
 
 ## Persistence target versus local status
 

@@ -23,6 +23,245 @@ CI-equivalent suites pass and hosted CI is active.
 Infrastructure examples below require explicit operator approval and
 may create billable resources.
 
+## Separate ontology cloud pilot — operational hold
+
+**2026-12-15:** this is a separate, approved **offline implementation**, not
+the deployed supply-chain pilot above or an authority/witness deployment.
+Supplied final source/test approvals are Backend `761ec48b` (exact source hash
+verified), UI/shared components/browser tests `162`, and infrastructure
+bootstrap/main/tests/offline workflow `77`. The Infra author's scoped
+[`README.md`](../infra/bicep/ontology-pilot/README.md) is now approved by the
+same Architect; it remains author-owned and is not `infra/README.md`.
+Final CI wiring of both already-passing browser suites remains a separate
+delta with its original author/tester/reviewer.
+No live image build/start, deployment, native Fabric or OBO proof follows.
+Docker/Podman were unavailable. See the [supplied validation record](testing-and-validation.md#synthetic-cloud-pilot--supplied-offline-evidence).
+
+The new runtime uses `/ontology-pilot/v1` and `ontology_pilot_synthetic`.
+It does not deploy/tunnel the local mock-identity workspace, activate governed
+`/ontology/v1` or `ontology_i2`, adopt authority resources, or alter the legacy
+application. Initial imported content is synthetic fixture **drafts only**.
+There is no import of SQLite approvals/releases/pins or automatic publication.
+All pilot Fabric SQL, including migration/policy/seed tooling, uses approved
+**per-user certificate-backed Government OBO**, never MI/CLI SQL fallback.
+Managed identity is only supporting access, including image pull and retrieval
+of the approved versioned certificate secret.
+
+### Separate stage approvals, not permission to execute
+
+The following is the stage/approval inventory, **not an executable deployment
+authorization**. All Azure resource/configuration changes must use reviewed
+Bicep/Terraform; no imperative creation/configuration, portal workaround or ARM
+`deploymentScripts`. Actual scope, region/SKU/API support, costs, non-adoption
+checks and artifacts need named-resource approval for each relevant stage.
+Tracked synthetic parameter examples are never deployable bindings.
+
+| Stage | Actual artifact and required approved inputs; expected boundary |
+|---|---|
+| RG + ACR bootstrap | Subscription-scope `infra/bicep/ontology-pilot/bootstrap.bicep` → `modules/registry-bootstrap.bicep`; requires `deploymentScopeRef`, `deploymentLocation`, `resourceGroupName`, `location`, `registryName`. Creates only new RG + dedicated Basic ACR and validation/module deployments. No app, image digest, runtime config, identity or grants; no second participant prerequisite. Outputs RG/registry IDs and Government registry login server only. |
+| Image/context | `ontology/pilot/context.py`, `ontology/pilot/Dockerfile`; exact reviewed source, allowlisted context, owner-reviewed Node/Python/uv image digests, native package versions/repository checksum and already authorized build identity. Build/publish in that approved ACR is separate; record the actual resulting immutable digest. Bootstrap creates no build permission/admin-credential fallback. No image build has been demonstrated. |
+| Stopped application | `infra/bicep/ontology-pilot/main.bicep` references the bootstrap-owned existing ACR in the same RG. Requires real image digest, complete private runtime settings, existing versioned Government vault certificate reference and approved website/SCM CIDRs. Apply with `enabled=false`, `startApp=false`, both support-grant switches false. Produces the actual system-assigned app principal; no guessed principal or placeholder digest. |
+| Supporting access while stopped | Separately approved image-pull and get-secret-only assignments to that actual principal, or independently verified existing exact-scope assignment references. No SQL permission. Secret-name RBAC is not version isolation; runtime pins the version. Never combine support-grant creation with startup. |
+| SQL migration | Separate operator approval of exact Database host/database/new `ontology_pilot_synthetic`, artifact digest and fresh version-1 installation. No Azure resource operation, grants, automatic schema adoption/upgrade or startup DDL. |
+| Identity, policy and seed | Separately approve real Government API/SPA registrations, redirect/scope/consent, certificate custody/access, individual external SQL users and effective execute-only rights, exact OID/person/principal-ID/SID bindings, admission and draft-seed manifests. `install-policy` initializes protected application-policy tables; it does not create database users or issue SQL GRANTs. Draft seed is a separate OBO operation. |
+| Qualified config/start | Owner evidence for exact ingress/proxy/certificate/OBO/native SQL mechanisms, then approved configuration while stopped and later approved startup apply. Startup uses existing support-assignment references with both grant-creation flags false. Health does no SQL and is not readiness. |
+| First cloud milestone | One real admitted editor: draft/save, new-request reload, then stale-revision rejection with no extra revision/audit. This is not publication or independent authority. |
+| Later lifecycle acceptance | Real independent-person review/publication and exact-pin/retirement/history checks require a genuinely different approved participant. Customer concurrent-user isolation remains customer deployment acceptance, not a new operator backlog/startup gate. |
+
+The SQL target must be an exact allowlisted
+`*.high-database.fabric.microsoft.us` Database host/database, not the legacy
+Warehouse suffix. Owners must qualify individual caller `USER_ID()` + SID
+mapping, caller-context static ownership chaining and effective execute-only
+rights (including inherited/group/workspace rights), transactional DDL,
+fixed JSON/reference/preservation validation, `REGEXP_LIKE`, UTF-8 conversion/
+hashing, SERIALIZABLE singleton locking and ODBC commit/error behavior.
+These required native features are listed in
+`ontology/migrations/cloud_pilot/manifest.json`; offline source assertions do
+not qualify them. Unsupported features stop that live stage for a reviewed
+alternative, never broad DML, relaxed validation or a different SQL identity.
+No witness, anti-rollback or authority qualification is required for this pilot.
+
+### Operator commands — later separately approved database stages
+
+These are the implemented CLI commands, not a request to execute them now.
+Working directory for **every step**:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05`.
+Prerequisites: Python 3.13, uv, the locked `cloud-pilot` extra; native Driver 18/
+unixODBC/CA prerequisites must already be approved/provided for live steps.
+Do not install workstation system packages to unblock a run.
+Those dependencies and configuration on a normal workstation are **not
+sufficient for live operator execution**. `Identity.sql_token` uses the
+existing Key Vault helper's `ManagedIdentityCredential` to retrieve the
+configured version-pinned certificate secret before per-user certificate OBO.
+Live steps require an owner-approved **managed-identity-capable execution
+environment**, with effective access to that pinned secret and the required
+Key Vault, Government identity and SQL network paths. The stopped app's
+principal does not authenticate a separate workstation process. If the
+operator execution environment, its identity, effective secret access or
+network access is unresolved, live operator steps remain **held**. No hosting,
+grant or credential fallback is supplied by these instructions; the offline
+`artifact-digest` action does not need managed identity.
+
+1. **Identify the exact offline artifact.** No cloud/token/SQL approval is
+   needed for this read-only digest action; the locked extra must be installed
+   as described in the [offline procedure](testing-and-validation.md#pilot-offline-reproduction).
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv run --project ontology --locked --extra cloud-pilot python ontology/pilot/operator.py artifact-digest
+   ```
+
+   Expected: one 64-character lowercase SHA-256 digest, exit 0. It binds the
+   manifest, ordered/named SQL files, schema and Python validator bytes; it is
+   not a migration result or approval. Failure: report command, exit and safe
+   artifact error only. Do not copy the resulting digest into “reviewed”
+   approval automatically; independent artifact approval is still required.
+
+2. **Prepare the approved operator environment, without starting the app.**
+   Before any live command, the owner must approve the managed-identity-capable
+   execution environment and effective pinned-secret/network access described
+   above; a workstation with uv/drivers/config alone does not meet this
+   prerequisite. The owner must also provide the protected
+   `ONTOLOGY_PILOT_ENABLED=true` and complete `ONTOLOGY_PILOT_CONFIG` for this
+   operator process, backed by actual target qualification; this does not
+   enable/start the stopped Azure app. Configuration fields and fail-closed
+   startup checks are in the [component runtime guide](../ontology/README.md#startup-and-protected-settings).
+   Also supply `ONTOLOGY_PILOT_OPERATOR_BINDING` JSON with `tenant_id`, `oid`,
+   `principal_id` (at least 5), lowercase `sid_hex` for the individually approved
+   external SQL operator. Do not derive identity from a display name.
+
+   For the command templates below, owner-supplied shell variables
+   `PILOT_TARGET` and `PILOT_REVIEWED_ARTIFACT_SHA256` mean the independently
+   confirmed `host/database/ontology_pilot_synthetic` string and approved
+   artifact digest. They are runbook substitutions, **not runtime settings**.
+   `PILOT_CATALOG`, `PILOT_CATALOG_SHA256`, `PILOT_SEED_MANIFEST_SHA256` are the
+   exact approved synthetic catalog path and canonical catalog/seed-manifest
+   digests, not example values. Seed hashing uses the runner's compact UTF-8
+   JSON encoding, not an arbitrary raw-file checksum.
+   Expected: an approved private binding sheet/environment, not a cloud result.
+   If any binding, permission, assertion-acquisition mechanism or approval is
+   missing, leave the corresponding stage held; report only the missing input
+   name, not configuration contents. No token-acquisition helper is supplied
+   by this CLI.
+
+3. **Run fresh migration only under its separate exact-target approval.**
+   Requires a fresh absent schema, reviewed version-1 artifact and approved
+   migration privileges for this OBO operator. This runner implements only
+   fresh 0→1, not upgrades/down-migrations or existing-schema adoption.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv run --project ontology --locked --extra cloud-pilot python ontology/pilot/operator.py migrate-fresh \
+     --confirm-target "${PILOT_TARGET:?owner-approved target required}" \
+     --reviewed-artifact-sha256 "${PILOT_REVIEWED_ARTIFACT_SHA256:?reviewed digest required}"
+   ```
+
+   At the real interactive TTY, enter only the separately obtained approved
+   delegated API assertion at `Approved delegated API assertion (hidden):`.
+   The runner validates/admit-checks it and performs certificate OBO; never
+   pass tokens via argv, tracked files or a pipe. Expected: `confirmed-complete`,
+   exit 0, with the version/digest/operator migration journal installed.
+   Failure: exit 2 can print `pilot-disabled`,
+   `exact-target-and-reviewed-artifact-required` or
+   `interactive-assertion-input-required`. Exit 1 prints
+   `operator-denied-before-operation` or
+   `operator-failed-no-retry; reconcile-possible-effects`. Stop and report the
+   fixed output/exit only; no automatic retry after possible effects.
+
+4. **Install initial protected policy under a separate approval.** Requires
+   the installed matching migration and separately created/approved individual
+   external users/effective SQL rights. Supply
+   `ONTOLOGY_PILOT_PRINCIPAL_BINDINGS` as the exact JSON list of
+   `{oid,principal_id,sid_hex}` matching admission, and
+   `ONTOLOGY_PILOT_SEED_MANIFEST` as the approved list of
+   `{catalog_id,catalog_version,catalog_sha256}` (default is empty).
+   These are protected policy records, not SQL grants or request inputs.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv run --project ontology --locked --extra cloud-pilot python ontology/pilot/operator.py install-policy \
+     --confirm-target "${PILOT_TARGET:?owner-approved target required}" \
+     --reviewed-artifact-sha256 "${PILOT_REVIEWED_ARTIFACT_SHA256:?reviewed digest required}"
+   ```
+
+   Use the same hidden interactive assertion mechanism. Expected:
+   `confirmed-complete`, exit 0, fresh matching principal/policy/seed-permit
+   records. Existing policy is refused; this is not a policy-update tool.
+   Failure outputs are the same fixed stage messages as step 3; reconcile
+   possible effects rather than replaying or clearing protected tables.
+
+5. **Seed one approved synthetic draft under its separate approval.**
+   Requires its installed seed permit/manifest digest, unused destination,
+   editor admission and separately approved seed-executor permission; runtime
+   users are not thereby granted seed access. Only the approved fixture draft
+   document is imported, not local workflow state, releases or assignments.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv run --project ontology --locked --extra cloud-pilot python ontology/pilot/operator.py seed-draft \
+     --confirm-target "${PILOT_TARGET:?owner-approved target required}" \
+     --reviewed-artifact-sha256 "${PILOT_REVIEWED_ARTIFACT_SHA256:?reviewed digest required}" \
+     --catalog "${PILOT_CATALOG:?approved synthetic catalog path required}" \
+     --catalog-sha256 "${PILOT_CATALOG_SHA256:?approved catalog digest required}" \
+     --seed-manifest-sha256 "${PILOT_SEED_MANIFEST_SHA256:?approved manifest digest required}"
+   ```
+
+   Use the same hidden assertion prompt. Expected: `confirmed-complete`, exit
+   0; a revision-1 draft with first-editor provenance and atomic audit, no
+   validation/review/release/pin. Failure outputs are as in step 3. No overwrite,
+   replay, automatic cleanup or imported approval is allowed.
+
+### Pilot troubleshooting and uncertainty
+
+| Output | Required response |
+|---|---|
+| `Synthetic cloud pilot disabled.` | Expected default-off launcher behavior, not a mock server. Use separately approved IaC configuration/start stages; do not flip live settings imperatively. |
+| Enabled settings rejected | Check required fields/digests/origin/Database target, qualification assertion and admission against the approved sheet. Do not print the JSON or weaken validators. |
+| 401 `authentication-required` / `token-invalid` / `reauthentication-required` | Check Government tenant, API audience, delegated scope, approved SPA and session. Reauthenticate explicitly; never replay a failed mutation after refresh. |
+| 403 `origin-denied` / `access-denied` | Verify exact public Host/Origin/trusted ingress and server admission. Do not add demo/principal headers, wildcard proxy trust or broader grants. |
+| 403 `identity-binding-denied` / `delegation-denied` | Owner checks approved certificate OBO, individual SQL principal/SID and current bindings. No CLI/MI SQL fallback. |
+| 409 revision/state/pin/retirement conflict | No automatic retry/substitution. Preserve draft input; explicitly read/reconcile. Retired release/history is inspection only. |
+| 429 `capacity-exceeded` | Two SQL slots are busy; no write is queued. Report request ID; do not turn it into an automatic mutation retry. |
+| 502 `store-result-invalid`, 503 configuration/identity/store failure | Report fixed code, request ID, stage and exit/HTTP status only; owners compare approved artifact/policy/native-target facts. No raw ODBC/MSAL/Key Vault errors or secrets. |
+| 503 `outcome-unknown`, lost response, operator possible-effects message | Stop mutations. Reconcile admitted head/history/request ID with an authorized human. Rollback/close or absence of an event alone does not prove no commit. No reset/replay. |
+
+Stopping/reconfiguring the application is a separately approved reviewed-IaC
+change. Disabling creation flags does not revoke already created grants.
+There is no automatic destructive rollback, database down-migration or
+permission/resource deletion. Preserve evidence and return for an approved
+recovery decision after uncertainty.
+
+### Pilot open facts for final handoffs
+
+- **Genuine admission bindings:** RG+ACR bootstrap requires no human admission.
+  Enabled runtime/operator configuration requires at least two genuine
+  owner-approved human-policy entries, with an editor and a distinct
+  non-editor reviewer/publisher. Only the editor participates in the first
+  draft/save/new-request reload/stale-409 milestone; no concurrent
+  second-person sign-in is required. Missing real second-person bindings hold
+  enabled configuration, not bootstrap. This is the approved contract, not a
+  configuration/architecture decision to reopen: do not fabricate identities,
+  relax admission or amend the API. Later independent-person publication
+  requires the real non-editor's participation.
+- **Operator execution environment:** live migration/policy/seed steps remain
+  held until an owner-approved managed-identity-capable environment has
+  effective pinned-certificate-secret access and required network access.
+  The stopped app's identity does not authenticate a separate workstation
+  process; local dependencies/configuration do not close this prerequisite.
+- **Real bindings/permissions remain unsupplied here:** subscription/new RG/
+  ACR/app names and regions, image/base/native pins and build access, actual
+  image digest, ingress/proxy behavior, Government registrations/consent,
+  versioned certificate custody, SQL target/native support, individual
+  principals/effective rights and manifest/artifact/seed approvals. Offline
+  test values are not substitutions.
+- **Remaining handoff:** the pilot Infra guide is Architect-approved; these
+  four documentation updates still require the same Architect's review.
+  Application/infra source and independent-test gates are approved, not
+  pending. Final CI wiring of both already-passing browser suites remains
+  separately owned; local passes are not evidence of those CI executions.
+  Final named-resource execution sheets must bind the real inputs above;
+  no cloud bootstrap/build/start or smoke commands are authorized here.
+
 ## Local validation - December 9, 2026
 
 The pre-diagnostic customer-MVP baseline passed all 146 automated tests:

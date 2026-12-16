@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 
-export function Field({ label, value, change, limit, pattern, multiline = false, required = true }: {
+export function Field({ label, value, change, limit, pattern, multiline = false, required = true, path }: {
   label: string; value: string; change: (value: string) => void;
-  limit: number; pattern?: string; multiline?: boolean; required?: boolean;
+  limit: number; pattern?: string; multiline?: boolean; required?: boolean; path?: string;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -12,8 +12,8 @@ export function Field({ label, value, change, limit, pattern, multiline = false,
       ? "Use the catalog schema's identifier format." : "");
   }, [pattern, value]);
   return <div className="form-field"><label htmlFor={id}>{label}</label>{multiline
-    ? <textarea id={id} value={value} onChange={event => change(event.target.value)} required={required} maxLength={limit} rows={3} />
-    : <input ref={input} id={id} value={value} onChange={event => change(event.target.value)} required={required} maxLength={limit} />}
+    ? <textarea id={id} data-field-path={path} value={value} onChange={event => change(event.target.value)} required={required} maxLength={limit} rows={3} />
+    : <input ref={input} id={id} data-field-path={path} value={value} onChange={event => change(event.target.value)} required={required} maxLength={limit} />}
   </div>;
 }
 

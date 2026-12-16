@@ -43,7 +43,8 @@ SOURCES = (CATALOG, SCHEMA, VALIDATOR, CANONICALIZER,
            "ontology/operational_example.py", BASE_SQL,
            "ontology/migrations/i2_schema_initialization.manifest.json", SQL,
            ORIGINAL_SQL, ORIGINAL_MANIFEST, RECOVERY_MANIFEST,
-           "ontology/adapters/demo_population_odbc.py")
+           "ontology/adapters/demo_population_odbc.py",
+           "ontology/adapters/demo_population_dml_odbc.py")
 CODES = frozenset((
     "disabled", "request-invalid", "config-invalid", "artifact-mismatch",
     "payload-invalid", "bounds-exceeded", "approval-denied", "identity-denied",

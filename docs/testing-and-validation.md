@@ -122,8 +122,17 @@ corrected slices 2–5, never a successful replay of the failed attempt. Do not
 replay migration/recovery or the now-committed definitions import.
 
 The preceding recovery docs and `catalog-demo.drawio` XML were **Architect
-APPROVED**. Rendered validation remains pending. This checkpoint update
-requires the same Architect's review; it has not been self-reviewed.
+APPROVED**. Supplied independent UnitTester **actual visual validation PASS
+for both revision-1 pages**, using official draw.io **26.0.16 Graph/mxCodec
+SVG export + local Chromium PNG rendering**. Page 1's lower purple connector
+label no longer overlaps the Future Governed Authority body; no new
+clipping/edge issues were found. Page 2 is byte-identical to its prior accepted
+version. Publication diagram SHA-256:
+`f0854935644aaf422105b46ecad6c8017487f1e081d82d4e69709286ad910f7d`.
+Render servers/browser were stopped; no SQL/cloud operations occurred.
+This is presentation validation only: historical write evidence remains
+incomplete and the write hold is unchanged. This checkpoint update requires
+the same Architect's review; it has not been self-reviewed.
 
 | Checkpoint | Current disposition | Required later evidence / expected state, not observed |
 |---|---|---|
@@ -134,7 +143,7 @@ requires the same Architect's review; it has not been self-reviewed.
 | Definitions + separate verify | Independently ACCEPTED, 1/1/1/0 | Exact unchanged draft bytes/provenance/receipt/schema and original 29 empty confirmed; 1 source, 3 entity types, 2 relationship types, 6 properties |
 | Instances write + ordinary verify | Commit ACK at ledger 55; zero-byte evidence file, absent terminal retained; exit 1, evidence-failed / committed-unverified; ordinary verify failed closed for missing old proof | Historical write/session-closure evidence incomplete; no replay or normal-workflow-success claim; write hold remains |
 | Independent current-state reconciliation | Fresh durable UnitTester report at 15:34:52.708600 UTC, matched with local compiled artifacts and retained ledger checks; same CodeReviewer APPROVED current-state reconciliation only; exact current 1/2/1/6 ACCEPTED | Exact draft + all 6 documents, keys/metadata hashes, 4 endpoint/5 evidence links, fixed snapshot/quantity, both receipts/ledger provenance, all 33 reviewed schemas, original 29 empty; historical proof incomplete and write hold unchanged |
-| Rendered diagram validation | Pending | Independent local draw.io open/render/readability check; XML approval alone does not establish this |
+| Rendered diagram validation | Independent UnitTester actual visual PASS, both revision-1 pages | Official draw.io 26.0.16 Graph/mxCodec SVG + local Chromium PNG; page 1 overlap fixed without new clipping/edge issues; page 2 byte-identical to prior accepted version; presentation only, not write-proof/hold disposition |
 
 Use the numbered [operator runbook](../ontology/README.md#demo-i2-operator-runbook)
 for the exact working directory, existing shared environment/`sql-preflight`
@@ -162,8 +171,9 @@ aggregate counts, UTC execution window, fixed outcomes, artifact snapshot and
 independent reviewer disposition; keep actual run/evidence IDs, hashes tied to
 private evidence, principal/target identifiers and raw observations private.
 Mirror accepted stage labels/counts in the README demo section; have the
-diagram's owner update its stage labels separately, and record rendered
-validation only after it occurs. Definitions-only verification remains
+diagram's owner update its stage labels separately, and preserve the supplied
+revision-1 visual PASS; later diagram revisions require their own independent
+rendered validation. Definitions-only verification remains
 **partial**, never “demo populated.” Unknown/partial/committed-unverified
 outcomes must retain those labels and their recovery hold, not become PASS.
 

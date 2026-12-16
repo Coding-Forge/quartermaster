@@ -395,6 +395,15 @@ MCP, native Fabric IQ ontology or broad workspace discovery as deployed features
 
 ## Documentation and operational authority
 
+All future Azure deployment/configuration must use reviewed Bicep or Terraform;
+existing Bicep is this repository's default. Limit CLI use to reads, offline
+compilation/validation, separately approved previews and separately approved
+invocation of the exact reviewed IaC. No ad-hoc CLI resource creation/configuration
+or portal changes without an explicit, rare, scoped exception; never conceal
+imperative creation in `deploymentScripts`. Require independent source, test
+and documentation review plus separate named-resource live approval before
+execution; offline approval is not permission to reconcile or adopt resources.
+
 At each coherent, independently reviewed and tested checkpoint of authorized
 work, commit only the scoped changes, push the branch and open a pull request,
 then notify the user to review progress. This standing permission requires no

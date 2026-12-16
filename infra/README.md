@@ -17,7 +17,8 @@ There are two separate inventories:
   ontology administration. Its implementation is independently reviewed, but
   platform/custody qualification and final provider genesis remain pending.
   Separate [authority Bicep artifacts](#authority-bicep-provisioning-only) now
-  describe a declarative Linux VM shell and empty ledger/head resources.
+  describe a declarative Linux VM shell, a separate candidate-image graph
+  and empty ledger/head resources.
   They are not part of the hosted deployment and do not package the provider
   or initialize an ontology.
 
@@ -84,7 +85,18 @@ resource capacity alone.
 
 ## Authority Bicep: provisioning only
 
-**Current offline VM-shell checkpoint — 2026-12-15; documentation pending
+**Current offline candidate-image checkpoint — 2026-12-15; documentation
+submitted for independent review.** The separate image entry/module and two
+resource-free guards have supplied independent Code Reviewer approval.
+Independent validation reports **22 tests PASS, zero skips, 64.119s** with
+Python **3.13.11** / Bicep **0.46.1 (545b338e2c)**: 12 authority compilation
+inputs plus unchanged hosted main, all four new sources lint-clean, and clean
+whitespace. This is 15 legacy tests plus seven image tests, not 22 new tests
+or runtime qualification. See the [exact evidence and model
+limitations](../docs/testing-and-validation.md#offline-candidate-image-checkpoint--2026-12-15).
+No cloud what-if, application, adoption or qualification occurred here.
+
+**Earlier offline VM-shell checkpoint — 2026-12-15; documentation pending
 independent Architect review.** Current witness source is
 `bicep/authority/witness.bicep`, `bicep/authority/modules/witness.bicep` and
 the new resource-free `bicep/authority/modules/witness-require-valid.bicep`.
@@ -119,12 +131,15 @@ The existing hosted `bicep/main.bicep` and
 
 ### Independent entry points, inputs and custody scopes
 
-Each resource-group-scoped entry point has a matching resource module that can
+The witness VM and ledger/head resource-group-scoped entry points below each
+have a matching resource module that can
 also be invoked directly with the same inputs. There is no
 umbrella authority deployment or requirement that one deployer administer all
 custody boundaries. Each later invocation must target its separately approved
 **existing subscription/resource group**, under that custodian's approved
-principal. No subscription, resource group or permission is created.
+principal. No subscription, resource group or permission is created by those three
+entry points. The separate [candidate-image entry](#candidate-image-only-finite-interface-and-retained-resources)
+is subscription-scoped and does declare a resource group.
 
 | Resource boundary | Entry point / directly invocable resource module | Required inputs | Synthetic parameter file |
 |---|---|---|---|
@@ -166,6 +181,92 @@ The guards also apply when calling resource modules directly. Compilation
 emits those constraints but does not execute ARM parameter validation.
 The offline suite models the emitted expressions with synthetic inputs; it is
 not the ARM engine or live validation.
+
+### Candidate image only: finite interface and retained resources
+
+`bicep/authority/witness-image.bicep` targets a subscription and declares one
+resource group, then invokes `bicep/authority/modules/witness-image.bicep`.
+The latter can target an existing resource group directly without declaring
+one. Neither is connected to the VM shell or changes its image pin.
+All inputs below are required, non-null and without defaults; unknown inputs
+are rejected. Bounds are deliberately narrower than all possible Azure names.
+ASCII values are preserved, not trimmed or case-normalized.
+
+| Input | Finite contract |
+|---|---|
+| `deploymentScopeRef` | 1–2048 characters; exact actual subscription ID path for the entry, exact actual full RG ID path for the direct module |
+| `resourceGroupName` | Entry only; 1–90 characters from `[A-Za-z0-9._()-]`, not ending in `.`; the module derives its RG from actual scope |
+| `location` | 6–64 lowercase letters/digits, beginning `usgov` or `usdod`; syntax is not regional availability evidence |
+| `stagingDiskName` | 1–80 characters from `[A-Za-z0-9_.-]`, first alphanumeric, last alphanumeric or `_` |
+| `galleryName`, `imageDefinitionName` | Each 1–80 characters from `[A-Za-z0-9._-]`, first/last alphanumeric |
+| `sourceImageVersion` | Only `24.04.202612110`; no `latest` or alternate version |
+| `galleryIdentifier` | Sealed object with exactly `publisher`, `offer`, `sku`, each 1–128 characters from `[A-Za-z0-9._-]`; descriptive definition metadata, not platform-source selectors |
+
+Both entry and direct module independently guard actual `AzureUSGovernment`
+and exact scope. The entry derives the module's RG binding from actual
+subscription and validated RG name. The image-only resource-free helpers
+`modules/witness-image-subscription-require-valid.bicep` and
+`modules/witness-image-require-valid.bicep` enforce computed true-only
+constraints; these are not caller approval switches. Every resource creation
+has a dependency path to its applicable guard, including the entry's RG.
+
+The expanded graph is RG → unattached source-native managed OS disk and
+default-private Azure Compute Gallery → definition → exact version `0.1.0`,
+plus local nested deployments/guards only:
+
+- The disk uses `FromImage` and the subscription/location-qualified platform
+  source `Canonical:ubuntu-24_04-lts:server:24.04.202612110`, fixed
+  `Standard_LRS`, `networkAccessPolicy=DenyAll` and
+  `publicNetworkAccess=Disabled`. No `diskSizeGB`, resize, attachment, SAS/export
+  or access grant is supplied. The reported native 30 GB is not a size setting
+  or an observation made by this template.
+- The gallery omits `sharingProfile` entirely: no public/community/direct
+  sharing or permission operation. Default privacy is a declaration, not an
+  effective-access or independent-custody attestation.
+- The definition fixes Linux/x64/V2, `osState=Generalized` and
+  `SecurityType=TrustedLaunchSupported`. `Generalized` describes the gallery
+  definition, not a disk `osState` property, byte attestation or sanitization.
+- Version `0.1.0` binds
+  `properties.storageProfile.osDiskImage.source.id` to the declared disk,
+  with no managed-image intermediate/data disks. `Full`, `excludeFromLatest=true`
+  and exactly one same-location `Standard_LRS` regional replica with count 1
+  are fixed. No multi-region replication or rollout is offered.
+
+API pins are resource groups `2022-09-01`, disks `2023-10-02` and all three
+gallery types `2023-07-03`. They are schema selections, not Government support
+proof. Outputs are declared resource IDs and
+`DECLARATIVE_CANDIDATE_IMAGE_ONLY_NOT_QUALIFIED`, never observed completion,
+replication readiness, source attestation or runtime readiness.
+No tracked candidate-image parameter example is needed: the approved plan
+uses synthetic inline test fixtures. Historical App Service examples remain
+unchanged and are invalid for this interface. Actual bindings belong only in
+approved restricted configuration, such as ignored `*.local.json` files.
+
+**External preflight and preservation holds.** Separately approved exact-target
+checks must establish active/plan-null source availability, native size,
+Linux/x64/V2/TrustedLaunchSupported metadata, Government API/region support,
+ownership, actual existing RG placement and all name/resource collisions.
+Mismatch stops for review, not an alternate source, weaker profile or terms
+acceptance. Offline results do not prove capacity, immutable-property-safe
+reconciliation, adoption or preservation of live resources.
+
+Before any future reapplication/adoption, obtain a separately approved procedure
+using the **exact reviewed template and parameters**, explicit Government
+tenant/subscription/RG scope and ARM what-if with **Incremental semantics**.
+Named-resource owners must review the preview before any apply. Stop on
+unexpected resources, modifications, recreation/replacement or collisions;
+even a clean preview is not proof that immutable properties reconcile safely.
+No live commands or execution approval are supplied at this offline checkpoint.
+Do not use portal/ad-hoc CLI changes or hidden deployment scripts to bypass it.
+
+**Costs persist:** retain the unattached staging disk, billed until separate
+cleanup approval, as well as the one billed Standard_LRS gallery replica.
+Publication does not free the disk. There is no deletion/cleanup automation.
+This graph creates no VM, boots nothing, generates no SSH key, mounts nothing,
+installs/launches no runtime, grants no rights, accepts no terms and performs
+no exports, Image Builder operation or sharing. Native dependencies, TLS,
+custody, trust integration and AF3 remain unqualified and independently gated.
+Existing VM, ledger/head, hosted sources and historical examples are unchanged.
 
 ### Current VM shell: finite inputs and fixed denial posture
 

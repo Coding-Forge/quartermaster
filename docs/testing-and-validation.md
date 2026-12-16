@@ -146,7 +146,97 @@ existing-vault handoff and unchanged ledger/head interfaces. The
 Hosted `infra/bicep/main.bicep` and
 `infra/parameters/customer.example.json` remain unchanged.
 
-#### Current offline Linux VM-shell checkpoint — 2026-12-15
+#### Offline candidate-image checkpoint — 2026-12-15
+
+**Supplied independent evidence, not executed by this documentation author.**
+The tester reports
+`.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`
+passed **22 tests, zero skips, in 64.119s**, using Python **3.13.11** and
+Bicep **0.46.1 (545b338e2c)**. This run contains **15 legacy plus seven image
+tests**, not 22 new tests or results additive to prior infrastructure runs.
+It compiled **13 inputs: 12 authority templates plus unchanged hosted main**,
+using the existing local compiler's `build --no-restore --stdout` with ARM
+captured in memory. All four new image Bicep sources passed
+`lint --no-restore`, no diagnostics; `git diff --check` was clean.
+The supplied Code Reviewer verdict is **APPROVED** for those four sources
+and test-file Git blob `e2fe6e2287bb3768f671666a8ec1cdbacee78ca4`.
+Documentation review is separate and pending. No generated
+`validation-results.json` is claimed.
+
+The new files are `infra/bicep/authority/witness-image.bicep`,
+`infra/bicep/authority/modules/witness-image.bicep`,
+`infra/bicep/authority/modules/witness-image-require-valid.bicep` and
+`infra/bicep/authority/modules/witness-image-subscription-require-valid.bicep`.
+Seven image tests cover the finite required/sealed interface, computed guards
+and ordering, exact cloud/scope/source-version/name rejection, valid lexical
+boundaries, source/output bindings across a second synthetic subscription,
+fixed native disk/default-private gallery/definition/version properties, exact
+expanded resource inventory and absence of forbidden operations. Both wrapped
+and direct-module paths are exercised; the existing hosted fingerprint check
+remains. No existing resource template or historical example was changed.
+
+**Model limits:** the image-only `ImageArmModel` models ARM's case-insensitive
+string equality and derives subscription context from actual modeled scope;
+image guards use case-sensitive array membership for exact bindings.
+The older VM evaluator's `equals` remains case-sensitive, unlike ARM string
+equality. Thus legacy passes do **not** prove case-sensitive VM rejection;
+correcting/qualifying that historical model/source contract is outside this
+image approval. Both evaluators are bounded offline subsets, not the ARM
+engine, live parameter validation or a claim that every possible input works.
+
+No cloud reads, what-if, deployment/adoption, VM boot, image-byte/native-profile
+or runtime qualification occurred in this checkpoint. Compilation/model/lint
+results establish neither effective privacy/custody nor capacity, Government
+API/source availability, safe immutable-property reconciliation or unchanged
+live resources. All retained-resource costs and [external preservation
+gates](../infra/README.md#candidate-image-only-finite-interface-and-retained-resources)
+remain. No app/runtime suite, CI execution or live result is implied.
+
+##### Numbered candidate-image offline reproduction
+
+These are instructions for a separately assigned validator, not execution by
+this documentation author. For every step use working directory
+`/path/to/quartermaster` (the checkout containing the reviewed image sources).
+Prerequisites: independent source/test approval, existing root `.venv` with
+Python 3.13, Git and an already installed/cached Bicep compiler. No login,
+downloads/restore, private inputs or cloud approval/operations are needed.
+Missing prerequisites block, not skip-to-pass.
+
+1. **Compile and test once**, from `/path/to/quartermaster`:
+
+   ```bash
+   cd /path/to/quartermaster
+   .venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'
+   ```
+
+   Expect exit 0, `OK`, 22 tests and zero skips, including all 13 compilation
+   inputs. On failure report failing test IDs, safe relative paths/diagnostic
+   codes and exit status; no real bindings or raw private exception payloads.
+2. **Lint the four new sources**, from `/path/to/quartermaster`, with the
+   existing compiler (use `bicep` instead if resolved from PATH):
+
+   ```bash
+   cd /path/to/quartermaster
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/witness-image.bicep
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/modules/witness-image.bicep
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/modules/witness-image-require-valid.bicep
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/modules/witness-image-subscription-require-valid.bicep
+   ```
+
+   Expect exit 0/no diagnostics for each. Report missing/unsupported tooling
+   as blocked, otherwise safe path, diagnostic code and failing exit status.
+3. **Check whitespace**, from `/path/to/quartermaster`, using existing Git:
+
+   ```bash
+   cd /path/to/quartermaster
+   git diff --check
+   ```
+
+   Expect exit 0/no output. Report safe relative path/line and exit status on
+   failure; preserve unrelated changes. Do not apply IaC, change tooling,
+   commit or publish as part of this offline procedure.
+
+#### Earlier offline Linux VM-shell checkpoint — 2026-12-15
 
 **Supplied independent result, not executed by this documentation author:**
 infra test author/executor `9137` reports
@@ -167,7 +257,7 @@ main remain unchanged. Both preserved App Service witness examples
 and old App Service deployment instructions are **historical, not VM inputs
 or procedures**. No new VM parameter example or live command is supplied.
 
-The current suite resolves only an already installed local `bicep` executable
+That checkpoint's suite resolves only an already installed local `bicep` executable
 from PATH or the existing `$HOME/.azure/bin/bicep`; compilation uses
 `build --no-restore --stdout` and captured in-memory JSON. It does not use
 Azure CLI auto-install/restore. The required inventory is three entry points,
@@ -196,8 +286,10 @@ and historical **123-test/two-corrected-test** records
 [below](#authority-witness-runtime--offline-handoff-reconciliation), and from
 the historical nine-test infrastructure result. None is additive qualification.
 
-#### Numbered offline validation procedure
+#### Historical VM-shell offline procedure (15-test snapshot)
 
+These are the earlier 15-test snapshot's offline instructions; for the current
+22-test image checkpoint use the candidate-image procedure above.
 These are offline-only instructions for a separately assigned validator,
 **not actions or results of this documentation checkpoint**. Every step runs
 from the explicit repository root

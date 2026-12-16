@@ -1,3 +1,336 @@
+# Current checkpoint: candidate witness-image Bicep codification — implementation/tests APPROVED; documentation review/publication separate
+
+## Goal
+
+**2026-12-15.** Completed offline implementation and independent testing of
+the bounded Government candidate-image resource graph using existing Bicep
+conventions: resource group → source-native,
+unattached managed OS disk → private Azure Compute Gallery → image definition
+→ exact gallery version `0.1.0`. This is an offline source/test checkpoint,
+not deployment, adoption or runtime qualification approval. Planner authors
+only this checkpoint in `docs/plan.md`; all prior plan/history below is retained.
+
+**Independent design/plan approvals:** Architect
+`6d1892a2-e22f-4c3d-b6c2-858d6235ff5e` APPROVED this implementation plan
+with no fixes and authored the targeted ADR 0008 §6.4 candidate-image amendment.
+Planner independently reviewed that Architect-authored amendment and returned
+APPROVED with no findings, design/interface only. This records distinct
+author/reviewer responsibilities, not Planner self-review.
+
+**Completed outcome — supplied independent results:** all four image Bicep
+sources and corrected `infra/tests/test_authority_bicep.py`, Git blob
+`e2fe6e2287bb3768f671666a8ec1cdbacee78ca4`, received CodeReviewer
+`c6e1d0f8…` **APPROVED**. Independent validation reports **22 PASS, 0 SKIP,
+64.119s**, comprising **15 legacy plus seven image tests**, not 22 new tests
+or a result additive to previous infrastructure runs. **13 compilation inputs**
+were checked: **12 authority templates plus unchanged hosted main**.
+All four new image Bicep files passed `lint --no-restore` without diagnostics;
+`git diff --check` was clean. Reported tools: Python **3.13.11**, Bicep
+**0.46.1 (545b338e2c)**. These are supplied results, not tests, builds, lint,
+diff checks or implementation review performed by Planner in this session.
+
+**Model qualification limit:** the image-only `ImageArmModel` models ARM's
+case-insensitive string equality and derives subscription context from actual
+modeled scope. Image guards use case-sensitive array membership for exact
+bindings. A second **synthetic** subscription regression exercises source IDs,
+output IDs and subscription/RG contexts for wrapped and direct-module paths;
+“actual subscription” here means the model's evaluation scope, not a live
+subscription lookup or hard-coded first fixture. The unchanged legacy VM
+evaluator models `equals` case-sensitively, unlike ARM string equality.
+Consequently, 15 legacy passes do **not** prove case-sensitive VM rejection.
+Correcting/qualifying that historical model/source contract is outside this
+image approval. Both evaluators remain bounded offline subsets, not the ARM
+engine, live parameter validation or a proof for every input.
+
+Documentation author `bd970fa5` completed the four guide/policy files
+`infra/README.md`, `docs/authority-runtime.md`,
+`docs/testing-and-validation.md` and `.github/copilot-instructions.md`.
+Architect is reviewing that separate documentation deliverable. This Planner
+status update also goes to the same Architect before publication; no
+documentation approval or publication outcome is claimed here.
+
+Prepared worktree:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/witness-image-iac-0cff1c05`;
+branch `iac/witness-candidate-image-0cff1c05`; supplied baseline
+`6004e33a9e5051c0152460bab89e9037c1435154`.
+These are user-supplied workspace coordinates, not ancestry verified here.
+All downstream work and commands below target this worktree, not its parent.
+
+The user reports a successfully published, Full/Completed Government candidate
+and a native 30-GB source OS disk. Those observations are context only, not
+independently verified here or an instruction to reapply. Actual subscription,
+tenant, resource names/IDs and bindings must not enter tracked fixtures,
+examples or this plan. No live reads, writes, validation or what-if occur now.
+
+## Scope / Out of scope
+
+### Bounded downstream paths and contract
+
+The implemented boundary is the small subscription-scoped entry point
+`infra/bicep/authority/witness-image.bicep` and resource-group-scoped
+`infra/bicep/authority/modules/witness-image.bicep`. Keep this separate from
+the current VM shell: do not wire its outputs into the VM or change the VM's
+image pin. The two Architect-admitted resource-free helpers were implemented
+as `infra/bicep/authority/modules/witness-image-subscription-require-valid.bicep`
+and `infra/bicep/authority/modules/witness-image-require-valid.bicep`, at
+subscription and RG scope respectively. Both are included in the independent
+compiled inventory; existing guards remain unchanged.
+Do not introduce a general image factory, generic resource passthrough,
+deployment script, registry module, orchestrator or Terraform replacement.
+
+Implemented finite nonsecret interface, finalized in the approved ADR amendment:
+explicit subscription scope reference, resource-group name, Government
+location, staging-disk name, gallery name, image-definition name, exact
+`sourceImageVersion`, and sealed gallery-definition identifier metadata
+(`publisher`, `offer`, `sku`). The identifier is descriptive gallery metadata,
+not a second platform-source selector. Required placement/names/metadata have
+no actual-target defaults. Source publisher/offer/SKU and all safety properties
+below are fixed; the required version accepts only `24.04.202612110` for this
+checkpoint, never a family of caller-selected images. Gallery version is fixed
+at `0.1.0`, not another choice. Do not add plan-null, metadata-verified,
+approved, ready or caller-controlled validity booleans. No identity,
+administrator, key, credential, arbitrary tags/options or runtime inputs.
+
+Apply existing bounded strings, allowed values, sealed types and computed
+resource-free guard patterns as appropriate. Reject malformed, missing,
+unknown or unsupported inputs rather than normalize them. Entry point checks
+actual `AzureUSGovernment` environment and declared subscription scope before
+resource-group creation; the direct RG module must independently check actual
+Government environment and its declared full RG scope. Entry point derives
+that RG binding from the subscription/name, not an unrelated caller ID.
+Every creation must wait on applicable computed checks; caller-supplied
+assertions and a guarded wrapper over an unguarded module are insufficient.
+The approved API pins are resource groups `2022-09-01`, disks `2023-10-02`,
+and all three gallery resource types `2023-07-03`. Concrete lexical bounds
+and rationale are in the approved ADR amendment; independent source/test
+review is complete. These schema selections and compilation establish no
+Government support.
+
+Required graph and immutable posture:
+
+- Exactly one resource group and, within it, one
+  `Microsoft.Compute/disks`, one `Microsoft.Compute/galleries`, one
+  `Microsoft.Compute/galleries/images` and one
+  `Microsoft.Compute/galleries/images/versions`, plus only necessary nested
+  deployments/resource-free guards. No existing authority/hosted graph changes.
+- Disk: `creationData.createOption='FromImage'`, exact Government platform
+  source `Canonical:ubuntu-24_04-lts:server:24.04.202612110`. Build its native
+  platform-image resource ID from the selected subscription and same location,
+  through `Microsoft.Compute/locations/publishers/artifacttypes/offers/skus/versions`;
+  do not use a commercial endpoint, gallery, managed image, URI or snapshot as
+  disk source. Fix `Standard_LRS`, `networkAccessPolicy='DenyAll'` and
+  `publicNetworkAccess='Disabled'`. Omit `diskSizeGB`/resize and preserve source
+  native size; no capacity parameter, attachment, SAS/export or access grant.
+- Gallery: private by default, with **no explicit `sharingProfile`**, public/
+  community/direct sharing, permission resource or sharing operation.
+- Definition: `osType='Linux'`, `osState='Generalized'`,
+  `architecture='x64'`, `hyperVGeneration='V2'` and feature
+  `SecurityType=TrustedLaunchSupported`, matching the externally observed
+  source metadata. No purchase plan or data-disk customization.
+- Version: exactly `0.1.0`; its
+  `properties.storageProfile.osDiskImage.source.id` is the declared staging
+  disk ID. No managed-image intermediate and no top-level version `source`
+  substitute. No data disks. `publishingProfile.replicationMode='Full'`,
+  `excludeFromLatest=true`, and exactly one target region equal to all other
+  resource locations, `regionalReplicaCount=1`,
+  `storageAccountType='Standard_LRS'`; no additional/global replication.
+- Outputs: structural declared resource IDs and fixed candidate/unqualified
+  status only. No observed Succeeded/Completed, plan-null, effective privacy,
+  source-attestation or runtime-ready claim. Staging disk remains retained and
+  billed; no cleanup/deletion automation or implication that publication frees it.
+
+Source plan-null, active status, Linux/x64/V2/TrustedLaunchSupported metadata,
+native size and exact-source Government availability remain **external
+preflight checks**, not facts attested by IaC. No purchase-plan terms acceptance,
+provider registration, image inspection by boot/mount, or preflight service is
+added. A metadata mismatch stops for review, not a weaker definition/alternate
+source. Declaring Generalized does not sanitize an image or qualify native
+dependencies, CA trust, provisioning behavior or authority runtime.
+
+### Preservation and application separation
+
+Preserve every deployed resource. Source changes are not permission to
+reconcile/adopt, replace, resize, attach, delete or redeploy anything. Later
+actual Government what-if and named-resource owner review are mandatory
+before any reapplication/adoption; unexpected changes stop, never trigger
+cleanup, recreation or an imperative workaround. No live what-if now.
+All future Azure deployment/configuration must be Bicep or Terraform, using
+existing Bicep here; CLI is limited to compilation/read/what-if and separately
+approved execution of reviewed IaC, never imperative configuration.
+
+Keep all existing witness VM, ledger/head, shared guards, historical parameter
+examples, hosted `infra/bicep/main.bicep` and hosted examples unchanged.
+Independent test inventory/classification and image-only expression/scope
+model additions accommodate the new graph; existing regression assertions,
+legacy evaluator semantics and compile timeouts were retained.
+Use synthetic inline fixtures; no new tracked actual-target parameter file is
+needed. Do not reset, clean or stage unrelated/pre-existing work.
+
+Frontend and application-backend tasks are explicitly **no-op**:
+`ontology/web/src/`, `ontology/api/` and supporting executable `ontology/`
+modules remain unchanged, independently of hosted
+`foundry/service/web/src/`, `foundry/service/`, `foundry/agents/` and
+`foundry/tools/`. Data preparation in `fabric/notebooks/` is unchanged.
+No replacement frontend/backend tree, UI, API, runtime, application build or
+Playwright work is required.
+
+**Excluded:** VM creation/boot, disk mount/format/attach, bootstrap, extensions,
+packages, cloud-init, authority installation/start, identity/grants, key
+generation/retrieval, terms acceptance, provider registration, deletion,
+Image Builder, imperative deployment scripts, cloud operations now and merge.
+Existing trust/custody/native/hosting gates and AF3 remain unchanged.
+
+## Tasks
+
+**Status:** WIC-P, WIC-A, WIC-I, WIC-T and WIC-R are complete with the
+independent approvals/results recorded above. WIC-D authoring is complete;
+its independent documentation review is in progress. WIC-N final handoff and
+WIC-PUB publication follow the required documentation/updated-plan reviews.
+No commit, push, PR number or merge outcome is asserted. The table retains
+the approved task definitions and acceptance criteria; completed tasks are
+not requests to repeat implementation or tests.
+
+Owners below are separate responsibilities, not agents invoked by Planner.
+Use infrastructure-capable general-purpose source/test authors: custom
+Backend Dev/UnitTester path restrictions do not fit `infra/`. Infra README
+also requires a general-purpose author, not the restricted custom DocsWriter.
+No implementation author writes production tests or approves their own work.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| WIC-P | Independently review this plan, finite interface and ADR boundary. | Architect, independent of Planner | User request | **Given** this plan and ADR 0008 §6.4, **when** reviewed, **then** Architect approves or returns exact fixes before code/tests; decides whether a narrowly targeted ADR amendment is genuinely needed, without inventing a new specification/API deliverable. |
+| WIC-A | Only if WIC-P identifies a real normative gap, amend the relevant existing ADR 0008 passage. | Architect author; independent Planner reviews Architect output only | WIC-P decision | **Given** a named gap, **when** amended and independently reviewed, **then** only candidate-image codification is admitted, dated history and runtime gates survive, and approval precedes affected implementation; otherwise record not needed and make no ADR change. |
+| WIC-I | Implement the finite subscription entry point, RG module and any specifically approved image-only guards at the paths above. | General-purpose infrastructure author | WIC-P APPROVED; WIC-A resolved if needed | **Given** synthetic approved inputs, **when** either entry/direct module is compiled and modeled, **then** actual cloud/scope and exact-pin constraints guard all applicable creations, and the graph implements every fixed source/disk/private-gallery/definition/version property above without extra resources or touching existing templates. |
+| WIC-T | Independently author focused infrastructure unittest coverage in `infra/tests/test_authority_bicep.py`; execute offline validations. | Separate general-purpose infrastructure tester, not implementation author or restricted UnitTester | WIC-P; execution after WIC-I | **Given** compiled ARM and independent synthetic fixtures, **when** the suite runs, **then** entry/direct-module graphs, source bindings, exact pins, Government scope/region, one Full LRS replica, default privacy, retained native disk, forbidden resources/properties and outputs are asserted; invalid latest/malformed/missing/unknown/wrong-cloud/scope inputs reject through emitted constraints; existing authority and hosted regressions remain intact. |
+| WIC-R | Review source, independent tests and actual validation report. | CodeReviewer, separate from both authors | WIC-I, WIC-T | **Given** the scoped diff and actual results, **when** independently reviewed, **then** reviewer explicitly approves or returns fixes, including disk-to-version nested source binding, guard ordering, no export/VM/grants and unchanged existing sources; offline results are not described as live no-change/capacity proof. |
+| WIC-D | After code approval, narrowly document the image-only entry point/interface, retained billing and external preflight/adoption gates in `infra/README.md`; add one scoped policy paragraph to `.github/copilot-instructions.md`; align current checkpoint/limits in the existing `docs/authority-runtime.md` and `docs/testing-and-validation.md` guides. | General-purpose infrastructure/documentation author `bd970fa5`; Architect and CodeReviewer independently review | WIC-R APPROVED | **Given** approved code/tests, **when** these docs are aligned, **then** synthetic-only examples and actual offline results are accurate; candidate is not runtime-qualified; instruction paragraph makes Bicep/Terraform-only future Azure deployment/configuration, CLI limits, independent reviewers and separate live approval mandatory; historical entry-point tables are not incorrectly generalized to this new subscription entry point. |
+| WIC-N | Confirm frontend/backend/data no-op scope and prepare redacted completion handoff. | Infrastructure author/tester; CodeReviewer verifies | WIC-R; WIC-D reviews | **Given** completed scoped work, **when** handed off, **then** only approved paths changed, report lists commands/counts/tool versions/blockers/reviews, with no actual-target bindings or claims of live unchanged resources, available capacity, runtime readiness or permission to apply. |
+| WIC-PUB | Commit/push the scoped checkpoint and open a PR through the prepared workspace. | Prepared-workspace agent, separate publication responsibility | WIC-N; all mandatory code/test/docs reviews APPROVED | **Given** a tested independently reviewed checkpoint, **when** publishing, **then** only its scoped diff is committed/pushed on the supplied branch, PR is opened and user notified, unrelated work is preserved, no force push/merge/cloud operation occurs; report any workspace mismatch instead of repairing it destructively. |
+
+### Retained offline validation procedure (not executed by Planner)
+
+The completed validation outcome is recorded above. The procedure below is
+retained for reproducibility, not a request for a new run during this update.
+
+For **every** step, working directory is
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/witness-image-iac-0cff1c05`.
+Prerequisites: Architect plan approval, implementation ready for execution,
+existing local Python 3.13-compatible root `.venv` and installed Bicep.
+No login, subscription selection, installation, download, restore or cloud
+credentials. Missing tools block; do not silently skip to pass.
+
+1. **Compile and test the emitted contract:** run
+   `.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`.
+   Extend the existing explicit inventory and path-specific graph
+   classification for the new image entry/module/approved guards, without
+   relaxing old allowlists or excluding the new graph from inspection.
+   The existing harness resolves PATH `bicep` or `$HOME/.azure/bin/bicep`
+   and uses `build --no-restore --stdout`, captured in memory, for authority
+   templates and unchanged hosted main. Retain the 120-second per-compile
+   timeout. Expected: all tests pass, zero skipped affected checks, both new
+   sources and all existing templates compile. Extend the fail-closed ARM
+   expression model only as necessary for subscription/RG scope and emitted
+   syntax; it remains a subset model, not the ARM engine.
+2. **Lint all four new sources** with the existing executable:
+   `bicep lint --no-restore infra/bicep/authority/witness-image.bicep`
+   and
+   `bicep lint --no-restore infra/bicep/authority/modules/witness-image.bicep`.
+   Also run
+   `bicep lint --no-restore infra/bicep/authority/modules/witness-image-subscription-require-valid.bicep`
+   and
+   `bicep lint --no-restore infra/bicep/authority/modules/witness-image-require-valid.bicep`.
+   If only the existing `$HOME/.azure/bin/bicep` executable is available,
+   substitute that exact executable for `bicep` in all four commands.
+   Expected: exit 0 with no unresolved diagnostics; unsupported lint blocks
+   the lint result, not a claimed pass. This uses the existing local equivalent
+   of CI's hosted Bicep build without CLI auto-install or generated ARM files.
+3. **Check whitespace and scope:** run `git diff --check`, then
+   `git diff --name-only` and inspect the scoped diff against the supplied
+   baseline using `git diff 6004e33a9e5051c0152460bab89e9037c1435154 -- infra .github/copilot-instructions.md docs/plan.md docs/adr/0008-authority-witness-runtime.md`.
+   Expected: clean whitespace for this checkpoint, only approved changes and
+   unchanged existing resource templates/examples. Distinguish pre-existing
+   dirty work; do not fix unrelated files or assume untracked files appear
+   in `git diff` (publication agent verifies its explicit file inventory).
+
+Tester reports exact commands, exit codes, test counts/skips, actual
+Python/Bicep versions and sanitized relative-path/diagnostic-code failures.
+No raw live resource bindings, key material or live exception payloads.
+No application unittest/Playwright suite is needed for this infrastructure-only
+change. Builds/lint/model tests/diff review establish neither unchanged live
+resources nor Government API support, capacity or successful adoption.
+
+The seven image tests report coverage of the following retained acceptance
+requirements, including valid lexical boundaries, both invocation paths,
+helper false rejection and the second synthetic-subscription regression:
+
+- Exact subscription/location-qualified platform source ID on disk; strict
+  publisher/offer/SKU/version binding and rejection of `latest`, case/whitespace
+  substitutions, partial pins and caller alternatives. No disk size override,
+  no attach/import/copy/export path; DenyAll/public Disabled and LRS fixed.
+- Definition parentage/Linux/Generalized/x64/V2 and exact feature; no
+  `sharingProfile`, purchase plan, extra version/data disks or managed image.
+  Version OS-disk source equals this disk's ID, not top-level source.
+- Exactly one same-Government-region Full/one-replica Standard_LRS target,
+  version `0.1.0`, excluded from latest; no public/community sharing.
+- Subscription entry RG creation dependency and direct-module cloud/scope
+  guards, computed constraints without caller bypass, finite input/output
+  surface, and recursively exact allowed resource graph (including deployments).
+  No VM/NIC/runtime payload, identities, RBAC/access grants, disk access/export,
+  Image Builder, deployment script or cleanup/delete mechanism.
+- Existing VM/ledger/head/hosted assertions and immutable baseline checks stay
+  effective; inventory expansion does not turn image templates into an
+  unchecked exception to forbidden-resource checks.
+
+## Risks
+
+- Disk-native platform source and gallery disk-source schemas/API versions can
+  compile without Government acceptance. No speculative cloud check or
+  imperative fallback; exact-target support remains an external gate.
+- Subscription-scoped RG creation differs from existing RG entry points.
+  Guard ordering and direct-module validation have separate offline coverage
+  and scope-specific resource-free guards; this is not live ARM validation.
+- Existing tests classify templates partly by name and assert a finite
+  inventory. Narrow explicit classification is necessary; broadening
+  allowlists globally would hide regressions.
+- Reapplying against an already published version can fail or propose changes;
+  source equivalence is not safe adoption. Preserve the deployed disk/version
+  and require actual Government what-if plus owner review later.
+- Private-by-default sharing and retained disk billing must remain clear;
+  default privacy is not independent effective-rights/custody qualification,
+  and retained staging storage continues to cost money.
+- Public exact source metadata/plan-null and the supplied successful outcome
+  are not IaC attestations or runtime/native qualification.
+- The legacy evaluator's string-equality mismatch remains unchanged and is
+  not qualified by image-only ARM-semantic corrections or passing legacy tests.
+
+## Open questions
+
+1. **Resolved:** Architect authored the targeted ADR 0008 §6.4 amendment;
+   independent Planner review APPROVED it. No new architecture/API
+   specification was introduced.
+2. **Resolved for this offline checkpoint:** the finite interface, API pins,
+   lexical bounds and two scope-specific guards are implemented, independently
+   tested and CodeReviewer-approved. Government acceptance and all-input/live
+   behavior are not inferred.
+3. Future named-resource owner: separately authorize actual Government
+   preflight/what-if and review before any adoption/reapplication. No live
+   operation or new real binding is requested now.
+
+**HANDOFF:** Planner updated only this checkpoint in `docs/plan.md`; unrelated
+history below is preserved. Plan and targeted ADR design are independently
+APPROVED; implementation and corrected test blob have separate CodeReviewer
+APPROVAL, with supplied 22 PASS/0 SKIP, 64.119s, 13 compilation inputs and
+four clean image-source lints. Documentation authoring is complete and its
+review is separate. Return this status update to the same Architect
+`6d1892a2-e22f-4c3d-b6c2-858d6235ff5e` for independent review before the
+prepared-workspace agent publishes; no Planner self-review occurred.
+No source/tests/other docs, commands, cloud/key operations or Git mutations
+were performed in this Planner update. No live unchanged-resource, capacity,
+Government acceptance, deployment/adoption or runtime-qualification claim
+follows. No PR number is claimed; no merge or apply is authorized.
+
+---
+
 # Current checkpoint: offline Government Linux VM shell IaC — implementation/tests APPROVED; guide alignment/publication are separate reviewed delivery steps
 
 ## Goal

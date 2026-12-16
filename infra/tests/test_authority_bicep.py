@@ -2,8 +2,11 @@
 
 The small expression model deliberately rejects unsupported syntax/functions.
 It models only the emitted parameter/guard expressions; it is not an ARM
-validator. Resource IDs use a fixed synthetic scope and unique names are opaque
+validator. Resource IDs use explicit synthetic scopes and unique names are opaque
 graph identities, not observed Azure resources. Compilation uses stdout only.
+Legacy equals modeling is case-sensitive, unlike ARM string equality; it is
+not proof of case-sensitive VM rejection. ImageArmModel separately models ARM
+string equality and derives subscription context from its actual scope.
 """
 
 import base64
@@ -36,6 +39,32 @@ class RejectedInput(ValueError):
 
 
 SCOPE = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/synthetic-witness"
+SUBSCRIPTION = SCOPE.split("/resourceGroups/")[0]
+IMAGE_PATHS = {
+    "witness-image.bicep", "modules/witness-image.bicep",
+    "modules/witness-image-subscription-require-valid.bicep",
+    "modules/witness-image-require-valid.bicep",
+}
+IMAGE_GUARDS = {
+    "governmentCloud", "scopeValid", "namesValid", "sourceImageValid", "identifierValid",
+}
+
+
+def image_parameters(direct=False):
+    values = {
+        "deploymentScopeRef": SCOPE if direct else SUBSCRIPTION,
+        "location": "usgovvirginia",
+        "stagingDiskName": "Synthetic-os_",
+        "galleryName": "Synthetic.Gallery",
+        "imageDefinitionName": "Synthetic-Linux",
+        "sourceImageVersion": "24.04.202612110",
+        "galleryIdentifier": {
+            "publisher": "Synthetic.Publisher", "offer": "synthetic-offer", "sku": "demo_1",
+        },
+    }
+    if not direct:
+        values["resourceGroupName"] = SCOPE.rsplit("/", 1)[-1]
+    return values
 
 
 def ssh_field(value):
@@ -244,9 +273,10 @@ def parse(expression):
 class ArmModel:
     """Fail-closed subset needed by these compiled synthetic configurations."""
 
-    def __init__(self, template, parameters, cloud="AzureUSGovernment"):
+    def __init__(self, template, parameters, cloud="AzureUSGovernment", scope=SCOPE):
         self.template = template
         self.cloud = cloud
+        self.scope = scope
         self.parameters = {}
         self.variables = {}
         self.children = {}
@@ -269,13 +299,20 @@ class ArmModel:
                 properties = resource["properties"]
                 if "template" not in properties:
                     raise AssertionError("external template is not modeled")
-                child = ArmModel(
+                child = type(self)(
                     properties["template"],
                     {key: self.evaluate(item["value"])
                      for key, item in properties.get("parameters", {}).items()},
                     cloud,
+                    self.child_scope(resource),
                 )
                 self.children[identity] = child
+
+    def child_scope(self, resource):
+        return (
+            SUBSCRIPTION + "/resourceGroups/" + self.evaluate(resource["resourceGroup"])
+            if "resourceGroup" in resource else self.scope
+        )
 
     def resources(self):
         emitted = self.template.get("resources", [])
@@ -332,14 +369,19 @@ class ArmModel:
         if schema.keys() - supported:
             raise AssertionError("unsupported parameter constraint")
 
-    @staticmethod
-    def resource_id(resource_type, *names):
+    def resource_id(self, resource_type, *names):
         parts = resource_type.split("/")
         names = tuple(segment for name in names for segment in name.split("/"))
         if len(parts) != len(names) + 1:
             raise AssertionError("unsupported ARM resourceId overload")
         suffix = "/".join(part for pair in zip(parts[1:], names) for part in pair)
-        return SCOPE + "/providers/" + parts[0] + "/" + suffix
+        return self.scope + "/providers/" + parts[0] + "/" + suffix
+
+    @staticmethod
+    def subscription_resource_id(resource_type, name):
+        if resource_type != "Microsoft.Resources/resourceGroups":
+            raise AssertionError("unsupported subscriptionResourceId resource type")
+        return SUBSCRIPTION + "/resourceGroups/" + name
 
     def evaluate(self, value, bindings=None):
         if isinstance(value, dict):
@@ -403,10 +445,10 @@ class ArmModel:
         if function == "environment":
             return {"name": self.cloud}
         if function == "resourcegroup":
-            return {"id": SCOPE, "name": SCOPE.rsplit("/", 1)[-1],
+            return {"id": self.scope, "name": self.scope.rsplit("/", 1)[-1],
                     "location": "synthetic-government-region"}
         if function == "subscription":
-            return {"subscriptionId": SCOPE.split("/")[2]}
+            return {"id": SUBSCRIPTION, "subscriptionId": SUBSCRIPTION.split("/")[2]}
         if function == "deployment":
             return {"name": "synthetic-offline-deployment"}
         if function == "reference":
@@ -452,6 +494,7 @@ class ArmModel:
             "createarray": lambda *items: list(items),
             "createobject": lambda *items: dict(zip(items[::2], items[1::2])),
             "resourceid": self.resource_id,
+            "subscriptionresourceid": self.subscription_resource_id,
             # Opaque, stable identity for dependency matching, not Azure's hash.
             "uniquestring": lambda *items: "symbolic-unique(" + ",".join(items) + ")",
             "null": lambda: None,
@@ -467,6 +510,44 @@ class ArmModel:
         if start < 0 or start > len(text) or (count is not None and (count < 0 or start + count > len(text))):
             raise RejectedInput("arm-substring-range")
         return text[start:] if count is None else text[start:start + count]
+
+
+class ImageArmModel(ArmModel):
+    """Image-only ARM semantics, without changing historical VM evaluation."""
+
+    def __init__(self, template, parameters, cloud="AzureUSGovernment", scope=SCOPE):
+        if re.fullmatch(
+            r"/subscriptions/[0-9a-fA-F-]{36}(?:/resourceGroups/[^/]+)?", scope,
+        ) is None:
+            raise AssertionError("unsupported image evaluation scope")
+        self.subscription_scope = scope.split("/resourceGroups/", 1)[0]
+        super().__init__(template, parameters, cloud, scope)
+
+    def child_scope(self, resource):
+        return (
+            self.subscription_scope + "/resourceGroups/" + self.evaluate(resource["resourceGroup"])
+            if "resourceGroup" in resource else self.scope
+        )
+
+    def subscription_resource_id(self, resource_type, name):
+        if resource_type != "Microsoft.Resources/resourceGroups":
+            raise AssertionError("unsupported subscriptionResourceId resource type")
+        return self.subscription_scope + "/resourceGroups/" + name
+
+    def node(self, node, bindings):
+        if node[0] == "call":
+            function, arguments = node[1:]
+            if function == "subscription":
+                return {
+                    "id": self.subscription_scope,
+                    "subscriptionId": self.subscription_scope.split("/")[2],
+                }
+            if function == "equals":
+                left, right = (self.node(argument, bindings) for argument in arguments)
+                return type(left) is type(right) and (
+                    left.lower() == right.lower() if isinstance(left, str) else left == right
+                )
+        return super().node(node, bindings)
 
 
 def example(role):
@@ -495,7 +576,7 @@ class AuthorityBicepTests(unittest.TestCase):
             "modules/head.bicep", "modules/ledger.bicep",
             "modules/witness.bicep", "modules/require-valid.bicep",
             "modules/witness-require-valid.bicep",
-        }
+        } | IMAGE_PATHS
         optional = {
             "modules/witness-network.bicep", "modules/witness-storage.bicep",
         }
@@ -639,6 +720,8 @@ class AuthorityBicepTests(unittest.TestCase):
                 )
 
         for path, template in self.templates.items():
+            if path in IMAGE_PATHS:
+                continue  # The separate image graph has its own exact allowlist.
             if "witness" in path:
                 continue  # The replacement VM graph is asserted separately below.
             with self.subTest(path=path):
@@ -1068,6 +1151,8 @@ class AuthorityBicepTests(unittest.TestCase):
                 self.assertNotRegex(value.lower(), r"\b(?:list[a-z]*|getsecret|reference)\s*\(")
 
         for path, template in self.templates.items():
+            if path in IMAGE_PATHS:
+                continue  # Image-only resources are checked independently.
             if "witness" not in path:
                 continue
             # Entry outputs legitimately reference its local nested module.
@@ -1131,6 +1216,377 @@ class AuthorityBicepTests(unittest.TestCase):
                             json.dumps(values).lower(),
                             r"accountkey=|sharedaccesssignature=|[?&]sig=|bearer |-----begin",
                         )
+
+    def image_model(self, direct=False, changes=None, cloud="AzureUSGovernment", scope=None):
+        path = ("modules/" if direct else "") + "witness-image.bicep"
+        return ImageArmModel(
+            self.templates[path], {**image_parameters(direct), **(changes or {})},
+            cloud, scope if scope is not None else SCOPE if direct else SUBSCRIPTION,
+        )
+
+    def test_image_finite_required_inputs_and_exact_guard_contract(self):
+        for direct in (False, True):
+            valid = image_parameters(direct)
+            template = self.templates[("modules/" if direct else "") + "witness-image.bicep"]
+            self.assertEqual(set(template["parameters"]), set(valid))
+            for name, schema in template["parameters"].items():
+                with self.subTest(direct=direct, missing=name):
+                    self.assertNotIn("defaultValue", schema)
+                    self.assertFalse(schema.get("nullable", False))
+                    with self.assertRaises(RejectedInput):
+                        ImageArmModel(
+                            template, {key: value for key, value in valid.items() if key != name},
+                            scope=SCOPE if direct else SUBSCRIPTION,
+                        )
+                    with self.assertRaises(RejectedInput):
+                        self.image_model(direct, {name: None})
+            for name in ("approved", "metadataVerified", "diskSizeGB", "identity",
+                         "sourceImageId", "galleryVersion", "sharingProfile", "tags"):
+                with self.subTest(direct=direct, extra=name):
+                    with self.assertRaises(RejectedInput):
+                        self.image_model(direct, {name: True})
+        for path in IMAGE_PATHS - {"witness-image.bicep", "modules/witness-image.bicep"}:
+            guard = self.templates[path]
+            self.assertEqual(list(resource_values(guard)), [])
+            self.assertEqual(set(guard["parameters"]), IMAGE_GUARDS)
+            ImageArmModel(guard, dict.fromkeys(IMAGE_GUARDS, True))
+            for name, schema in guard["parameters"].items():
+                with self.subTest(guard=path, false_check=name):
+                    self.assertEqual(schema["allowedValues"], [True])
+                    self.assertNotIn("defaultValue", schema)
+                    with self.assertRaises(RejectedInput):
+                        ImageArmModel(guard, {key: key != name for key in IMAGE_GUARDS})
+
+    def test_image_case_guards_use_array_membership_not_arm_string_equality(self):
+        def inspect(model):
+            self.assertIsInstance(model, ImageArmModel)
+            for identity, child in model.children.items():
+                inspect(child)
+                if set(child.template.get("parameters", {})) != IMAGE_GUARDS:
+                    continue
+                checks = model.resources()[identity]["properties"]["parameters"]
+                original_cloud = model.cloud
+                model.cloud = original_cloud.lower()
+                self.assertIs(model.evaluate(
+                    "[equals('AzureUSGovernment', environment().name)]",
+                ), True)
+                self.assertIs(model.evaluate(checks["governmentCloud"]["value"]), False)
+                model.cloud = original_cloud
+                original_scope = model.parameters["deploymentScopeRef"]
+                model.parameters["deploymentScopeRef"] = original_scope.upper()
+                actual_scope = (
+                    "subscription().id" if "resourceGroupName" in model.parameters
+                    else "resourceGroup().id"
+                )
+                self.assertIs(model.evaluate(
+                    "[equals(parameters('deploymentScopeRef'), " + actual_scope + ")]",
+                ), True)
+                self.assertIs(model.evaluate(checks["scopeValid"]["value"]), False)
+                model.parameters["deploymentScopeRef"] = original_scope
+
+        for direct in (False, True):
+            with self.subTest(direct=direct):
+                inspect(self.image_model(direct))
+
+    def test_image_source_and_output_bindings_follow_actual_second_subscription(self):
+        subscription = "/subscriptions/00000000-0000-0000-0000-000000000002"
+        resource_group = subscription + "/resourceGroups/synthetic-second-witness"
+        values = image_parameters(True)
+        base = resource_group + "/providers/Microsoft.Compute/"
+        definition_id = (
+            base + "galleries/" + values["galleryName"] + "/images/" + values["imageDefinitionName"]
+        )
+        expected_outputs = {
+            "resourceGroupId": resource_group,
+            "stagingDiskId": base + "disks/" + values["stagingDiskName"],
+            "galleryId": base + "galleries/" + values["galleryName"],
+            "imageDefinitionId": definition_id,
+            "imageVersionId": definition_id + "/versions/0.1.0",
+            "provisioningStatus": "DECLARATIVE_CANDIDATE_IMAGE_ONLY_NOT_QUALIFIED",
+        }
+        for direct in (False, True):
+            actual_scope = resource_group if direct else subscription
+            changes = {"deploymentScopeRef": actual_scope}
+            if not direct:
+                changes["resourceGroupName"] = "synthetic-second-witness"
+            with self.subTest(direct=direct):
+                root = self.image_model(direct, changes, scope=actual_scope)
+                model = root if direct else next(
+                    child for child in root.children.values()
+                    if "stagingDiskName" in child.parameters
+                )
+                self.assertEqual(model.scope, resource_group)
+                self.assertEqual(model.parameters["deploymentScopeRef"], resource_group)
+                self.assertTrue(all(child.scope == resource_group for child in model.children.values()))
+                if not direct:
+                    self.assertTrue(all(
+                        child.scope == subscription for child in root.children.values()
+                        if set(child.parameters) == IMAGE_GUARDS
+                    ))
+                disk = next(item for item in model.resources().values()
+                            if item["type"] == "Microsoft.Compute/disks")
+                self.assertEqual(
+                    model.evaluate(disk["properties"]["creationData"]["imageReference"]["id"]),
+                    subscription + "/providers/Microsoft.Compute/locations/usgovvirginia"
+                    "/publishers/Canonical/artifacttypes/vmimage/offers/ubuntu-24_04-lts"
+                    "/skus/server/versions/24.04.202612110",
+                )
+                self.assertEqual({
+                    name: root.evaluate(output["value"])
+                    for name, output in root.template["outputs"].items()
+                }, expected_outputs)
+                with self.assertRaises(RejectedInput):
+                    self.image_model(
+                        direct, {**changes, "deploymentScopeRef": image_parameters(direct)["deploymentScopeRef"]},
+                        scope=actual_scope,
+                    )
+                with self.assertRaises(RejectedInput):
+                    self.image_model(direct, changes)
+
+    def test_image_entry_and_direct_reject_invalid_selectors_scope_and_names(self):
+        mutations = {
+            "sourceImageVersion": ["latest", "LATEST", "24.04", "24.04.202612111",
+                                   "24.04.202612110 ", "/24.04.202612110", ""],
+            "deploymentScopeRef": ["", SUBSCRIPTION + "/", SCOPE + "/",
+                                   SCOPE.replace("000000000001", "000000000002"),
+                                   SCOPE.replace("resourceGroups", "resourcegroups")],
+            "location": ["eastus", "USGovVirginia", "usgovVirginia", "usgov", "usgov-virginia",
+                         "usgovvirginia ", "usgov\u00e9", "usgov" + "a" * 60],
+            "stagingDiskName": ["", "_disk", ".disk", "-disk", "disk-", "disk.",
+                                "disk/", "disk ", "disk\n", "d\u00e9", "d" * 81],
+            "galleryName": ["", "_gallery", ".gallery", "-gallery", "gallery_",
+                            "gallery.", "gallery-", "gallery/", "gallery\n", "g" * 81],
+            "imageDefinitionName": ["", "_image", "image_", "image.", "image-",
+                                    "image/", "image ", "i\u00e9", "i" * 81],
+        }
+        for direct in (False, True):
+            for name, values in mutations.items():
+                if name == "deploymentScopeRef":
+                    valid_scope = image_parameters(direct)[name]
+                    values = [*values, valid_scope.upper(),
+                              valid_scope.replace("000000000001", "000000000002")]
+                    values = [value for value in values if value != valid_scope]
+                    values.append(SUBSCRIPTION if direct else SCOPE)
+                for index, value in enumerate(values):
+                    with self.subTest(direct=direct, field=name, invalid=index):
+                        with self.assertRaises(RejectedInput):
+                            self.image_model(direct, {name: value})
+            for cloud in ("AzureCloud", "AzureChinaCloud", "azureusgovernment", "AzureUSGovernment "):
+                with self.subTest(direct=direct, cloud=cloud):
+                    with self.assertRaises(RejectedInput):
+                        self.image_model(direct, cloud=cloud)
+            identifier = image_parameters(direct)["galleryIdentifier"]
+            for name in identifier:
+                for value in ("", "a" * 129, "white space", "bad/", "bad\n", "\u00e9", None):
+                    with self.subTest(direct=direct, identifier=name, invalid=value):
+                        with self.assertRaises(RejectedInput):
+                            self.image_model(direct, {"galleryIdentifier": {**identifier, name: value}})
+                with self.assertRaises(RejectedInput):
+                    self.image_model(direct, {"galleryIdentifier": {
+                        key: value for key, value in identifier.items() if key != name
+                    }})
+            with self.assertRaises(RejectedInput):
+                self.image_model(direct, {"galleryIdentifier": {**identifier, "source": "other"}})
+        for value in ("", "r" * 91, "ends.", "bad/", "bad ", "bad\n", "bad\u00e9"):
+            with self.subTest(resourceGroupName=value):
+                with self.assertRaises(RejectedInput):
+                    self.image_model(changes={"resourceGroupName": value})
+
+    def test_image_valid_boundaries_preserve_exact_inputs_and_scope_context(self):
+        for direct in (False, True):
+            for name, values in {
+                "location": ("usgov1", "usdodcentral", "usgov" + "a" * 59),
+                "stagingDiskName": ("A", "A_", "A" + ".-_" * 26 + "_"),
+                "galleryName": ("A", "A._-0", "A" * 80),
+                "imageDefinitionName": ("0", "A._-0", "A" * 80),
+                "galleryIdentifier": ({"publisher": "._-", "offer": "a" * 128, "sku": "A_0-."},),
+            }.items():
+                for value in values:
+                    with self.subTest(direct=direct, field=name, valid=value):
+                        model = self.image_model(direct, {name: value})
+                        self.assertEqual(model.parameters[name], value)
+        for name in ("R", "R._()-", "R" * 90):
+            model = self.image_model(changes={"resourceGroupName": name})
+            children = [child for child in model.children.values()
+                        if any(item["type"] == "Microsoft.Compute/disks"
+                               for item in child.resources().values())]
+            self.assertEqual(len(children), 1)
+            self.assertEqual(children[0].parameters["deploymentScopeRef"],
+                             SUBSCRIPTION + "/resourceGroups/" + name)
+            self.assertEqual(children[0].scope, SUBSCRIPTION + "/resourceGroups/" + name)
+            self.assertEqual(model.evaluate(model.template["outputs"]["resourceGroupId"]["value"]),
+                             children[0].scope)
+            self.assertEqual(model.evaluate(model.template["outputs"]["stagingDiskId"]["value"]),
+                             children[0].scope + "/providers/Microsoft.Compute/disks/"
+                             + image_parameters()["stagingDiskName"])
+        # A caller's declaration cannot select the actual direct-module scope.
+        with self.assertRaises(RejectedInput):
+            ImageArmModel(self.templates["modules/witness-image.bicep"], image_parameters(True),
+                          scope=SCOPE + "-other")
+
+    def test_image_compiled_graph_native_disk_private_gallery_and_version_binding(self):
+        disk_type = "Microsoft.Compute/disks"
+        gallery_type = "Microsoft.Compute/galleries"
+        definition_type = gallery_type + "/images"
+        version_type = definition_type + "/versions"
+        apis = {
+            "Microsoft.Resources/resourceGroups": "2022-09-01",
+            disk_type: "2023-10-02", gallery_type: "2023-07-03",
+            definition_type: "2023-07-03", version_type: "2023-07-03",
+        }
+        for direct in (False, True):
+            for location in ("usgovvirginia", "usdodcentral"):
+                with self.subTest(direct=direct, location=location):
+                    parameters = {
+                        **image_parameters(direct), "location": location,
+                        "stagingDiskName": "disk-" + location,
+                        "galleryName": "gallery-" + location,
+                        "imageDefinitionName": "definition-" + location,
+                        "galleryIdentifier": {"publisher": "Other.Publisher",
+                                              "offer": location, "sku": "demo-2"},
+                    }
+                    model = self.image_model(direct, parameters)
+                    root = model
+                    if not direct:
+                        rgs = [item for item in model.resources().values()
+                               if item["type"] == "Microsoft.Resources/resourceGroups"]
+                        self.assertEqual(len(rgs), 1)
+                        self.assertEqual(model.evaluate(rgs[0]["location"]), location)
+                        model = next(child for child in model.children.values()
+                                     if any(item["type"] == disk_type for item in child.resources().values()))
+                    resources = {item["type"]: model.evaluate(item)
+                                 for item in model.resources().values() if item["type"] != DEPLOYMENT}
+                    self.assertEqual(set(resources), {disk_type, gallery_type, definition_type, version_type})
+                    for kind, resource in resources.items():
+                        self.assertEqual(resource["apiVersion"], apis[kind])
+                        self.assertEqual(resource["location"], location)
+                    disk = resources[disk_type]
+                    self.assertEqual(disk["name"], parameters["stagingDiskName"])
+                    self.assertEqual(disk["sku"], {"name": "Standard_LRS"})
+                    self.assertEqual(disk["properties"], {
+                        "creationData": {
+                            "createOption": "FromImage",
+                            "imageReference": {"id": SUBSCRIPTION
+                                + "/providers/Microsoft.Compute/locations/" + location
+                                + "/publishers/Canonical/artifacttypes/vmimage/offers/ubuntu-24_04-lts"
+                                  "/skus/server/versions/24.04.202612110"},
+                        },
+                        "networkAccessPolicy": "DenyAll", "publicNetworkAccess": "Disabled",
+                    })
+                    self.assertEqual(resources[gallery_type]["properties"], {})
+                    self.assertEqual(resources[gallery_type]["name"], parameters["galleryName"])
+                    definition = resources[definition_type]
+                    expected_name = parameters["galleryName"] + "/" + parameters["imageDefinitionName"]
+                    self.assertEqual(definition["name"], expected_name)
+                    self.assertEqual(definition["properties"], {
+                        "identifier": parameters["galleryIdentifier"],
+                        "osType": "Linux", "osState": "Generalized", "architecture": "x64",
+                        "hyperVGeneration": "V2",
+                        "features": [{"name": "SecurityType", "value": "TrustedLaunchSupported"}],
+                    })
+                    version = resources[version_type]
+                    self.assertEqual(version["name"], expected_name + "/0.1.0")
+                    disk_id = model.resource_id(disk_type, disk["name"])
+                    self.assertEqual(version["properties"], {
+                        "storageProfile": {"osDiskImage": {"source": {"id": disk_id}}},
+                        "publishingProfile": {
+                            "replicationMode": "Full", "excludeFromLatest": True,
+                            "targetRegions": [{"name": location, "regionalReplicaCount": 1,
+                                               "storageAccountType": "Standard_LRS"}],
+                        },
+                    })
+                    outputs = {key: root.evaluate(value["value"])
+                               for key, value in root.template["outputs"].items()}
+                    self.assertEqual(outputs, {
+                        "resourceGroupId": SCOPE, "stagingDiskId": disk_id,
+                        "galleryId": model.resource_id(gallery_type, resources[gallery_type]["name"]),
+                        "imageDefinitionId": model.resource_id(definition_type, expected_name),
+                        "imageVersionId": model.resource_id(version_type, expected_name + "/0.1.0"),
+                        "provisioningStatus": "DECLARATIVE_CANDIDATE_IMAGE_ONLY_NOT_QUALIFIED",
+                    })
+                    if not direct:
+                        self.assertEqual(rgs[0]["apiVersion"], apis["Microsoft.Resources/resourceGroups"])
+
+    def test_image_expanded_graph_is_exact_and_all_creation_waits_for_guards(self):
+        allowed = {
+            DEPLOYMENT, "Microsoft.Resources/resourceGroups", "Microsoft.Compute/disks",
+            "Microsoft.Compute/galleries", "Microsoft.Compute/galleries/images",
+            "Microsoft.Compute/galleries/images/versions",
+        }
+        forbidden = {
+            "identity", "sharingProfile", "purchasePlan", "diskSizeGB", "dataDiskImages",
+            "dataDisks", "managedBy", "diskAccessId", "sourceUri", "sourceResourceId",
+            "osProfile", "customData", "userData", "adminPassword", "secrets",
+            "scriptContent", "commandToExecute", "endOfLifeDate", "scheduledEventsProfile",
+        }
+
+        def inspect(value):
+            if isinstance(value, dict):
+                self.assertFalse(forbidden & value.keys(), "IMAGE_FORBIDDEN_PROPERTY")
+                for item in value.values():
+                    inspect(item)
+            elif isinstance(value, list):
+                for item in value:
+                    inspect(item)
+            elif isinstance(value, str) and value.startswith("["):
+                self.assertNotRegex(value.lower(), r"\b(?:list[a-z]*|getsecret)\s*\(")
+
+        for path in IMAGE_PATHS:
+            template = self.templates[path]
+            inspect(template)
+            graph = [item for nested in nested_templates(template)
+                     for item in resource_values(nested)]
+            for resource in graph:
+                self.assertIn(resource["type"], allowed)
+                self.assertNotIn("condition", resource)
+                self.assertNotIn("copy", resource)
+                if resource["type"] == DEPLOYMENT:
+                    self.assertEqual(resource["properties"]["mode"], "Incremental")
+                    self.assertIn("template", resource["properties"])
+                    self.assertNotIn("templateLink", resource["properties"])
+                else:
+                    self.assertNotIn("resources", resource)
+            non_deployments = [item["type"] for item in graph if item["type"] != DEPLOYMENT]
+            expected = [] if "require-valid" in path else sorted(allowed - {DEPLOYMENT})
+            if path == "modules/witness-image.bicep":
+                expected.remove("Microsoft.Resources/resourceGroups")
+            self.assertCountEqual(non_deployments, expected)
+
+        for direct in (False, True):
+            root = self.image_model(direct)
+            models = [root]
+            if not direct:
+                models.extend(child for child in root.children.values()
+                              if any(item["type"] == "Microsoft.Compute/disks"
+                                     for item in child.resources().values()))
+            for model in models:
+                resources = model.resources()
+                guards = {key for key, item in resources.items()
+                          if item["type"] == DEPLOYMENT
+                          and set(item["properties"]["template"].get("parameters", {})) == IMAGE_GUARDS}
+                self.assertEqual(len(guards), 1)
+
+                def reaches(identity, target, seen=frozenset()):
+                    if identity == target:
+                        return True
+                    self.assertNotIn(identity, seen, "dependency cycle")
+                    return any(reaches(model.evaluate(dep), target, seen | {identity})
+                               for dep in resources[identity].get("dependsOn", []))
+
+                for identity, resource in resources.items():
+                    if identity not in guards:
+                        self.assertTrue(reaches(identity, next(iter(guards))))
+                by_type = {item["type"]: key for key, item in resources.items()}
+                if "Microsoft.Compute/disks" in by_type:
+                    version = by_type["Microsoft.Compute/galleries/images/versions"]
+                    self.assertTrue(reaches(version, by_type["Microsoft.Compute/disks"]))
+                    self.assertTrue(reaches(version, by_type["Microsoft.Compute/galleries/images"]))
+                    self.assertTrue(reaches(by_type["Microsoft.Compute/galleries/images"],
+                                            by_type["Microsoft.Compute/galleries"]))
+                else:
+                    module = next(key for key, item in resources.items()
+                                  if item["type"] == DEPLOYMENT and key not in guards)
+                    self.assertTrue(reaches(module, by_type["Microsoft.Resources/resourceGroups"]))
 
     def test_hosted_artifacts_remain_at_independently_recorded_baseline(self):
         expected = {

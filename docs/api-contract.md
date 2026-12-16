@@ -6048,6 +6048,86 @@ mode/target exclusion, expiry during execution, and unchanged consumed-ID/
 latch/retry refusals. No private inputs, ledger, source/tests or cloud state
 are changed by this specification.
 
+#### One-run pre-business-dispatch disposition (proposed)
+
+Definitions run `b331aa37-ae85-4935-b048-e31dd4d85d8a` reserved at ledger
+sequence 24 and terminated at 25 as `rollback-unconfirmed` / `unknown`.
+Retain that outcome verbatim. Its protected failed evidence SHA-256 is
+`39385689fa9f2a4acb467afb55fd801827c34268e4c46107d6a3ddded35125fa`.
+`ontology/.local/demo-population-run/definitions-diagnosis.private.json`
+records a transaction-initialization failure before application dispatch:
+session controls and state probes only, no business intent/completion,
+explicit BEGIN, locking read, business INSERT or COMMIT; no write bounds,
+written rows or observations. The probes returned 1/1 then 0/1 without
+capturing pre-query state. Their behavior cannot establish the exact cause
+or successful rollback; no native server diagnostic was retained.
+
+Independent definitions verify run `b8e6aadc-1df9-4618-baa9-7a5fe0160046`,
+evidence SHA-256
+`6e959da9bcf303422381b8c566c09d797693dcf43f2c97de0f9df950b9ce9904`,
+durably captured the unchanged migrated **before-state**, not successful
+definitions: 33 matching schemas, DemoExtension unchanged with one row,
+other demo tables empty, original 29 unchanged/empty and fresh-session
+pre-query count/state 0/0. Its `readback-mismatch` / `not-applied` result
+remains unchanged because it expected the definitions after-state.
+
+§19.5 already exempts closed pre-dispatch failures from latching, but does
+not authorize overriding a recorded unknown terminal. This one-run amendment
+allows an independently reviewed **no-business-dispatch disposition**, not
+recovery SQL, rollback certification or a generic unknown-outcome unlock.
+Before accepting it, validate the entire same-ledger chain, retained protected
+files/hashes, exact original config/target bindings, completed migration
+recovery event and independent full unchanged-state observations. Independently
+reconcile the failed trace's complete captured SQL hashes to the source used
+in that attempt and its control flow; establish that no application dispatch
+was reachable before failure and that the client session was closed.
+Absence of ledger intents or unchanged counts alone is insufficient.
+Missing trace coverage, closure evidence, any possible business dispatch or
+an unrelated pending/unknown write keeps the latch. A later source fix must
+not be substituted for the source that actually executed.
+
+After Planner contract review and independent diagnosis/evidence review,
+the reviewed implementation may append/fsync exactly one
+`pre-dispatch-disposition` record under the existing exclusive ledger lock,
+without SQL or a new general-purpose CLI mode. Strict data fields:
+`failed_run_id`, `failed_evidence_sha256`, `diagnosis_sha256`,
+`reconciliation_run_id`, `reconciliation_evidence_sha256`,
+`expected_previous_record_sha256`, `approval_reference`, `at_utc`,
+`classification: Literal["no-business-dispatch"]`.
+Bind the diagnosis's actual retained raw hash at preparation, not a future
+hash or invented historical value. All run/evidence identities above are
+fixed; require the actual current ledger tip, matching retained terminal
+records and evidence, no prior disposition, and no intervening data write.
+On missing evidence, drift or append/persistence failure remain blocked.
+This event resolves **only** the named run's write block. Preserve sequence 25,
+its unknown code/outcome, all consumed permit/run/import IDs, original
+artifact provenance and every other latch. Do not mark the run rolled-back,
+successful, refunded or resumable; replay validates the disposition rather
+than rewriting terminal state. No ledger replacement, deletion or adoption.
+
+Before any new data attempt, UnitTester must independently perform and retain
+the narrowly reviewed **read-only native transaction begin/rollback probe**
+using the corrected Driver 18 manual-mode path on this same approved target:
+capture pre-query state without probe-induced ambiguity, establish required
+entry 0/0 and owned active state/settings, issue no business DML/DDL, rollback,
+verify actual closure 0/0 and close the connection. Preserve complete bounded
+private trace and fixed pass/failure disposition. Unsupported or ambiguous
+behavior stops; do not relax required state values or infer rollback from
+table counts. This is the specific initialization check, not a new authority
+or broad qualification program.
+
+After independent source/test/CodeReviewer approval, passing native probe,
+accepted disposition and fresh exact before-state checks, a newly prepared
+ordinary definitions permit may authorize a **new attempt**, not replay of
+dispatched business SQL. It uses new single-use IDs and the verified migration
+predecessor, not the failed definitions verify as a successful predecessor.
+Existing finite windows, atomic DML and independent after-stage verification
+remain mandatory. Ongoing user demo authorization suffices; no extra general
+approval or Witness service. Focused independent tests must reject any
+business dispatch, missing/modified evidence, duplicate/wrong-run disposition,
+wrong tip, unrelated latch and failed native-probe prerequisite.
+This specification performs no classification append, probe or data attempt.
+
 **HANDOFF — Planner:** independently review §19.7 and ADR 0012, including the
 historical-anchor/current-permit window amendment. Backend then
 owns the minimal correction/recovery implementation and new artifact pins;

@@ -208,6 +208,31 @@ implementation/test review and exact permits remain mandatory. No new migrate
 or unrelated scope is admitted. This replaces the unapproved lineage proposal,
 not executed history. Planner independently reviews this specification.
 
+### One-run pre-business-dispatch disposition — 2026-12-16 (Planner review pending)
+
+**Context.** Definitions run `b331aa37-ae85-4935-b048-e31dd4d85d8a`
+terminated unknown/rollback-unconfirmed during native transaction initialization.
+The retained diagnosis places failure before application dispatch; independent
+durable readback captures unchanged migrated state, not definitions success.
+Neither counts nor the ambiguous transaction probes certify rollback.
+
+**Options.** Rewrite the terminal outcome or generally unlock unknown runs:
+rejected. Perform SQL cleanup/recovery despite no business dispatch: unnecessary.
+Select one reviewed append-only disposition applying existing closed
+pre-dispatch semantics to this exact historical terminal.
+
+**Decision.** Adopt §19.7's proposed fixed-run `no-business-dispatch`
+disposition, requiring independent failed-source/trace/closure reconciliation
+and durable unchanged-state evidence. Preserve unknown history and consumed
+IDs. Resolve only this write block through a validated same-ledger append;
+no generic mode, new ledger, authority service or general user approval.
+
+**Consequences.** Independent corrected native read-only transaction
+begin/rollback proof and source/test review precede any newly permitted
+definitions attempt. Missing evidence, possible application dispatch,
+ambiguous state or another latch stops. No rollback/success claim or business
+SQL replay is authorized; Planner reviews before implementation/execution.
+
 ## Consequences
 
 - Meets the requested real Fabric destination without manufacturing lifecycle

@@ -50,13 +50,315 @@ ODBC only; it is not wired into the local workspace or hosted application.
 A separate default-off [operator initialization tool](#operator-schema-initialization-tool)
 now implements fixed-artifact reads/DDL with a real ctypes connector. Its
 separately approved schema-only attempt on 2026-12-15 UTC confirmed all 38 DDL
-statements and captured verification. The existing Fabric SQL target now has
-an empty `ontology_i2` schema with 29 tables, independently reconciled as
-**VERIFIED_INERT_SHELL**. No content, grants or runtime activation followed.
+statements and captured verification. **Historical 2026-12-15 initialization
+checkpoint:** the empty 29-table `ontology_i2` schema was independently
+reconciled as **VERIFIED_INERT_SHELL**, with no content, grants or runtime
+activation at that checkpoint. That state is superseded by the later accepted
+current-state reconciliation: 33 tables with the populated demo extension
+(1/2/1/6), while the original 29 remain empty/inactive. This later reconciliation
+is historical evidence, not a read performed by the new consumer.
 See the [execution and reconciliation evidence](../docs/testing-and-validation.md#fabric-schema-initialization-evidence).
 
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
+
+**2026-12-16 read-consumer update:** a separate, implemented default-off
+[current-state demo reader](#isolated-read-only-fabric-demo-consumer) now has a
+live-capable library/CLI. Its approval and tests are **offline only**;
+**live SQL read not run or qualified**. This does not change the default
+fixture workspace or qualify the older delegated SQL adapter.
+
+## Isolated read-only Fabric demo consumer
+
+The approved isolated implementation follows
+[API contract §19.8](../docs/api-contract.md#198-proposed--isolated-current-state-read-only-demo-consumer)
+and [ADR 0012's read-consumer amendment](../docs/adr/0012-isolated-i2-demo-population.md#current-state-read-consumer-amendment--2026-12-16-planner-review-pending).
+Their retained proposal/review headings are specification history, not live
+execution evidence. Supplied Code Reviewer **41cacfaf APPROVED** the
+Backend-authored source and independently UnitTester-authored tests, with no
+findings, offline only. See the [scoped validation record](../docs/testing-and-validation.md#isolated-read-only-demo-consumer--offline-validation).
+This documentation awaits independent Architect **73954cfd** accuracy review.
+
+| Implemented file | Responsibility |
+|---|---|
+| `demo_read.py` | Strict inputs/admission, read-only historical-ledger exclusion, supervised acquisition, SQL-row validation, dependency projection and separate read evidence |
+| `adapters/demo_read_odbc.py` | Immutable query registry, native ctypes decoder, two-pass read transaction and worker cleanup |
+| `operator_demo_read.py` | Strict argument parsing and bounded redacted JSON output; no alternate modes |
+
+This consumes only the accepted custom SQL demo extension: **1
+DemoExtension / 2 DemoImportReceipt / 1 draft DemoCatalog / 6 DemoRecord**.
+It validates stored `quartermaster-supply-chain` draft `0.1.0`, source
+`quartermaster-gold`, snapshot **2026-12-01**, complete keys, four endpoint
+links and five evidence input links. The deterministic Supplier→Part←Program
+result comes from returned SQL documents and links, with BOM quantity **2**.
+Local artifacts and the accepted reconciliation are validation expectations,
+never runtime rows or a fixture fallback. Source object names are inert
+provenance, not instructions to query Gold.
+
+**WRITE HOLD remains.** Instances' historical proof is zero-byte, terminal
+absent, cause unknown and historical session closure unproven. This reader
+does not repair that proof, append to historical custody, clear a latch,
+publish the draft or make ordinary instances `verify` succeed. Original 29
+tables/readers remain unchanged and inert; original-table checks use only
+bounded emptiness queries. Witness remains deferred. There is no hosted,
+UI, HTTP, model, Fabric IQ, MCP or full governed I2 activation, Gold readiness,
+schedule-impact calculation or source-history claim.
+
+### Entry points and result shapes
+
+Library signature:
+
+```text
+consume(*, enabled=False, config_path=None, admission_path=None,
+        cli_runner=None, session_factory=None) -> DemoReadOutcome
+```
+
+`enabled=False` returns `disabled` without file/identity/driver/network work.
+Enabled paths must be normalized absolute strings. Injection collaborators
+are Python test seams, not CLI/config transport choices. Both enabled entry
+points use the supervised worker; there is no in-process live shortcut.
+`project_dependency(ValidatedSqlCapture)` is a pure projection, not admission
+or evidence of a successful read.
+
+The CLI accepts exactly `--allow-demo-read --config ABSOLUTE_FILE --admission
+ABSOLUTE_FILE`, each once. No opt-in means `disabled` even with malformed
+arguments. With opt-in, unknown/duplicate/abbreviated options, missing values
+or non-normalized/nonabsolute paths return `rejected` / `request-invalid`
+before file access. There is no `--help` mode, supplier/question, SQL, manifest,
+target, limit, output-path or retry switch.
+
+`DemoReadOutcome.to_dict()` is the **private** library envelope:
+`mode`, `outcome`, `run_id`, `code`, `dependency`, `provenance`,
+`evidence_sha256`, `limitations`. Outcomes are `disabled`, `rejected`,
+`read-failed` or `consumed-current-state-only`; every failure has null
+dependency/provenance. Pre-reservation rejection has null run ID.
+On success the dependency is:
+
+```json
+{
+  "supplier_id": "DEMO-SUP-001",
+  "part_number": "DEMO-PART-001",
+  "program_id": "DEMO-PROG-001",
+  "bom_id": "DEMO-BOM-001",
+  "bom_quantity": 2,
+  "sole_source": true,
+  "as_of_date": "2026-12-01"
+}
+```
+
+Private provenance retains extension/catalog/version/draft/source identity;
+raw/canonical catalog, schema and validator hashes; two ordered receipts
+(checkpoint, import/run IDs, UTC, manifest/payload/catalog hashes, row count);
+six ordered record/key hashes; endpoint/evidence link counts; dataset
+`quartermaster-starter-v1`, calculation `direct-dependency-v1`; and
+projection/full-demo-row/baseline hashes. Do not log `to_dict()` or provenance.
+
+The CLI prints only one ≤4 KiB JSON object. The following is an
+**illustrative success shape, not an observed result**; bracketed values are
+nonoperational placeholders, not actual UUID/hash values:
+
+```json
+{
+  "mode": "i2-demo-current-state-read",
+  "outcome": "consumed-current-state-only",
+  "run_id": "<private-run-uuid>",
+  "code": null,
+  "evidence_sha256": "<private-evidence-sha256>",
+  "limitations": [
+    "synthetic-current-state-only",
+    "one-synthetic-group-only",
+    "draft-not-publication-or-authority",
+    "not-gold-readiness",
+    "no-schedule-impact",
+    "no-source-history",
+    "instances-historical-proof-missing",
+    "historical-session-closure-unproven",
+    "write-hold-remains"
+  ],
+  "counts": {
+    "DemoExtension": 1,
+    "DemoImportReceipt": 2,
+    "DemoCatalog": 1,
+    "DemoRecord": 6
+  },
+  "snapshot": "2026-12-01",
+  "quantity": 2
+}
+```
+
+On non-success `counts={}`, `snapshot=null`, `quantity=null`; limitations
+remain. Exit **0 only** for complete `consumed-current-state-only` with durable
+evidence and confirmed cleanup; **1 for all other outcomes**, including
+intentional disabled/rejected checks. No raw rows, private paths, endpoints,
+principal, SQL or exceptions are printed.
+
+### Protected configuration and admission
+
+These are field inventories, **not permission/admission templates**. All
+objects reject extra/missing fields and coercion. `Ref` means exactly
+`{path, sha256}`, hashing raw protected file bytes. Hashes are lowercase 64-hex;
+UUIDs canonical lowercase; UTC uses six fractional digits and `Z`;
+references are 1–128 printable ASCII characters.
+
+| Object / maximum input size | Exact fields |
+|---|---|
+| Read config / 16 KiB | `format="i2-demo-read-config-v1"`, `population_config: Ref`, `baseline: Ref`, `evidence_directory` |
+| Baseline / 32 KiB | `format="i2-demo-current-state-baseline-v1"`, `population_config_sha256`, `target_evidence_sha256`, `reconciliation: Ref`, `reconciliation_review_reference`, `historical_ledger`, `schema_sha256`, `projection_sha256`, `demo_rows_sha256`, `historical_write_evidence="instances-proof-missing-terminal-absent"`, `historical_session_closure="unproven"`, `write_hold=true` |
+| Baseline `historical_ledger` | `path`, `ledger_id`, `genesis_sha256`, `size_bytes`, `file_sha256` |
+| Read admission / 16 KiB | `format="i2-demo-read-admission-v1"`, `purpose="current-state-demo-read-only"`, `admission_id`, `run_id`, `config_sha256`, `baseline_sha256`, `query_set_sha256`, `reader_source_sha256`, `expected_operator_oid`, `not_before_utc`, `expires_utc`, `max_attempts=1`, `approval_reference` |
+
+The referenced unchanged population config has exactly `profile`,
+`expected_tenant_id`, `expected_subscription_id`, `expected_operator_oid`,
+`expected_sql_principal`, `target_evidence_path`, `target_evidence_sha256`,
+`ledger_path`, `ledger_id`, `ledger_genesis_sha256`. Profile has exactly
+`host`, `database`, `authority`, `scope`, `encrypt`,
+`trust_server_certificate`, `hostname_validation`. It must equal the
+owner-approved target anchor: the single physical Government host/database,
+`login.microsoftonline.us`, SQL audience `https://database.usgovcloudapi.net/`,
+encryption/hostname validation on and trust-server-certificate off.
+Workspace `ontology` and display database `ontology_catalog` are not sufficient
+connection coordinates. Existing target-anchor fields/protection remain as
+described in the population runbook below; no historical dates are rewritten.
+
+Inputs/evidence belong only under the checkout's or enclosing shared ignored
+`ontology/.local/` roots, with owner-only **0700** directories and **0600**
+regular single-link files, no symlink traversal. Referenced reconciliation
+is ≤2 MiB; historical ledger 1..8 MiB. The target owner and independent
+reconciliation reviewer endorse baseline hashes from the already accepted
+durable report, never this consumer's fresh output. Full demo-row hashing
+includes dynamic IDs/times/receipt bytes; it is not historical dispatch proof.
+
+Admission binds actual final reader/helper source-map and query-registry
+fingerprints, raw config/baseline, operator and a positive **≤30-minute**
+window with the **180-second** invocation budget remaining at entry/reservation.
+It must be newly endorsed for the final source bytes, including the final
+import-only edit; an earlier source fingerprint is not reusable. The old
+schema-change window is historical context, not current read approval.
+These are private human trust bindings, not signed authorization or SQL grants.
+
+The reader locks the original ledger inode exclusively/nonblocking while
+opening it **read-only**, checking whole-file hash/genesis/chain and rechecking
+identity/hash before return. It never instantiates the population ledger or
+reserves a write permit. The sole local writes are separate new
+`<admission_id>.attempt` and `<admission_id>.evidence.json` files in the one
+pre-established evidence directory. Reservation is durable before identity;
+IDs are single-use even after failure/death. Never delete/reset/refund/resume,
+move directories to replenish attempts or overwrite partial evidence.
+Directory scanning is capped at 1024 entries/1 MiB attempt headers; evidence
+at 2 MiB. Exhaustion/unknown entries stop, not automatic rotation.
+
+### Numbered operator runbook: offline checks versus gated live READ
+
+**Do not execute a live read now.** For every step the explicit working
+directory is the deliberately nonoperational absolute placeholder
+`/ABSOLUTE/PATH/TO/REVIEWED-CHECKOUT`. As a prerequisite, replace this placeholder
+with your absolute checkout root in both the working-directory declaration and
+the `cd` command below before using the offline steps
+(branch `feat/i2-demo-readonly-consumer`; supplied base
+`008e6841af40225982dd2c256ac29db74cad7473`).
+These instructions were not executed by the documentation author.
+
+1. **Prepare the offline boundary.** Use Linux, Python **3.13**, uv and the
+   preprovisioned locked isolated ontology environment; do not migrate the
+   root `.venv`. The network-blocked mock suites need no signed-in identity,
+   SQL rights or installed native driver. For the adapter command below the
+   existing `sql-preflight` extra must already be available. Dependency
+   downloads/system installs require separate preparation approval and are
+   not part of this runbook. Establish the cwd explicitly:
+
+   ```bash
+   cd /ABSOLUTE/PATH/TO/REVIEWED-CHECKOUT
+   ```
+
+   Expect the reviewed checkout. Stop on missing prerequisites; report only
+   the missing prerequisite, never private environment/config contents.
+2. **Check the inert CLI, offline, with no private files.** From that cwd:
+
+   ```bash
+   uv run --project ontology --locked --no-sync python ontology/operator_demo_read.py
+   uv run --project ontology --locked --no-sync python ontology/operator_demo_read.py --allow-demo-read
+   ```
+
+   Expect exit **1** for each: first `disabled` / `disabled`, second
+   `rejected` / `request-invalid`, both with null run/evidence hash, empty
+   counts, null snapshot/quantity and all limitations. Neither command
+   admits identity/driver/network access. If different, stop and report
+   command, exit status and redacted fixed outcome/code.
+3. **Reproduce focused mock checks only when requested.** From that cwd,
+   with the preprovisioned dependencies and network/identity/SQL mocked:
+
+   ```bash
+   uv run --project ontology --locked --no-sync python ontology/contracts/validate.py
+   uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_demo_read.py'
+   uv run --project ontology --locked --no-sync --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_demo_read_odbc.py'
+   ```
+
+   Expect schema/reference validation and passing focused suites (supplied
+   independent checkpoint: **27 contracts + 11 adapters**). These are not
+   driver/SQL qualification. On failure report actual counts, safe failing
+   test IDs and fixed codes; redact synthetic token strings and all private
+   paths/identifiers. Do not substitute live clients to resolve a mock failure.
+4. **STOP at the separate live-read gate.** Only after independent source,
+   test and documentation approval may the target owner approve the exact
+   final config/baseline/source/query hashes, physical target, human operator,
+   SQL principal, full query scope, finite window, target-wide exclusion and
+   durable evidence destination. An independent evidence reviewer must be
+   assigned. The reused native verifier requires already provisioned
+   **CPython 3.13**, **little-endian glibc Linux on aarch64 or x86_64**,
+   verified **Debian/Ubuntu unixODBC 2.3.12 with nonlegacy LP64 ABI**,
+   Microsoft ODBC **Driver 18**, CA trust and Government connectivity, plus an
+   already signed-in AzureUSGovernment human Azure CLI identity matching
+   tenant/subscription/oid. Native ctypes is used; the locked `sql-preflight`
+   extra is retained, **not a pyodbc fallback**. Require database
+   `VIEW DEFINITION`, exact principal/database/collation, schema owner `dbo`,
+   full schema visibility and existing SELECT on all 33 tables. No login,
+   account/cloud switch, grants, provisioning, write rights or fallback
+   identity is supplied by this procedure. Missing approval/rights means
+   **live SQL read not run**; do not probe the target to fill gaps.
+5. **Future approved invocation only—not a command to run now.** From the
+   same cwd, an authorized operator would use this exact command structure
+   once, substituting only independently approved protected absolute paths.
+   The placeholders below are deliberately nonoperational:
+
+   ```text
+   uv run --project ontology --locked --no-sync --extra sql-preflight python ontology/operator_demo_read.py --allow-demo-read --config <APPROVED_ABSOLUTE_READ_CONFIG> --admission <APPROVED_ABSOLUTE_READ_ADMISSION>
+   ```
+
+   The fixed registry performs session setup, SERIALIZABLE with autocommit
+   ON, an idle probe, explicit BEGIN, active probe and two matching passes of
+   identity/33 SELECT permissions/schema/original emptiness/demo counts and
+   complete demo rows. It finishes with **ROLLBACK**, idle confirmation,
+   handle cleanup and observed worker death—never COMMIT, DDL/DML, arbitrary
+   SQL, post-rollback data reads, reconnect or retry. Limits include 512
+   metadata rows per rowset, exact 1/2/1/6 demo bounds with overflow probes,
+   512 KiB per capture pass, native statement 10s/lock 15s, transaction 60s,
+   invocation 180s and cleanup 5s. Unsupported isolation/visibility or any
+   mismatch stops without a result.
+6. **Independent acceptance and failure reporting.** Expected future success
+   is exit 0 and exactly the bounded summary shape above, plus private
+   exclusively created/fsynced read evidence. The reviewer checks SQL-derived
+   provenance, both passes, unchanged historical ledger, rollback/cleanup,
+   evidence hash and limitations; summary counts alone are insufficient.
+   No such live result is recorded at this checkpoint. On failure stop:
+   report command with paths replaced by placeholders, UTC window, exit
+   status, outcome/code and safe test IDs/counts only. Run/evidence IDs and
+   hashes go only through the approved private evidence channel; never send
+   raw JSON evidence, tokens, SQL diagnostics, principal/target identifiers
+   or tracebacks to public issues. Preserve every attempt and historical
+   file, including partial/zero-byte files. Do not rerun with new IDs to
+   bypass a consumed attempt. Any new attempt needs separate review/admission.
+
+#### Common failures and troubleshooting
+
+| Fixed code(s) | Action; no automatic retry |
+|---|---|
+| `disabled`, `request-invalid` | Expected for step 2; otherwise check the exact three CLI switches and normalized absolute path syntax offline. Never print supplied paths. |
+| `config-invalid`, `baseline-invalid`, `artifact-mismatch`, `approval-denied` | Stop for owner/reviewer comparison of strict fields, raw hashes, final source/query fingerprint and current window. Do not self-learn hashes from SQL, edit historical bindings or renew a reserved admission. |
+| `custody-invalid`, `attempt-consumed`, `bounds-exceeded` | Stop for private owner review of protection, original ledger/lock, directory bounds and retained attempts. No chmod/reset/replacement/rotation workaround is authorized here. |
+| `identity-denied`, `target-mismatch`, `permission-denied`, `schema-mismatch` | Stop for independent comparison with the approved existing identity/target/rights/schema. Do not sign in, switch accounts, grant rights or change schema. |
+| `payload-invalid`, `drift-detected` | No dependency accepted; independently inspect bounded private evidence against the accepted baseline. No fixture fallback or source-name resolution. |
+| `transaction-unsupported`, `timeout`, `cancelled`, `sql-failed`, `rollback-unconfirmed`, `cleanup-failed` | Preserve primary/cleanup codes in private evidence; stop for independent closure review. Worker death alone is not proof of server-side closure. No isolation downgrade, reconnect or cleanup SQL by hand. |
+| `evidence-failed` | No success even if rows matched. Preserve partial evidence and consumed attempt; investigate privately, without reconstructing proof or releasing WRITE HOLD. |
 
 ## Draft demo artifact and roles diagram
 

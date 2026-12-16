@@ -31,6 +31,106 @@ context/literal preservation, query bounds, invalid plans, denial without
 fallback, legacy contracts and a no-tools structured model request. The browser
 suite exercises both renderers through the unified endpoint, without a picker.
 
+## Isolated read-only demo consumer — offline validation
+
+**2026-12-16 supplied handoff; not documentation-author execution.**
+The isolated default-off `ontology/demo_read.py`,
+`ontology/adapters/demo_read_odbc.py` and `ontology/operator_demo_read.py`
+implement the current-state reader specified by
+[§19.8](api-contract.md#198-proposed--isolated-current-state-read-only-demo-consumer)
+and ADR 0012's read-consumer amendment. Their retained proposal/review labels
+are historical specification text, not live execution evidence.
+Supplied Code Reviewer **41cacfaf APPROVED** the Backend-authored source and
+independently UnitTester-authored tests with **no findings, offline only**.
+This documentation requires independent accuracy review by the same Architect
+**73954cfd**; the documentation author has not self-reviewed it.
+
+**Live SQL read not run or qualified. All clients and SQL were mocked.**
+Earlier population transaction qualifications and accepted current-state
+reconciliation below remain separate historical evidence: they do not
+qualify this new reader's actual native transaction, identity, driver, SQL
+visibility, timing, blocking, rollback or server-side closure.
+
+| Supplied check | Result | Scope / limit |
+|---|---|---|
+| Independent consumer contract/library/CLI suite | **27 PASS** | Synthetic captured rows, strict input/admission, default-off behavior, supervised acquisition-to-result validation and failure paths; not live SQL |
+| Independent consumer adapter suite | **11 PASS** | Fixed SQL registry/fingerprint, native-shaped decoding/bounds/state-machine tests with mocked native calls; not Driver 18 execution |
+| Coupled regression checks | **10 + 5 PASS** | Separate supplied regression observations, not additive proof of one full-suite run |
+| Earlier regression groups | **71 + 21 + 20 + 32 passed** | Earlier supplied results, not current all-component/CI qualification |
+| Source and test Ruff checks | **PASS** | Supplied static checks only |
+| Catalog schema validation / whitespace | **Valid / PASS** | Supplied offline checks, not physical SQL/schema observation |
+| Final import-only source edit | **Inert imports, source fingerprint and SQL-derived end-to-end 3 smokes PASS** | Mock SQL acquisition through result; final-source checks do not authorize a live invocation |
+
+The independent evidence supports the bounded offline implementation:
+disabled/import/argument gates; protected strict config, baseline and
+single-use read admission; fixed SELECT/control dispatch and typed/binary
+bounds; two-pass comparison; SQL-returned draft/record/hash/key/link checks;
+row-derived quantity/result; drift/failure/cleanup/evidence handling; and
+preservation of held history and existing reader refusals. Mock rows and
+artifact expectations do not establish actual cloud permissions or
+generalized dependency/natural-language quality.
+
+The [numbered README runbook](../ontology/README.md#numbered-operator-runbook-offline-checks-versus-gated-live-read)
+provides explicit cwd, preprovisioned dependencies, exact offline commands,
+expected exit codes/counts, separate future live-read gates and redacted
+failure reporting. Its offline checks select actual files
+`ontology/contracts/test_demo_read.py` and
+`ontology/adapters/test_demo_read_odbc.py`; no UI/API changes or tests are
+claimed. Linux/Python **3.13** and the locked isolated ontology project are
+required; a future approved native read additionally requires pre-existing
+Driver **18**/unixODBC/trust/connectivity and the exact already signed-in
+Government human operator with approved SQL visibility/SELECT rights.
+Mock checks do not require native-driver/cloud access.
+
+### Separate live READ acceptance gate — pending, not authorized
+
+1. **Complete independent documentation review.** From the runbook's explicit
+   checkout, Architect 73954cfd checks the docs against approved source/contract
+   and supplied test evidence. Expected result is an independent disposition,
+   not a documentation-author test/self-review or live approval. Report safe
+   file/section findings only.
+2. **Require new exact read approval and immutable private inputs.** Target
+   owner and independent reconciliation reviewer must endorse actual
+   config/baseline hashes against already accepted reconciliation, final
+   source/helper and query fingerprints (including the import-only edit),
+   exact target/operator/principal, query scope, ≤30-minute window,
+   exclusion and evidence destination. Require the full 180-second entry
+   budget. Historical write permits/target dates are not read admission;
+   no runnable admission, rights or private values are supplied in these
+   docs. Missing prerequisites means stop with **live SQL read not run**,
+   not permission to probe/provision.
+3. **Only a separately authorized operator may perform the one read.** Use
+   the README's exact command structure from its stated cwd, not the
+   population CLI, generic SQL or hosted endpoints. Expected acceptance,
+   if actually observed, is `consumed-current-state-only`, exit 0,
+   SQL-derived snapshot `2026-12-01`/quantity 2/counts 1/2/1/6, durable
+   separate evidence and confirmed rollback/idle/cleanup/worker death.
+   An independent reviewer must validate private provenance, both passes
+   and unchanged historical ledger. Record actual UTC window, safe
+   aggregate outcome and independent disposition only after observation.
+4. **On any failure, stop and retain evidence.** Report command with private
+   paths replaced, exit status and fixed outcome/code; keep run/evidence
+   identifiers/hashes in the approved private channel. Never publish raw
+   evidence, credentials, endpoints, principal IDs or diagnostics.
+   No reset/refund/retry, reconnection, isolation fallback or history repair.
+   Missing durable evidence or ambiguous closure is non-success even if
+   SQL rows match; worker death alone does not establish server closure.
+
+Even a future accepted read would prove **one synthetic current-state
+dependency only**, not historical write verification or continuing
+currentness. Accepted earlier state remains **1 extension / 2 receipts /
+1 unchanged draft / 6 records**, 33 matching schemas and original 29
+unchanged/empty/inactive. Instances' zero-byte historical proof, absent
+terminal, unknown cause and unproven historical session closure remain;
+ordinary instances `verify` still fails closed and **WRITE HOLD persists**.
+New attempt/evidence files do not modify that custody. Witness stays deferred.
+No hosted/UI/HTTP/model/IQ/MCP/full governed I2 activation, publication,
+schedule-impact, Gold-readiness or source-history claim follows.
+
+The following dated population record is retained as history; its “no further
+SQL is planned” wording describes that earlier checkpoint, not approval of a
+new live read. Planner owns plan-status updates separately.
+
 ## I2 demo population — execution and validation record
 
 **2026-12-16 supplied handoff, not documentation-author execution.** Code

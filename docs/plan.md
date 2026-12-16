@@ -1,4 +1,331 @@
-# Current checkpoint — 2026-12-16: current-state reconciliation accepted; WRITE HOLD remains
+# Current checkpoint — 2026-12-16: read-only consumer offline complete; documentation review/publication pending
+
+## Goal
+
+Finalize the bounded default-off Fabric demo consumer checkpoint as
+**implemented, independently tested and code-reviewed offline; live SQL read
+not run or qualified**. The next actions are completion of Docs Writer's
+existing-document updates and independent Architect review of those updates
+**and this plan alignment**, followed by scoped publication by the authorized
+coordinator. This Planner-authored alignment has not been independently
+approved. It does not reopen implementation or authorize live execution.
+
+Architect **73954cfd** independently approved the original plan without
+blockers. Planner independently **APPROVED Architect-authored §19.8 and ADR
+0012's current-state read-consumer amendment**, resolving the original three
+contract decisions. Neither disposition is approval of its author's own work
+or a live-read permit. PR #93 diagram/closeout remains complete per the supplied
+handoff; Witness remains explicitly deferred.
+
+**Accepted current-state baseline remains 1 DemoExtension / 2 DemoImportReceipt /
+1 draft DemoCatalog / 6 DemoRecord**, 33 reviewed schemas, original 29 tables
+unchanged/empty/inactive, snapshot **2026-12-01**, quantity **2**, four endpoint
+links and five evidence input links. This is the earlier accepted reconciliation,
+not a consumer live-read result. Instances' historical write-proof file remains
+**zero-byte**, terminal **absent**, cause **unknown**, historical session closure
+**unproven**. **WRITE HOLD persists.** Ordinary instances verification has not
+become successful; no history repair, unlock, publication or activation follows.
+
+## Scope / Out of scope
+
+- Same approved repository checkout (local filesystem location omitted):
+  branch `feat/i2-demo-readonly-consumer`, supplied original clean base
+  `008e6841af40225982dd2c256ac29db74cad7473`. That clean-base statement is
+  historical, not a claim that the now-implemented working tree is clean.
+- Backend delivered the three isolated files `ontology/demo_read.py`,
+  `ontology/adapters/demo_read_odbc.py` and `ontology/operator_demo_read.py`.
+  Unit Tester independently authored two test files. No new implementation
+  work is queued by this status update.
+- This session changes **only existing `docs/plan.md`**. All implementation,
+  test and Code Reviewer results below are supplied handoff results, not
+  Planner-executed tests, source inspection or independent requalification.
+  Planner edits no source, contracts, tests or other documentation and performs
+  no installs, live calls, self-review, commits or pushes.
+- Isolation and §19.8 remain controlling: existing ontology uv/extras and
+  explicit Government human-operator/native ODBC helpers; no fallback to
+  fixtures/latest/governed evidence, no hosted dependency changes.
+  `ontology/web/src/`, `ontology/api/`, `foundry/service/web/src/`,
+  `foundry/service/`, `foundry/agents/`, `foundry/tools/`, `fabric/notebooks/`
+  and `infra/bicep/` receive no newly authorized work.
+- No HTTP/UI/model integration, monitoring expansion, imports, SQL writes/DDL,
+  grants, publication/pins/releases, historical custody repair, Witness,
+  infrastructure or governed activation. Repository documentation/PR
+  publication is distinct from ontology publication. Any live SQL read still
+  requires separate exact approval after independent source/test/docs reviews.
+
+## Tasks
+
+The original task definitions and detailed acceptance matrix are retained in
+the historical planning checkpoint below. This table supersedes their former
+all-pending status only, using the supplied actual outcomes.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| RO1 | Complete: original bounded plan independently approved without blockers. This new alignment awaits independent review. | Architect 73954cfd | Original plan | **Given** Architect's supplied original-plan approval, **when** reporting status, **then** retain that approval without extending it to this subsequent plan edit, authored contracts or live execution. |
+| RO2 | Complete: §19.8/ADR amendment authored by Architect and independently Planner APPROVED. | Architect; independent Planner review | RO1 | **Given** the approved separate current-state admission/read/evidence contract, **when** describing the consumer, **then** retain its exact SQL/config/result/cleanup bounds and unchanged ordinary verify/governed refusals; no unresolved consumer-admission design blocker remains. |
+| RO3–RO4 | Complete offline: three isolated implementation files delivered. | Backend | RO2 approved | **Given** the supplied implementation and independent source/test approval, **when** stating completion, **then** describe a default-off read-only library/operator CLI over SQL-returned demo rows, not a demonstrated live read, hosted integration or historical verification. |
+| RO5 | Complete offline: independent tests and supplied corrections/rechecks passed. | Unit Tester; Backend owns source fixes | RO3–RO4 | **Given** the supplied network-blocked results below, **when** recording acceptance, **then** preserve actual suite groups and correction history without inventing full-suite coverage, summed unique counts, live qualification or Planner execution. |
+| RO6 | Complete: Code Reviewer **41cacfaf APPROVED source and tests, no findings**, bound to final hashes in the supplied review. | Independent Code Reviewer | RO3–RO5 | **Given** that hash-bound final approval, **when** proceeding, **then** use the reviewed bytes and actual results; any later source/test change needs affected revalidation and independent re-review rather than inheriting approval. No digest literals are invented here. |
+| RO7 | In progress: Docs Writer authors existing README/runbook/validation guidance; independent Architect review and review of this plan alignment remain pending. | Docs Writer; Planner owns this plan edit; same Architect 73954cfd independently reviews | RO6 complete | **Given** actual offline acceptance and no live read, **when** documentation is finalized, **then** keep README, roadmap, validation guidance and current plan consistent, preserve dated history and provide exact gated operator instructions; Architect must independently approve the final documentation and this stable alignment before publication. No author self-approval. |
+| RO8 | **Not run; not qualified; separately gated.** Optional exact live SQL read and independent evidence check. | Authorized operator; independent verifier | RO2/RO6 complete; RO7 approved; separate exact approval | **Given** independently reviewed source/tests/docs and separate approval of actual private config/baseline/admission/code/query hashes, physical target/operator/principal, query scope, window/exclusion and evidence destination, **when** a reviewed invocation is explicitly authorized, **then** perform only that read and independently check its evidence. Until then record “live SQL read not run”; never infer success from offline tests. Even success leaves WRITE HOLD and historical verification failure unchanged. |
+| RO9 | Pending: scoped repository publication and user notification, without merge. | Authorized coordinator/publication agent | RO6 complete; RO7 and this plan alignment independently approved; explicit RO8 live-pending disposition retained | **Given** stable reviewed source/tests/docs, **when** publishing, **then** commit/push/open the scoped PR, report actual CI and offline-complete/live-pending status, preserve unrelated work and request user review. No live read is required merely to publish this offline checkpoint, and publication grants no live authority. Planner does not commit/push. |
+
+### Supplied offline validation and correction record
+
+- Unit Tester authored **two independent test files**: **27 contracts + 11
+  adapters PASS**; coupled checks **10 + 5 PASS**. Earlier reported groups were
+  **71 + 21 + 20 + 32 PASS**. These are separately supplied run groups, not a
+  deduplicated total or a claim that full contract/adapter discovery was rerun.
+- Unit Tester found a **collation-placeholder mapping defect**; original
+  Backend corrected it with strict mapping. Subsequent import/exception lint
+  corrections passed. Source and tests **Ruff PASS**, schema validation
+  **valid**, whitespace check **PASS**, per the handoff.
+- The last import-only edit received **3 smoke checks PASS**. Code Reviewer
+  subsequently **APPROVED final source and tests with no findings**, bound to
+  final hashes. Preserve those external review bindings; this plan does not
+  assert independently computed hashes.
+- These results qualify offline behavior only. **No live SQL read was executed
+  or qualified**, and no live identity, native-driver/target compatibility,
+  current physical SQL contents or cleanup result is newly established here.
+  Earlier population/reconciliation and diagram results remain separate.
+
+## Risks
+
+- Documentation is still being authored and independently reviewed; neither
+  this alignment nor pending Docs Writer output may be described as approved.
+  Later source/test edits invalidate reliance on unchanged final-byte bindings.
+- Offline mocked SQL/identity/native tests do not establish live read success,
+  target permissions, isolation behavior or server-side session closure.
+  Missing precise live prerequisites/approval must stop, not trigger setup,
+  fallback, retry or scope expansion.
+- Reader success, if separately observed later, cannot reconstruct the missing
+  instances write proof or terminal, explain the unknown failure cause, clear
+  WRITE HOLD or qualify ordinary historical verification/governed activation.
+
+## Open questions
+
+- No original consumer-contract decision remains unresolved after independent
+  §19.8/ADR approval. Remaining checkpoint gates are final documentation,
+  same-Architect review of this alignment and documentation, then publication.
+- Exact live private bindings and approval remain downstream, not supplied or
+  authorized here. This checkpoint's publication disposition is
+  **offline complete / live SQL read not run**.
+- Historical instances proof/closure remains unresolved under WRITE HOLD;
+  addressing it is not part of this checkpoint.
+
+**HANDOFF — Same Architect 73954cfd:** independently review this stable
+Planner-authored status alignment, separately from your prior original-plan
+approval, and review Docs Writer's final existing-document updates when ready.
+Implementation, independent offline tests and Code Reviewer 41cacfaf's
+hash-bound source/test approval are complete per the supplied handoff;
+documentation review and publication are still pending. After those gates the
+authorized coordinator owns scoped publication with live SQL explicitly
+not run. No self-review, live read, historical repair, HOLD clearance, Witness
+or activation is authorized.
+
+---
+
+# Historical planning checkpoint — 2026-12-16: bounded read-only SQL demo consumer
+
+Retained below as the original plan and acceptance matrix. Its all-pending,
+contract-decision and next-action statements describe the earlier planning
+stage, not current work. The current status above supersedes those statements
+without rewriting their history.
+
+## Goal
+
+Deliver the smallest isolated, **default-off read-only Python library and
+operator CLI** that demonstrably consume the already populated Fabric SQL
+`ontology_catalog.ontology_i2` demo extension: the stored draft catalog and six
+stored synthetic records, not an offline reconstruction. A bounded deterministic
+Supplier→Part→Program demonstration must derive its result from those returned
+rows and their explicit links, retaining provenance and evidence limitations.
+Architect must approve the precise result/read/admission contract first.
+
+**Current next action: independent Architect review of this plan, followed by
+Architect-authored resolution of the §19 consumer/admission conflicts below.**
+PR #93 completed the diagram/documentation closeout per the supplied handoff;
+DP8 closeout is no longer the next action. Witness remains explicitly deferred,
+not a demo prerequisite. This heading supersedes earlier next-action statements,
+not their dated history or approvals.
+
+**Accepted baseline — CURRENT-STATE RECONCILIATION ONLY; HISTORICAL WRITE
+EVIDENCE INCOMPLETE.** Supplied independent reconciliation accepted
+**1 DemoExtension / 2 DemoImportReceipt / 1 draft DemoCatalog / 6 DemoRecord**,
+33 matching schemas, original 29 tables unchanged/empty/inactive, fixed snapshot
+**2026-12-01**, quantity **2**, complete keys, four endpoint links and five
+evidence links. Definitions' ordinary independent verification was accepted.
+The instances historical write-proof file is **zero-byte**, its terminal record
+is **absent**, the cause remains **unknown**, and historical session closure is
+**unproven**. **WRITE HOLD persists.** Reader success must never become ordinary
+instances `verify` success, evidence repair, an unlock or governed activation.
+These are supplied facts, not fresh Planner SQL observations.
+
+## Scope / Out of scope
+
+- Working checkout: the approved repository root (local filesystem location omitted);
+  branch `feat/i2-demo-readonly-consumer`; supplied verified-clean base
+  `008e6841af40225982dd2c256ac29db74cad7473`. Planner has not independently run
+  Git checks. This task edits **only this existing `docs/plan.md`**; no code,
+  tests, new documentation, installs, live calls, self-review, commit or push.
+- Implementation belongs in supporting `ontology/` modules and
+  `ontology/adapters/`, with independent standard-library unittest coverage in
+  `ontology/contracts/` and `ontology/adapters/`. Architect selects the minimum
+  module/CLI names; do not extend the population CLI into a generic reader or
+  change its historical `inspect`/`verify` meanings.
+- Reuse reviewed pure schema/canonicalization helpers and applicable explicit
+  Government profile, existing Azure CLI human-operator identity and Driver 18
+  connection helpers. Existing `sql-preflight` extra suffices unless Architect
+  identifies a concrete blocker; use only the isolated ontology uv project and
+  existing extras. Preserve pinned population/recovery artifacts and source
+  bytes; do not modify them merely to share a helper. No hosted dependencies,
+  root virtual-environment migration or new dependency framework.
+- A separate demo-only reader may validate the stored draft without publication.
+  It must read exact catalog/version, extension and snapshot selections and
+  validate returned catalog/record bytes, hashes, keys, joins and limits.
+  Reviewed local artifacts may be validation expectations, **never returned
+  data or fallback evidence**. No fixture/latest/default/governed-table fallback.
+- **Frontend/API tasks: intentionally none.** Leave `ontology/web/src/` and
+  `ontology/api/` unchanged. Hosted `foundry/service/web/src/`,
+  `foundry/service/`, `foundry/agents/` and `foundry/tools/` remain unchanged.
+  `fabric/notebooks/` is reference-only, with no loader rerun; `infra/bicep/`
+  is unchanged. No replacement `frontend/` or `backend/` tree.
+- Out of scope: hosted/HTTP/UI/model integration, general discovery/query/graph
+  engine, publication/review-state transitions, pins/releases, imports, SQL
+  writes or DDL, grants, repairs/retries/unlocks, Witness/authority deployment,
+  infrastructure and new cloud setup. Documentation/PR publication below is
+  **not** ontology publication. No live execution during planning or offline
+  implementation/testing; any later live SQL read needs its own exact approval.
+
+### Blocking contract decisions for Architect
+
+1. **Consumer compatibility:** §19.1 forbids exposing demo rows to old readers,
+   ADR 0012 keeps original readers unchanged, and §19.4 says postcommit
+   reversal is “stop/use no consumer.” Explicitly define whether/how this new
+   demo-only read contract may consume accepted current contents despite that
+   wording and the held instances history. Do not silently interpret population
+   authorization as consumer admission or weaken any governed reader.
+2. **Admission/evidence distinction:** §19.4's closed mode matrix has no consumer
+   mode; §19.5/ordinary `verify` require completed historical write evidence and
+   dynamic provenance validation that the instances history cannot satisfy.
+   Define a separate, narrowly admitted **current-state demo read**, its trusted
+   private bindings and accepted reconciliation reference, and its honest
+   validation limits. If no such explicit exception is approved, stop before
+   implementation/live use rather than bypassing `validate_dynamic`,
+   `Ledger.completed_write`, published-only constructors or existing refusals.
+   No manufactured completed write, terminal, timestamp proof or release.
+3. **Precise SQL/config/custody:** specify the allowlisted SELECTs and projections,
+   parameter bindings, catalog/version/source/snapshot, Government physical
+   target/operator/principal/visibility checks, finite windows, byte/row/time
+   budgets, stable-view strategy, drift detection and cleanup/error behavior.
+   Decide whether schema/base emptiness checks use only bounded metadata/counts;
+   never consume governed operational rows as an alternate evidence source.
+   Define how existing target-ledger exclusion and immutable held history are
+   respected, whether any local read-attempt records are necessary, and durable
+   redacted evidence destination/protection. Local evidence must not amend,
+   replace or clear the historical write proof/latch. No arbitrary SQL,
+   request-selected targets, implicit credentials or new permissions.
+
+## Tasks
+
+All tasks are pending at this checkpoint; dependencies are gates, not claimed
+approvals. Backend writes implementation; Unit Tester independently authors
+tests; neither Planner nor an artifact's author approves their own work.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| RO1 | Independently review this bounded checkpoint. | Architect | Supplied PR #93 closeout and accepted current-state baseline | **Given** this Planner-authored plan, **when** reviewed, **then** issue an explicit independent disposition and retain WRITE HOLD, Witness deferral and all exclusions; do not treat review as a live-read permit. |
+| RO2 | Author the minimal demo-consumer contract amendment in existing `docs/api-contract.md` §19 and ADR 0012, identifying the isolated module boundaries and resolving all three blocking decisions above. | Architect; independent Planner review of Architect output | RO1 approved | **Given** the missing instances historical proof and existing consumer/verify restrictions, **when** the contract is independently reviewed, **then** it explicitly admits only the bounded current-state read, fixes query/config/result/evidence/error/bounds rules, leaves ordinary verify and governed readers fail-closed, and identifies a separate live-read gate. Unresolved admission blocks RO3. |
+| RO3 | Implement minimal read-only SQL acquisition and validation under `ontology/` / `ontology/adapters/`, preferring existing identity/ODBC helpers without mutating pinned history. | Backend | RO2 independently approved | **Given** disabled or invalid input, **when** invoked, **then** no file/credential/driver/network side effects occur before the contract's admission gates. **Given** approved explicit settings and injected rows, **when** reading, **then** only fixed bounded read queries execute, exact draft/extension/receipt/record joins and hashes are validated, drift/overflow/missing evidence fails closed, and no insert/update/delete/DDL/grant/commit-for-write or fallback path exists. Connection consistency, deadlines and cleanup follow the approved contract. |
+| RO4 | Add the default-off library demonstration and explicit operator CLI over RO3's returned SQL rows. | Backend | RO3 | **Given** validated stored catalog and six records, **when** the explicit synthetic demonstration runs, **then** its bounded dependency result follows stored supplier/part/program records, four endpoints and five evidence input links, reports quantity 2 at 2026-12-01, retains draft status and approved receipt/catalog/source/hash provenance, and labels one synthetic group, no schedule impact and no source history. **Given** missing/changed SQL rows or failed admission, **when** requested, **then** no fixture-generated success, stale result or automatic retry is returned. CLI output/errors are redacted; full private evidence follows RO2. |
+| RO5 | Independently author and run network-blocked unittest coverage for library, adapter and CLI; test actual acquisition-to-result data flow, not only a fixed expected answer. | Unit Tester | RO2; RO3–RO4 implementation available | **Given** independently constructed synthetic SQL responses and mocked identity/ODBC, **when** the validation sequence below runs, **then** cover disabled/import/CLI side effects, strict arguments/config, wrong cloud/tenant/operator/principal/target, stale approval, incomplete visibility, missing/extra/tampered rows, raw/canonical/manifest/schema hash mismatch, wrong draft status/catalog/snapshot/quantity, duplicate or incomplete keys, broken endpoint/input/receipt joins, overflow, drift, timeout/cancellation/cleanup/evidence failure and no retries. Prove approved row changes affect or invalidate the result rather than being ignored; fixture/document generators cannot supply missing runtime rows. Spy on every SQL dispatch to prove read-only allowlisting and assert historical hold/evidence and original governed refusals remain unchanged. Report actual results, not the baseline's old counts. |
+| RO6 | Independent source-and-test gate, including preservation of governed reader and ordinary verify behavior. | Code Reviewer | RO3–RO5 complete | **Given** the exact source/test diff and actual offline results, **when** reviewed, **then** independently approve both or return numbered findings; verify no path promotes draft, resolves live source provenance names, bypasses history checks, mutates held custody, imports hosted runtime dependencies or leaks sensitive diagnostics. All blocking findings require correction and independent recheck before live-read preparation or publication. |
+| RO7 | Update existing demo README, roadmap, validation record and current plan status with precise offline results and gated operator instructions; preserve dated history. | Docs Writer; Architect independently reviews documentation | RO6 approved | **Given** the implemented CLI and actual reviews/tests, **when** docs are updated, **then** README demo guidance, `docs/ontology-roadmap.md`, `docs/testing-and-validation.md` and this plan consistently distinguish implemented/offline-tested, live-read-pending or actually observed read results from historical write verification. Instructions give numbered actions, exact checkout/commands, preprovisioned prerequisites/private files/approvals, expected results and redacted failure reporting. Existing obsolete current-next-action text becomes dated history; no invented live command flags, approval or results. |
+| RO8 | Optional separately approved exact live SQL read and independent result check; not authorized by this plan or offline review. | Authorized operator; independent Unit Tester/verifier | RO2 precise read/config approved; RO6 and RO7 approved; separate exact-target/operator/query/config/window/evidence approval | **Given** that separate live-read approval and already available identity/rights, **when** only the reviewed consumer invocation runs, **then** capture bounded fresh SQL-derived output/provenance and independent validation against the approved current-state contract, with no writes, fallback or history repair. Stop on mismatch or inability to retain required evidence; report no live success until actually observed. Success remains current-state demo consumption only; WRITE HOLD, absent terminal and ordinary verify failure remain. If approval is not supplied, record “live SQL read not run” and do not call SQL. |
+| RO9 | Publish the coherent independently reviewed checkpoint through scoped commit/push/PR and notify the user, without merge. | Parent/coordinator or authorized publication agent; Architect final documentation gate | RO6–RO7 approved; actual RO8 result or explicit live-pending disposition recorded | **Given** stable reviewed source, independently authored tests and Architect-reviewed docs, **when** publishing, **then** include only scoped changes, report actual CI and live-read status, preserve unrelated work and historical evidence, and request user review. Publication does not grant live-read/write authority or assert all-green CI without evidence. Planner does not commit/push or self-review. |
+
+### Offline validation sequence for downstream Unit Tester
+
+These are planned downstream checks, **not commands run or a request for the
+user to run them now**. For every step use the approved repository root as the
+working directory (local filesystem location omitted).
+Prerequisites: Python 3.13, uv, the existing locked ontology dependencies and
+`sql-preflight` extra preprovisioned; no cloud credentials/live approval needed
+or usable in these network-blocked tests. Any dependency provisioning is a
+separate preparation action, not permission to change hosted dependencies.
+
+1. Validate unchanged catalog contracts:
+   `uv run --project ontology --locked --no-sync python ontology/contracts/validate.py`.
+   Expect successful schema/reference validation; report command, exit status
+   and safe validation failure identifiers if unsuccessful.
+2. Run contracts and independent consumer/library/CLI regressions:
+   `uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_*.py'`.
+   Expect all tests passing with SQL/network/identity mocked or blocked,
+   including existing ordinary-verification refusals; report actual counts and
+   failing test IDs with redacted diagnostics.
+3. Run adapter/identity/ODBC regressions using existing extras:
+   `uv run --project ontology --locked --no-sync --extra sql-preflight --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_*.py'`.
+   Both existing extras must be preprovisioned for the full adapter suite.
+   Expect passing tests, no live token/SQL calls and no weakened delegated
+   published-only behavior; report actual counts and safe failing test IDs.
+4. Check scoped whitespace with `git diff --check`; expect no findings.
+   Report affected paths/line numbers on failure, never private file contents.
+   UI/Playwright checks are not selected because no UI/API behavior changes;
+   any proposed UI/API change stops for rescoping rather than adding that work.
+
+## Risks
+
+- A fresh matching read cannot recover the zero-byte historical proof or prove
+  old transaction/session closure. “Verified consumer” wording must not obscure
+  this distinction; §19 admission must be resolved explicitly before coding.
+- Existing population dynamic validation deliberately depends on completed
+  history, while published-only I2/I4/delegated readers reject drafts. Reusing
+  either by relaxing checks would violate isolation; extracting a helper must
+  not change pinned artifacts or broaden production admission.
+- Separate SELECTs may observe inconsistent/drifting state despite WRITE HOLD,
+  which is a local operational restriction, not a SQL security boundary.
+  Architect must choose bounded consistency/recheck semantics without new
+  writes, grants, infrastructure or an unsupported isolation assumption.
+- Metadata visibility and existing SQL rights may be insufficient; fail closed,
+  do not provision/escalate. Operator Azure CLI identity does not establish
+  hosted-user OBO authorization or production qualification.
+- Provenance text naming Gold objects is not permission or instruction to query
+  them. The six demo documents support one bounded synthetic dependency only,
+  not full Gold completeness, schedule impact, source history or generalized
+  model/ontology integration.
+
+## Open questions
+
+1. What exact §19/ADR amendment admits this separate consumer under the held
+   historical state, and which accepted reconciliation evidence can it cite
+   without claiming missing dispatch/time/session proof? Architect must resolve.
+2. What is the smallest approved typed result and CLI output that demonstrates
+   stored-data dependency consumption while retaining complete private
+   provenance and redacted public diagnostics?
+3. Which exact SELECTs, stable-view/recheck strategy, finite budgets, protected
+   config/read authorization and local evidence/exclusion rules are approved?
+   Reuse helpers where compatible; do not reuse consumed population permits.
+4. Who supplies and independently checks the separate precise live-read
+   approval, and will this checkpoint publish offline-tested/live-pending or
+   include a separately authorized observed SQL read? No answer is inferred.
+
+**HANDOFF — Architect:** independently review this bounded plan (no Planner
+self-review), then author the explicit §19/ADR consumer/admission resolution
+for independent review before Backend implementation. Unit Tester independently
+authors tests; Code Reviewer gates source/tests; Docs Writer updates existing
+guidance with Architect review; the authorized coordinator owns publication.
+No live SQL read is authorized yet. Preserve current-state-only acceptance,
+unknown historical failure cause, absent terminal, WRITE HOLD and deferred
+Witness throughout.
+
+---
+
+# Historical checkpoint — 2026-12-16: current-state reconciliation accepted; WRITE HOLD remains
+
+Retained below without rewriting its dated body. Its remaining-DP8-review,
+branch and “no new implementation phase” statements describe the prior
+checkpoint, not the user-approved read-only consumer scope above. PR #93
+closeout is supplied as complete; no historical write acceptance is expanded.
 
 ## Goal
 

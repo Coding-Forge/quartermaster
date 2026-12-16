@@ -29,7 +29,24 @@ additive to, the historical 123-test run and corrected two-test runs above.
 No new full-suite result, deployed-host compatibility or target qualification
 is reported. This documentation author ran no tests or evidence checks.
 
-**Separate current infrastructure checkpoint:** independent tester `9137`
+**Separate current candidate-image checkpoint — 2026-12-15:** supplied
+independent Code Reviewer approval covers the four new image-only Bicep sources
+and associated infrastructure tests. Independent validation reports **22 tests
+PASS, zero skips, 64.119s**, Python **3.13.11** / Bicep **0.46.1
+(545b338e2c)**, compiling 12 authority inputs plus hosted main; all four new
+sources lint-clean and whitespace clean. These are 15 legacy plus seven image
+tests, not a runtime rerun. The subscription entry declares only an RG and
+guarded native-source disk/private-gallery/definition/version graph; it neither
+connects to the VM shell nor changes its pin. The staging disk remains retained
+and billed, alongside one billed Standard_LRS replica. See the [finite
+interface and preservation holds](../infra/README.md#candidate-image-only-finite-interface-and-retained-resources)
+and [evidence/model limitations](testing-and-validation.md#offline-candidate-image-checkpoint--2026-12-15).
+This offline checkpoint performed no cloud what-if, adoption, deployment, VM
+boot or runtime qualification. A Generalized gallery declaration is not image
+byte/native-dependency attestation. All trust/custody/AF3 and launch blockers
+remain; documentation is submitted for independent review.
+
+**Earlier infrastructure checkpoint:** independent tester `9137`
 reports **15 tests PASS in 49.164s, zero skips**, using
 `.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`
 with Python **3.13.11** / Bicep **0.46.1**. Eight authority templates and
@@ -94,6 +111,7 @@ connections. Help/version avoid importing the server and native clients.
 |---|---|
 | Linux VM/DNS design accepted; hostname eligibility implemented offline | The separately reviewed hostname-only change removes the App-Service-only syntax restriction. Production adapter registration, target qualification and operation remain blocked. |
 | Declarative Linux VM shell implemented/tested offline | Guarded VM/NIC/NSG/disk declarations and narrow initial public-key administration mapping, not a provisioned VM, isolated target or operational witness. |
+| Separate candidate-image graph implemented/tested offline | Exact platform source and `0.1.0` gallery declarations, not live reconciliation evidence, VM boot, native-profile qualification or authority readiness. |
 | `constructed-launch-blocked` | Builder success message and manifest status; retained synthetic construction evidence exists, not target-runtime qualification. |
 | Package-complete/launch-blocked | A later release supported by independent archive, dependency and actual runtime-profile evidence; not claimed here. |
 | Authorized operation | Still blocked by reviewed trust/hosting integration, qualification and separate operational approvals. |

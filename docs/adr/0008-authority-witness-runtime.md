@@ -1166,6 +1166,190 @@ operation each require their own scoped review/authorization. No protected
 reads, installs, cloud operations, evidence files, CI-timeout changes or
 commits accompany this authoring.
 
+##### Candidate-image IaC contract — 2026-12-15, design only
+
+**Context.** The separate candidate-image checkpoint needs a bounded resource
+graph not covered by the VM shell. This subsection is the sole exception to
+that shell's exclusion of image build/rollout: declarative platform-image disk
+creation and gallery publication only, without VM integration. Earlier review
+records retain their original scopes; this text claims no implementation,
+test result, deployment, adoption or runtime qualification. The supplied exact
+live image binding has already been independently validated; this checkpoint
+does not repeat cloud queries or record its protected resource identifiers.
+
+**Options.**
+
+1. Leave image creation imperative/outside IaC: rejected; it cannot express the
+   required future deployment/configuration boundary.
+2. Extend the VM shell or introduce a general image factory/Image Builder:
+   rejected; it couples independent checkpoints or adds unnecessary execution,
+   selectors, permissions and lifecycle operations.
+3. Separate subscription entry point and directly invocable guarded RG module:
+   selected. This adds explicit RG/scope validation and retained staging cost,
+   while keeping the exact candidate graph independent of the runtime.
+
+**Decision — components and finite interface.** Use only
+`infra/bicep/authority/witness-image.bicep` (subscription scope) and
+`infra/bicep/authority/modules/witness-image.bicep` (resource-group scope).
+The entry declares one RG and invokes the module there. Direct module use
+declares no RG. Do not modify or connect the existing witness, ledger/head,
+shared guards, hosted templates or historical parameter examples.
+
+All following inputs are required, non-null, without defaults. No additional
+public inputs are admitted. Grammar is ASCII, case-preserving, fully anchored;
+reject rather than trim, case-fold or otherwise normalize.
+
+| Input | Subscription entry | Direct RG module / constraint |
+|---|---|---|
+| `deploymentScopeRef` | Actual `/subscriptions/<subscriptionId>` | Actual full `/subscriptions/<subscriptionId>/resourceGroups/<name>`; 1–2048 characters in either signature, exact equality with actual deployment scope |
+| `resourceGroupName` | 1–90 characters, `[A-Za-z0-9._()-]+`, not ending in `.` | Not an input; derive from actual RG scope |
+| `location` | Required | Required; 6–64 lowercase letters/digits, beginning `usgov` or `usdod`; syntax is not an availability allowlist |
+| `stagingDiskName` | Required | Required; 1–80 characters, first alphanumeric, remaining `[A-Za-z0-9_.-]`, last alphanumeric or `_` (a single alphanumeric is valid) |
+| `galleryName`, `imageDefinitionName` | Required | Required; each 1–80 characters, `[A-Za-z0-9._-]+`, first/last alphanumeric (a single alphanumeric is valid) |
+| `sourceImageVersion` | Required | Required; sole allowed value `24.04.202612110` |
+| `galleryIdentifier` | Required | Required sealed object with exactly `publisher`, `offer`, `sku`; each required 1–128 characters, `[A-Za-z0-9._-]+` |
+
+These are deliberately bounded subsets, not promises to admit every Azure
+name. Identifier fields are gallery-definition metadata, not platform-source
+selectors. Their bounded punctuation admits ordinary existing metadata without
+inventing a factory. The source publisher/offer/SKU, gallery version, feature,
+disk and replication properties below are constants, not interface options.
+No actual subscription/tenant IDs, target names or metadata bindings belong in
+tracked examples; independent tests use synthetic inline fixtures.
+
+**Computed guards and ordering.** Follow the existing resource-free
+`@allowed([true])` computed-constraint pattern, not caller approval switches.
+Two image-only helpers are admitted, if needed:
+`modules/witness-image-subscription-require-valid.bicep` (subscription scope)
+and `modules/witness-image-require-valid.bicep` (RG scope), relative to
+`infra/bicep/authority/`. They declare no resources. Their finite boolean inputs
+are computed cloud/scope/input-validity checks, with no defaults; every check
+must reject false. Do not alter the VM/storage guards or add further helpers
+without a specific reviewed need.
+
+The entry checks actual `environment().name == 'AzureUSGovernment'`, actual
+subscription equality, and the complete entry input contract **before RG
+creation**. The RG declaration depends on that guard; the image module depends
+on the RG and receives its scope reference derived from actual subscription
+and validated RG name, never a separate caller-selected RG ID.
+The module independently checks actual Government cloud, full actual RG scope
+equality and its complete input contract. Every disk/gallery/definition/version
+creation has a dependency path to that RG guard, including direct invocation.
+Use one declared location throughout, including RG placement in the entry,
+all four image resources and the version's sole target region. An existing
+RG's actual placement/ownership remains an external preservation check.
+No template dereferences live properties, calls a preflight service or accepts
+`approved`, plan-null, metadata-verified or other validity assertions.
+
+Pin `Microsoft.Resources/resourceGroups` to `2022-09-01`,
+`Microsoft.Compute/disks` to `2023-10-02`, and all three gallery resource types
+to `2023-07-03`. These stable schema selections bound the property surface;
+the disk API also matches the existing authority disk convention. They are
+proposed schema pins, not evidence that Government accepts the graph. Use
+local Bicep modules only, with compiler-emitted deployment wrappers, no registry
+restore or linked template. An unavailable schema/property blocks this design
+for review rather than triggering an API/profile fallback.
+
+**Resource/data flow and fixed properties.** Apart from required nested
+deployments, the entry's expanded graph contains exactly one RG and these four
+RG resources; the direct module contains exactly the latter four:
+
+1. **Managed OS disk:** `Microsoft.Compute/disks`, unattached, fixed
+   `sku.name='Standard_LRS'`, `creationData.createOption='FromImage'`,
+   `networkAccessPolicy='DenyAll'`, `publicNetworkAccess='Disabled'`.
+   `creationData.imageReference.id` is exactly
+   `/subscriptions/<subscriptionId>/providers/Microsoft.Compute/locations/<location>/publishers/Canonical/artifacttypes/vmimage/offers/ubuntu-24_04-lts/skus/server/versions/24.04.202612110`,
+   constructed from the actual selected subscription, declared location and
+   fixed source fields. No `diskSizeGB`, resize, URI, snapshot, copy/import,
+   managed-image intermediate, attachment or export/access-grant operation.
+   Preserve source-native capacity; the reported 30 GB is not a size override.
+2. **Gallery:** `Microsoft.Compute/galleries`, default private. Omit
+   `sharingProfile` entirely, including any explicit private/preview profile.
+   The original default-private command's `SIGSharing` error does not justify
+   reintroducing a preview profile. No sharing/permission operation or resource.
+3. **Definition:** `Microsoft.Compute/galleries/images`, parented to that
+   gallery, using the exact declared identifier metadata. Fix `osType='Linux'`,
+   `osState='Generalized'`, `architecture='x64'`, `hyperVGeneration='V2'`,
+   and exactly the feature `{name: 'SecurityType', value: 'TrustedLaunchSupported'}`.
+   No purchase plan or alternate feature/security mode.
+4. **Version:** `Microsoft.Compute/galleries/images/versions`, parented to that
+   definition, name fixed `0.1.0`. Its REST binding is precisely
+   `properties.storageProfile.osDiskImage.source.id = <declared staging disk ID>`,
+   not a top-level `source`, image reference or managed-image source.
+   It depends on both disk and definition. Omit `dataDiskImages`; there are no
+   data disks. Fix `publishingProfile.replicationMode='Full'`,
+   `excludeFromLatest=true`, and exactly one `targetRegions` element with
+   `name=location`, `regionalReplicaCount=1`,
+   `storageAccountType='Standard_LRS'`. Any global replica count/storage-class
+   fields, if emitted, must repeat `1`/`Standard_LRS`, never add replication.
+   No additional versions, end-of-life/deletion scheduling or rollout.
+
+The only public outputs in each signature are `resourceGroupId`,
+`stagingDiskId`, `galleryId`, `imageDefinitionId`, `imageVersionId` and
+`provisioningStatus='DECLARATIVE_CANDIDATE_IMAGE_ONLY_NOT_QUALIFIED'`.
+These identify declared resources, not independently observed resources or
+binding/content attestations. Never output Succeeded/Completed, plan-null,
+effective privacy, native-ready or launch permission.
+
+**Validation split and testable acceptance.**
+
+- **Offline:** compile both entry/module and each admitted helper using the
+  existing no-restore, in-memory harness; inspect the recursively expanded
+  compiled ARM graph, parameters, properties, scope and dependency paths.
+  Independent tests must evaluate emitted constraints with synthetic valid and
+  invalid inputs for entry and direct invocation, not merely assert Bicep text
+  or duplicate string constants. Cover exact source-ID construction, nested
+  disk-to-version binding/parentage, native-size omission, default-private
+  omission, all fixed metadata/replica settings and the exact output surface.
+  Reject `latest`, partial/alternate pins, case/whitespace substitutions,
+  missing/unknown/extra-object fields, malformed names, wrong scope and wrong
+  actual cloud. Assert guard-before-RG and guard-before-each-resource paths;
+  test helpers' false rejection separately. Extend the fail-closed ARM subset
+  model only for necessary emitted expressions and actual scope contexts;
+  cross-check its string/scope semantics rather than treating it as ARM.
+  Explicitly classify image templates in the finite inventory: the existing
+  broad `witness` filename classification must not skip this separate graph.
+  Independently forbid VM/NIC/network/bootstrap, identity/RBAC/keys,
+  grant/export/disk-access, sharing, Image Builder, deployment scripts, extra
+  resources and destructive automation. Preserve old regression assertions,
+  template baselines and compile timeouts. Lint/diff results are additional
+  checks, not substitutes for compiled graph and rejection tests.
+- **External, only at a separately authorized later operation:** source
+  availability/active status, null purchase plan, source-native size and
+  Linux/x64/V2/TrustedLaunchSupported metadata; actual API/region acceptance,
+  current resource state, effective rights/privacy, ownership and adoption
+  compatibility. The definition declares Generalized; managed-disk properties
+  do not prove a generalized/sanitized OS or inspect its contents. No boot,
+  mount, terms acceptance or provider registration is introduced to establish
+  these facts. Existing supplied binding validation is not repeated now.
+  Offline checks are neither runtime/CA qualification nor proof of live
+  no-change, availability, successful replication or byte-level attestation.
+
+**Preservation, security and consequences.** Retain the staging disk after
+publication; it remains billed. No deletion, cleanup, resize, overwrite,
+recreation or adoption permission follows from this contract. Exact version
+pins and omission of destructive operations are not immutable-preservation
+guarantees: ARM may update an existing resource, reject publication or propose
+changes. Bicep cannot implement a general create-if-absent-and-never-touch
+promise here. Before later reapplication/adoption require separately approved
+Government what-if and named-resource owner review of existing RG, disk,
+gallery, definition and version; stop on mismatch or unexpected change,
+never repair by overwriting/recreating. No live validation/what-if/write now.
+
+All future Azure deployment/configuration uses Bicep or Terraform, existing
+Bicep by default. CLI is limited to read, compilation/validation, what-if and
+separately approved invocation of reviewed IaC, never imperative configuration.
+Execution uses an independently approved operator's existing authorization;
+no identity, grant, key, credential, secret or runtime payload is provisioned.
+No public/HTTP interface, API error shape, authentication or CORS change exists.
+Configuration is only the finite nonsecret IaC inputs; actual target parameters
+stay restricted/ignored. Report failures with sanitized relative paths, fixed
+diagnostic codes and exit status, not raw cloud payloads or protected bindings.
+Invalid inputs fail closed; unsupported Government behavior or metadata
+mismatch stops for review, without alternate sources or weaker properties.
+No VM/boot/mount/bootstrap, application installation, authority launch, AF3,
+custody/time/exclusion/native/CA gate or clean-genesis boundary is relaxed.
+
 #### 6.5 Owner blockers, dependencies and later proposed acceptance
 
 Every U entry in §6.1 is open. Named accountable owners and non-sensitive

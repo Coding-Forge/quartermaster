@@ -27,25 +27,58 @@ may create billable resources.
 sequencing does not apply to the user-approved bounded synthetic
 `ontology_catalog.ontology_i2` demo import. Follow its separate
 [operator runbook](../ontology/README.md#demo-i2-operator-runbook) and exact
-stage approvals, not pilot deployment instructions. Initial migration is
-**partial**: slice 2 stopped after 1 acknowledgement; independent readback
-reports only exact empty `DemoExtension` added, other three demo tables absent,
-original 29 unchanged/empty. No data imports ran. The source defect is unquoted
-reserved `checkpoint`; the exact returned server diagnostic was not retained.
+stage approvals, not pilot deployment instructions.
+**CURRENT-STATE RECONCILIATION—HISTORICAL WRITE EVIDENCE INCOMPLETE.**
+Supplied independent UnitTester fresh read at **2026-12-16
+15:34:52.708600 UTC**, durably reported and matched with local compiled
+artifacts/retained-ledger checks, confirms actual **1/2/1/6**
+(extension/receipts/catalog/records). Exact unchanged draft + all six synthetic
+documents, keys/metadata hashes, **4 endpoint / 5 evidence links**, fixed
+**2026-12-01**, quantity **2**, both receipts/provenance and all **33 reviewed
+schemas** matched; original **29 remain empty/inactive**.
+The same CodeReviewer **approved the durable current-state reconciliation
+only; exact current 1/2/1/6 is ACCEPTED**.
+The one instances write had commit ACK at ledger **55**, then a zero-byte
+runtime evidence file: exit **1**, `evidence-failed` / `committed-unverified`;
+ordinary instances `verify` correctly failed closed for missing old write
+proof. Preserve the file, acknowledgement and absent terminal. **WRITE HOLD
+REMAINS; no retry/replay**, no historical session-closure or full normal-workflow
+success claim. Fresh matching does not replace historical evidence or clear
+the hold. Definitions' earlier independent acceptance remains valid.
+The underlying old evidence-write failure cause remains **unknown**; fresh
+capture succeeded without error, not proof of a cause or code fix. No further
+SQL is planned. For scoped CI passes and cancellations, see the
+[validation record](testing-and-validation.md#i2-demo-population--execution-and-validation-record);
+no infrastructure/timeout remediation or full-green CI claim is included.
+Code checkpoint `7973979` is approved/pushed; final focused tests **11 + 5
+passed**, preceding contracts **362** / adapters **182 passed**. Both native
+commit and rollback are qualified on the actual Driver 18 transaction path,
+not PARSEONLY or broader authority. Original 29 remain empty/inactive.
+Initial partial migration and failed-attempt outcomes remain retained history,
+not rewritten successes.
 Original `0002_i2_demo_population.sql`/manifest from `588d1e5` remain byte-for-byte
 **history/audit only**. A fresh empty target uses corrected
 `0003_i2_demo_population_corrected.sql`/`.manifest.json`, never the old bundle.
-This current partial target must use only the separately reviewed exact-state
+The historical partial target required the separately reviewed exact-state
 [§19.7 recovery](api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration):
 `0003_i2_demo_migration_recovery.manifest.json` and `recover-migration`,
 three remaining CREATEs plus singleton, then **independent recovery verify**
-and durable completion before definitions/instances. Never replay `migrate`,
-reset/replace the ledger or DROP objects. The cross-approved contract does
-not close correction/recovery source/test review, currently in progress, or
-replace protected exact-state/window/artifact permits. Native PARSEONLY remains
-unsupported/unqualified, with no execution fallback; record/review its uncovered
-coverage before dispatch. Earlier offline passes do not validate new recovery.
-No recovery or successful load is claimed; Architect reviews these doc changes.
+and durable completion before definitions/instances. Do not repeat migration,
+recovery or committed definitions; never reset/replace the ledger or DROP objects.
+`adapters/demo_population_dml_odbc.py` owns mode-aware import transactions;
+`demo_population_disposition.py` supplies one fixed **local custody** event,
+not Witness, recovery SQL, rollback certification or a generic unlock.
+Unknown terminals and consumed IDs remain unchanged. Current permits are
+protected, exact mode/stage/artifact bindings, at most **30 minutes** with the
+**180-second** entry budget for enumerated §19.7 operations only. Keep original
+config/anchor/genesis/hashes/dates unchanged; the historical anchor window is
+not current exclusivity. No new anchor lineage or general user approval.
+Expired permits remain consumed/refused; replay/latch rules remain intact.
+Native PARSEONLY stays unsupported/unqualified, with no execution fallback.
+Architect reviews this qualified update. The draft + six documents are loaded
+and current-state matched in a **custom SQL demo extension**, not full governed
+I2 activation, the full Gold dataset, native Fabric IQ ontology or MCP.
+There is no publication, assignment, grants or hosted activation.
 Future governed production qualification and hosted OBO requirements remain
 unchanged. This exception grants no publication or production authority.
 

@@ -63,8 +63,13 @@ def validate_dynamic(observed, bundle, ledger, stages, current=None, interval=No
         else:
             state, evidence = ledger.completed_write(stage)
             permit = state["reservation"]["permit"]
-            require(permit["manifest_sha256"] == sha(bundle["raw"][stage]),
-                    "readback-mismatch")
+            if permit["mode"] == "recover-migration":
+                require(stage == "migration"
+                        and evidence["manifests"]["migration"] ==
+                        bundle["raw"]["migration"].hex(), "readback-mismatch")
+            else:
+                require(permit["manifest_sha256"] == sha(bundle["raw"][stage]),
+                        "readback-mismatch")
             rows = evidence["written_rows"]
             timestamp = evidence["write_timestamp_utc"]
             bounds = evidence["write_bounds"]
@@ -77,11 +82,16 @@ def validate_dynamic(observed, bundle, ledger, stages, current=None, interval=No
         require(state is not None, "readback-mismatch")
         events = state["events"]
         require(events and events[0]["kind"] == "intent", "readback-mismatch")
-        first_ack = next((e["data"]["at_utc"] for e in events
+        recovery = permit["mode"] == "recover-migration"
+        insertion = [e for e in events if not recovery or e["data"]["operation"] == "ddl-5"]
+        first_ack = next((e["data"]["at_utc"] for e in insertion
                           if e["kind"] == "complete"), None)
+        insertion_start = insertion[0]["data"]["at_utc"] if insertion else None
         require(first_ack is not None
                 and bounds[0] == events[0]["data"]["at_utc"]
                 and utc(bounds[0]) <= utc(timestamp) <= utc(first_ack),
+                "readback-mismatch")
+        require(insertion_start is not None and utc(insertion_start) <= utc(timestamp),
                 "readback-mismatch")
         uuid(permit["run_id"])
         require(permit["run_id"] not in runs, "readback-mismatch")
@@ -200,7 +210,8 @@ def run(*, enabled=False, mode=None, manifest_path=None, config_path=None,
         event("complete", operation)
 
     try:
-        require(mode in ("validate", "inspect", "migrate", "definitions", "instances", "verify"),
+        require(mode in ("validate", "inspect", "migrate", "definitions", "instances", "verify",
+                         "recover-migration"),
                 "request-invalid")
         private = (config_path, permit_path, custody_directory)
         require(all(p is None for p in private) if mode == "validate" else
@@ -212,6 +223,16 @@ def run(*, enabled=False, mode=None, manifest_path=None, config_path=None,
         except Exception:
             raise DemoError("artifact-mismatch") from None
         stage = bundle["manifest"]["stage"]
+        if stage == "migration-recovery":
+            require(mode in ("validate", "inspect", "recover-migration", "verify"),
+                    "request-invalid")
+            if mode != "validate":
+                from demo_population_recovery import run_recovery
+                return run_recovery(
+                    mode=mode, bundle=bundle, config_path=config_path,
+                    permit_path=permit_path, custody_directory=custody_directory,
+                    connector=connector, cli_runner=cli_runner,
+                    session_factory=session_factory, progress=progress)
         require(mode in ("validate", "inspect", "verify") or
                 mode == ("migrate" if stage == "migration" else stage), "request-invalid")
         invocation_hash = sha(bundle["raw"][stage])
@@ -223,7 +244,7 @@ def run(*, enabled=False, mode=None, manifest_path=None, config_path=None,
             raise
         except Exception:
             raise DemoError("config-invalid") from None
-        ledger = Ledger(config, custody_directory).__enter__()
+        ledger = Ledger(config, custody_directory, bundle=bundle).__enter__()
         evidence_path = ledger.reserve(permit)
         if progress is not None:
             progress({"run_id": permit["run_id"]})

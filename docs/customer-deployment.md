@@ -27,8 +27,26 @@ may create billable resources.
 sequencing does not apply to the user-approved bounded synthetic
 `ontology_catalog.ontology_i2` demo import. Follow its separate
 [operator runbook](../ontology/README.md#demo-i2-operator-runbook) and exact
-stage approvals, not pilot deployment instructions. No writes are claimed;
-future governed production qualification and hosted OBO requirements remain
+stage approvals, not pilot deployment instructions. Initial migration is
+**partial**: slice 2 stopped after 1 acknowledgement; independent readback
+reports only exact empty `DemoExtension` added, other three demo tables absent,
+original 29 unchanged/empty. No data imports ran. The source defect is unquoted
+reserved `checkpoint`; the exact returned server diagnostic was not retained.
+Original `0002_i2_demo_population.sql`/manifest from `588d1e5` remain byte-for-byte
+**history/audit only**. A fresh empty target uses corrected
+`0003_i2_demo_population_corrected.sql`/`.manifest.json`, never the old bundle.
+This current partial target must use only the separately reviewed exact-state
+[§19.7 recovery](api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration):
+`0003_i2_demo_migration_recovery.manifest.json` and `recover-migration`,
+three remaining CREATEs plus singleton, then **independent recovery verify**
+and durable completion before definitions/instances. Never replay `migrate`,
+reset/replace the ledger or DROP objects. The cross-approved contract does
+not close correction/recovery source/test review, currently in progress, or
+replace protected exact-state/window/artifact permits. Native PARSEONLY remains
+unsupported/unqualified, with no execution fallback; record/review its uncovered
+coverage before dispatch. Earlier offline passes do not validate new recovery.
+No recovery or successful load is claimed; Architect reviews these doc changes.
+Future governed production qualification and hosted OBO requirements remain
 unchanged. This exception grants no publication or production authority.
 
 ## Separate ontology cloud pilot — operational hold

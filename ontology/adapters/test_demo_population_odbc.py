@@ -1,9 +1,11 @@
 """Network-blocked Driver 18 adapter protocol tests, not SQL qualification."""
 
 from datetime import date
+import ast
 from pathlib import Path
 import sys
 import time
+import re
 import unittest
 from unittest.mock import Mock, patch
 
@@ -11,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from adapters import demo_population_odbc as adapter
 from adapters.operator_initialization_queries import QUERIES
 from adapters.sql_profile import GovernmentDatabaseProfile
-from demo_population import DemoError
+from demo_population import DemoError, ROOT, SQL, load_bundle, MANIFESTS
 
 
 RUN = "abcdefab-cdef-4abc-8def-abcdefabcdef"
@@ -128,7 +130,7 @@ class DemoOdbcTests(unittest.TestCase):
         cursor.answers[
             "SELECT extension_id FROM ontology_i2.DemoExtension WITH (UPDLOCK,HOLDLOCK)"] = []
         cursor.answers[
-            "SELECT checkpoint FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)"] = []
+            "SELECT [checkpoint] FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)"] = []
         session.begin()
         sql = [call[0] for call in cursor.calls]
         self.assertIn("SET XACT_ABORT ON", sql)
@@ -162,7 +164,7 @@ class DemoOdbcTests(unittest.TestCase):
                 cursor.answers[
                     "SELECT extension_id FROM ontology_i2.DemoExtension WITH (UPDLOCK,HOLDLOCK)"] = []
                 cursor.answers[
-                    "SELECT checkpoint FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)"] = []
+                    "SELECT [checkpoint] FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)"] = []
                 with self.assertRaises(DemoError) as caught:
                     session.begin()
                 self.assertEqual(caught.exception.code, "transaction-unsupported")
@@ -256,3 +258,28 @@ class DemoOdbcTests(unittest.TestCase):
         self.assertEqual(adapter.uuid_result(RUN.upper()), RUN)
         with self.assertRaises(DemoError):
             adapter.json_scalar(2.0)
+
+    def test_reserved_checkpoint_is_quoted_in_ddl_insert_read_and_lock_sql(self):
+        # Include the exact reviewed corrected DDL, generated SQL maps and
+        # executable SELECT literals (not logical Python field-name strings).
+        bundle = load_bundle(str(ROOT / MANIFESTS["migration"]))
+        statements = [bundle["artifacts"][SQL].decode()]
+        statements.extend(adapter.INSERTS.values())
+        statements.extend(adapter.READS.values())
+        for path in (Path(adapter.__file__), ROOT / "ontology/demo_population_recovery.py"):
+            tree = ast.parse(path.read_text())
+            statements.extend(node.value for node in ast.walk(tree)
+                              if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                              and node.value.lstrip().upper().startswith(("SELECT ", "INSERT ")))
+        references = 0
+        for sql in statements:
+            for match in re.finditer(r"\bcheckpoint\b", sql, re.IGNORECASE):
+                references += 1
+                self.assertEqual(sql[match.start() - 1:match.end() + 1],
+                                 "[checkpoint]", sql)
+        self.assertGreaterEqual(references, 6)
+        self.assertIn("[checkpoint]", adapter.INSERTS["DemoImportReceipt"])
+        self.assertIn("[checkpoint]", adapter.READS["DemoImportReceipt"])
+        self.assertIn(
+            "SELECT [checkpoint] FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)",
+            statements)

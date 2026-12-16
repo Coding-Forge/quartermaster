@@ -46,7 +46,8 @@ def main(argv=None):
     parser = Parser(add_help=False, allow_abbrev=False, exit_on_error=False)
     parser.add_argument("--allow-demo-population", action="store_true")
     parser.add_argument("--mode", required=True, choices=(
-        "validate", "inspect", "migrate", "definitions", "instances", "verify"))
+        "validate", "inspect", "migrate", "definitions", "instances", "verify",
+        "recover-migration"))
     parser.add_argument("--manifest", required=True)
     for name in ("config", "permit", "custody-directory"):
         parser.add_argument("--" + name)
@@ -121,8 +122,10 @@ def main(argv=None):
             receiving.close()
             signal.signal(signal.SIGTERM, previous)
     print(json.dumps(value, separators=(",", ":"), ensure_ascii=True))
-    return 0 if value["code"] is None and value["outcome"] in (
-        "validated", "inspected", "verified") else 1
+    return 0 if value["code"] is None and (
+        value["outcome"] in ("validated", "inspected", "verified") or
+        value["mode"] == "recover-migration" and value["outcome"] == "committed-unverified"
+    ) else 1
 
 
 if __name__ == "__main__":

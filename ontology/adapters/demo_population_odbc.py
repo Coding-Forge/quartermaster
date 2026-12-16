@@ -57,13 +57,15 @@ PRIMARY = {
     "DemoRecord": ("catalog_id", "catalog_version", "record_id"),
 }
 INSERTS = {
-    table: f"INSERT INTO ontology_i2.[{table}] (" + ",".join(columns) + ") VALUES ("
+    table: f"INSERT INTO ontology_i2.[{table}] ("
+    + ",".join("[checkpoint]" if c == "checkpoint" else c for c in columns) + ") VALUES ("
     + ",".join("?" for _ in columns) + ")"
     for table, columns in COLUMNS.items() if table != "DemoExtension"
 }
 READS = {
     table: "SELECT " + ",".join(
-        f"CONVERT(varchar(36),{c}) AS {c}" if c in ("run_id", "import_id") else c
+        f"CONVERT(varchar(36),{c}) AS {c}" if c in ("run_id", "import_id")
+        else "[checkpoint]" if c == "checkpoint" else c
         for c in columns
     ) + f" FROM ontology_i2.[{table}] ORDER BY " + ",".join(PRIMARY[table])
     for table, columns in COLUMNS.items()
@@ -201,7 +203,7 @@ class Odbc:
                 "SELECT extension_id FROM ontology_i2.DemoExtension WITH (UPDLOCK,HOLDLOCK)",
                 (), 1)
             self.query(
-                "SELECT checkpoint FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)",
+                "SELECT [checkpoint] FROM ontology_i2.DemoImportReceipt WITH (UPDLOCK,HOLDLOCK)",
                 (), 2)
             settings = self.query(TRANSACTION_SQL, (), 1)
             require(settings == [{

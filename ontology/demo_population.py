@@ -28,15 +28,22 @@ SCHEMA = "ontology/contracts/catalog.schema.json"
 VALIDATOR = "ontology/contracts/validate.py"
 CANONICALIZER = "ontology/operational_records.py"
 BASE_SQL = "ontology/migrations/i2_schema_initialization.sql"
-SQL = "ontology/migrations/0002_i2_demo_population.sql"
+ORIGINAL_SQL = "ontology/migrations/0002_i2_demo_population.sql"
+ORIGINAL_MANIFEST = "ontology/migrations/0002_i2_demo_population.manifest.json"
+SQL = "ontology/migrations/0003_i2_demo_population_corrected.sql"
+RECOVERY_STAGE = "migration-recovery"
+RECOVERY_MANIFEST = "ontology/migrations/0003_i2_demo_migration_recovery.manifest.json"
 MANIFESTS = {
     stage: "ontology/migrations/0002_i2_demo_" + suffix + ".manifest.json"
     for stage, suffix in (("migration", "population"), ("definitions", "definitions"),
                           ("instances", "instances"))
 }
+MANIFESTS["migration"] = "ontology/migrations/0003_i2_demo_population_corrected.manifest.json"
 SOURCES = (CATALOG, SCHEMA, VALIDATOR, CANONICALIZER,
            "ontology/operational_example.py", BASE_SQL,
-           "ontology/migrations/i2_schema_initialization.manifest.json", SQL)
+           "ontology/migrations/i2_schema_initialization.manifest.json", SQL,
+           ORIGINAL_SQL, ORIGINAL_MANIFEST, RECOVERY_MANIFEST,
+           "ontology/adapters/demo_population_odbc.py")
 CODES = frozenset((
     "disabled", "request-invalid", "config-invalid", "artifact-mismatch",
     "payload-invalid", "bounds-exceeded", "approval-denied", "identity-denied",
@@ -286,7 +293,7 @@ def expected_rows(bundle, permit, timestamp):
     """Only finite INSERT values; predecessor rows are never constructed here."""
     stage = bundle["manifest"]["stage"]
     migration = bundle["manifests"]["migration"]
-    if stage == "migration":
+    if stage in ("migration", RECOVERY_STAGE):
         return {"DemoExtension": [{
             "extension_id": EXTENSION, "migration_sha256": migration["sql_sha256"],
             "manifest_sha256": sha(bundle["raw"]["migration"]),
@@ -394,6 +401,9 @@ def load_bundle(path):
     from demo_population_registry import MANIFEST_SHA256
 
     require(type(path) is str and os.path.isabs(path), "request-invalid")
+    if path == str(ROOT / RECOVERY_MANIFEST):
+        from demo_population_recovery import load_recovery_bundle
+        return load_recovery_bundle()
     selected = next((stage for stage, name in MANIFESTS.items()
                      if str(ROOT / name) == path), None)
     require(selected is not None, "artifact-mismatch")

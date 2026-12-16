@@ -1,4 +1,73 @@
-# Current amendment: actual Fabric I2 demo population, then draw.io artifact/roles page
+# Current recovery checkpoint — bounded migration completion; implementation pending
+
+## Goal
+
+**2026-12-16.** Planner independently **APPROVED** Architect-authored
+`docs/api-contract.md` §19.7 and ADR 0012's exact-state recovery amendment:
+no blocking contract findings. This is approval of Architect output, not this
+Planner-authored checkpoint, source/tests, a recovery permit or live execution.
+**Architect review of this checkpoint remains pending.**
+
+Failed run `28e5b742-1af1-47be-a5ef-b7eb6cd35309` acknowledged only DDL slice 1;
+the confirmed source defect is unquoted reserved `checkpoint`. Original evidence
+and ledger remain preserved/latched; no definitions or instances were imported.
+Supplied independent UnitTester reconciliation reports only exact-schema empty
+DemoExtension added, the other three demo tables absent, and the original 29
+unchanged/empty. The private reconciliation summary SHA-256 is
+`ef6650d800ef25b0c62da4a2f216236933b606893a36ae97ce3bb7c4ab288f53`.
+Full raw observations were not retained; Planner did not inspect the target or
+independently verify these private files. Fresh complete durable recovery
+before-state capture is mandatory.
+
+## Scope / Out of scope
+
+§19.7 controls this checkpoint and supersedes conflicting next-action wording
+below. Preserve original commit `588d1e5`, original SQL/manifest bytes/hashes and
+all failed evidence/ledger records. Backend's new reviewed correction must quote
+every executable `[checkpoint]` reference without changing logical semantics.
+Recovery dispatch is only three corrected CREATEs plus the singleton INSERT,
+never the retained first CREATE, under a new exact permit in the same ledger.
+Only durable recovery evidence plus independent verification permits the
+append-only completion event resolving the specified failed/recovery runs.
+Definitions then instances retain their own corrected manifests, permits and
+verified composite predecessor; the demo is not populated yet.
+
+No drop/reset/retry, generic unlock, authority detour or renewed general
+population authorization. Witness remains deferred. Frontend/API and hosted
+paths remain unchanged: `ontology/web/src/`, `ontology/api/`,
+`foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/`.
+No notebook reruns or infrastructure changes. This Planner session edits only
+this existing plan; no code/tests, installation, cloud access or live writes.
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| RC1 | Review this checkpoint, separately from Planner's contract approval. | Architect | §19.7/ADR contract APPROVED | **Given** this Planner-authored status, **when** independently reviewed, **then** approve it or identify exact discrepancies; no Planner self-review. |
+| RC2 | Implement the minimal correction/recovery and new versioned artifact/registry pins in supporting `ontology/` modules, `ontology/adapters/` and `ontology/migrations/`. | Backend | RC1 | **Given** the retained failed history, **when** recovery is selected, **then** enforce §19.7's exact four-slice envelope, same-ledger custody, durable state checks, honest composite provenance and failure-specific completion; retain all other refusals. |
+| RC3 | Independently test and review source/tests. | UnitTester; CodeReviewer | RC2 | **Given** injected clients with network blocked, **when** existing ontology unittest discovery runs, **then** cover §19.7's failure, custody, provenance and predecessor cases and retain production refusals; report actual results. Use the existing contract/adapter suites, no new framework or Playwright for unchanged UI. |
+| RC4 | Prepare exact operator instructions/permit, then perform bounded recovery and independent verification. | Authorized operator; independent verifier; documentation author | RC3 approved; protected exact operator/window/artifact permit | **Given** fresh durable exact partial-state evidence, **when** four remaining slices and independent verification succeed, **then** retain durable evidence and append/fsync only the specified completion event before later-stage writes; otherwise retain partial state/latch and stop. Instructions must give checkout, prerequisites, exact implemented actions, expected results and redacted failure reporting. |
+
+## Risks
+
+Missing raw prior observations cannot establish current state. Drift, unsupported
+syntax/driver behavior, partial dispatch or evidence/cleanup/persistence failure
+must stop safely under §19.7; offline approval establishes no live success.
+
+## Open questions
+
+No blocking recovery-contract questions remain. Corrected artifact pins,
+implementation/test results and protected current target/window bindings remain
+downstream deliverables, not facts established by this checkpoint.
+
+**HANDOFF — Architect:** independently review this minimal plan checkpoint.
+Backend/UnitTester/CodeReviewer then own implementation and independent
+validation; operator/verifier own separately permitted recovery. No self-review
+or live execution is claimed.
+
+---
+
+# Prior amendment: actual Fabric I2 demo population, then draw.io artifact/roles page
 
 ## Goal
 

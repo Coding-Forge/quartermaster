@@ -5804,6 +5804,257 @@ state from proposal, definitions from instances, and operator/importer/tester/
 reviewer responsibilities from SQL grants. It must state Witness deferred and
 original governed runtime unchanged. No draw.io success/population claim now.
 
+### 19.7 PROPOSED amendment — exact-state completion of the failed migration
+
+This is the separately reviewed exact-state recovery decision required by
+§§19.4–19.5, not a deployed recovery capability or permission to replay migrate.
+It covers only failed run `28e5b742-1af1-47be-a5ef-b7eb6cd35309`.
+The user's direction to proceed with bounded population includes this tightly
+coupled correction/completion; no renewed general population approval, Witness,
+new resource or authority service is required. Independent Planner review,
+source/test/CodeReviewer review and a protected exact operator/window/artifact
+recovery permit remain required before execution. This amendment does not
+itself prepare that permit or execute a write.
+
+**Evidence basis and limits.** Paths below are relative to the delivery checkout:
+
+| Retained file | SHA-256 |
+|---|---|
+| `ontology/.local/demo-population-run/evidence/migrate/28e5b742-1af1-47be-a5ef-b7eb6cd35309.json` | `439c1c91c477cdbee161b4c45d1472ead624ad1e6d839823833fa536be1c446e` |
+| `ontology/.local/demo-population-run/diagnosis.private.json` | `867f44636f757e625d9ff859f0dec1f964edaf4d86b2cf24e803d06b564cbf64` |
+| `ontology/.local/demo-population-run/reconciliation.private.json` | `ef6650d800ef25b0c62da4a2f216236933b606893a36ae97ce3bb7c4ab288f53` |
+
+The diagnosis confirms unquoted reserved T-SQL identifier `checkpoint` in
+slice 2 and adapter INSERT/SELECT/checkpoint-locking SQL. Quote `[checkpoint]`
+at every executable reference; retain the logical field name and schema
+semantics. No server SQLSTATE/native error/message was retained: the concrete
+source defect is consistent with the stop, not proof of the exact returned
+server diagnostic. The failed run acknowledged only slice 1, with
+`partial-ddl` / `partial-applied`; definitions and instances did not run.
+
+The reconciliation file persists the independently reported UnitTester read
+at 2026-12-16 13:41:00–13:41:37 UTC: exactly 30 tables, original 29 visible,
+unchanged and each empty; only DemoExtension added, exact reviewed schema,
+empty; DemoImportReceipt/DemoCatalog/DemoRecord absent. Reported normalized
+schema SHA-256 is
+`0459bae72ac038d61325efc40d8160f8dad7c37709d3f527b662a71f429b010d`.
+The persister did not perform those reads or independently recheck custody.
+Full raw observations were **not** durably retained; their reported in-memory
+hash is not a retained evidence hash or a state-projection expectation.
+The reported zero transaction count/state concerns that session only.
+These limitations require fresh complete durable before-state capture, not
+reconstruction of missing observations or another general qualification program.
+
+**Closed recovery envelope.** Extend the existing default-off CLI only with
+`recover-migration`; admit one new strict manifest stage `migration-recovery`
+for `validate|inspect|recover-migration|verify`. All existing mode/stage pairs
+and refusals remain unchanged. Inspect requires the exact partial before-state;
+verify requires the exact migrated after-state. Only this recovery-specific
+verify may append the narrowly defined completion event below. No new HTTP
+path, Pydantic HTTP envelope, authentication, CORS or hosted/local UI changes.
+
+The strict extra-forbid recovery manifest has:
+
+```text
+{format: Literal["i2-draft-demo-recovery-v1"],
+ stage: Literal["migration-recovery"], extension_id: Literal["i2-draft-demo-1"],
+ failed_run_id: UUID, failed_evidence_sha256: Hash,
+ diagnosis_sha256: Hash, reconciliation_sha256: Hash,
+ original_migration_sql_sha256: Hash, original_migration_manifest_sha256: Hash,
+ corrected_migration_manifest_sha256: Hash,
+ artifacts: list[{path: ReviewedRepositoryPath, raw_sha256: Hash}],
+ before_inventory: CompleteSchemaArray, after_inventory: CompleteSchemaArray,
+ statements: list[{ordinal: StrictInt, source_ordinal: StrictInt,
+                  byte_offset: StrictInt, byte_length: StrictInt, sha256: Hash,
+                  operation: FixedOperation, table: AllowlistedDemoTable}]}
+```
+
+Hashes/run above are pinned literals from the retained evidence, not freely
+selectable recovery targets. Original SQL hash is
+`827d4c38e233f8be53530cfaa05eea3ecd9a1be5878ae28cd995b39b315d13fb`;
+original raw migration-manifest hash is
+`9c5bb4cc7c4a0d5b1b5898dd69540a1f9b20d31d3acebe33f868868ac584c541`.
+Backend must deliver a separately versioned corrected full migration artifact
+and manifest, independently reviewed registry pins, and this recovery manifest.
+Its exactly four slices are ordinals 1–4 mapped to corrected full-migration
+source ordinals 2–5: three CREATEs then the parameterized singleton INSERT.
+Offsets/lengths/hashes address those exact slices in the corrected full SQL;
+they cover its suffix, not its retained first CREATE. No conditional CREATE,
+ALTER, DROP, cleanup, other insert, target override or arbitrary SQL is admitted.
+Corrected first-CREATE schema must equal the observed retained DemoExtension.
+After inventory equals the corrected full migration's unchanged logical schema.
+
+Recovery write permits use §19.5's shared and write fields, with
+`mode="recover-migration"`, `stage="migration-recovery"`, `import_id=null`,
+`prior_verification_evidence_sha256=null`, and add exactly
+`failed_run_id`, `failed_evidence_sha256`, `diagnosis_sha256`,
+`reconciliation_sha256`, `expected_ledger_tip_sha256`.
+These bind the pinned files above and the last ledger record immediately
+before reservation; any intervening append requires a newly reviewed permit,
+not an adjusted expectation/retry. `manifest_sha256` pins the recovery manifest;
+`migration_sha256` pins corrected full SQL; schema/before/after/payload hashes
+retain their distinct §19.5 meanings. Read permits retain their existing fields,
+select the recovery manifest and pin the known exact partial/migrated
+projection; no future full-observation hash is requested. Compute the partial
+projection offline from the reviewed original inventory plus empty
+DemoExtension, using §19.5, not from the unretained in-memory hash.
+
+**Bounded dispatch and custody.** Reuse the same protected config, target,
+human identity, Government transport, visibility checks, ledger UUID/genesis/
+path, exclusive target lock, timeouts, evidence limits and single-use IDs.
+Before identity access, validate the entire original chain/evidence and reserve
+new recovery permit/run IDs durably in that ledger. The only latch exception
+permits this one bound recovery while the named failure remains latched.
+Any unrelated pending/unknown/partial write still blocks it. A prior dispatched
+recovery cannot be retried by a new permit; further completion needs another
+separately reviewed exact-state decision.
+
+Under the exclusive coordinated schema-change window, freshly capture and
+durably retain complete actual inventory/rows, target/identity comparisons and
+schema/state projection before any corrective dispatch. Require exactly the
+reported partial state, no extra/colliding objects or constraints, all original
+29 tables unchanged and empty, and no demo rows. Recheck the window and exact
+expected state before each remaining slice (including acknowledged additions).
+Use verified autocommit and zero entry transaction state; retain each
+intent-before-dispatch and acknowledgement. Preserve DemoExtension unchanged;
+never resubmit its CREATE. Stop on first mismatch/failure/uncertainty; retain
+partial additions and latch, with no rollback/retry/cleanup claim.
+
+A narrow native syntax check may precede mutation on a dedicated session with
+`SET PARSEONLY ON`, only where supported and proven nonexecuting for the exact
+reviewed statements through the selected driver. Cover the corrected DDL and
+parameterized singleton/adapter INSERT, SELECT and locking SELECT syntax;
+retain exact hashes, session settings and results. Do not interpolate values
+or execute statements as a fallback when parameter-marker handling or
+PARSEONLY is unsupported. Close the parse session before any execution session;
+failure or uncertain cleanup stops. Record unsupported coverage explicitly
+for review before dispatch; no silent skip. Parsing proves syntax only, not
+permissions, binding, schema compatibility or DML atomicity; it introduces no
+resource changes, authority program or prerequisite Witness experiment.
+
+**Honest provenance and completion.** Preserve original commit `588d1e5`,
+original executed SQL/manifest bytes (including original EOF whitespace),
+captured hashes and all failed ledger/evidence bytes. Do not repin old records
+to corrected bytes or relabel the first attempt successful. Corrected delivery
+files and import manifests/registry pins are new reviewed revisions; the
+original migration manifest's extra EOF blank line is not edited in this task.
+The singleton records corrected full SQL and corrected full migration-manifest
+hashes, recovery run ID/operator and actual insertion time using the existing
+seven-column template. These identify the reviewed completion target, **not**
+a claim that corrected slice 1 or a full corrected migration was executed.
+Retained recovery evidence explicitly maps original acknowledged slice 1 plus
+corrected slices 2–5 and their actual runs/hashes/times. No schema column or
+invented import/publication receipt is added to hide that composite provenance.
+
+After four acknowledgements, close execution and capture complete fresh-session
+after-state evidence with full dynamic validation. Return
+`committed-unverified` until independent verification; no definitions/instances
+yet. Ordinary migration verification and later predecessor resolution must
+recognize this explicit composite provenance, never fabricate a successful
+original migration outcome or replace original IDs/times.
+
+An independent `verify` against the recovery manifest reserves its own read
+IDs, resolves both retained attempts and exact corrected artifacts, checks all
+33 table schemas and expected rows (singleton only), original empty-table
+invariants and singleton recovery-run/time bounds. Only after durable recovery
+and independent verification evidence and confirmed session cleanup, append
+and fsync one hash-chained `recovery-completion` event in the existing ledger.
+Its strict data fields are `failed_run_id`, `failed_evidence_sha256`,
+`recovery_run_id`, `recovery_evidence_sha256`, `verification_run_id`,
+`verification_evidence_sha256`, `recovery_manifest_sha256`, `at_utc`.
+All references must resolve uniquely to matching protected reservations,
+outcomes/evidence and this reviewed recovery; reject duplicate completion.
+This event resolves only the named failure and its successful recovery's
+write block; it does not edit their terminal records, refund attempts, erase
+pending history or clear any unrelated latch. Completion-event absence,
+invalidity, evidence loss, persistence failure or a new uncertain dispatch
+keeps writes blocked. No generic unlock/reset/adoption command is introduced.
+
+After completion, ordinary definitions then instances may proceed only with
+their own exact corrected manifests/permits and independently verified
+predecessor evidence. The migration predecessor is the composite recovery plus
+independent verification, not the failed run alone. Preserve existing result
+envelope/fixed errors; no recovery HTTP status codes. Independent tests must
+cover wrong failed-run/evidence/tip, state drift/collisions/nonempty originals,
+every slice failure, duplicate recovery/completion, process death and missing
+durable evidence/event, native-parse nonexecution/unsupported coverage,
+honest composite provenance and later-stage predecessor rejection/acceptance.
+No live recovery, source implementation, tests or author self-review is
+performed by this amendment.
+
+#### Historical anchor window; current finite mode permits (proposed)
+
+The original target anchor's change window expired during independent review;
+the protected recovery-inspect preparation records no SQL, reservation or
+consumption. For this closed recovery and its remaining definitions/instances,
+retain the **exact original config and target anchor**, including their dates
+and raw hashes. The anchor's `schema_change_window` remains historical scope
+evidence for the first migration attempt, not the current execution clock.
+Current protected mode permits supply the finite execution windows under the
+ongoing user demo authorization. This narrowly supersedes the requirement to
+intersect current time with the anchor window for the operations below.
+No new config/anchor lineage, file format, field, ledger or trust framework.
+
+Apply this exception only with original config SHA-256
+`6c9e8ba0161ad4ef112fc93f6957c0f7ae46c0749e8474fe4d6360fe5e7ec10b`
+and original target-anchor SHA-256
+`1c86eaedb94512a0e0bdfe5923d7b60243e1e7eba0ac091284ea273b6d0e6d09`,
+for `inspect|recover-migration|verify` with this exact recovery manifest, and
+`inspect|definitions|instances|verify` with the reviewed corrected definitions/
+instances manifests and their existing stage restrictions. It does not admit
+another `migrate`, other target, arbitrary manifest or scope. Retain the
+original-window behavior outside this closed exception.
+
+Keep all anchor/config parsing, raw-hash, profile, physical mapping, tenant,
+subscription, operator/SQL-principal, schema/collation, approval-reference and
+ledger path/UUID/genesis checks unchanged. Historical reservation anchor hashes
+must still equal that unchanged anchor hash; do not relax ledger replay.
+Continue validating the anchor's historical timestamps as well-formed and
+ordered. Do not rewrite dates or claim a past window remains exclusive.
+Original attempt timing remains checked against its original permit **and**
+original anchor window; later attempts use their own retained permits.
+
+Each new permit retains the existing extra-forbid schema, exact config/anchor/
+artifact bindings, explicit mode/stage, new single-use permit/run IDs and
+`max_attempts=1`. Require canonical ordered UTC bounds of at most 30 minutes,
+current time within those bounds, and the full 180-second invocation budget
+at entry. Recheck that permit window before each dispatch and DML commit as
+already required. The protected permit records the operator's current finite
+window confirmation, including the exclusive coordinated schema-change window
+for recovery DDL; ongoing general user authorization alone does not establish
+current exclusivity. No extra signer, new general user approval or approval
+service is introduced. Later independent read/verification permits may use
+their own finite windows; predecessor execution timing is validated against
+the predecessor's retained permit, not the verifier's dates or the historical
+anchor dates.
+
+Never edit/reuse an expired permit, extend a reserved attempt, replenish an
+attempt or automatically issue another permit/retry. Expiry stops remaining
+work with the existing outcome/latch semantics. A new explicitly prepared
+permit is not authority to repeat dispatched recovery. All failed-history,
+exact-state, payload/artifact, source/test review and completion requirements
+remain; only the failure-specific verified completion event resolves its
+latch. After recovery inspect, any recovery write permit binds the actual
+post-inspect ledger tip. Definitions/instances still require their separately
+verified composite predecessors and exact permits.
+
+Backend changes only the scoped current-window gate and timing validation
+needed for these permits; no anchor rewrite or historical-hash compatibility
+mechanism. Independent focused tests/review must cover successful current
+permits with the historical expired anchor, rejection of expired/not-yet-valid/
+overlong permits or insufficient entry budget, unchanged static bindings and
+ledger replay, original attempt timing, later predecessor timing, unrelated
+mode/target exclusion, expiry during execution, and unchanged consumed-ID/
+latch/retry refusals. No private inputs, ledger, source/tests or cloud state
+are changed by this specification.
+
+**HANDOFF — Planner:** independently review §19.7 and ADR 0012, including the
+historical-anchor/current-permit window amendment. Backend then
+owns the minimal correction/recovery implementation and new artifact pins;
+UnitTester owns independent tests and CodeReviewer reviews source/tests.
+Authorized operator and independent verifier own later exact-state execution
+and evidence, not the contract author.
+
 **HANDOFF — Planner:** independently review §19 and ADR 0012; this author has
 reviewed only your plan. Then Backend/UnitTester/Code Reviewer implement and
 independently validate DP2/DP5 before any separately approved operator action.

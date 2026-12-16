@@ -31,6 +31,16 @@ WRITE = (
     "expected_after_projection_sha256 prior_verification_evidence_sha256 import_id"
 )
 READ = "expected_observed_projection_sha256"
+WRITING = ("migrate", "definitions", "instances", "recover-migration")
+RECOVERY_WRITE = (
+    "failed_run_id failed_evidence_sha256 diagnosis_sha256 reconciliation_sha256 "
+    "expected_ledger_tip_sha256"
+)
+
+
+def permit_fields(mode):
+    return SHARED + " " + (WRITE if mode in WRITING else READ) + (
+        " " + RECOVERY_WRITE if mode == "recover-migration" else "")
 
 
 def private_path(path):
@@ -137,8 +147,8 @@ def load_inputs(config_path, permit_path, mode, bundle):
     require(type(target["database_collation"]) is str and
             1 <= len(target["database_collation"]) <= 128, "config-invalid")
     permit = decode(read_private(permit_path, 16384))
-    writing = mode in ("migrate", "definitions", "instances")
-    exact(permit, SHARED + " " + (WRITE if writing else READ), "approval-denied")
+    writing = mode in WRITING
+    exact(permit, permit_fields(mode), "approval-denied")
     for key in ("permit_id", "run_id", "expected_operator_oid", "ledger_id"):
         uuid(permit[key])
     for key, value in permit.items():
@@ -158,10 +168,13 @@ def load_inputs(config_path, permit_path, mode, bundle):
     if writing:
         require(permit["migration_sha256"] ==
                 bundle["manifests"]["migration"]["sql_sha256"], "approval-denied")
-        if mode == "migrate":
+        if mode in ("migrate", "recover-migration"):
             require(permit["import_id"] is None
                     and permit["prior_verification_evidence_sha256"] is None,
                     "approval-denied")
+            if mode == "recover-migration":
+                from demo_population_recovery import check_recovery_binding
+                check_recovery_binding(permit, bundle)
         else:
             uuid(permit["import_id"])
             hash_value(permit["prior_verification_evidence_sha256"])
@@ -177,7 +190,30 @@ def load_inputs(config_path, permit_path, mode, bundle):
 def check_window(permit, target, *, remaining=0):
     current = utc(now())
     from datetime import timedelta
-    for window in (permit, target["schema_change_window"]):
+    from demo_population_registry import MANIFEST_SHA256
+
+    anchor = target["schema_change_window"]
+    require(utc(anchor["not_before_utc"]) < utc(anchor["expires_utc"]), "approval-denied")
+    stage = permit.get("stage")
+    scoped_modes = {
+        "migration-recovery": ("inspect", "recover-migration", "verify"),
+        "definitions": ("inspect", "definitions", "verify"),
+        "instances": ("inspect", "instances", "verify"),
+    }
+    # Only the closed §19.7 continuation uses current permits rather than
+    # intersecting with the unchanged anchor's historical execution window.
+    scoped = (
+        permit.get("config_sha256") ==
+        "6c9e8ba0161ad4ef112fc93f6957c0f7ae46c0749e8474fe4d6360fe5e7ec10b"
+        and permit.get("target_evidence_sha256") ==
+        "1c86eaedb94512a0e0bdfe5923d7b60243e1e7eba0ac091284ea273b6d0e6d09"
+        and permit.get("mode") in scoped_modes.get(stage, ())
+        and permit.get("manifest_sha256") == MANIFEST_SHA256[stage]
+    )
+    if scoped:
+        require(timedelta(0) < utc(permit["expires_utc"]) - utc(permit["not_before_utc"])
+                <= timedelta(minutes=30), "approval-denied")
+    for window in ((permit,) if scoped else (permit, anchor)):
         require(utc(window["not_before_utc"]) <= current
                 and current + timedelta(seconds=remaining) <= utc(window["expires_utc"]),
                 "approval-denied")
@@ -195,13 +231,14 @@ def write_all(fd, raw):
 class Ledger:
     """Whole-invocation flock, append-only reservation and conservative latch."""
 
-    def __init__(self, config, custody_directory):
+    def __init__(self, config, custody_directory, *, bundle=None):
         self.config = config
         self.custody = private_path(custody_directory)
         self.fd = self.directory = -1
         self.records = []
         self.size = 0
         self.previous = None
+        self.bundle = bundle
 
     def __enter__(self):
         try:
@@ -231,7 +268,8 @@ class Ledger:
                                "custody-invalid")
                 require(type(record["sequence"]) is int and record["sequence"] == sequence
                         and record["previous_sha256"] == self.previous
-                        and record["kind"] in ("reserve", "intent", "complete", "outcome")
+                        and record["kind"] in ("reserve", "intent", "complete", "outcome",
+                                               "recovery-completion")
                         and type(record["data"]) is dict and canonical(record) == line,
                         "custody-invalid")
                 self.previous = sha(line)
@@ -266,12 +304,15 @@ class Ledger:
         runs, permits = {}, set()
         for record in self.records:
             data, kind = record["data"], record["kind"]
+            if kind == "recovery-completion":
+                from demo_population_recovery import validate_completion
+                validate_completion(self, runs, data)
+                continue
             if kind == "reserve":
                 exact(data, "permit evidence_path reserved_at_utc", "custody-invalid")
                 permit = data["permit"]
                 require(type(permit) is dict, "custody-invalid")
-                writing = permit.get("mode") in ("migrate", "definitions", "instances")
-                exact(permit, SHARED + " " + (WRITE if writing else READ), "custody-invalid")
+                exact(permit, permit_fields(permit.get("mode")), "custody-invalid")
                 run, pid = uuid(permit["run_id"]), uuid(permit["permit_id"])
                 require(run not in runs and pid not in permits, "custody-invalid")
                 require(permit["ledger_id"] == self.config["ledger_id"]
@@ -283,7 +324,8 @@ class Ledger:
                 utc(data["reserved_at_utc"])
                 permits.add(pid)
                 runs[run] = {"reservation": data, "pending": None, "events": [],
-                             "outcome": None, "dispatched": False}
+                             "outcome": None, "dispatched": False, "resolved": False,
+                             "composite_verification": False}
                 continue
             require(type(data.get("run_id")) is str and data["run_id"] in runs,
                     "custody-invalid")
@@ -337,10 +379,19 @@ class Ledger:
         runs, permits = self._states()
         require(permit["run_id"] not in runs and permit["permit_id"] not in permits,
                 "attempt-consumed")
-        if permit["mode"] in ("migrate", "definitions", "instances"):
+        recovery = permit["mode"] == "recover-migration"
+        if recovery:
+            from demo_population_recovery import validate_history
+            validate_history(self, runs)
+            require(permit["expected_ledger_tip_sha256"] == self.previous, "approval-denied")
+            require(not any(s["reservation"]["permit"]["mode"] == "recover-migration"
+                            and s["dispatched"] for s in runs.values()), "target-latched")
+        if permit["mode"] in WRITING:
             for state in runs.values():
                 old = state["reservation"]["permit"]
-                if old["mode"] not in ("migrate", "definitions", "instances"):
+                if old["mode"] not in WRITING or state["resolved"]:
+                    continue
+                if recovery and old["run_id"] == permit["failed_run_id"]:
                     continue
                 result = state["outcome"]
                 require(not state["pending"] and not (
@@ -372,6 +423,20 @@ class Ledger:
         os.fsync(self.directory)
         return sha(raw)
 
+    def checkpoint(self, permit, evidence):
+        """One immutable durable before-capture, never an executable reference."""
+        name = permit["run_id"] + ".before.json"
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                     0o600, dir_fd=self.directory)
+        try:
+            raw = canonical(evidence)
+            require(len(raw) <= EVIDENCE_LIMIT, "evidence-failed")
+            write_all(fd, raw)
+        finally:
+            os.close(fd)
+        os.fsync(self.directory)
+        return {"path": str(self.custody / name), "sha256": sha(raw)}
+
     def evidence(self, state, *, confirmed_write=False):
         result = state["outcome"]
         require(result is not None and state["pending"] is None and (
@@ -389,6 +454,12 @@ class Ledger:
 
     def completed_write(self, stage):
         runs, _ = self._states()
+        if stage == "migration":
+            composite = [s for s in runs.values() if s["resolved"]
+                         and s["reservation"]["permit"]["mode"] == "recover-migration"]
+            if composite:
+                require(len(composite) == 1, "readback-mismatch")
+                return composite[0], self.evidence(composite[0], confirmed_write=True)
         matching = [state for state in runs.values()
                     if state["reservation"]["permit"]["stage"] == stage
                     and state["reservation"]["permit"]["mode"] in
@@ -411,7 +482,9 @@ class Ledger:
         for state in self._states()[0].values():
             old = state["reservation"]["permit"]
             outcome = state["outcome"]
-            if old["mode"] == "verify" and old["stage"] == prior and outcome and (
+            eligible = old["stage"] == prior or (
+                prior == "migration" and state["composite_verification"])
+            if old["mode"] == "verify" and eligible and outcome and (
                 outcome["evidence_sha256"] == permit["prior_verification_evidence_sha256"]):
                 matches.append(state)
         require(len(matches) == 1, "approval-denied")

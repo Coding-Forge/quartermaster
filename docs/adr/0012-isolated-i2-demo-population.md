@@ -1,6 +1,6 @@
 # ADR 0012: Additive draft-linked I2 demo population
 
-**Date:** 2026-12-16  
+**Date:** 2026-12-16
 **Status:** Proposed; revised for Planner findings 1–4; same independent Planner
 recheck pending. Architect APPROVED the Planner's current demo-population
 amendment, not this ADR. The user approved demo Fabric population; this revision
@@ -139,6 +139,75 @@ death, retain evidence, stop writes and reconcile read-only. Committed content
 is retained; no destructive reversal is shipped. Recovery/removal requires its
 own narrowly reviewed exact-state decision, not a replay of population.
 
+### Exact-state recovery amendment — 2026-12-16 (Planner review pending)
+
+**Context.** Actual run `28e5b742-1af1-47be-a5ef-b7eb6cd35309` stopped
+`partial-ddl` / `partial-applied` after one acknowledgement. File-backed
+diagnosis confirms unquoted reserved `checkpoint` references; exact server
+diagnostics were not retained. The independently reported fresh reconciliation,
+persisted with explicit limitations, finds only empty DemoExtension added;
+original 29 tables unchanged/empty and the other three demo tables absent.
+Raw full observations were not retained. §19.7 pins the private diagnosis,
+failed evidence and reconciliation hashes; fresh durable state capture remains
+mandatory. This is not a claim that the author observed the target.
+
+**Options.** (1) Replay/reset/drop or relabel the old run successful: rejected,
+destroys provenance or risks collisions. (2) Require Witness/new resources or
+restart general population authorization: rejected, unrelated to this bounded
+bugfix. (3) Retain the first empty table and explicitly review completion of
+only three corrected CREATEs plus singleton INSERT: selected.
+
+**Decision.** Adopt proposed [§19.7](../api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration)
+as the narrow exception to the preceding no-resume/latch rules. New single-use
+recovery IDs/permit bind the exact failed history, corrected artifacts and
+observed partial state under the same ledger/target lock. Preserve commit
+`588d1e5`, original artifact bytes/hashes and failed records; new versioned
+artifacts and explicit composite provenance identify what actually executed.
+The singleton identifies the corrected completion target and recovery run,
+not a successful replay of the full migration. A narrowly bounded native
+parse-only check may catch lexical defects without executing SQL or creating
+a qualification program; unsupported coverage is explicit, never execution
+fallback. No additional general user recovery authorization is required by
+this decision beyond the user's direction to proceed; independent review and
+protected exact operator/window/artifact approval remain required.
+
+**Consequences.** Recovery is still sequential autocommit and may fail partially.
+No automatic retry, cleanup, ledger replacement/reset or generic unlock.
+Only durable completion evidence plus independent recovery verification permits
+an append-only completion event resolving the specific failed/recovery runs;
+all other latches and consumed IDs remain. Later ordinary stages require that
+verified composite predecessor. Backend implements, UnitTester tests and
+CodeReviewer reviews only after Planner's independent contract review. This
+amendment asserts no implementation, tests, live recovery or author approval.
+
+### Historical anchor/current permit amendment — 2026-12-16 (Planner review pending)
+
+**Context.** The original private target-anchor window expired during review;
+recovery-inspect preparation reports no SQL or reservation. A fresh permit
+cannot override the expired anchor, and unconditional current-anchor equality
+in ledger replay would reject historical records after changing that anchor.
+
+**Options.** Overwrite controls, reset the ledger or ignore old hash bindings:
+rejected. New config/anchor lineage would preserve history but adds unnecessary
+protocol. Renew general population authorization for review delay alone:
+unnecessary. Select unchanged historical anchor plus current finite mode permits.
+
+**Decision.** Adopt §19.7's scoped current-permit rule for this exact recovery
+and remaining two imports/readbacks only. Preserve original config/anchor
+bytes/hashes and their historical dates; current protected permits confirm
+finite windows of at most 30 minutes. No automatic renewal or new fields.
+Keep static identity/target/ledger checks and historical anchor equality in
+ledger replay unchanged. Original attempt timing retains its original dual
+window checks; later execution/predecessor timing uses its own retained permit.
+Same ongoing demo authorization, no extra general user approval or authority.
+
+**Consequences.** Old failures, windows, evidence and consumed IDs remain
+auditable; new permits cannot extend a reserved attempt, retry recovery or
+clear a latch. Actual current exclusivity, fresh state checks, independent
+implementation/test review and exact permits remain mandatory. No new migrate
+or unrelated scope is admitted. This replaces the unapproved lineage proposal,
+not executed history. Planner independently reviews this specification.
+
 ## Consequences
 
 - Meets the requested real Fabric destination without manufacturing lifecycle
@@ -161,7 +230,7 @@ own narrowly reviewed exact-state decision, not a replay of population.
   The diagram follows reconciled population and must distinguish observed,
   proposed and partial states.
 
-**HANDOFF — same Planner reviewer:** recheck findings 1–4 in this ADR and API
-contract §19; the author has not reviewed/approved either artifact.
+**HANDOFF — Planner:** independently review the exact-state recovery amendment
+and API contract §19.7; the author has not reviewed/approved either artifact.
 Backend/UnitTester/Code Reviewer then own separate implementation/test reviews;
 authorized operator and independent evidence reviewer own live reconciliation.

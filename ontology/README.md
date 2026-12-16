@@ -58,6 +58,388 @@ See the [execution and reconciliation evidence](../docs/testing-and-validation.m
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
 
+## Draft demo artifact and roles diagram
+
+Open the editable two-page [catalog demo diagram](../docs/architecture/catalog-demo.drawio)
+locally in draw.io for the artifact/role overview and finite six-record payload.
+**2026-12-16 supplied handoff:** Architect approved the diagram XML geometry
+and README link; rendered validation has not occurred. Backend loader
+implementation reached the earlier checkpoint; Code Reviewer approved that
+source after the UUID fix. Earlier supplied offline results: full contracts **328 passed**, focused demo
+suites **37 + 9 passed**, and CLI validation passed for **all 3 manifests**.
+The full adapters run had **159 passed plus 1 `test_delegated_sql` import
+error** from missing optional `msal`. UnitTester is restoring existing extras
+in the isolated worktree environment; broader validation remains incomplete.
+**Current live state: partial migration, not populated.** The initial migration
+stopped at SQL slice 2 after **1 acknowledgement** (`partial-ddl` /
+`partial-applied`). Independent readback reports exactly **30 tables**:
+only `DemoExtension` added, exact schema and empty; `DemoImportReceipt`,
+`DemoCatalog` and `DemoRecord` absent; original **29 unchanged and empty**.
+No definitions or instances were imported. The source defect is unquoted
+reserved `checkpoint`; the exact returned server diagnostic was not retained.
+Original `0002_i2_demo_population.sql` and its manifest remain byte-for-byte
+as in `588d1e5`, **history/audit only**, not execution inputs.
+Corrected fresh-target artifacts are `0003_i2_demo_population_corrected.sql`
+and `.manifest.json`; this partial target requires the separate
+`0003_i2_demo_migration_recovery.manifest.json` path under the supplied
+cross-approved [§19.7](../docs/api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration).
+Recovery source/test review is in progress; earlier approvals/results do not
+cover the new recovery revision. Native PARSEONLY is currently
+**unsupported/unqualified**, with no execution fallback. Recovery, migration
+completion and imports have **not** succeeded. Expected final counts below
+are not observed results.
+
+The [current demo amendment](../docs/plan.md) and
+[ADR 0012](../docs/adr/0012-isolated-i2-demo-population.md) explicitly defer
+Witness for this isolated operator demo, superseding older prerequisite
+sequencing for that path only. The diagram explains its earlier
+restore-rollback/currentness rationale; future governed authority gates,
+the original 29 tables and hosted runtime remain unchanged. After verified
+population, update stage labels, actual counts and safe evidence references;
+definitions-only verification must remain labelled partial.
+
+### Demo I2 operator runbook
+
+This is the separate default-off `operator_demo_population.py` CLI implementing
+the bounded [§19 operator contract](../docs/api-contract.md#19-proposed--bounded-i2-draftdemo-operator-population),
+not an HTTP API, hosted activation or governed publication. The contract's
+retained proposal/implementation labels are not execution evidence. Four
+additive demo-only tables are intended to retain draft content; original I2 readers and all
+29 original tables remain unchanged/empty. No Release, approval, use-case pin,
+sealed dataset, production FormatRegistry/StoreState seed or grants are made.
+Source/owner/policy references are inert provenance, not queries or authority.
+Witness is **not a prerequisite for this explicit user-approved synthetic
+demo**; future production qualification is a separate scope. Hosted Fabric
+access still requires per-user certificate-backed OBO.
+
+**Ownership and hold:** the private target owner supplies protected bindings,
+the existing ledger and exact stage approvals; the authorized human operator
+executes; independent testers/reviewers close source/test gates; an independent
+evidence reviewer reconciles each stage. These are responsibilities, not
+permission grants. Supplied current **read-only** metadata checks verified the
+exact Government target/caller/permissions and empty original 29 tables.
+They do not authorize a write or replace fresh state/window checks. Keep
+private evidence identifiers, endpoints and principal IDs out of tracked docs.
+
+#### Required protected inputs
+
+Online modes require **all three** of `--config`, `--permit` and
+`--custody-directory`; offline `validate` accepts **none**. Missing opt-in
+returns `disabled` before file/identity/driver access. Unknown/duplicate
+arguments, unlisted manifests and wrong mode/stage combinations fail closed.
+
+- Use already approved Python 3.13/uv dependencies in the existing shared
+  ontology environment, including the locked `sql-preflight` extra (`pyodbc`).
+  Existing native Microsoft ODBC Driver 18, unixODBC/CA trust, Government
+  network access and signed-in Azure CLI **human** identity are required online.
+  Do not install, sign in, switch cloud/account, grant rights or create resources
+  to unblock this procedure. No root `.venv`, OBO/MI/SP/default-chain fallback
+  or dependency synchronization is part of these commands.
+- Private paths must be normalized absolute paths under this checkout's
+  `ontology/.local/` or the enclosing shared `ontology/.local/`. Protected
+  files must be owned by the executing OS user, mode **0600**, regular,
+  single-link, without symlink traversal; custody and ledger directories
+  must be owner-only **0700**. Custody must be writable and durable.
+- Config has exactly: `profile`, `expected_tenant_id`,
+  `expected_subscription_id`, `expected_operator_oid`, `expected_sql_principal`,
+  `target_evidence_path`, `target_evidence_sha256`, `ledger_path`, `ledger_id`,
+  `ledger_genesis_sha256`. Profile has exactly `host`, `database`, `authority`,
+  `scope`, `encrypt`, `trust_server_certificate`, `hostname_validation`.
+  Require the exact approved physical Government Database host/database,
+  `login.microsoftonline.us`, SQL audience
+  `https://database.usgovcloudapi.net/`, encryption/hostname validation on,
+  and trust-server-certificate off. Display names alone are not a connection.
+- Owner-approved target evidence binds that profile to workspace `ontology`,
+  display database `ontology_catalog`, exact tenant/subscription/operator,
+  original schema fingerprint, database collation and exclusive schema-change
+  window. Require full schema visibility, database `VIEW DEFINITION`, exact
+  SQL principal and existing stage-specific rights; never issue grants.
+- Every online invocation, **including inspect/verify**, needs a fresh
+  single-use permit/run UUID pair, `max_attempts: 1`, current UTC window,
+  config/target/manifest/schema hashes, operator/approval references and the
+  same ledger UUID/genesis binding. Read permits add only
+  `expected_observed_projection_sha256`; write permits instead add
+  `migration_sha256`, `payload_sha256`,
+  `expected_before_projection_sha256`, `expected_after_projection_sha256`,
+  `prior_verification_evidence_sha256`, `import_id`. The last two are null
+  for migration; imports require a prechosen import UUID and the preceding
+  successful **verify** evidence hash. Use the exact closed schemas in
+  [§19.5](../docs/api-contract.md#195-private-target-identity-and-evidence);
+  UUIDs are canonical, hashes lowercase 64-hex and UTC timestamps include six
+  fractional digits plus `Z`. Outside the closed §19.7 window exception below,
+  both approval windows need at least 180 seconds remaining at admission.
+  Expected projections must be approved independently,
+  not copied from the state being accepted.
+- The target owner must already have prepared the protected, anchored ledger
+  and retained predecessor evidence. The CLI has **no ledger initializer,
+  repair or reset**. IDs are consumed durably before identity access. Changing
+  permits or evidence directories does not reset attempts or a target latch.
+  This is local single-operator custody, not witnessed/tamper-proof authority.
+
+**Supplied Planner approval — §19.7/ADR minimal window amendment:** retain
+the exact original config, target anchor, ledger UUID/genesis, dates and raw
+hashes. The anchor window is historical evidence for the original attempt,
+not the current clock. Only the enumerated closed exception uses fresh
+protected current permits: `inspect|recover-migration|verify` with the exact
+recovery manifest, and `inspect|definitions|instances|verify` with the reviewed
+corrected import manifests, retaining stage restrictions and exact §19.7
+config/anchor bindings. It never admits `migrate` or another target/manifest.
+Each permit window is **at most 30 minutes**, current and ordered, with the
+full **180-second** budget at entry and required dispatch/commit rechecks;
+the recovery permit confirms the current exclusive schema-change window.
+Do not rewrite historical dates or infer current exclusivity from them.
+Original attempt timing remains bound to its original anchor/permit; later
+predecessors retain their own permit timing. No new anchor lineage or general
+user approval is required. Old expired permits remain consumed/refused:
+never edit/reuse them, extend reserved attempts or bypass static replay/latch
+rules. New permits do not authorize repeating dispatched recovery.
+**Backend window-gate fix is in progress**, not executed or validated here;
+Planner approval does not close independent source/test/documentation gates.
+
+For the **current partial target only**, §19.7 recovery additionally binds the
+named failed run, failed evidence, diagnosis, reconciliation and exact ledger
+tip (`failed_run_id`, `failed_evidence_sha256`, `diagnosis_sha256`,
+`reconciliation_sha256`, `expected_ledger_tip_sha256`). Use the same protected
+config/ledger UUID/genesis/path and retained evidence, not a replacement ledger.
+The recovery write permit selects `mode: "recover-migration"` and
+`stage: "migration-recovery"`; `import_id` and
+`prior_verification_evidence_sha256` are null. Read permits retain §19.5 fields
+and select the recovery manifest. A preceding inspect appends to the ledger:
+the owner must bind the write permit to the actual tip immediately before
+reservation; never edit a permit or retry to bypass a changed tip.
+Fresh complete durable before-state capture is required: the earlier reported
+readback did not retain full raw observations. Its in-memory hash is not a
+retained evidence hash or an approved projection.
+
+#### Commands for later approved execution
+
+**Not an instruction to execute now:** new correction/recovery source/test
+review and Architect documentation review remain open; prior offline results
+do not close these gates. Native PARSEONLY coverage is unsupported/unqualified;
+its exact uncovered SQL hashes/limitation must be recorded and reviewed before
+the recovery permit, with no execution fallback or silent skip.
+Run one command at a time and stop at any unexpected result. For
+**every numbered step**, the working directory is the worktree root below;
+steps 2–6 require step 1's shell settings. Private filenames are safe examples,
+not delivered approvals. The owner must confirm the existing shared environment
+path and supply real protected files there; do not generate approvals from
+these examples.
+
+1. **Select the existing environment and paths (local shell setup only).**
+   Prerequisites: owner-confirmed existing environment/dependencies above;
+   no cloud approval is needed merely to set these shell values.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/catalog-demo-population
+   export UV_PROJECT_ENVIRONMENT=/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv
+   PRIVATE="$PWD/ontology/.local/demo-operator"
+   MIGRATION="$PWD/ontology/migrations/0003_i2_demo_population_corrected.manifest.json"
+   RECOVERY="$PWD/ontology/migrations/0003_i2_demo_migration_recovery.manifest.json"
+   DEFINITIONS="$PWD/ontology/migrations/0002_i2_demo_definitions.manifest.json"
+   INSTANCES="$PWD/ontology/migrations/0002_i2_demo_instances.manifest.json"
+   demo_i2() {
+     uv run --project ontology --locked --no-sync --extra sql-preflight python ontology/operator_demo_population.py --allow-demo-population "$@"
+   }
+   ```
+
+   Expected: shell variables/function set, no SQL or file creation. If the
+   environment/path is unavailable, report that prerequisite and stop; no install.
+
+2. **Validate the four current bundles offline.** Requires step 1 and the
+   reviewed artifact snapshot; no credentials, private arguments or live
+   approval. Each selected manifest transitively checks its predecessors.
+
+   ```bash
+   demo_i2 --mode validate --manifest "$MIGRATION"
+   demo_i2 --mode validate --manifest "$RECOVERY"
+   demo_i2 --mode validate --manifest "$DEFINITIONS"
+   demo_i2 --mode validate --manifest "$INSTANCES"
+   ```
+
+   Expected per command: exit 0, `code: null`, `outcome: "validated"`,
+   selected manifest hash, empty counts; no target-state or test-pass claim.
+   Failure: report the failing stage and safe failure fields below; do not
+   edit pinned artifacts/hashes to make validation pass.
+
+**Branch selection:** steps 3–4 below apply **only to a separately approved
+fresh target** with the original 29 empty tables and no demo tables. They must
+**not** be run on the current partial target. For that target, use the
+[exact-state recovery branch](#current-partial-target--exact-state-recovery-only)
+instead; steps 5–6 stay blocked until its independent verification completes.
+
+3. **Fresh target only: inspect the exact pre-migration state (read-only SQL).** Requires closed
+   independent source/test gates and fresh exact-target read approval/config,
+   read permit, stable ledger and custody. No new sign-in or rights changes.
+
+   ```bash
+   demo_i2 --mode inspect --manifest "$MIGRATION" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/inspect-migration.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected: exit 0, `code: null`, `outcome: "inspected"`; exact original
+   29-table inventory, every count zero, no demo tables. Inspect is an exact
+   **before-stage** comparison, not loose discovery. Failure stops writes.
+
+4. **Fresh target only: migrate once, then independently verify migration.** Requires step 3,
+   separate exact migration write approval and exclusive change window.
+   The independent verification uses its own read approval/permit and process.
+
+   ```bash
+   demo_i2 --mode migrate --manifest "$MIGRATION" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/migrate.local.json" --custody-directory "$PRIVATE/evidence"
+   demo_i2 --mode verify --manifest "$MIGRATION" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/verify-migration.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected for each: exit 0, `code: null`, `outcome: "verified"`; 33 tables,
+   `DemoExtension=1`, other demo tables empty, original 29 empty.
+   The operator must stop between commands on failure. Only independent
+   verification/reconciliation closes migration; loader readback alone does not.
+
+5. **Import definitions once, then independently verify definitions.**
+   Requires independently accepted step 4 verification evidence **or the
+   recovery branch's independent verification and durable completion event**, a separately
+   approved definitions write permit binding its hash, and a fresh verify
+   read permit. This checkpoint is **definitions-only / partial demo**.
+
+   ```bash
+   demo_i2 --mode definitions --manifest "$DEFINITIONS" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/definitions.local.json" --custody-directory "$PRIVATE/evidence"
+   demo_i2 --mode verify --manifest "$DEFINITIONS" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/verify-definitions.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected for each: exit 0, null code, verified outcome; cumulative
+   `DemoExtension=1`, `DemoImportReceipt=1`, `DemoCatalog=1`, `DemoRecord=0`.
+   Preserve unchanged `quartermaster-supply-chain` draft `0.1.0` raw/canonical
+   bytes: **1 source, 3 entity types, 2 relationship types, 6 properties**;
+   review/publication fields stay null. Original 29 tables stay empty.
+
+6. **Import instances once, then independently verify the full bounded demo.**
+   Requires independently accepted step 5 verification evidence, separate
+   exact instances write approval/permit binding its hash, and fresh verify
+   read approval/permit. No fabricated release or rerun of Fabric notebooks.
+
+   ```bash
+   demo_i2 --mode instances --manifest "$INSTANCES" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/instances.local.json" --custody-directory "$PRIVATE/evidence"
+   demo_i2 --mode verify --manifest "$INSTANCES" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/verify-instances.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected for each: exit 0, null code, verified outcome; cumulative counts
+   **1 extension, 2 import receipts, 1 draft catalog, 6 records**, original 29
+   empty. Records are exactly **3 entities** (supplier/part/program),
+   **2 relationships** (supplies/requires), **1 direct-dependency evidence**
+   with **4 endpoints and 5 input links**, BOM quantity **2**, snapshot
+   **2026-12-01**. This is one synthetic example, not full Gold data,
+   schedule-impact calculation, source discovery or governed publication.
+   Only independently reconciled instance verification permits the label
+   “bounded demo populated.”
+
+`verify` checks the exact cumulative **after-state for its selected stage**;
+an instances state cannot pass definitions verification. Optional later
+`inspect` likewise requires the matching stage's before-state and its own read
+permit. It cannot be used to adopt partial state or clear a latch.
+
+#### Current partial target — exact-state recovery only
+
+These are **later gated actions**, not recovery success or permission to run
+while review is open. Do not replay `migrate` with either migration manifest,
+recreate `DemoExtension`, reset/replace the ledger, DROP objects or clean up.
+The only allowed completion path is reviewed exact-state recovery under §19.7.
+For every step below use the worktree root and shell settings from step 1;
+prerequisites include step 2 validation, closed independent correction/recovery
+source/test and documentation gates, the retained protected evidence chain,
+existing environment/identity/rights, an exclusive window and separate
+exact-target permits for each invocation.
+
+1. **Independently inspect the bound partial state (read-only).**
+
+   ```bash
+   demo_i2 --mode inspect --manifest "$RECOVERY" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/inspect-recovery.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected: exit 0, null code, `outcome: "inspected"`; exactly 30 tables,
+   original 29 unchanged/empty, exact empty `DemoExtension`, other three demo
+   tables absent. Any mismatch stops recovery. Retain complete fresh private
+   observations; this read does not clear a latch or authorize writes.
+
+2. **Complete only the four reviewed remaining slices once.** Requires the
+   owner-issued fresh recovery write permit binding the current ledger tip,
+   exact partial before-state, corrected SQL/recovery manifest and reviewed
+   unsupported native-parse coverage.
+
+   ```bash
+   demo_i2 --mode recover-migration --manifest "$RECOVERY" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/recover-migration.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected: four acknowledgements, **three CREATEs plus singleton INSERT**
+   (corrected source slices 2–5), preserving the existing `DemoExtension`.
+   Successful dispatch/readback remains `outcome: "committed-unverified"`,
+   **not** permission to import. Stop before the next step for independent
+   evidence acceptance. Any failure/uncertainty retains the latch and all
+   additions; no second recovery attempt with new IDs.
+
+3. **Independently verify using the recovery manifest in a separate process.**
+   Requires accepted recovery evidence and its own exact read approval/permit.
+
+   ```bash
+   demo_i2 --mode verify --manifest "$RECOVERY" --config "$PRIVATE/config.local.json" --permit "$PRIVATE/verify-recovery.local.json" --custody-directory "$PRIVATE/evidence"
+   ```
+
+   Expected: exit 0, null code, verified outcome; all 33 schemas exact,
+   `DemoExtension=1`, other demo tables empty, original 29 unchanged/empty;
+   durable independent verification and `recovery-completion` event in the
+   **existing** ledger. Composite provenance retains original acknowledged
+   slice 1 plus corrected slices 2–5; it never relabels the failed run successful.
+   Missing evidence/event or uncertain cleanup keeps imports blocked. Only
+   after independent acceptance may ordinary steps 5 then 6 proceed, using
+   current corrected-chain import manifests and separate permits bound to
+   verified predecessor evidence.
+
+For each failure report mode/stage, exit status, fixed code/outcome and safe
+aggregate counts only; retain the full evidence privately as described below.
+
+#### Failure reporting and stop rules
+
+Each invocation emits one redacted JSON envelope: `mode`, `run_id`, `code`,
+`outcome`, `counts`, `manifest_sha256`, `evidence_sha256`. Exit 0 requires null
+code and validated/inspected/verified outcome. Recovery write completion instead
+remains `committed-unverified`; only the independent recovery verification
+above may follow after evidence acceptance, never imports directly.
+Every unexpected result stops the sequence. Report command **mode/stage**, exit status, fixed code/outcome and
+safe aggregate counts. Exchange run/evidence hashes and retained evidence
+only through the approved private channel; never paste private paths/IDs,
+tokens, principal names, connection strings or raw SQL/exception output into
+tracked docs. Missing output is not success.
+
+- `artifact-mismatch` / `payload-invalid`: wrong/tampered bundle; stop for
+  source owner review. `config-invalid` / `approval-denied` /
+  `identity-denied` / `target-mismatch` / `permission-denied`: owner resolves
+  the private binding/window/rights; no fallback or escalation.
+- `custody-invalid` / `attempt-consumed` / `target-latched`: preserve the
+  original ledger/evidence and stop. Never reset, replace, copy or truncate
+  custody to obtain another attempt. Ledger limit is 8 MiB, evidence 2 MiB.
+- `migrate` owns **five sequential autocommit submissions**: four CREATE TABLE
+  statements and one extension singleton INSERT. First failure stops.
+  `partial-applied` / `partial-ddl` retains acknowledged DDL; unacknowledged
+  dispatch is `unknown`. Neither is usable migration or rollback. Even four
+  empty demo tables without a singleton block rerun/adoption/automatic cleanup.
+- Imports own separate autocommit-off, SERIALIZABLE/XACT_ABORT DML transactions:
+  receipt+catalog or receipt+all six records, validated before commit.
+  `transaction-unsupported` stops; never substitute autocommit inserts.
+  Statement/lock/connect bounds are 15 seconds, transaction 60 seconds,
+  invocation approximately 180 seconds; expiry/cancellation is not permission
+  to retry. `rolled-back` requires rollback and fresh prior-state readback.
+- `commit-unknown`, `rollback-unconfirmed`, timeout/process death after
+  dispatch or `unknown`: **no retry/replay/resume**. `committed-unverified`,
+  readback/evidence/cleanup failure likewise requires stopping and retaining
+  committed/possibly committed content. Missing receipts do not prove rollback.
+  The target-wide latch blocks further writes even with new IDs/directories.
+  Separately approved read-only reconciliation cannot itself clear it; partial
+  state may fail the exact inspect/verify comparison while retaining evidence.
+  The sole supplied exception is the named exact-state §19.7 recovery above;
+  it resolves only that failure after durable independent verification and
+  completion event. No generic unlock, DROP/DELETE/reset or cleanup is supplied.
+
+Stage dispositions and independent reconciliation belong in the
+[demo evidence record](../docs/testing-and-validation.md#i2-demo-population--pending-execution-evidence),
+not in an unexecuted command example.
+
 ## Separate synthetic cloud-pilot backend
 
 **2026-12-15 supplied handoff:** Backend source and independent tests are

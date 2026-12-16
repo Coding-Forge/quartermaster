@@ -1,4 +1,214 @@
-# Current checkpoint: functional synthetic ontology cloud pilot — code/tests APPROVED; documentation review and deployment pending
+# Current recovery checkpoint — bounded migration completion; implementation pending
+
+## Goal
+
+**2026-12-16.** Planner independently **APPROVED** Architect-authored
+`docs/api-contract.md` §19.7 and ADR 0012's exact-state recovery amendment:
+no blocking contract findings. This is approval of Architect output, not this
+Planner-authored checkpoint, source/tests, a recovery permit or live execution.
+**Architect review of this checkpoint remains pending.**
+
+Failed run `28e5b742-1af1-47be-a5ef-b7eb6cd35309` acknowledged only DDL slice 1;
+the confirmed source defect is unquoted reserved `checkpoint`. Original evidence
+and ledger remain preserved/latched; no definitions or instances were imported.
+Supplied independent UnitTester reconciliation reports only exact-schema empty
+DemoExtension added, the other three demo tables absent, and the original 29
+unchanged/empty. The private reconciliation summary SHA-256 is
+`ef6650d800ef25b0c62da4a2f216236933b606893a36ae97ce3bb7c4ab288f53`.
+Full raw observations were not retained; Planner did not inspect the target or
+independently verify these private files. Fresh complete durable recovery
+before-state capture is mandatory.
+
+## Scope / Out of scope
+
+§19.7 controls this checkpoint and supersedes conflicting next-action wording
+below. Preserve original commit `588d1e5`, original SQL/manifest bytes/hashes and
+all failed evidence/ledger records. Backend's new reviewed correction must quote
+every executable `[checkpoint]` reference without changing logical semantics.
+Recovery dispatch is only three corrected CREATEs plus the singleton INSERT,
+never the retained first CREATE, under a new exact permit in the same ledger.
+Only durable recovery evidence plus independent verification permits the
+append-only completion event resolving the specified failed/recovery runs.
+Definitions then instances retain their own corrected manifests, permits and
+verified composite predecessor; the demo is not populated yet.
+
+No drop/reset/retry, generic unlock, authority detour or renewed general
+population authorization. Witness remains deferred. Frontend/API and hosted
+paths remain unchanged: `ontology/web/src/`, `ontology/api/`,
+`foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/`.
+No notebook reruns or infrastructure changes. This Planner session edits only
+this existing plan; no code/tests, installation, cloud access or live writes.
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| RC1 | Review this checkpoint, separately from Planner's contract approval. | Architect | §19.7/ADR contract APPROVED | **Given** this Planner-authored status, **when** independently reviewed, **then** approve it or identify exact discrepancies; no Planner self-review. |
+| RC2 | Implement the minimal correction/recovery and new versioned artifact/registry pins in supporting `ontology/` modules, `ontology/adapters/` and `ontology/migrations/`. | Backend | RC1 | **Given** the retained failed history, **when** recovery is selected, **then** enforce §19.7's exact four-slice envelope, same-ledger custody, durable state checks, honest composite provenance and failure-specific completion; retain all other refusals. |
+| RC3 | Independently test and review source/tests. | UnitTester; CodeReviewer | RC2 | **Given** injected clients with network blocked, **when** existing ontology unittest discovery runs, **then** cover §19.7's failure, custody, provenance and predecessor cases and retain production refusals; report actual results. Use the existing contract/adapter suites, no new framework or Playwright for unchanged UI. |
+| RC4 | Prepare exact operator instructions/permit, then perform bounded recovery and independent verification. | Authorized operator; independent verifier; documentation author | RC3 approved; protected exact operator/window/artifact permit | **Given** fresh durable exact partial-state evidence, **when** four remaining slices and independent verification succeed, **then** retain durable evidence and append/fsync only the specified completion event before later-stage writes; otherwise retain partial state/latch and stop. Instructions must give checkout, prerequisites, exact implemented actions, expected results and redacted failure reporting. |
+
+## Risks
+
+Missing raw prior observations cannot establish current state. Drift, unsupported
+syntax/driver behavior, partial dispatch or evidence/cleanup/persistence failure
+must stop safely under §19.7; offline approval establishes no live success.
+
+## Open questions
+
+No blocking recovery-contract questions remain. Corrected artifact pins,
+implementation/test results and protected current target/window bindings remain
+downstream deliverables, not facts established by this checkpoint.
+
+**HANDOFF — Architect:** independently review this minimal plan checkpoint.
+Backend/UnitTester/CodeReviewer then own implementation and independent
+validation; operator/verifier own separately permitted recovery. No self-review
+or live execution is claimed.
+
+---
+
+# Prior amendment: actual Fabric I2 demo population, then draw.io artifact/roles page
+
+## Goal
+
+**2026-12-16; author: Planner; reviewer: Architect; review pending.**
+Populate the actual Fabric database `ontology_catalog`, schema `ontology_i2`,
+with bounded synthetic demo definitions and then actual synthetic business
+instances, followed by a draw.io artifact/roles page. Witness is explicitly
+deferred by the user: it is **not a demo precondition**, but remains required
+where specified for future governed production activation. No production
+authority refusal is relaxed.
+
+This amendment supersedes conflicting next-work sequencing below, including
+the pilot deployment sequence and the prior governed-bootstrap proposal's
+Witness/genesis prerequisites **for this isolated demo import only**. Historical
+results are retained, not new approvals or current target observations.
+Working checkout:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/catalog-demo-population`;
+branch `feat/i2-demo-population`, supplied base
+`ed44183673995b3b3530b60705160bb2c0d2fbf6` (coordinates not git-verified here).
+All paths/commands below are relative to that checkout root. Root-checkout
+dirty work is unrelated and must remain untouched. This task changes this plan
+only; no code, tests, diagram, private-input inspection or live operation occurs.
+
+## Scope / Out of scope
+
+- **Checkpoint 1 — actual definition population:** implement and independently
+  test/review a default-off executable operator loader and minimum versioned
+  draft-compatible I2 extension; after separate exact-target approval, apply
+  it and import the unchanged
+  `ontology/contracts/fixtures/supply-chain.catalog.json`
+  (`quartermaster-supply-chain`, draft `0.1.0`). Reconcile committed readback.
+  Metadata-only success is **not full demo data**.
+- **Checkpoint 2 — actual instance population:** separately bounded executable
+  import/readback of synthetic supplier, part and program instances, `supplies`
+  and `requires` relationships, and direct-dependency evidence, using existing
+  definitions/examples and the fixed `2026-12-01` snapshot. This is a second
+  checkpoint because current operational records require a release; do not
+  manufacture one. Implement a minimal draft-linked demo instance representation
+  in the same `ontology_i2` extension if needed, not a production lifecycle.
+  Reuse applicable example values/keys/links, not its mock publication wrapper.
+  A blocker must identify the exact unsupported mapping/representation and the
+  remaining bounded import; it must not redirect work into Witness or pilot.
+- Existing I2 SQL admits only published/retired catalog revisions and constrains
+  operational rows through Release. The fixture is a draft and there is no live
+  loader. Architect must specify the smallest additive, separately identified
+  demo draft/instance storage and import-receipt contract under `ontology_i2`,
+  leaving pinned existing formats, published/retired constraints and readers
+  unchanged. Do not populate production FormatRegistry/StoreState to imply
+  activation, clear fences, or route demo content through published readers.
+- Backend work belongs in supporting `ontology/` modules and new reviewed
+  migrations/manifests under `ontology/migrations/`; reuse applicable
+  `ontology/sql_*` profile/preflight/initialization patterns without injecting
+  live clients into synthetic-only `SqlDependencies`. JSON Schema/reference
+  validation remains authoritative. `ontology/operational_example.py` requires
+  an already published document: do not call it with a relabelled draft.
+- **Frontend:** no UI changes to `ontology/web/src/` or `ontology/api/`.
+  Hosted `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/` and
+  `foundry/tools/` remain unchanged. `fabric/notebooks/` is reference-only for
+  existing synthetic source definitions/examples; never rerun its existing-demo
+  loaders. No infrastructure work in `infra/bicep/` is planned; any newly needed
+  Azure resource/configuration is a separately reviewed IaC scope.
+- Out of scope: cloud pilot, SQLite substitute, invented lifecycle/review/
+  publication/grants, assignment/binding/sealed-dataset fabrication, authority
+  bootstrap/qualification, Witness deployment, hosted activation, models,
+  live source discovery and customer/non-synthetic data. Operator identity
+  does not demonstrate hosted-user authorization; hosted OBO stays mandatory.
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| DP1 | Review this amendment; define minimum additive draft/instance physical contract and finite import manifests in existing design docs. | Architect | — | Given the inert-shell history, draft fixture and release-dependent operational tables, when the contract is reviewed independently, then exact objects/rows, hashes, limits, identity, transaction boundaries and old-reader exclusion are fixed without publication, grants or Witness prerequisites. |
+| DP2 | Implement checkpoint-1 migration and executable draft-definition loader/readback in `ontology/`. | Backend | DP1 approved | Given validated unchanged draft bytes and an approved private target configuration, when explicit apply is selected, then only enumerated demo-extension rows are written, canonical content and provenance are preserved and a fresh connection reads back exact content/hash/counts; default invocation performs no writes. No mock-only milestone or arbitrary SQL runner substitutes for execution. |
+| DP3 | Independently author/run negative and positive tests; independently review migration, loader and test coverage. | UnitTester; independent Code Reviewer; Architect reviews test changes | DP2 | Given injected SQL/identity clients with network blocked, when validation runs, then wrong target/identity/schema/input, duplicate/conflicting/partial state, tampering, bounds, transaction failure and ambiguous commit fail safely; success checks exact rows and readback, and all production refusal regressions pass. Implementation authors do not approve their own work/tests. |
+| DP4 | Perform approved private preflight, migration, definition import and independent reconciliation. | Authorized operator; independent evidence reviewer | DP3 approved; fresh named-target approval | Given exact reviewed artifacts and private bindings, when checkpoint 1 executes once within approved limits, then actual `ontology_catalog.ontology_i2` draft definitions match input and receipt, unintended production rows remain unchanged, and the result is labelled definitions-only, not full demo population. |
+| DP5 | Implement and independently test/review checkpoint-2 bounded draft-linked business-instance import and readback. | Backend; UnitTester; independent Code Reviewer | DP1; DP2 | Given existing synthetic examples and the admitted draft, when the explicit finite manifest is validated, then counts by kind, complete keys, endpoint links, evidence inputs, snapshot and provenance are fixed; executable import preserves them without a release, pin, sealed dataset or changed published semantics. Unsupported fields stop explicitly rather than being invented. |
+| DP6 | Execute real instance import and independently reconcile full bounded demo population. | Authorized operator; independent evidence reviewer | DP4; DP5 approved; separate exact-write approval | Given checkpoint-1 readback and approved checkpoint-2 manifest, when actual instance writes/readback complete, then exact entity/relationship/evidence counts, hashes, keys, links and provenance match, and zero unauthorized production changes are evidenced. Only now may this bounded dataset be called populated; omissions and scope remain explicit. |
+| DP7 | Deliver editable `docs/architecture/catalog-demo.drawio` with an artifact/roles page; align existing deployment/validation docs. | Docs/diagram author | DP6, or explicitly labelled partial status if DP6 blocked | Given reconciled results, when the diagram/docs are produced, then they distinguish definitions from instances, actual from proposed artifacts, operator/importer/tester/reviewer roles from permission grants, unchanged production authority and deferred Witness. Include exact runnable commands, private prerequisites, expected outputs and stop/recovery guidance; no secrets or unexecuted success claims. |
+| DP8 | Independently review diagram/docs and checkpoint evidence; hand off scoped delivery. | Architect; independent documentation reviewer | DP7 | Given the editable diagram and evidence, when independently opened and compared, then the artifact/roles page is readable, valid draw.io, accurately reflects checkpoint completion and deferral boundaries, and discrepancies are resolved before delivery. No self-review or live authority inference. |
+
+### Execution and validation gates
+
+1. **Private target checks before any write:** a separately authorized operator
+   verifies protected local configuration, exact Government tenant/operator,
+   host/database membership, `ontology_catalog`, `ontology_i2`, existing schema
+   fingerprint and current contents/permissions. Record safe hashes/counts,
+   not credentials, principal details or private endpoints in tracked docs.
+   Old empty-shell evidence/expired permits are not reusable authorization.
+   Missing rights stop; no grant creation or identity fallback.
+2. **Safe executable writes:** fix allowlisted objects, finite rows/bytes/time/
+   attempts and raw-input/canonical/artifact hashes before execution. Use
+   parameterized values and explicit transaction ownership. Migration and each
+   import have separate approvals/receipts; partial DDL is not atomic success.
+   Refuse existing/conflicting or unexplained partial targets; no upsert,
+   overwrite, adoption, automatic retry/resume or cleanup. Confirm rollback
+   where known; ambiguous commit means stop/unknown and separately approved
+   inspection, never claimed rollback or a second write attempt.
+3. **Independent offline validation:** UnitTester works from the checkout root
+   above with Python 3.13/uv and locked ontology dependencies. Run
+   `uv sync --project ontology --locked`, then
+   `uv run --project ontology --locked python ontology/contracts/validate.py`
+   and `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`.
+   New loader tests belong in that existing unittest discovery root; isolate/
+   mock driver, credential and network operations. Expected result: validation
+   and affected/regression suites pass with no live connections. Report failed
+   test IDs/fixed error codes and redacted counts, not private SQL/errors.
+   No Playwright needed without UI changes; any later approved isolated UI
+   change uses existing `npm --prefix ontology/web run build` and
+   `npm --prefix ontology/web test`, not a replacement frontend/test framework.
+4. **Live proof, not mock inference:** operator instructions must supply exact
+   implemented commands, explicit working directory, prerequisites/approvals,
+   expected rows and failure-report fields before execution. Independently
+   reconcile fresh-connection readback and before/after production invariants.
+   Source/test approval is not live permission. Planner runs none of these.
+
+## Risks
+
+- Fabric DDL/transaction/driver behavior and effective permissions need private
+  target checks; mocks cannot prove them. Stop on incompatibility, not fallback.
+- Existing operational examples are release-dependent. Draft demo storage must
+  not masquerade as governed records; bounded second-checkpoint work is the
+  remedy, not fabricated publication or expanded authority work.
+- Partial/unknown writes require explicit reconciliation; destructive rollback
+  or rerunning notebook loaders over the existing demo is not authorized.
+
+## Open questions
+
+- Architect: exact smallest additive draft and draft-instance objects, physical
+  extension identifier and count/byte limits? Resolve once in DP1, preserving
+  all published semantics and production activation refusals.
+- Private operator: current target bindings/state, existing least privileges,
+  approval window and exact permitted migration/import manifests? Keep private;
+  no target inspection is part of this planning amendment.
+
+**HANDOFF — Architect:** review this amendment in this exact checkout's
+`docs/plan.md`; Planner is its author, not its reviewer. This is the only file
+changed by this task. No implementation, testing, diagram or live result claimed.
+
+---
+
+# Historical checkpoint: functional synthetic ontology cloud pilot — code/tests APPROVED; documentation review and deployment pending
 
 ## Goal
 

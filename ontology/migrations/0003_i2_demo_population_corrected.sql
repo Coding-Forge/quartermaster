@@ -1,0 +1,70 @@
+CREATE TABLE ontology_i2.DemoExtension (
+    extension_id varchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    migration_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    manifest_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    base_schema_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    run_id uniqueidentifier NOT NULL,
+    installed_at_utc varchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    operator_reference nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    CONSTRAINT PK_DemoExtension PRIMARY KEY (extension_id),
+    CONSTRAINT UQ_DemoExtension_Run UNIQUE (run_id),
+    CONSTRAINT CK_DemoExtension_Id CHECK (extension_id='i2-draft-demo-1')
+);
+CREATE TABLE ontology_i2.DemoImportReceipt (
+    import_id uniqueidentifier NOT NULL,
+    extension_id varchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    [checkpoint] varchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    run_id uniqueidentifier NOT NULL,
+    manifest_bytes varbinary(max) NOT NULL,
+    manifest_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    payload_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    catalog_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    row_count int NOT NULL,
+    recorded_at_utc varchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    operator_reference nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    CONSTRAINT PK_DemoImportReceipt PRIMARY KEY (import_id),
+    CONSTRAINT UQ_DemoImportReceipt_Checkpoint UNIQUE ([checkpoint]),
+    CONSTRAINT UQ_DemoImportReceipt_Run UNIQUE (run_id),
+    CONSTRAINT FK_DemoImportReceipt_Extension FOREIGN KEY (extension_id) REFERENCES ontology_i2.DemoExtension(extension_id),
+    CONSTRAINT CK_DemoImportReceipt_Checkpoint CHECK (([checkpoint]='definitions' AND row_count=1) OR ([checkpoint]='instances' AND row_count=6)),
+    CONSTRAINT CK_DemoImportReceipt_Bytes CHECK (DATALENGTH(manifest_bytes)<=131072)
+);
+CREATE TABLE ontology_i2.DemoCatalog (
+    catalog_id nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    catalog_version nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    import_id uniqueidentifier NOT NULL,
+    status varchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    raw_bytes varbinary(max) NOT NULL,
+    raw_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    canonical_bytes varbinary(max) NOT NULL,
+    canonical_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    schema_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    validator_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    CONSTRAINT PK_DemoCatalog PRIMARY KEY (catalog_id,catalog_version),
+    CONSTRAINT UQ_DemoCatalog_Import UNIQUE (import_id),
+    CONSTRAINT FK_DemoCatalog_Receipt FOREIGN KEY (import_id) REFERENCES ontology_i2.DemoImportReceipt(import_id),
+    CONSTRAINT CK_DemoCatalog_Id CHECK (catalog_id='quartermaster-supply-chain' AND catalog_version='0.1.0' AND status='draft'),
+    CONSTRAINT CK_DemoCatalog_Bytes CHECK (DATALENGTH(raw_bytes)<=65536 AND DATALENGTH(canonical_bytes)<=65536)
+);
+CREATE TABLE ontology_i2.DemoRecord (
+    catalog_id nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    catalog_version nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    record_id nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    import_id uniqueidentifier NOT NULL,
+    record_kind varchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    definition_id nvarchar(128) COLLATE Latin1_General_100_BIN2 NULL,
+    evidence_kind varchar(64) COLLATE Latin1_General_100_BIN2 NULL,
+    source_id nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    as_of_date date NOT NULL,
+    key_bytes varbinary(max) NOT NULL,
+    key_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    record_bytes varbinary(max) NOT NULL,
+    record_sha256 char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+    CONSTRAINT PK_DemoRecord PRIMARY KEY (catalog_id,catalog_version,record_id),
+    CONSTRAINT FK_DemoRecord_Catalog FOREIGN KEY (catalog_id,catalog_version) REFERENCES ontology_i2.DemoCatalog(catalog_id,catalog_version),
+    CONSTRAINT FK_DemoRecord_Receipt FOREIGN KEY (import_id) REFERENCES ontology_i2.DemoImportReceipt(import_id),
+    CONSTRAINT CK_DemoRecord_Source CHECK (source_id='quartermaster-gold' AND as_of_date='2026-12-01'),
+    CONSTRAINT CK_DemoRecord_Role CHECK ((record_id='supplier' AND record_kind='entity' AND definition_id IS NOT NULL AND definition_id='supplier' AND evidence_kind IS NULL) OR (record_id='part' AND record_kind='entity' AND definition_id IS NOT NULL AND definition_id='part' AND evidence_kind IS NULL) OR (record_id='program' AND record_kind='entity' AND definition_id IS NOT NULL AND definition_id='program' AND evidence_kind IS NULL) OR (record_id='supplies' AND record_kind='relationship' AND definition_id IS NOT NULL AND definition_id='supplies' AND evidence_kind IS NULL) OR (record_id='requires' AND record_kind='relationship' AND definition_id IS NOT NULL AND definition_id='requires' AND evidence_kind IS NULL) OR (record_id='direct-dependency' AND record_kind='evidence' AND definition_id IS NULL AND evidence_kind IS NOT NULL AND evidence_kind='direct-dependency')),
+    CONSTRAINT CK_DemoRecord_Bytes CHECK (DATALENGTH(key_bytes)<=2048 AND DATALENGTH(record_bytes)<=8192)
+);
+INSERT INTO ontology_i2.DemoExtension (extension_id,migration_sha256,manifest_sha256,base_schema_sha256,run_id,installed_at_utc,operator_reference) VALUES (?,?,?,?,?,?,?);

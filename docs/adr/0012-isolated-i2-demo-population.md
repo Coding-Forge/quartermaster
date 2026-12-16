@@ -1,0 +1,236 @@
+# ADR 0012: Additive draft-linked I2 demo population
+
+**Date:** 2026-12-16
+**Status:** Proposed; revised for Planner findings 1–4; same independent Planner
+recheck pending. Architect APPROVED the Planner's current demo-population
+amendment, not this ADR. The user approved demo Fabric population; this revision
+does not reopen that decision. No implementation, tests, new target observations
+or execution of an exact write is asserted.
+
+## Context
+
+The user directs actual bounded synthetic population of Fabric
+`ontology_catalog.ontology_i2`, definitions then instances, followed by an
+editable draw.io artifact/roles page. Witness is explicitly deferred for this
+demo. It must not be made an import prerequisite.
+
+The existing schema was reported installed as an inert 29-table shell; current
+state must be privately reverified. The unchanged supply-chain fixture is draft
+`0.1.0`. Existing CatalogRevision allows only published/retired; operational
+records require a Release. `operational_example.synthetic_scenario()` explicitly
+requires published input and includes mock publication/dataset/assignment-era
+identities inappropriate to this import. Neither relabelling draft bytes nor
+inventing governed state is acceptable.
+
+Existing initialization is schema-only and refuses existing targets; synthetic
+I2 dependencies are not live SQL clients. The separate operator tools establish
+Government profile, Azure CLI identity, private-custody and fixed-artifact
+patterns, but their consumed permits do not authorize another invocation.
+The recorded 2026-12-15 initialization completed 38 individually submitted
+autocommit DDL statements through native Driver 18 and independently reconciled
+29 empty tables. It establishes a practical fixed-DDL pattern, not transactional
+DDL or current target state. Hosted-user OBO remains a different boundary.
+
+## Options
+
+1. **Populate existing release-based tables:** fewer new objects, but requires
+   fabricated publication/release/sealed dataset state or relaxing existing
+   constraints and readers. Rejected.
+2. **Finish Witness/authority or deploy the separate cloud pilot first:** useful
+   for their own scopes, but contradicts the demo deferral and changes the
+   target/sequence. Rejected as a demo prerequisite.
+3. **SQLite/JSON-only population or a new demo schema/UI:** convenient but does
+   not deliver actual instances in the requested Fabric schema; unnecessary
+   alternate stack. Rejected.
+4. **Four additive demo-only tables in the existing schema, with a default-off
+   operator loader:** selected. Use evidenced sequential autocommit for the
+   bounded migration and transaction-owning atomic DML for each import. Store
+   one exact draft document and six draft-linked inline records without runtime
+   activation.
+5. **Normalize a new general entity/edge/evidence/history subsystem:** stronger
+   relational graph constraints but disproportionate duplication for one finite
+   six-record example. Deferred; embedded links receive full transactional and
+   independent readback validation instead.
+6. **Require a new transactional-DDL qualification experiment:** rejected.
+   The existing initializer does not expose transaction completion and its
+   observed DDL was autocommit. Atomic DDL adds an unnecessary target prerequisite
+   for four additive objects. Accept explicit stopped partial migration instead;
+   never describe that outcome as a usable extension or retry it.
+7. **Hash full future rows/evidence or bind attempts to any chosen directory:**
+   rejected. Runtime UUIDs/times/engine IDs cannot be preapproved, and another
+   evidence directory cannot reset an attempt. Select deterministic projected
+   state plus full dynamic validation, and one existing-private-owner-controlled
+   target ledger. This is local custody, not another authority service.
+
+## Decision
+
+Adopt API/operator contract [§19](../api-contract.md#19-proposed--bounded-i2-draftdemo-operator-population).
+It is the normative table/envelope/payload/error/bounds/acceptance specification.
+Add extension `i2-draft-demo-1`, with a separately reviewed versioned migration
+and finite definitions/instances manifests. Exactly four new tables:
+DemoExtension, DemoImportReceipt, DemoCatalog and DemoRecord.
+
+Three exact bounded mutations under the user's demo authorization: migration
+(four table creations plus singleton receipt), definitions (one receipt plus one
+catalog), instances (one receipt plus six records), each with its own protected
+operator/window/artifact binding. Migration owns five individually captured
+autocommit submissions, not an atomic transaction. Stop on the first failure;
+retain confirmed partial DDL, latch uncertainty/partial state, and never retry,
+adopt or clean it up automatically. Only definitions and instances own atomic
+DML transactions. Each stage refuses existing/partial/conflicting targets and
+requires private before/after evidence plus independent fresh-connection
+readback. No upsert, overwrite, grant or automatic cleanup.
+
+Keep the original 29 tables empty/unchanged and all original I2 readers,
+formats, constraints, refusal behavior and authority requirements unchanged.
+An old reader may refuse the added schema; do not enable it or teach it to
+consume demo rows. No production FormatRegistry/StoreState seed. No new HTTP,
+UI, hosted wiring, authority bootstrap or model/source-discovery work.
+
+Preserve unchanged draft fixture bytes and canonical content. Import only the
+existing baseline example facts: one supplier, part, program, supplies,
+requires and direct-dependency evidence; BOM quantity 2, snapshot 2026-12-01.
+Retain four endpoints, five evidence input links and explicit synthetic/example
+provenance, without its mock release wrapper, corrections or invented history.
+Complete data and exact count/byte limits are fixed in §19; implementation must
+pin actual independently checked artifact/input/hash literals before approval.
+Source object names are provenance text, never live references to resolve.
+
+Use the existing approved Azure CLI **human operator** identity, verified
+against private exact Government tenant/subscription/operator/SQL-principal
+and physical-target bindings. No sign-in, fallback, grants or provisioning is
+performed. This is appropriate for the separate demo operator, not proof of
+hosted-user authorization. Protected single-use permits record human approvals;
+they are not a new authority service. Witness/OBO/MI are not demo prerequisites.
+Hosted Fabric access retains mandatory per-user certificate OBO.
+
+The mode/manifest/config matrix and exact five-slice migration envelope in §19.4
+are closed. Validate is offline; inspect checks exact cumulative pre-state;
+verify checks exact cumulative committed state for its explicit stage, never
+accepts a later stage or performs recovery. Read permits carry only the known
+observed-state projection expectation, not payload or future before/after/
+evidence hashes. Imports pin independently verified predecessor evidence.
+
+Preapproved state uses `i2-draft-demo-state-v1`: canonical sorted schema and
+PK-ordered complete rows, bytes encoded as lowercase hex, canonical ASCII JSON
+and SHA-256. Exclude only runtime run IDs/timestamps and engine physical IDs;
+replace import/FK UUIDs with validated checkpoint roles. Preserve all original
+tables, counts, payload/provenance bytes and deterministic columns. Exact
+encoding/order and schema normalization are normative in §19.5. Validate every
+excluded value against permit/reservation, write timing/window and retained
+predecessor evidence; omission from a digest is not omission from validation.
+Full observed evidence retains all IDs/times/bytes and gets its own hash only
+after capture. No future full-evidence hash or self-hashing manifest is required.
+
+One pre-established protected ledger UUID/genesis/path is anchored in
+owner-approved private target evidence and matched by config/permits; evidence
+directories are not ledger identities. Durably consume permit/run IDs under
+one target lock before identity access. Never silently create/replace a missing
+or corrupt ledger. Unknown dispatch or partial migration blocks all new writes
+even with new IDs/directories; fresh read-only reconciliation cannot itself
+clear that latch. Trust remains the existing private human-owner boundary,
+not resistance to that owner rewriting all protected inputs. No authority
+service, cloud resource, Witness or signature bureaucracy is introduced.
+
+On confirmed DML precommit failure, roll back and verify prior state. Migration
+has no rollback claim: confirmed previous slices remain, and partial completion
+is explicitly non-success. On uncertain dispatch/commit/rollback or process
+death, retain evidence, stop writes and reconcile read-only. Committed content
+is retained; no destructive reversal is shipped. Recovery/removal requires its
+own narrowly reviewed exact-state decision, not a replay of population.
+
+### Exact-state recovery amendment — 2026-12-16 (Planner review pending)
+
+**Context.** Actual run `28e5b742-1af1-47be-a5ef-b7eb6cd35309` stopped
+`partial-ddl` / `partial-applied` after one acknowledgement. File-backed
+diagnosis confirms unquoted reserved `checkpoint` references; exact server
+diagnostics were not retained. The independently reported fresh reconciliation,
+persisted with explicit limitations, finds only empty DemoExtension added;
+original 29 tables unchanged/empty and the other three demo tables absent.
+Raw full observations were not retained. §19.7 pins the private diagnosis,
+failed evidence and reconciliation hashes; fresh durable state capture remains
+mandatory. This is not a claim that the author observed the target.
+
+**Options.** (1) Replay/reset/drop or relabel the old run successful: rejected,
+destroys provenance or risks collisions. (2) Require Witness/new resources or
+restart general population authorization: rejected, unrelated to this bounded
+bugfix. (3) Retain the first empty table and explicitly review completion of
+only three corrected CREATEs plus singleton INSERT: selected.
+
+**Decision.** Adopt proposed [§19.7](../api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration)
+as the narrow exception to the preceding no-resume/latch rules. New single-use
+recovery IDs/permit bind the exact failed history, corrected artifacts and
+observed partial state under the same ledger/target lock. Preserve commit
+`588d1e5`, original artifact bytes/hashes and failed records; new versioned
+artifacts and explicit composite provenance identify what actually executed.
+The singleton identifies the corrected completion target and recovery run,
+not a successful replay of the full migration. A narrowly bounded native
+parse-only check may catch lexical defects without executing SQL or creating
+a qualification program; unsupported coverage is explicit, never execution
+fallback. No additional general user recovery authorization is required by
+this decision beyond the user's direction to proceed; independent review and
+protected exact operator/window/artifact approval remain required.
+
+**Consequences.** Recovery is still sequential autocommit and may fail partially.
+No automatic retry, cleanup, ledger replacement/reset or generic unlock.
+Only durable completion evidence plus independent recovery verification permits
+an append-only completion event resolving the specific failed/recovery runs;
+all other latches and consumed IDs remain. Later ordinary stages require that
+verified composite predecessor. Backend implements, UnitTester tests and
+CodeReviewer reviews only after Planner's independent contract review. This
+amendment asserts no implementation, tests, live recovery or author approval.
+
+### Historical anchor/current permit amendment — 2026-12-16 (Planner review pending)
+
+**Context.** The original private target-anchor window expired during review;
+recovery-inspect preparation reports no SQL or reservation. A fresh permit
+cannot override the expired anchor, and unconditional current-anchor equality
+in ledger replay would reject historical records after changing that anchor.
+
+**Options.** Overwrite controls, reset the ledger or ignore old hash bindings:
+rejected. New config/anchor lineage would preserve history but adds unnecessary
+protocol. Renew general population authorization for review delay alone:
+unnecessary. Select unchanged historical anchor plus current finite mode permits.
+
+**Decision.** Adopt §19.7's scoped current-permit rule for this exact recovery
+and remaining two imports/readbacks only. Preserve original config/anchor
+bytes/hashes and their historical dates; current protected permits confirm
+finite windows of at most 30 minutes. No automatic renewal or new fields.
+Keep static identity/target/ledger checks and historical anchor equality in
+ledger replay unchanged. Original attempt timing retains its original dual
+window checks; later execution/predecessor timing uses its own retained permit.
+Same ongoing demo authorization, no extra general user approval or authority.
+
+**Consequences.** Old failures, windows, evidence and consumed IDs remain
+auditable; new permits cannot extend a reserved attempt, retry recovery or
+clear a latch. Actual current exclusivity, fresh state checks, independent
+implementation/test review and exact permits remain mandatory. No new migrate
+or unrelated scope is admitted. This replaces the unapproved lineage proposal,
+not executed history. Planner independently reviews this specification.
+
+## Consequences
+
+- Meets the requested real Fabric destination without manufacturing lifecycle
+  authority or changing fail-closed governed runtime semantics.
+- Definitions-only success remains partial; the bounded dataset is populated
+  only after independent verification of all six actual instance rows.
+- Four tables and inline links minimize scope, but do not claim a generic graph
+  store, production permissions boundary, source history or full Gold coverage.
+- The prior initialization grounds fixed autocommit DDL; it does not prove new
+  SQL syntax, current rights or DML/locking behavior. Use existing Government
+  Driver 18 connection patterns with explicit per-stage transaction policy;
+  unsupported DML/locking stops that import, not an invented DDL experiment or
+  a redirection into Witness. Offline mocks do not qualify the live target.
+- Sequential DDL can leave four or fewer new objects without a singleton.
+  That is retained partial state requiring explicit recovery review, never a
+  migrated/usable extension. This bounded tradeoff removes an unnecessary
+  transactional-DDL prerequisite without weakening collision/uncertainty stops.
+- Independent Planner contract review precedes implementation. Independent
+  source/tests review and separate exact-write approvals precede execution.
+  The diagram follows reconciled population and must distinguish observed,
+  proposed and partial states.
+
+**HANDOFF — Planner:** independently review the exact-state recovery amendment
+and API contract §19.7; the author has not reviewed/approved either artifact.
+Backend/UnitTester/Code Reviewer then own separate implementation/test reviews;
+authorized operator and independent evidence reviewer own live reconciliation.

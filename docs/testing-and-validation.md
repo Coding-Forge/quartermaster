@@ -31,6 +31,83 @@ context/literal preservation, query bounds, invalid plans, denial without
 fallback, legacy contracts and a no-tools structured model request. The browser
 suite exercises both renderers through the unified endpoint, without a picker.
 
+## I2 demo population — partial migration; recovery pending
+
+**2026-12-16 supplied handoff, not documentation-author execution.** Backend
+implementation of the default-off `ontology/operator_demo_population.py`
+loader reached the earlier checkpoint. Code Reviewer **approved that source
+after the UUID fix**. Earlier supplied results: full contracts **328 passed**; focused demo suites
+**37 + 9 passed**; CLI validation passed for **all 3 manifests**. The full
+adapters run had **159 passed plus 1 `test_delegated_sql` import error**
+because optional `msal` was missing. UnitTester is restoring existing extras
+in the isolated worktree environment, so **broader validation remains
+incomplete**. These results do not establish that all tests passed.
+**Later live attempt:** initial migration stopped at SQL slice 2 after
+**1 acknowledgement**, `partial-ddl` / `partial-applied`. Independent readback
+reported exactly **30 tables**: only `DemoExtension` added, exact schema and
+empty; `DemoImportReceipt`, `DemoCatalog` and `DemoRecord` absent; original
+**29 unchanged and empty**. No definitions or instances ran.
+The identified source defect is unquoted reserved `checkpoint`; no exact
+server diagnostic was retained, so this is not a claim about its returned text.
+Full raw read observations were not durably retained; fresh complete durable
+before-state evidence is required before recovery. Private identifiers and
+evidence references remain omitted.
+
+Original `0002_i2_demo_population.sql` and `.manifest.json` are retained
+byte-for-byte from `588d1e5` for **history/audit only**. Corrected fresh migration:
+`0003_i2_demo_population_corrected.sql` and `.manifest.json`. The current
+partial target must instead use `0003_i2_demo_migration_recovery.manifest.json`
+and `recover-migration` under the supplied cross-approved
+[§19.7](api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration).
+Correction/recovery source/test review is **in progress**; earlier passes are
+not validation of this new revision. Native PARSEONLY is currently
+**unsupported/unqualified**; no parse qualification or execution fallback is
+claimed. The limitation and uncovered SQL hashes require review before dispatch.
+No recovery, completed migration or successful load is claimed.
+
+The prior `catalog-demo.drawio` and README link draft are **Architect
+APPROVED for XML geometry only**. No rendered validation has occurred.
+New operator documentation awaits separate Architect review.
+
+| Checkpoint | Current disposition | Required later evidence / expected state, not observed |
+|---|---|---|
+| Earlier offline validation | Earlier source approved after UUID fix; contracts 328 passed, focused demo 37 + 9 passed, all 3 then-current manifests CLI-validated | Historical checkpoint only; adapters had 159 passed plus 1 `test_delegated_sql` import error (missing optional `msal`); no all-tests-passed claim |
+| Corrected migration/recovery validation | New source/test review in progress; recovery gates pending | Independent results/review for exact corrected artifacts, recovery state/custody/provenance/completion behavior; explicit unsupported native-parse coverage disposition |
+| Initial migration | Partial at slice 2 after 1 acknowledgement; only exact empty DemoExtension added | Failed attempt and original bytes retained, never relabelled successful |
+| Exact-state recovery + separate verify | Not executed; current target remains partial | Only three remaining CREATEs + singleton INSERT; fresh independent recovery-manifest verify; 33 exact tables, DemoExtension 1, other demo tables empty, original 29 unchanged/empty; durable recovery-completion event |
+| Definitions + separate verify | Not executed | Exact raw/canonical draft bytes/hashes; 1 catalog, 1 receipt, 0 records; 1 source, 3 entity types, 2 relationship types, 6 properties |
+| Instances + separate verify | Not executed | Cumulative 1 extension, 2 receipts, 1 draft catalog, 6 records: 3 entities, 2 relationships, 1 evidence; 4 endpoints, 5 input links, BOM quantity 2, fixed 2026-12-01 |
+| Independent live reconciliation | Partial-state read supplied; recovery/full-load reconciliation pending | Fresh durable before/after inventory, full byte/hash/key/link/composite-provenance checks, original 29 still empty/unchanged, private evidence custody independently accepted |
+| Rendered diagram validation | Pending | Independent local draw.io open/render/readability check; XML approval alone does not establish this |
+
+Use the numbered [operator runbook](../ontology/README.md#demo-i2-operator-runbook)
+for the exact working directory, existing shared environment/`sql-preflight`
+dependencies, protected config/permit/ledger prerequisites, stage approvals,
+commands, expected output and failure reporting. It is not a request to run
+while correction/recovery source/test review and Architect documentation review
+remain open. Current target: **exact-state recovery only**, never replay
+`migrate`, reset/replace the ledger or DROP objects. Recovery write readback
+remains `committed-unverified` until independent verify and durable completion;
+only then may definitions followed by instances proceed with separate permits.
+No tests, installs, cloud
+operations or documentation self-review were performed by this author.
+
+**Later update points:** replace only the applicable checkpoint's pending
+disposition after independently supplied evidence is accepted. Record safe
+aggregate counts, UTC execution window, fixed outcomes, artifact snapshot and
+independent reviewer disposition; keep actual run/evidence IDs, hashes tied to
+private evidence, principal/target identifiers and raw observations private.
+Mirror accepted stage labels/counts in the README demo section; have the
+diagram's owner update its stage labels separately, and record rendered
+validation only after it occurs. Definitions-only verification remains
+**partial**, never “demo populated.” Unknown/partial/committed-unverified
+outcomes must retain those labels and their recovery hold, not become PASS.
+
+No Witness prerequisite applies to this explicit user-approved isolated demo.
+Successful bounded instance reconciliation, when it occurs, will still not
+establish governed authority/publication, hosted authorization, full Gold
+coverage or production qualification. Those remain separate future work.
+
 ## Synthetic cloud pilot — supplied offline evidence
 
 **2026-12-15 update; supplied independent execution/review records, not

@@ -67,7 +67,12 @@ Final focused suites **11 + 5 passed**; preceding full suites **contracts 362 /
 adapters 182 passed**. Native transaction commit and rollback were qualified
 on the actual Driver 18 path; this does not qualify PARSEONLY or broader
 governed authority. Architect approved the preceding recovery docs and diagram
-XML; this update awaits Architect review. Rendered validation remains pending.
+XML; this update awaits Architect review. Supplied independent UnitTester
+**visual validation PASS for both revision-1 pages**: official draw.io
+26.0.16 Graph/mxCodec SVG export and local Chromium PNG rendering. Page 1's
+connector-label overlap is fixed with no new clipping/edge issues; page 2 is
+byte-identical to the previously accepted page. This validates diagram
+presentation only, not historical write evidence or removal of the write hold.
 
 **CURRENT-STATE RECONCILIATION—HISTORICAL WRITE EVIDENCE INCOMPLETE.**
 Supplied independent UnitTester fresh read at **2026-12-16

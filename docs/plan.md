@@ -1,4 +1,112 @@
-# Current recovery checkpoint — bounded migration completion; implementation pending
+# Current checkpoint — 2026-12-16: current-state reconciliation accepted; WRITE HOLD remains
+
+## Goal
+
+Record the delivered bounded Fabric `ontology_catalog.ontology_i2` demo and
+completed DP8 visual validation; only independent final plan review/closeout
+remains. **CURRENT-STATE
+RECONCILIATION ONLY — HISTORICAL WRITE EVIDENCE INCOMPLETE.** This section
+supersedes historical next-action/status statements below; it does not rewrite
+their approvals or failed outcomes.
+
+Supplied independent UnitTester durable reconciliation and CodeReviewer
+**APPROVED current-state reconciliation only**: all 33 reviewed schemas match,
+the original 29 tables remain unchanged/empty/inactive, and the demo extension
+contains **1 DemoExtension / 2 DemoImportReceipt / 1 DemoCatalog / 6 DemoRecord**.
+The unchanged draft `0.1.0` and all six synthetic documents match, including
+complete keys/provenance, four endpoint links, five evidence links, snapshot
+`2026-12-01` and quantity 2. Definitions' ordinary independent verification
+was accepted.
+
+Instances received a COMMIT acknowledgement, but historical write evidence is
+a zero-byte file and the terminal record is absent. Ordinary instances verify
+failed closed. The cause remains unknown and historical session closure is
+**UNPROVEN**. Current matching contents do not establish full normal-workflow
+success, repair history or clear the **WRITE HOLD**.
+
+**Supplied publication status:** user merged PR #92's 14 files into main at
+`f55d23d4a1ec649099a682368b88bdfad13abf37`. Final CI: **9 passed, 1 cancelled**
+(`authority-foundation`), not a proven assertion failure or an all-green run.
+This supersedes earlier intermediate CI counts for this checkpoint only.
+These are supplied results, not Git/cloud/test checks performed by Planner.
+
+## Scope / Out of scope
+
+This alignment edits only this existing `docs/plan.md` in
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/catalog-demo-population-publication`,
+branch `docs/i2-demo-checkpoint-alignment`, supplied base `f55d23d4a1ec649099a682368b88bdfad13abf37`.
+Planner is the original plan author; the same independent Architect
+`be0f266a...` reviews this alignment. No self-approval is asserted.
+
+The editable two-page `docs/architecture/catalog-demo.drawio` and four
+accompanying runbooks were Architect-approved and XML/geometry/link-checked.
+**Supplied final DP8 visual verdict — 2026-12-16: the same independent
+UnitTester APPROVED both revision-1 pages.** Page 1 initially required correction
+of the “governed path only” Witness connector label overlapping the Future
+Governed Authority body. The documentation-only correction resolved the overlap;
+the recheck found legible edges/legend, no clipping and clear Witness deferral.
+Page 2's PNG was byte-identical to its previously accepted rendering.
+Official draw.io **26.0.16** produced actual SVG output, with Chromium PNG
+rendering locally; no cloud/SQL was used. Rendering left source bytes unchanged.
+Final publication diagram SHA-256:
+`f0854935644aaf422105b46ecad6c8017487f1e081d82d4e69709286ad910f7d`.
+These are the parent's supplied independent results, not Planner-executed
+rendering or visual self-review.
+
+No new implementation phase is authorized. Preserve all original artifact,
+failed-run, composite-recovery and custody history, including missing evidence
+and the absent terminal. No retry/replay, unlock/reset, SQL/cloud operations,
+Witness deployment, governed activation, catalog publication, assignment,
+grants or hosted changes follow. Documentation publication is not ontology
+publication. `ontology/web/src/`, `ontology/api/`, supporting executable
+`ontology/` modules, `foundry/service/web/src/`, `foundry/service/`,
+`foundry/agents/`, `foundry/tools/`, `fabric/notebooks/` and `infra/bicep/`
+are unchanged by this task. No code/tests, installs, commits or pushes.
+Future consumer/UI/cloud or other feature work needs a separate bounded
+checkpoint; it is not DP8 closeout.
+
+## Tasks
+
+Statuses below summarize supplied results; original task definitions and
+historical review statements remain preserved below.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| DP1–DP3; DP5 | Contract, implementation and independent source/test review delivered; not a new implementation queue. | Architect; Backend; UnitTester; CodeReviewer | Existing reviewed contracts | **Given** the supplied delivered source/test checkpoint, **when** reporting status, **then** retain its scoped approvals without inferring successful instances history or broader runtime qualification. |
+| RC1–RC4; DP4 | Historical migration recovery/verification and definition population completed; definitions normally verified. | Architect; Backend; UnitTester; CodeReviewer; operator/verifier | Historical exact-state gates | **Given** completed recovery and accepted definitions, **when** summarizing them, **then** preserve original failures, composite provenance and fixed custody dispositions; do not queue another migration/recovery/import. |
+| DP6 | Current six-record contents independently reconciled; historical instances write proof incomplete. | UnitTester; CodeReviewer | Delivered instances write and durable reconciliation | **Given** accepted current 1/2/1/6 and missing historical proof, **when** stating completion, **then** use the current-state-only label, retain unknown cause/unproven closure and WRITE HOLD, and never call ordinary instances verification successful. |
+| DP7 | Two-page editable diagram and four runbooks delivered and Architect-approved. | Docs/diagram author; Architect | Qualified DP6 status | **Given** the delivered artifacts, **when** reporting validation, **then** distinguish XML/geometry/link checks from visual qualification and retain all history/authority caveats. |
+| DP8-V | Complete: both revision-1 pages independently visually APPROVED after the single page-1 label correction. | Independent render agent `4dc115b3...`; same UnitTester; parent supplied actual result | DP7 | **Given** the final diagram hash above, **when** locally rendered and independently inspected, **then** both pages are legible/nonclipping, the overlap is resolved, Witness deferral is clear and page 2 remains unchanged; source bytes remain unchanged by rendering. Supplied result meets this bounded visual check only. |
+| DP8-C | Actual visual result recorded; same Architect independently reviews this stable plan alignment for documentation closeout. | Planner authors status; same Architect `be0f266a...` reviews; parent coordinates closeout | DP8-V complete | **Given** the actual visual approval and scoped prior approvals, **when** closing this documentation checkpoint, **then** use the independent Architect's actual review disposition, not Planner self-approval; retain the data audit gap and WRITE HOLD and authorize no new implementation or live operation. |
+
+## Risks
+
+Current-state acceptance cannot replace missing historical evidence or prove
+session closure. Cancellation is not proof of an assertion failure. The completed
+local visual check qualifies only these diagram pages, not data-write history
+or runtime behavior. None warrants invented history, automatic remediation or
+expanded scope.
+
+## Open questions
+
+- No visual findings remain open in the supplied final verdict. Independent
+  final plan review/closeout is the remaining DP8 gate, not a feature phase.
+- Historical instances proof/closure remains unresolved, not a newly authorized
+  recovery task. Any future disposition requires a separate bounded review.
+
+**HANDOFF — Same Architect `be0f266a...`:** independently review this stable
+plan alignment for final DP8 documentation closeout. Visual validation is
+complete per the supplied independent verdict; current-state-only acceptance,
+historical audit gap and WRITE HOLD remain unchanged. No new implementation
+phase or live operation is authorized.
+
+---
+
+# Historical checkpoint — 2026-12-16, before recovery execution: bounded migration completion
+
+The following is retained verbatim apart from its historical heading.
+Its implementation/review-pending and next-action statements describe that
+earlier checkpoint, not current work or renewed execution authority.
 
 ## Goal
 

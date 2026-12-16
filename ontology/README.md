@@ -62,32 +62,54 @@ milestones, remaining work and the proposed approval sequence.
 
 Open the editable two-page [catalog demo diagram](../docs/architecture/catalog-demo.drawio)
 locally in draw.io for the artifact/role overview and finite six-record payload.
-**2026-12-16 supplied handoff:** Architect approved the diagram XML geometry
-and README link; rendered validation has not occurred. Backend loader
-implementation reached the earlier checkpoint; Code Reviewer approved that
-source after the UUID fix. Earlier supplied offline results: full contracts **328 passed**, focused demo
-suites **37 + 9 passed**, and CLI validation passed for **all 3 manifests**.
-The full adapters run had **159 passed plus 1 `test_delegated_sql` import
-error** from missing optional `msal`. UnitTester is restoring existing extras
-in the isolated worktree environment; broader validation remains incomplete.
-**Current live state: partial migration, not populated.** The initial migration
-stopped at SQL slice 2 after **1 acknowledgement** (`partial-ddl` /
-`partial-applied`). Independent readback reports exactly **30 tables**:
-only `DemoExtension` added, exact schema and empty; `DemoImportReceipt`,
-`DemoCatalog` and `DemoRecord` absent; original **29 unchanged and empty**.
-No definitions or instances were imported. The source defect is unquoted
-reserved `checkpoint`; the exact returned server diagnostic was not retained.
+**2026-12-16 supplied checkpoint `7973979`:** code approved and pushed.
+Final focused suites **11 + 5 passed**; preceding full suites **contracts 362 /
+adapters 182 passed**. Native transaction commit and rollback were qualified
+on the actual Driver 18 path; this does not qualify PARSEONLY or broader
+governed authority. Architect approved the preceding recovery docs and diagram
+XML; this update awaits Architect review. Rendered validation remains pending.
+
+**CURRENT-STATE RECONCILIATION—HISTORICAL WRITE EVIDENCE INCOMPLETE.**
+Supplied independent UnitTester fresh read at **2026-12-16
+15:34:52.708600 UTC**, durably reported and matched against locally compiled
+artifacts and retained ledger checks, confirms actual counts:
+**1 extension / 2 receipts / 1 unchanged draft catalog / 6 synthetic documents**.
+Exact catalog/document bytes, keys, metadata hashes, **4 endpoint links**,
+**5 evidence links**, fixed **2026-12-01** snapshot, quantity **2**, both
+receipts/provenance and all **33 reviewed table schemas** matched.
+Original **29 tables remain empty/inactive**. This is a loaded **custom SQL
+demo extension**, not full governed I2 activation or the full Gold dataset;
+no publication, assignment, grants or hosted activation.
+
+**WRITE HOLD REMAINS.** The one instances write received a commit
+acknowledgement, but runtime evidence persistence failed with a zero-byte
+file (exit **1**, `evidence-failed` / `committed-unverified`). Ordinary
+instances `verify` correctly failed closed because the old write proof is
+missing. Preserve the zero-byte file, commit acknowledgement at ledger
+sequence **55** and absent terminal; do not reconstruct historical proof,
+infer historical session closure or retry/replay writes. Fresh matching proves
+current contents, **not full normal-workflow success** or a cleared latch.
+The same CodeReviewer **approved the durable current-state reconciliation
+only**: exact current data **1/2/1/6 is accepted**. The old evidence-write
+failure's underlying cause remains **unknown**; fresh capture succeeded
+without error, not proof of a cause or a code fix.
+Definitions' earlier independent acceptance remains valid.
+
+**Retained history:** initial migration stopped at SQL slice 2 after
+**1 acknowledgement** (`partial-ddl` / `partial-applied`); its independent
+readback found only exact empty `DemoExtension` added. The source defect was
+unquoted reserved `checkpoint`; the exact returned server diagnostic was not
+retained. Recovery retains original slice 1 plus corrected slices 2–5 as
+composite provenance, never a successful replay of the failed migration.
 Original `0002_i2_demo_population.sql` and its manifest remain byte-for-byte
 as in `588d1e5`, **history/audit only**, not execution inputs.
 Corrected fresh-target artifacts are `0003_i2_demo_population_corrected.sql`
-and `.manifest.json`; this partial target requires the separate
-`0003_i2_demo_migration_recovery.manifest.json` path under the supplied
+and `.manifest.json`; the separate exact-state completion artifact is
+`0003_i2_demo_migration_recovery.manifest.json` under the supplied
 cross-approved [§19.7](../docs/api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration).
-Recovery source/test review is in progress; earlier approvals/results do not
-cover the new recovery revision. Native PARSEONLY is currently
-**unsupported/unqualified**, with no execution fallback. Recovery, migration
-completion and imports have **not** succeeded. Expected final counts below
-are not observed results.
+Native PARSEONLY remains **unsupported/unqualified**, with no execution
+fallback. See the [execution record](../docs/testing-and-validation.md#i2-demo-population--execution-and-validation-record)
+for supplied results and remaining independent gates.
 
 The [current demo amendment](../docs/plan.md) and
 [ADR 0012](../docs/adr/0012-isolated-i2-demo-population.md) explicitly defer
@@ -102,7 +124,8 @@ definitions-only verification must remain labelled partial.
 
 This is the separate default-off `operator_demo_population.py` CLI implementing
 the bounded [§19 operator contract](../docs/api-contract.md#19-proposed--bounded-i2-draftdemo-operator-population),
-not an HTTP API, hosted activation or governed publication. The contract's
+not an HTTP API, hosted activation or governed publication. It is a **custom
+SQL catalog**, not native Fabric IQ ontology or MCP. The contract's
 retained proposal/implementation labels are not execution evidence. Four
 additive demo-only tables are intended to retain draft content; original I2 readers and all
 29 original tables remain unchanged/empty. No Release, approval, use-case pin,
@@ -111,6 +134,17 @@ Source/owner/policy references are inert provenance, not queries or authority.
 Witness is **not a prerequisite for this explicit user-approved synthetic
 demo**; future production qualification is a separate scope. Hosted Fabric
 access still requires per-user certificate-backed OBO.
+
+**Implementation roles at `7973979`:**
+
+| Artifact | Responsibility / limit |
+|---|---|
+| `demo_population.py`, `demo_population_registry.py`, finite manifests | Payload/schema checks and exact artifact bindings; catalog metadata is not authority |
+| `demo_population_operator.py`, `operator_demo_population.py` | Bounded default-off stage orchestration and CLI |
+| `adapters/demo_population_odbc.py` | Retained recovery-pinned SQL collaborator |
+| `adapters/demo_population_dml_odbc.py` | Mode-aware DML transaction owner; imports alone enter manual mode for one owned transaction |
+| `demo_population_recovery.py` | One reviewed exact-state completion with composite provenance; not generic resume |
+| `demo_population_custody.py`, `demo_population_disposition.py` | Protected local ledger/evidence and one fixed pre-dispatch custody disposition; **not Witness** or non-rollback authority |
 
 **Ownership and hold:** the private target owner supplies protected bindings,
 the existing ledger and exact stage approvals; the authorized human operator
@@ -193,10 +227,10 @@ predecessors retain their own permit timing. No new anchor lineage or general
 user approval is required. Old expired permits remain consumed/refused:
 never edit/reuse them, extend reserved attempts or bypass static replay/latch
 rules. New permits do not authorize repeating dispatched recovery.
-**Backend window-gate fix is in progress**, not executed or validated here;
-Planner approval does not close independent source/test/documentation gates.
+The window/payload fixes are included in the supplied approved code checkpoint;
+contract or code approval alone does not establish a stage's live outcome.
 
-For the **current partial target only**, §19.7 recovery additionally binds the
+For the **historical exact partial-state recovery only**, §19.7 additionally binds the
 named failed run, failed evidence, diagnosis, reconciliation and exact ledger
 tip (`failed_run_id`, `failed_evidence_sha256`, `diagnosis_sha256`,
 `reconciliation_sha256`, `expected_ledger_tip_sha256`). Use the same protected
@@ -213,9 +247,14 @@ retained evidence hash or an approved projection.
 
 #### Commands for later approved execution
 
-**Not an instruction to execute now:** new correction/recovery source/test
-review and Architect documentation review remain open; prior offline results
-do not close these gates. Native PARSEONLY coverage is unsupported/unqualified;
+**Reference sequence, not an instruction to replay:** current contents now
+independently match **1/2/1/6**, but historical instances write evidence is
+incomplete and the **write hold remains**. Do not rerun migration, recovery,
+definitions or instances. The fresh durable reconciliation is not an ordinary
+`verify` success, replacement write evidence or authority to clear the hold.
+Any further read would need its own exact approval/permit; none is planned.
+Current-state report approval does not approve historical write evidence.
+Native PARSEONLY coverage is unsupported/unqualified;
 its exact uncovered SQL hashes/limitation must be recorded and reviewed before
 the recovery permit, with no execution fallback or silent skip.
 Run one command at a time and stop at any unexpected result. For
@@ -263,9 +302,11 @@ these examples.
 
 **Branch selection:** steps 3–4 below apply **only to a separately approved
 fresh target** with the original 29 empty tables and no demo tables. They must
-**not** be run on the current partial target. For that target, use the
+**not** be run on this already-used target. For the historical exact partial
+state only, the
 [exact-state recovery branch](#current-partial-target--exact-state-recovery-only)
-instead; steps 5–6 stay blocked until its independent verification completes.
+was the bounded completion path, not a repeatable migration. Steps 5–6
+describe one-time imports; do not repeat the committed definitions stage.
 
 3. **Fresh target only: inspect the exact pre-migration state (read-only SQL).** Requires closed
    independent source/test gates and fresh exact-target read approval/config,
@@ -327,8 +368,11 @@ instead; steps 5–6 stay blocked until its independent verification completes.
    with **4 endpoints and 5 input links**, BOM quantity **2**, snapshot
    **2026-12-01**. This is one synthetic example, not full Gold data,
    schedule-impact calculation, source discovery or governed publication.
-   Only independently reconciled instance verification permits the label
-   “bounded demo populated.”
+   These are normal-path expectations, **not this attempt's historical
+   outcome**. The supplied fresh read matches the loaded draft + six documents,
+   but ordinary instances `verify` failed closed for missing write proof.
+   Describe this attempt only with the qualified current-state reconciliation
+   label above, never full normal-workflow success.
 
 `verify` checks the exact cumulative **after-state for its selected stage**;
 an instances state cannot pass definitions verification. Optional later
@@ -337,8 +381,10 @@ permit. It cannot be used to adopt partial state or clear a latch.
 
 #### Current partial target — exact-state recovery only
 
-These are **later gated actions**, not recovery success or permission to run
-while review is open. Do not replay `migrate` with either migration manifest,
+**Historical exact-state procedure, not current instructions or a repeatable
+recovery path.** The target is now beyond this before-state; definitions are
+accepted and the draft + six documents are fresh-read matched, with historical
+instances write evidence incomplete. Do not replay `migrate` with either migration manifest,
 recreate `DemoExtension`, reset/replace the ledger, DROP objects or clean up.
 The only allowed completion path is reviewed exact-state recovery under §19.7.
 For every step below use the worktree root and shell settings from step 1;
@@ -419,8 +465,14 @@ tracked docs. Missing output is not success.
   `partial-applied` / `partial-ddl` retains acknowledged DDL; unacknowledged
   dispatch is `unknown`. Neither is usable migration or rollback. Even four
   empty demo tables without a singleton block rerun/adoption/automatic cleanup.
-- Imports own separate autocommit-off, SERIALIZABLE/XACT_ABORT DML transactions:
+- Imports own separate SERIALIZABLE/XACT_ABORT DML transactions:
   receipt+catalog or receipt+all six records, validated before commit.
+  The mode-aware DML adapter starts in autocommit for controls and unambiguous
+  pre-query entry checks (count/state **0/0**), then switches to manual mode
+  for locking reads and one owned active transaction (**1/1**). It uses
+  connection `commit()`/`rollback()`; only a returned completion call allows
+  switching back to autocommit and confirming closure **0/0**. No intervening
+  manual-mode SQL may reopen a transaction; no explicit-BEGIN workaround.
   `transaction-unsupported` stops; never substitute autocommit inserts.
   Statement/lock/connect bounds are 15 seconds, transaction 60 seconds,
   invocation approximately 180 seconds; expiry/cancellation is not permission
@@ -432,13 +484,22 @@ tracked docs. Missing output is not success.
   The target-wide latch blocks further writes even with new IDs/directories.
   Separately approved read-only reconciliation cannot itself clear it; partial
   state may fail the exact inspect/verify comparison while retaining evidence.
-  The sole supplied exception is the named exact-state §19.7 recovery above;
-  it resolves only that failure after durable independent verification and
-  completion event. No generic unlock, DROP/DELETE/reset or cleanup is supplied.
+  §19.7's migration exception resolves only its named failure after durable
+  independent verification and completion event. Its separate fixed
+  `pre-dispatch-disposition` is a **local custody event**, not recovery SQL:
+  it requires independent complete original-source/trace review, session
+  closure evidence, unchanged-state reconciliation, exact ledger tip and
+  durable same-ledger append. It resolves only the named pre-business-dispatch
+  block; the original unknown/rollback-unconfirmed terminal and consumed IDs
+  stay unchanged. Counts or missing intents alone cannot justify it.
+  A new import also requires the retained independent corrected native probe,
+  exact before-state, verified predecessor and new permit; the failed verify
+  is never a successful predecessor. There is no general disposition CLI,
+  generic unlock, DROP/DELETE/reset, automatic retry or cleanup.
 
 Stage dispositions and independent reconciliation belong in the
-[demo evidence record](../docs/testing-and-validation.md#i2-demo-population--pending-execution-evidence),
-not in an unexecuted command example.
+[demo evidence record](../docs/testing-and-validation.md#i2-demo-population--execution-and-validation-record),
+not in a command example.
 
 ## Separate synthetic cloud-pilot backend
 

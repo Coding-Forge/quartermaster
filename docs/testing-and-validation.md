@@ -31,69 +31,133 @@ context/literal preservation, query bounds, invalid plans, denial without
 fallback, legacy contracts and a no-tools structured model request. The browser
 suite exercises both renderers through the unified endpoint, without a picker.
 
-## I2 demo population — partial migration; recovery pending
+## I2 demo population — execution and validation record
 
-**2026-12-16 supplied handoff, not documentation-author execution.** Backend
-implementation of the default-off `ontology/operator_demo_population.py`
-loader reached the earlier checkpoint. Code Reviewer **approved that source
-after the UUID fix**. Earlier supplied results: full contracts **328 passed**; focused demo suites
-**37 + 9 passed**; CLI validation passed for **all 3 manifests**. The full
-adapters run had **159 passed plus 1 `test_delegated_sql` import error**
-because optional `msal` was missing. UnitTester is restoring existing extras
-in the isolated worktree environment, so **broader validation remains
-incomplete**. These results do not establish that all tests passed.
-**Later live attempt:** initial migration stopped at SQL slice 2 after
+**2026-12-16 supplied handoff, not documentation-author execution.** Code
+checkpoint **`7973979` approved and pushed**. Final focused suites:
+**11 + 5 passed**; preceding full suites: **contracts 362 / adapters 182
+passed**. These are scoped supplied results, not an all-tests-passed claim
+for every component or evidence of hosted execution.
+
+The new `adapters/demo_population_dml_odbc.py` owns mode-aware transactions:
+autocommit controls and pre-query entry **0/0**, manual-mode locking and owned
+active **1/1**, connection commit/rollback, then autocommit closure checks
+**0/0** only after the completion call returns. Both native **commit and
+rollback were qualified on the actual Driver 18 path**. This does not qualify
+native PARSEONLY, which remains unsupported/unqualified with no execution
+fallback, or establish broader governed authority.
+
+`demo_population_disposition.py` implements one fixed pre-dispatch **local
+custody** event, not Witness, SQL recovery or generic unlock. It preserves
+the prior unknown/rollback-unconfirmed terminal, consumed IDs and failed
+verification outcome. Independent original-source/complete-trace review,
+client closure and unchanged-state evidence—not unchanged counts alone—are
+required before the exact same-ledger disposition. Native qualification is
+separate evidence, not proof that the old run rolled back.
+
+### CURRENT-STATE RECONCILIATION—HISTORICAL WRITE EVIDENCE INCOMPLETE
+
+Supplied independent **UnitTester fresh read at 2026-12-16
+15:34:52.708600 UTC** has a durable report. Fresh observations plus local
+compiled-artifact and retained-ledger checks matched:
+
+- Actual counts **1 extension / 2 import receipts / 1 unchanged draft catalog /
+  6 synthetic documents**.
+- Exact draft and all six documents, keys, metadata hashes, **4 endpoint
+  links**, **5 evidence links**, snapshot **2026-12-01**, quantity **2**.
+- Both receipts and provenance, all **33 reviewed table schemas**, and all
+  **29 original tables empty/inactive**.
+
+Thus the draft + six-document **custom SQL demo extension is loaded and
+current-state matched**. This is not full governed I2 activation, the full
+Gold dataset, native Fabric IQ ontology or MCP. No publication, assignment,
+grants or hosted activation followed. The **same CodeReviewer APPROVED the
+actual durable CURRENT-STATE RECONCILIATION ONLY**: exact current data
+**1/2/1/6 is ACCEPTED**, including all six records/bytes/hashes,
+4 endpoint/5 evidence links, snapshot/quantity, both receipts and ledger
+provenance, 33 reviewed schemas and original-29 empty-table checks.
+
+**Historical write proof remains incomplete; WRITE HOLD REMAINS.** The one
+instances write has a commit acknowledgement at ledger sequence **55**, but
+runtime evidence persistence failed with a **zero-byte file**: exit **1**,
+`evidence-failed` / `committed-unverified`. Ordinary instances `verify`
+**correctly failed closed** for missing old write proof. Preserve that file,
+the acknowledgement, absent terminal and all custody; no retry/replay,
+invented terminal, reconstructed historical write evidence or historical
+session-closure claim. The fresh read proves current contents only—not full
+normal-workflow success, durable historical write proof or a cleared write
+block. Definitions' earlier independent acceptance at **1/1/1/0**, including
+exact draft bytes/provenance/receipt/schema and original-29 checks, remains valid.
+The underlying cause of the old evidence-write failure remains **unknown**.
+Fresh capture worked without error; no speculative cause or code-fix claim
+follows. No further SQL is planned.
+
+**Supplied CI status — source PR #92, head `0320be8`:** **8 checks passed**;
+`authority-foundation` and `ontologyweb` were **CANCELLED**, not proven test
+failures. Authority was in mocked tests near its configured five-minute
+timeout: timeout is strongly indicated, not proven. Web was installing
+browser/system dependencies **before UI tests**, near its ten-minute timeout;
+this is not evidence that UI tests ran or failed. These cancellations do not
+establish a green full CI run. No infrastructure or timeout fix is in scope.
+
+**Retained history:** initial migration stopped at SQL slice 2 after
 **1 acknowledgement**, `partial-ddl` / `partial-applied`. Independent readback
 reported exactly **30 tables**: only `DemoExtension` added, exact schema and
 empty; `DemoImportReceipt`, `DemoCatalog` and `DemoRecord` absent; original
-**29 unchanged and empty**. No definitions or instances ran.
+**29 unchanged and empty** at that checkpoint.
 The identified source defect is unquoted reserved `checkpoint`; no exact
 server diagnostic was retained, so this is not a claim about its returned text.
-Full raw read observations were not durably retained; fresh complete durable
-before-state evidence is required before recovery. Private identifiers and
-evidence references remain omitted.
+Full raw observations of that initial partial-state read were not durably
+retained; the recovery contract requires fresh complete durable capture.
+Private identifiers, raw errors and private evidence references remain omitted.
 
 Original `0002_i2_demo_population.sql` and `.manifest.json` are retained
 byte-for-byte from `588d1e5` for **history/audit only**. Corrected fresh migration:
-`0003_i2_demo_population_corrected.sql` and `.manifest.json`. The current
-partial target must instead use `0003_i2_demo_migration_recovery.manifest.json`
+`0003_i2_demo_population_corrected.sql` and `.manifest.json`. The historical
+exact partial state instead required `0003_i2_demo_migration_recovery.manifest.json`
 and `recover-migration` under the supplied cross-approved
 [§19.7](api-contract.md#197-proposed-amendment--exact-state-completion-of-the-failed-migration).
-Correction/recovery source/test review is **in progress**; earlier passes are
-not validation of this new revision. Native PARSEONLY is currently
-**unsupported/unqualified**; no parse qualification or execution fallback is
-claimed. The limitation and uncovered SQL hashes require review before dispatch.
-No recovery, completed migration or successful load is claimed.
+Composite provenance preserves the originally acknowledged slice 1 plus
+corrected slices 2–5, never a successful replay of the failed attempt. Do not
+replay migration/recovery or the now-committed definitions import.
 
-The prior `catalog-demo.drawio` and README link draft are **Architect
-APPROVED for XML geometry only**. No rendered validation has occurred.
-New operator documentation awaits separate Architect review.
+The preceding recovery docs and `catalog-demo.drawio` XML were **Architect
+APPROVED**. Rendered validation remains pending. This checkpoint update
+requires the same Architect's review; it has not been self-reviewed.
 
 | Checkpoint | Current disposition | Required later evidence / expected state, not observed |
 |---|---|---|
-| Earlier offline validation | Earlier source approved after UUID fix; contracts 328 passed, focused demo 37 + 9 passed, all 3 then-current manifests CLI-validated | Historical checkpoint only; adapters had 159 passed plus 1 `test_delegated_sql` import error (missing optional `msal`); no all-tests-passed claim |
-| Corrected migration/recovery validation | New source/test review in progress; recovery gates pending | Independent results/review for exact corrected artifacts, recovery state/custody/provenance/completion behavior; explicit unsupported native-parse coverage disposition |
+| Offline source/tests | Approved/pushed `7973979`; final focused 11 + 5 passed; preceding contracts 362 / adapters 182 passed | Scoped supplied results; no blanket claim or hosted/runtime qualification |
+| Native transactions | Both commit and rollback qualified on actual Driver 18 path | Retain private qualification evidence; PARSEONLY remains unsupported/unqualified |
 | Initial migration | Partial at slice 2 after 1 acknowledgement; only exact empty DemoExtension added | Failed attempt and original bytes retained, never relabelled successful |
-| Exact-state recovery + separate verify | Not executed; current target remains partial | Only three remaining CREATEs + singleton INSERT; fresh independent recovery-manifest verify; 33 exact tables, DemoExtension 1, other demo tables empty, original 29 unchanged/empty; durable recovery-completion event |
-| Definitions + separate verify | Not executed | Exact raw/canonical draft bytes/hashes; 1 catalog, 1 receipt, 0 records; 1 source, 3 entity types, 2 relationship types, 6 properties |
-| Instances + separate verify | Not executed | Cumulative 1 extension, 2 receipts, 1 draft catalog, 6 records: 3 entities, 2 relationships, 1 evidence; 4 endpoints, 5 input links, BOM quantity 2, fixed 2026-12-01 |
-| Independent live reconciliation | Partial-state read supplied; recovery/full-load reconciliation pending | Fresh durable before/after inventory, full byte/hash/key/link/composite-provenance checks, original 29 still empty/unchanged, private evidence custody independently accepted |
+| Exact-state recovery and custody history | Reviewed mechanisms retained; target has progressed to committed definitions | Final accepted evidence summary must preserve composite provenance, recovery-completion and fixed pre-dispatch-disposition; neither rewrites a failed terminal |
+| Definitions + separate verify | Independently ACCEPTED, 1/1/1/0 | Exact unchanged draft bytes/provenance/receipt/schema and original 29 empty confirmed; 1 source, 3 entity types, 2 relationship types, 6 properties |
+| Instances write + ordinary verify | Commit ACK at ledger 55; zero-byte evidence file, absent terminal retained; exit 1, evidence-failed / committed-unverified; ordinary verify failed closed for missing old proof | Historical write/session-closure evidence incomplete; no replay or normal-workflow-success claim; write hold remains |
+| Independent current-state reconciliation | Fresh durable UnitTester report at 15:34:52.708600 UTC, matched with local compiled artifacts and retained ledger checks; same CodeReviewer APPROVED current-state reconciliation only; exact current 1/2/1/6 ACCEPTED | Exact draft + all 6 documents, keys/metadata hashes, 4 endpoint/5 evidence links, fixed snapshot/quantity, both receipts/ledger provenance, all 33 reviewed schemas, original 29 empty; historical proof incomplete and write hold unchanged |
 | Rendered diagram validation | Pending | Independent local draw.io open/render/readability check; XML approval alone does not establish this |
 
 Use the numbered [operator runbook](../ontology/README.md#demo-i2-operator-runbook)
 for the exact working directory, existing shared environment/`sql-preflight`
 dependencies, protected config/permit/ledger prerequisites, stage approvals,
-commands, expected output and failure reporting. It is not a request to run
-while correction/recovery source/test review and Architect documentation review
-remain open. Current target: **exact-state recovery only**, never replay
-`migrate`, reset/replace the ledger or DROP objects. Recovery write readback
-remains `committed-unverified` until independent verify and durable completion;
-only then may definitions followed by instances proceed with separate permits.
+commands, expected output and failure reporting. This is not permission to
+replay completed or uncertain stages. Never reset/replace the ledger or DROP
+objects; fixed custody events are not general retry permissions. Instances
+must not be replayed after the acknowledged commit/evidence failure. The fresh
+current-state reconciliation does not replace missing historical evidence or
+clear the hold; further reads still need separate exact approval. An evidence/
+serializer fix alone cannot certify this attempt's history.
+Original config/anchor/genesis/hashes/dates remain unchanged; only
+enumerated §19.7 operations use fresh protected current permits of at most
+30 minutes, preserving the 180-second entry budget and all replay/latch rules.
+The original anchor window remains historical, not current exclusivity.
 No tests, installs, cloud
 operations or documentation self-review were performed by this author.
 
-**Later update points:** replace only the applicable checkpoint's pending
-disposition after independently supplied evidence is accepted. Record safe
+**Later update points:** preserve the supplied current-state-only approval and
+qualified reconciliation label,
+zero-byte historical evidence, absent terminal and write hold; a matching read
+must never overwrite those historical facts. Any later hold disposition needs
+its own reviewed authority, not a documentation relabel. Record safe
 aggregate counts, UTC execution window, fixed outcomes, artifact snapshot and
 independent reviewer disposition; keep actual run/evidence IDs, hashes tied to
 private evidence, principal/target identifiers and raw observations private.
@@ -104,9 +168,12 @@ validation only after it occurs. Definitions-only verification remains
 outcomes must retain those labels and their recovery hold, not become PASS.
 
 No Witness prerequisite applies to this explicit user-approved isolated demo.
-Successful bounded instance reconciliation, when it occurs, will still not
-establish governed authority/publication, hosted authorization, full Gold
-coverage or production qualification. Those remain separate future work.
+This is a custom SQL catalog, not native Fabric IQ ontology or MCP. The bounded
+payload is one unchanged draft plus six synthetic documents fixed at
+**2026-12-01**; it is not publication, assignment, grants or hosted activation.
+The supplied bounded current-state reconciliation does not establish governed
+authority/publication, hosted authorization, full Gold coverage or production
+qualification. Those remain separate future work.
 
 ## Synthetic cloud pilot — supplied offline evidence
 

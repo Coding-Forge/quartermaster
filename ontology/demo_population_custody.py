@@ -269,7 +269,8 @@ class Ledger:
                 require(type(record["sequence"]) is int and record["sequence"] == sequence
                         and record["previous_sha256"] == self.previous
                         and record["kind"] in ("reserve", "intent", "complete", "outcome",
-                                               "recovery-completion")
+                                               "recovery-completion",
+                                               "pre-dispatch-disposition")
                         and type(record["data"]) is dict and canonical(record) == line,
                         "custody-invalid")
                 self.previous = sha(line)
@@ -307,6 +308,10 @@ class Ledger:
             if kind == "recovery-completion":
                 from demo_population_recovery import validate_completion
                 validate_completion(self, runs, data)
+                continue
+            if kind == "pre-dispatch-disposition":
+                from demo_population_disposition import validate_disposition
+                validate_disposition(self, runs, data, record["previous_sha256"])
                 continue
             if kind == "reserve":
                 exact(data, "permit evidence_path reserved_at_utc", "custody-invalid")
@@ -379,6 +384,9 @@ class Ledger:
         runs, permits = self._states()
         require(permit["run_id"] not in runs and permit["permit_id"] not in permits,
                 "attempt-consumed")
+        if permit.get("import_id") is not None:
+            require(not any(state["reservation"]["permit"].get("import_id") ==
+                            permit["import_id"] for state in runs.values()), "attempt-consumed")
         recovery = permit["mode"] == "recover-migration"
         if recovery:
             from demo_population_recovery import validate_history
@@ -396,8 +404,12 @@ class Ledger:
                 result = state["outcome"]
                 require(not state["pending"] and not (
                     state["dispatched"] and (result is None or
-                    result["outcome"] not in ("verified", "rolled-back"))),
+                    result["outcome"] not in ("verified", "rolled-back")))
+                    and not (result is not None and result["outcome"] == "unknown"),
                     "target-latched")
+            if any(state.get("pre_dispatch_disposition") for state in runs.values()):
+                from demo_population_disposition import require_native_probe
+                require_native_probe(self)
         # Leave space for one bounded run; exhaustion cannot strand a new intent.
         require(self.size + 262144 <= LEDGER_LIMIT, "custody-invalid")
         name = permit["run_id"] + ".json"

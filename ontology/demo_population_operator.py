@@ -3,7 +3,8 @@
 from asyncio import CancelledError
 import time
 
-from adapters.demo_population_odbc import COLUMNS, Odbc
+from adapters.demo_population_dml_odbc import Odbc
+from adapters.demo_population_odbc import COLUMNS
 from adapters.operator_initialization import validate_token
 from adapters.operator_sql_preflight import OperatorConfig, _identity, run_azure_cli
 from demo_population import (

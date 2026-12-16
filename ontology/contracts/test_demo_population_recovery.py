@@ -109,6 +109,13 @@ class RecoveryCase(OperatorCase):
                            "started_at_utc": STAMP, "completed_at_utc": STAMP}]],
         }
         with custody.Ledger(self.config, str(self.custody)) as ledger:
+            if getattr(self, "seed_initial_inspection", False):
+                inspection = super().permit("inspect", "migration")
+                inspection_path = ledger.reserve(inspection)
+                inspection_hash = ledger.capture(inspection_path, {"synthetic": True})
+                ledger.append("outcome", {
+                    "run_id": inspection["run_id"], "code": None, "outcome": "inspected",
+                    "evidence_path": inspection_path, "evidence_sha256": inspection_hash})
             failed_path = ledger.reserve(failed_permit)
             for operation in ("ddl-1", "ddl-2"):
                 for kind in ("intent", "complete"):

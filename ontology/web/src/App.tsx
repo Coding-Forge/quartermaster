@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, request, useApi } from "./api";
-import type { Action, CatalogRecord, Definition, Entity, Event, Identity, Relationship, Version } from "./api";
+import type { Action, CatalogRecord, Event, Identity, Version } from "./api";
+import { CatalogDetails as Details } from "./CatalogDetails";
 import { Diagram } from "./Diagram";
 import type { Selection } from "./Diagram";
 import { Authoring } from "./Authoring";
@@ -12,39 +13,6 @@ const actions: { id: Action; label: string; role: string; state: string }[] = [
   { id: "publish", label: "Publish", role: "publisher", state: "reviewed" },
   { id: "retire", label: "Retire", role: "publisher", state: "published" },
 ];
-
-function Details({ definition }: { definition: Definition | undefined }) {
-  if (!definition) return <aside className="details"><h2>Definition details</h2><p>Select an item from the map or list.</p></aside>;
-  const entity = "key" in definition ? definition as Entity : null;
-  const relationship = "source" in definition ? definition as Relationship : null;
-  return <aside className="details" aria-label="Definition details">
-    <span className="eyebrow">{entity ? "Entity type" : "Relationship type"}</span>
-    <h2>{definition.name}</h2><code>{definition.id}</code>
-    <p>{definition.description}</p>
-    <h3>Identity &amp; meaning</h3>
-    {entity && <><p><strong>Key:</strong> {entity.key.join(", ")}</p>
-      <p><strong>Aliases:</strong> {entity.synonyms.join(", ") || "None declared"}</p></>}
-    {relationship && <dl>
-      <dt>Direction</dt><dd>{relationship.source.entity_type_id} &rarr; {relationship.target.entity_type_id}</dd>
-      <dt>Targets per source</dt><dd>{relationship.cardinality.targets_per_source}</dd>
-      <dt>Sources per target</dt><dd>{relationship.cardinality.sources_per_target}</dd>
-    </dl>}
-    <p className="hint">{definition.grain}</p>
-    <h3>Properties ({definition.properties.length})</h3>
-    {definition.properties.length === 0 && <p className="hint">No relationship properties declared.</p>}
-    {definition.properties.map(property => <article className="property" key={property.id}>
-      <strong>{property.name}</strong><code>{property.id}</code>
-      <p>{property.description}</p>
-      <p className="hint">{property.data_type} &middot; {property.nullable ? "Nullable" : "Required"} &middot; Unit: {property.unit ?? "Not declared"}</p>
-      <p className="hint">{property.null_semantics}</p>
-      <p className="mapping">Column: <code>{definition.binding.property_columns[property.id]}</code></p>
-    </article>)}
-    <h3>Source mapping</h3>
-    <p><code>{definition.binding.source_id}</code></p>
-    <p><code>{definition.binding.object_schema}.{definition.binding.object_name}</code></p>
-    <p className="hint">A mapping does not grant source or row access.</p>
-  </aside>;
-}
 
 export default function App() {
   const [actor, setActor] = useState("demo-editor");

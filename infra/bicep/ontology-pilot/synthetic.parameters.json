@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "deploymentScopeRef": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/synthetic-ontology-pilot"
+    },
+    "location": { "value": "usgovvirginia" },
+    "registryName": { "value": "syntheticontologypilot" },
+    "appName": { "value": "synthetic-ontology-pilot" },
+    "planName": { "value": "synthetic-ontology-pilot-plan" },
+    "planSkuName": { "value": "B1" },
+    "imageRepository": { "value": "ontology-pilot/api-ui" },
+    "imageDigest": {
+      "value": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "websiteAllowedCidrs": { "value": ["192.0.2.10/32"] },
+    "scmAllowedCidrs": { "value": ["198.51.100.10/32"] },
+    "certificateVaultName": { "value": "synthetic-pilot-vault" },
+    "certificateVaultResourceGroupName": { "value": "synthetic-certificate-custody" },
+    "certificateSecretName": { "value": "synthetic-obo-certificate" },
+    "certificateSecretVersion": { "value": "00000000000000000000000000000000" },
+    "enabled": { "value": false },
+    "startApp": { "value": false },
+    "ownerQualifiedTarget": { "value": false },
+    "provisionImagePullAssignment": { "value": false },
+    "provisionCertificateReadAssignment": { "value": false },
+    "runtimeSettings": {
+      "value": {
+        "trusted_proxy_cidrs": ["203.0.113.10/32"],
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "api_client_id": "00000000-0000-0000-0000-000000000002",
+        "spa_client_ids": ["00000000-0000-0000-0000-000000000003"],
+        "web_client_id": "00000000-0000-0000-0000-000000000003",
+        "sql_server": "synthetic-pilot.high-database.fabric.microsoft.us",
+        "sql_database": "synthetic-ontology-pilot",
+        "schema_sha256": "4486d0018464fad0f5cea089ddf02e0f9af5528518743aa13e19d63f771e1bd7",
+        "validator_sha256": "a2a801977796df2f28ddc1622a6ee3e859b9793093ce47b0a3f3242be7bfa3a8",
+        "migration_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "admission_sha256": "866fc701ed29775d759f3ee3ec6e633da451483e813b27913968a42434c6087a",
+        "admission": [
+          {
+            "tenant_id": "00000000-0000-0000-0000-000000000001",
+            "oid": "00000000-0000-0000-0000-000000000004",
+            "person_ref": "synthetic-editor",
+            "catalogs": { "synthetic-catalog": ["editor"] },
+            "use_case_ids": ["synthetic-use-case"]
+          },
+          {
+            "tenant_id": "00000000-0000-0000-0000-000000000001",
+            "oid": "00000000-0000-0000-0000-000000000005",
+            "person_ref": "synthetic-reviewer",
+            "catalogs": { "synthetic-catalog": ["reviewer", "publisher"] },
+            "use_case_ids": ["synthetic-use-case"]
+          }
+        ],
+        "target_qualification_ref": "synthetic-unqualified-do-not-deploy"
+      }
+    }
+  }
+}

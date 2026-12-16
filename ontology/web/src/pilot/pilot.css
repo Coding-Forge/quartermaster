@@ -1,0 +1,48 @@
+.pilot-workspace { overflow-wrap: anywhere; min-width: 0; padding-bottom: 36px; }
+.pilot-workspace .pilot-panel { background: white; border: 1px solid #d5dfe6; border-radius: 8px; padding: 20px; margin: 20px 0; min-width: 0; }
+.pilot-workspace .warning { background: #fff5dd; color: #654d1b; }
+.pilot-workspace .warning p:last-child { margin-bottom: 0; }
+.pilot-workspace .toolbar > .form-field { flex: 1; min-width: 0; }
+.pilot-workspace :is(button, input, select, textarea) { border-color: #164f70; max-width: 100%; }
+.pilot-workspace :is(button, select, input, textarea, a, [tabindex]):focus-visible { outline: 3px solid #164f70; outline-offset: 3px; }
+.pilot-workspace button { white-space: normal; overflow-wrap: anywhere; }
+.pilot-workspace .actions { flex-wrap: wrap; }
+.pilot-workspace .pilot-lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.pilot-workspace .pilot-lower > .pilot-panel { margin-top: 0; }
+.pilot-workspace .pilot-pin { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 8px 12px; }
+.pilot-workspace dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilot-workspace .pilot-events { padding-left: 22px; }
+.pilot-workspace .pilot-events > li { padding: 12px 0; border-bottom: 1px solid #d5dfe6; }
+.pilot-workspace .pilot-workflow-action { margin-bottom: 16px; }
+.pilot-workspace .pilot-workflow-action p { margin: 8px 0; }
+.pilot-workspace .pilot-status { min-height: 24px; margin: 12px 0; }
+.pilot-workspace .canvas, .pilot-workspace .diagram, .pilot-workspace .details, .pilot-workspace .workspace, .pilot-workspace .editor,
+.pilot-workspace fieldset, .pilot-workspace .form-field, .pilot-workspace .property-forms { min-width: 0; }
+.pilot-workspace .details { max-height: none; }
+.pilot-workspace .editor :is(input:not([type="checkbox"]), textarea, select), .pilot-workspace .editor fieldset { border-color: #164f70; }
+.pilot-workspace input[type="checkbox"] { min-width: 24px; min-height: 24px; accent-color: #164f70; }
+.pilot-workspace .type-list button:focus-visible { outline: 3px solid #164f70; outline-offset: -3px; }
+.pilot-workspace input:not([type="checkbox"]), .pilot-workspace textarea, .pilot-workspace select { min-width: 0; width: 100%; }
+@media (max-width: 1150px) {
+  .pilot-workspace .pilot-lower { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pilot-workspace .workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .pilot-workspace { padding: 18px; }
+  .pilot-workspace .pilot-panel, .pilot-workspace .editor, .pilot-workspace .toolbar { padding: 14px; }
+  .pilot-workspace .toolbar, .pilot-workspace .summary, .pilot-workspace .masthead, .pilot-workspace .panel-title { flex-wrap: wrap; }
+  .pilot-workspace .toolbar > *, .pilot-workspace .form-grid > * { width: 100%; min-width: 0; }
+  .pilot-workspace .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .pilot-workspace .pilot-pin { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pilot-workspace .pilot-pin dd { margin-bottom: 8px; }
+  .pilot-workspace .actions > button { flex: 1 1 150px; }
+  .pilot-workspace .refresh { margin: 0; }
+  .pilot-workspace .summary-stats { min-width: 0; text-align: left; }
+}
+@media (forced-colors: active) {
+  .pilot-workspace :is(button, input, textarea, select, fieldset) { border-color: CanvasText; }
+  .pilot-workspace :focus-visible { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pilot-workspace * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}

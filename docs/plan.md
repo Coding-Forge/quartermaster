@@ -1,4 +1,526 @@
-# Current checkpoint: candidate witness-image Bicep codification — implementation/tests APPROVED; documentation review/publication separate
+# Current checkpoint: functional synthetic ontology cloud pilot — code/tests APPROVED; documentation review and deployment pending
+
+## Goal
+
+**2026-12-15; user-approved scope supplied at 20:26.** Deliver an actual,
+separately labelled **synthetic cloud pilot**: Government Entra sign-in,
+server-scoped catalog/use-case roles, certificate-backed per-user OBO for
+**every Fabric SQL read and mutation**, and durable SQL catalog management.
+Required functionality is browse, copy/new draft, edit/save, JSON Schema and
+reference validation, independent-person review, publish, exact published
+version assignment, retire, unassign and revision/history inspection.
+This is not a read-only demonstration or another authority/witness checkpoint.
+
+Worktree:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05`;
+branch `feat/ontology-cloud-pilot-0cff1c05`; supplied baseline
+`e399c3cf6a4b3b3e33a10e9bf54d63773bafb37e`.
+Coordinates/baseline are user-supplied, not independently git-verified here.
+All relative paths and downstream commands in this section refer to this
+worktree root, not its parent. Do not inspect nested `.local/` artifacts,
+credentials or custody paths. No actual SQL target is needed to implement:
+use synthetic placeholders in tracked configuration.
+
+**Current authorization/status:** offline implementation and independent
+source/test reviews are complete per the supplied handoff below; documentation
+is being authored/reviewed. This Planner update changes only this plan and
+performs no tests, builds, lint, installs, commits or cloud operations.
+Reported results are supplied independent outcomes, not Planner executions or
+implementation review. Architect `9de90db7` reviews this update next; Planner
+does not review this plan. Historical checkpoints below remain separately scoped.
+
+### Completed offline outcomes — supplied 21:32 handoff
+
+- Architect `9de90db7` **APPROVED** the original pilot plan without edits.
+  Architect-authored ADRs 0009–0011 and API contract §18
+  (`/ontology-pilot/v1`) received this Planner's independent **APPROVED**
+  disposition. The same Architect's narrow ADR 0011 RG/ACR bootstrap
+  amendment also received this Planner's independent **APPROVED**
+  disposition. These are design approvals, not live permissions.
+- **All pilot code and independent tests are APPROVED** by the same
+  independent reviewers: Backend `761`, UI `162`, Infra `77`, including
+  the new subscription-scope RG + dedicated-ACR-only bootstrap.
+  Reported permission, cancellation, deadline, numeric, CSP and four UI
+  findings were fixed and closed. No remaining source-review finding is
+  asserted by this handoff.
+- Final offline results: **32 pilot API**, **26 pilot contracts**,
+  **18 IaC**, **34 pilot browser**, plus **4 actual-bundle MSAL/CSP**
+  checks, **all PASS with zero skips**. The four bundle checks exercise
+  the actual built browser bundle under the tested policy; they are not
+  live Entra sign-in or hosted Government ingress qualification.
+- Earlier regression runs reported **146 API**, **291 catalog** and
+  **282 local** checks passing. These are earlier, separate regression
+  results, not additional final pilot cases or a claim that every suite
+  was rerun together.
+- **Seven Bicep sources compile/lint clean.** The actual emitted Backend
+  settings passed the settings-loader check with sockets blocked.
+  This establishes offline configuration compatibility, not connection,
+  permission, SKU/API availability or deployment success.
+- **No Docker or Podman was available: no image build or container start
+  occurred.** Container/context sources are approved, but image/native
+  driver execution remains unverified. No native SQL/OBO qualification,
+  cloud writes or deployment occurred; **no pilot PR exists yet**.
+
+**Documentation in progress:** DocsWriter `3f` is authoring the four existing
+runtime/overview/deployment/validation documents after code approval.
+The original infrastructure author's delivered guide,
+`infra/bicep/ontology-pilot/README.md`, is separately **Architect APPROVED**.
+The four runtime/overview/deployment/validation documents remain pending
+DocsWriter completion and Architect review; this plan update also awaits review.
+No documentation publication, commit,
+push, PR or merge outcome is claimed.
+
+### Exact remaining gates and first cloud sequence
+
+1. Finish documentation and obtain Architect `9de90db7`'s review of this
+   plan update and the respective documentation deliverables. Delivery owner
+   then publishes only the scoped reviewed checkpoint under applicable
+   publication authority; no commit/PR action belongs to this Planner task.
+2. Obtain initial owner approval for available concrete bindings and
+   bootstrap/build authority: exact subscription/RG/registry, Government
+   location/API choices, reviewed bootstrap/build artifacts, and build/
+   deployment identities and permissions. The image digest does not exist
+   yet and is not a bootstrap prerequisite. Later stages require their complete
+   approved bindings: hosting SKU/network, known Fabric host/database and
+   pilot-only namespace, reviewed migration/grant digests, protected server/SQL
+   admission manifest and principal/person mappings, SPA/API registrations/
+   scope/redirect/consent, and version-pinned certificate custody/access.
+   Verify least privileges and real target behavior separately; placeholder
+   values and offline approvals are not substitutes.
+3. Under separate named-resource preview/apply approval, use the reviewed
+   `infra/bicep/ontology-pilot/bootstrap.bicep` and
+   `modules/registry-bootstrap.bicep` to create only the new RG and dedicated
+   ACR. `synthetic.bootstrap.parameters.json` is an example, not authorization.
+   No app, MI, grants, SQL or scripts belong to bootstrap. Verify existing
+   authorized build access; missing access stops, with no admin fallback.
+4. Separately approve the allowlisted artifact build/publication in that ACR,
+   capturing its **actual immutable digest**. Obtain owner approval of that
+   actual artifact/digest before stopped-app deployment. This is the pending
+   route when local Docker/Podman is unavailable, not a completed image build.
+   Deploy reviewed `main.bicep` referencing the existing approved ACR with that
+   digest, complete real settings, `enabled=false`, `startApp=false` and both
+   support-grant switches false. No fake digest/settings or duplicate ACR owner.
+5. After the stopped site's actual system-assigned principal exists, separately
+   approve/apply its narrowly scoped support grants, or verify existing exact
+   assignments. Separately approve/run database migrations, identity mappings/
+   least-privilege SQL grants, consent, target-qualification checks and bounded
+   draft-only seeding. Apply qualified configuration while stopped, then obtain
+   startup approval using existing support-assignment references and grant
+   creation disabled. All Azure resource/configuration changes remain reviewed
+   Bicep/Terraform; SQL application migration is a distinct reviewed stage.
+6. **First cloud proof uses one editor participant:** authenticated Fabric
+   draft persistence, save, new-request reload and stale-revision rejection
+   (409, no extra revision/audit). Use real Government sign-in and per-user
+   certificate OBO; record actual redacted observations. Exercising only the
+   editor in this first smoke neither proves independent review nor changes
+   the approved admission/startup contract. No mock approvals/releases/pins
+   are seeded and no automatic uncertain-write retry is permitted.
+7. Later, with the distinct admitted reviewer/publisher person, complete
+   validate/review/publish/exact assignment/retire/unassign/history cloud
+   acceptance. **Real concurrency/isolation remains customer acceptance**:
+   offline race models and serialized mocks do not qualify Fabric locking,
+   atomicity or effective permissions. Execute only the separately approved
+   bounded cases; do not introduce a witness/authority qualification detour.
+
+These are pending gates, not instructions or permission to perform live
+operations now. Full lifecycle implementation/source review is complete;
+image execution and actual-target acceptance remain open.
+
+## Scope / Out of scope
+
+### Actual repository starting point
+
+Inspected `.github/copilot-instructions.md`, `ontology/README.md`,
+`ontology/api/{app,authenticated_http}.py`, `ontology/publication.py`,
+`ontology/{sql_contract,sql_repository}.py`, adapter/profile/authentication
+helpers, current web client/components/configuration and SQL/API designs,
+plus existing Docker/build-context/Bicep/deployment patterns.
+
+| Existing path / fact | Implementation consequence |
+|---|---|
+| `ontology/api/app.py`, `ontology/local_api.py`: loopback/test identities, `X-Demo-Actor`, bearer rejection, SQLite | Leave intact. Build a new pilot ASGI factory and launcher, not a production flag for this API. |
+| `ontology/api/authenticated_http.py`: I3 `/ontology/v1` mock boundary, explicit injected collaborators / mock enabling | Do not host or relax it. Pilot gets its own prefix, contract marker and real authentication/storage wiring. |
+| `ontology/sql_repository.py`, `sql_contract.py`, `adapters/sql_profile.py`: disabled synthetic collaborators; management mutations explicitly refused | New pilot transaction-owning store and real ODBC adapter/routines; no activation, widening or wrapping of I2 as a live management store. |
+| `ontology/migrations/`: I2 artifacts; `ontology_i2` reported inert shell | New pilot-only schema/migration directory. No I2 DDL, grants, imports, activation or claimed readiness. |
+| `ontology/contracts/catalog.schema.json`, `validate.py` | Reuse unchanged as schema/reference authority. SQL JSON checks and HTTP envelopes do not replace them. |
+| `ontology/publication.py`: useful local behavior, mock actors, lifecycle revisions do not advance | Reuse pure rules where separable, not SQLite/mock actor authorization or its revision semantics. Pilot advances revisions on every successful mutation. |
+| `ontology/web/src/{App,Authoring,UseCaseAssignments}.tsx`, `api.ts`: local actor/transport coupling | Deliberate new pilot client/shell; extract/inject reusable presentation/form logic without changing local behavior. Never just replace the mock header. |
+| `foundry/service/{delegated_identity,delegated_probe}.py`, `foundry/tools/exposure.py` | Reuse Government JWT/OBO/certificate/TLS primitives through isolated pilot adapters, preserving existing helper/settings contracts. Warehouse-only settings cannot be used unchanged for a Database host. |
+| `foundry/service/Dockerfile`, `build_image.py`, `infra/bicep/main.bicep` | Patterns only: existing image/context/template do not package ontology. New pilot container, explicit build allowlist and separate Bicep graph are required. |
+
+### Bounded implementation paths and ownership
+
+- **Backend:** new `ontology/cloud_pilot.py` launcher;
+  `ontology/api/cloud_pilot/` HTTP factory/contracts/routes;
+  `ontology/pilot/` strict configuration, auth/delegation adapter, SQL
+  connection/session, lifecycle/store, migration/seed/smoke/build utilities;
+  `ontology/migrations/cloud_pilot/` versioned SQL and manifests;
+  `ontology/pilot/Dockerfile` and explicit runtime-context allowlist.
+  Update only isolated `ontology/pyproject.toml` / `uv.lock` for a proposed
+  `cloud-pilot` extra. No root dependency migration or new framework.
+- **Frontend:** `ontology/web/src/` pilot shell, MSAL auth and API adapter,
+  shared pure components/types as necessary; pilot HTML/Vite/package/lock
+  configuration under `ontology/web/`. Separate pilot build output, proposed
+  `web/dist-pilot/`; preserve default local `build`, `serve`, `test` behavior
+  and `web/dist/`. Existing React/TypeScript/Vite/React Flow remain the stack.
+- **Infrastructure author:** new `infra/bicep/ontology-pilot/` entry/modules
+  and synthetic parameter examples; proposed
+  `.github/workflows/validate-ontology-cloud-pilot.yml` offline CI and a
+  separate manually approved deployment workflow if repository policy permits.
+  No change to authority or legacy hosted resource graphs.
+- **Independent UnitTester:** ontology Python tests under
+  `ontology/contracts/cloud_pilot/` and `ontology/api/test_cloud_pilot*.py`;
+  browser tests/configuration under `ontology/web/`, using existing Playwright.
+  Test-only paths are reserved to the tester, not implementation authors.
+- **Independent general-purpose infrastructure tester:** new
+  `infra/tests/test_ontology_pilot_bicep.py` and pipeline/IaC assertions.
+  Restricted custom developers/testers do not own `infra/`.
+- **Later documentation:** existing `ontology/README.md`, `infra/README.md`,
+  `docs/{api-contract,customer-deployment,testing-and-validation,ontology-roadmap}.md`
+  and this plan, narrowly updated by the appropriate documentation author.
+  Architect owns the minimum pilot API/design clarification in the existing
+  contract; Planner authors no additional ADR/API/spec file.
+
+The path/task descriptions below retain the original implementation plan;
+completed source/test outcomes and remaining execution limits are recorded
+above. Finite design decisions were resolved in the approved ADRs/API, not
+left as repeated prerequisites to restart implementation.
+The Frontend author owns shared UI refactoring; Backend does not edit web files;
+infra author does not edit Backend's container/context/dependencies. Testers
+coordinate shared package/config edits through the owning author, retaining
+independent authorship of test assertions.
+
+### Pilot safety and functional contract
+
+1. Use a configured existing Fabric SQL **database**, with a new fixed
+   pilot-only namespace, proposed `ontology_pilot_synthetic`. Exact approved
+   host/database membership is required as well as Government suffix checking;
+   never derive a target from requests, catalogs, CLI login or discovery.
+   `*.high-database.fabric.microsoft.us` is the candidate Database suffix,
+   distinct from existing Warehouse helpers; actual host/audience/driver
+   compatibility remains an external exact-target check.
+2. Authenticate signature, Government tenant/issuer, strict audience, lifetime,
+   delegated scope, approved client and tenant-local `oid`; resolve immutable
+   server-controlled role/catalog/use-case admission **before SQL or OBO SQL
+   connections**. Reject demo/identity/grant headers and request-supplied
+   actor/grants/profile settings. Recheck current admission for each operation.
+3. Use request-local certificate OBO and caller-bound SQL connections for all
+   metadata, history, catalog and assignment reads and every mutation.
+   Version-pinned approved certificate retrieval may use narrowly scoped MI;
+   SQL never uses MI, client-credentials, Azure CLI or a default credential
+   chain. Missing config/certificate/OBO/admission fails closed; no local,
+   cached-release or service-identity fallback. Preserve TLS hostname checks.
+4. Store complete immutable revision snapshots, cumulative editor identities,
+   current heads, immutable published canonical bytes/release ID/hash,
+   assignment revisions and authoritative change/audit rows. Fresh draft
+   begins revision 1; each successful save/validate/review/publish/retire
+   advances its catalog version revision, even when document bytes do not
+   change. Assignment starts unassigned at 0; assign/reassign/unassign each
+   advances its independent revision, retaining the unassigned revision.
+5. One transaction owns expected-revision checks, source/destination checks,
+   validation-linked state, revision insertion, head update and audit insertion.
+   No runtime DDL/seed or migration-on-startup. Parameterized values only,
+   bounded history/catalog payloads and fixed routine/object identifiers.
+   Rollback is not proof of rollback after an ambiguous commit. Expose a safe
+   uncertain-outcome result; never blindly retry writes, including token refresh.
+6. Copy checks source read/revision plus destination editor admission and
+   nonexistence atomically; copied/seeded catalogs start as fresh **drafts**,
+   with approvals/release fields cleared. Never import local mock approvals,
+   published state or assignments. Save resets validation/review and retains
+   cumulative editors. Every editor of a version is barred from reviewing
+   or publishing it, even after role changes. Reviewer must be a different
+   person from all editors; reviewer/publisher may share one non-editor
+   identity unless Architect identifies an approved stricter requirement.
+7. Assignment names one exact active published release, not latest/default.
+   Check publisher plus use-case and both current/proposed target admission.
+   Assignment and retirement serialize on the relevant release/current heads:
+   no assignment to a retired target and no successful active resolution after
+   retirement commits. Retain historical pin/release bytes; current resolution
+   fails closed on retirement/unassignment, missing state or lost admission.
+   Historical inspection is distinct, admitted and labelled, never active use.
+8. SQL identity and least privilege are real design requirements: bind the
+   authenticated subject to the actual delegated database principal using a
+   qualified database identity mechanism/protected mapping. Routines cannot
+   trust an `actor_oid`, role list or session context set by an untrusted caller.
+   Runtime users receive only the scoped read/routine rights required, not
+   table/head/audit UPDATE/DDL or schema ownership. Define how both SQL
+   principal rights and server admission constrain operations. If Fabric cannot
+   support the selected boundary, stop for architecture/owner resolution;
+   do not substitute broad table grants or application-identity SQL.
+9. Same-origin hosted static UI uses Government MSAL authorization-code/PKCE,
+   memory-only token cache and bearer headers. Serve only built pilot assets;
+   no CORS, source-tree serving, persistent token storage or mock identity
+   selector. Strict Host/Origin/proxy policy and CSP, including the redirect
+   bridge's appropriate separate framing/CSP, must work on App Service.
+   Render catalog/history/errors as text; suppress token/certificate/connection
+   strings, SQL, raw exception and sensitive identity data from diagnostics.
+10. Persistent badge and API marker say synthetic cloud pilot and **not
+    qualified governed authority**. No metadata fixture execution, local tools,
+    questions, model/planning or operational business-row loaders are enabled;
+    capabilities omit them by default and routes are absent. Optional future
+    inclusion needs explicit scope, not feature creep in this pilot.
+
+**Out of scope:** independent authority qualification, anti-rollback,
+administrative exclusion/fencing guarantees, witness/ledger/genesis work,
+production certification, business-record ingestion or live model/tool
+execution. “Independent-person review” is an application workflow constraint,
+not independent administrative authority/exclusion. SQL audit is transactional
+history, not proof against privileged DBA rewrite or restore rollback.
+Preserve `ontology_i2`, `/ontology/v1`, local mock API/UI, existing authority
+libraries, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+`foundry/tools/` contracts and `fabric/notebooks/` behavior. Existing shared
+auth helpers may be imported but are not broadened or broken. No replacement
+`frontend/` or `backend/` tree.
+
+### Minimum design decisions — resolve once, then implement
+
+Architect records a compact pilot-specific clarification in the existing
+`docs/api-contract.md`, explicitly not amendment/activation of `/ontology/v1`:
+
+- Final pilot prefix (proposed `/ontology-pilot/v1`), mode/contract marker,
+  endpoints, strict success/error envelopes, revision and conflict semantics,
+  safe uncertain-outcome handling, bounded browse/history and exact release
+  assignment/read resolution. Do not inherit governed stamps/fences/receipts
+  that the pilot does not implement, or local 204/revision assumptions.
+- JWT discovery/JWKS trust and rotation failure behavior; exact SPA/API
+  client/audience/scope contract; admission-before-SQL ordering; caller-bound
+  OBO/connection lifetime; protected certificate reference and no fallback.
+- Transaction owner (proposed fixed stored routines owning the transaction,
+  called by a real ODBC adapter), identity-binding mechanism and least
+  privileges, revision/history schema, lock ordering/isolation for conflicting
+  save/review/publish/assign/retire operations, and ambiguous commit behavior.
+  Include authz rechecks and atomic audit, not a store interface without SQL.
+- Frontend transport injection/pure component reuse, separate pilot entry/build,
+  static/auth redirect/header policy; maintain existing local clients verbatim
+  or behavior-compatible, without runtime downgrade between modes.
+- Linux App Service container is the default proposal: this pilot has no
+  direct-TLS witness contract. Specify a small resource graph, pinned image,
+  versioned certificate reference, network restrictions and start-disabled
+  posture. Names/regions/SKUs/API pins are proposals until compatibility/cost
+  and owner approval; do not treat old main's B1/API pins as proven suitable.
+
+Backend and Frontend review the Architect-authored contract; Planner may review
+only that Architect output, not this plan. No new ADR series, witness design
+or broad additional specification is a prerequisite. UI Designer then supplies
+the smallest actionable UI specification in the existing UI documentation
+location, reviewed by Architect **and Frontend** before affected UI work.
+
+## Tasks
+
+**Current disposition:** CP-01–05, CP-08 and CP-11–12 source/design work and
+CP-10/14 independent source/test reviews are complete per the supplied
+handoff. CP-06/09/13 offline test/build evidence is complete to the extent
+reported above; CP-07 container/context/operator sources are approved, but
+actual image build/start/native execution remains pending, not passed.
+CP-15 documentation is in progress with independent review pending; CP-16
+publication has not occurred. CP-17 owner/deployment/admission approvals and
+CP-18/19 actual-target execution/acceptance remain pending. The table retains
+the original task definitions and Given/When/Then criteria; it is not a request
+to repeat completed work or a claim that runtime criteria passed offline.
+
+Owners are distinct responsibilities, not subagents invoked in this Planner
+session. Implementation authors write application sources only; independent
+testers author/run Python/Playwright tests and perform builds/lint/validation.
+No developer self-tests/build/lint. CodeReviewer independently reviews **all**
+changed application, SQL, container, infrastructure, pipeline and test sources.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| CP-01 | Review this plan and resolve the finite pilot contract/design questions above in the existing API contract. | Architect; Backend + Frontend review Architect output; Planner only if requested for Architect output | User scope | **Given** the existing mock/I2/governed boundaries, **when** reviewed and clarified, **then** Architect approves this plan or returns exact fixes, reviewers approve the pilot contract, and endpoint/envelope/auth/identity/transaction/hosting decisions are unambiguous without new authority prerequisites. |
+| CP-02 | Specify sign-in, synthetic badge, browse/form/copy, conflict, lifecycle, assignment and history interactions; reuse existing form/diagram accessibility patterns. | UI Designer; Architect + Frontend reviewers | CP-01 contract | **Given** approved API semantics, **when** the UI spec is reviewed, **then** both reviewers approve; save-409 retains edits with explicit discard/reload, lifecycle conflict never retries, sign-out/session changes clear data, and no mock selector/read-only substitution appears. |
+| CP-03 | Implement strict pilot settings, new factory/launcher and auth/admission/OBO connection path in `ontology/api/cloud_pilot/`, `ontology/pilot/`, `ontology/cloud_pilot.py`; isolated extra/lock only. | Backend Dev | CP-01; CP-02 before parallel implementation wave | **Given** valid or invalid synthetic configurations/assertions, **when** startup/requests occur, **then** only the explicit pilot starts, malformed/unknown settings reject, JWT and server admission precede SQL, valid requests get per-user certificate OBO, and missing/denied delegation never falls back. Existing local/I3/hosted entry points are unchanged. |
+| CP-04 | Implement actual pilot SQL migrations/routines and ODBC store for create/copy draft, exact read, save, revision history and audit; add explicit version/checksum migration runner. | Backend Dev | CP-03; SQL design CP-01 | **Given** a fresh admitted draft or existing expected revision, **when** persisted/saved, **then** complete bytes, revision/head and audit commit together; reload uses SQL, stale save is 409 with no partial effects, and SQL principal binding/least privileges are enforced. Runner refuses wrong target/schema/version/checksum and runtime never executes DDL. |
+| CP-05 | Implement pilot MSAL/client/shell plus browse/copy/edit-save/schema display using existing web components and a deliberately isolated transport/build. | Frontend Dev | CP-01, CP-02; may proceed alongside CP-03/04/07 against approved contract | **Given** a signed-in admitted user, **when** browsing/copying/saving/reloading, **then** UI uses pilot bearer endpoints and server schema only, shows saved revision, keeps unsaved inputs on failure/409, clears stale state on session changes, and never invokes the local API/fixtures. Default local UI remains functional. |
+| CP-06 | Author focused first-slice Python + Playwright cases and execute offline application validation, native/container checks through CP-07 when available. | UnitTester, independent of developers | CP-01 for cases; CP-03/04/05/07 for execution | **Given** network-blocked injected JWT/OBO/SQL collaborators and browser responses, **when** run, **then** fresh save/reload/stale-409 and caller-deny/no-SQL-before-auth+admission/OBO-missing/no-fallback cases pass; current local regressions pass; actual commands/counts/skips and limitations are reported, not called Fabric integration. |
+| CP-07 | Create ontology-specific multi-stage container, locked Python/Node build and explicit allowlisted context; draft-only seed and explicit smoke runner; strict synthetic examples. | Backend Dev | CP-01; parallel with CP-03/04/05/08 | **Given** a clean checkout and installed prerequisites, **when** tester builds the explicit context, **then** it contains launcher/schema/validator/pilot modules and approved shared auth dependencies plus only pilot static assets; excludes `.local`, keys, test fixtures/tools/planning and repository tree. Image has native ODBC/TLS dependencies, nonroot runtime, health endpoint with no SQL, and immutable-digest handoff. No actual cloud build/push is performed now. |
+| CP-08 | Author maintainable separate Bicep graph/config and synthetic parameter examples under `infra/bicep/ontology-pilot/`; offline CI/deployment-stage sources. | General-purpose infrastructure author | CP-01/02; parallel with Backend + Frontend disjoint paths | **Given** synthetic parameters, **when** compiled/reviewed, **then** graph explicitly supports pilot Linux hosting, registry/image pull, strict settings, protected certificate access reference, HTTPS/network restrictions and default-disabled startup; required Azure configuration is reviewed IaC, no deploymentScripts/ad-hoc resource commands, no legacy/authority resource changes. Document existing prerequisite references rather than inventing resources/consent. |
+| CP-09 | Independently author/run finite infrastructure, configuration, pipeline and build-context validation; inspect exact graph and negative inputs. | Independent general-purpose infrastructure tester; UnitTester handles ontology context/container tests | CP-07/08 | **Given** compiled templates and synthetic configuration, **when** tested, **then** forbidden resources/imperative scripts/fallbacks/secrets and unexpected graph changes fail; emitted constraints, stage separation, context exclusions and default-off behavior are checked. Actual compile/lint and runtime-container outcomes are reported separately from modeled assertions. |
+| CP-10 | Review the runnable draft vertical slice, independent tests and IaC/container sources. | CodeReviewer; Architect for design conformance | CP-06, CP-09 | **Given** first-slice code and tester evidence, **when** independently reviewed, **then** all changed code/tests receive explicit approval or fixes; checkpoint runs end-to-end with injected offline collaborators and includes deployable real adapters, migrations, UI and container/IaC sources, not documentation-only stubs. No mock result is promoted to runtime qualification. |
+| CP-11 | Complete SQL/HTTP lifecycle: validate/review/publish/retire, assignment/reassignment/unassign/exact active resolver and bounded snapshot/history reads. | Backend Dev | CP-10 | **Given** server-scoped editors/reviewer/publisher, **when** lifecycle mutations run, **then** all revisions advance atomically with audit, editors cannot review/publish, saves clear approval, published bytes never change, exact assignments reject retired targets and current retired/unassigned resolution fails closed. SQL lock ordering covers concurrent transitions. |
+| CP-12 | Complete lifecycle/assignment/history UI against pilot contract, reusing reviewed UI patterns without fixture execution. | Frontend Dev | CP-10; CP-11 contract fixed already by CP-01 | **Given** admitted roles and current revision, **when** reviewing/publishing/assigning/retiring/unassigning, **then** confirmations show exact version/release, server decisions remain authoritative, outcomes refresh without write retry, retained history is inspectable, and stale/unauthorized data disappears. No latest/default execution target is selected. |
+| CP-13 | Independently author/run focused lifecycle, atomicity and race-model tests; full affected Python/browser regressions and repeatable build checks. | UnitTester; infrastructure tester for changed IaC/pipeline cases | CP-11/12; CP-01 for test design | **Given** independent editor and non-editor callers plus conflicting commands and injected SQL failures, **when** suites run, **then** cumulative-editor separation, immutable release bytes, every-mutation revisions, exact pins, retire/assign conflicts, rollback/audit atomicity and uncertain-commit no-retry cases pass. Tests are bounded unittest/Playwright additions, explicitly not live SQL concurrency proof. |
+| CP-14 | Review complete pilot code/tests and actual validation report; close implementation findings. | CodeReviewer; Architect design-conformance reviewer | CP-13 | **Given** the full lifecycle diff, **when** reviewed, **then** all application/SQL/UI/container/IaC/pipeline/test sources are explicitly approved, preservation boundaries hold, and no disabled/untested lifecycle is presented as complete. |
+| CP-15 | After each checkpoint's code approval, update existing docs with exact config/build/migration/seed/deploy/smoke steps, results/limits, stage approvals and safe failure reporting. | DocsWriter for docs/ontology guide; general-purpose author for infra README; Architect reviews documentation | CP-10 for slice docs; CP-14 for complete docs | **Given** approved code and tester evidence, **when** docs are updated, **then** commands match implemented tooling, synthetic placeholders contain no real bindings, local/pilot/governed paths stay distinct, first-slice versus full-lifecycle status is explicit, and Architect approves before publication. |
+| CP-16 | Package coherent reviewed/tested PR checkpoints and notify user; preserve unrelated work. | Delivery/publication owner, not Planner | Respective CP-10 or CP-14 + CP-15 approval | **Given** an approved scoped checkpoint, **when** task-specific publication authority is confirmed, **then** only its files are committed/pushed and PR opened, no force push/merge/cloud operation occurs, and user sees application progress and honest remaining gates. No commit is authorized in this Planner assignment. |
+| CP-17 | Resolve exact-target prerequisites and obtain one concrete, bounded owner approval package for first cloud proof; prepare reviewed previews only under approval. | Deployment owner + identity/SQL owners; Architect checks compatibility | CP-10 + slice CP-15; may wait while CP-11–14 continue | **Given** deployable sources, **when** target/identities/permissions/costs are resolved, **then** exact named resources, image/migration digests, schema/grants, certificate reference, client/consent and synthetic write budget are approved explicitly. Missing inputs block live execution only, not remaining offline implementation. No live grants/consent/DDL/resources/data writes occur at code checkpoint. |
+| CP-18 | Execute approved declarative infrastructure/config stage, separate reviewed SQL migration/least-privilege stage, then draft-only seed and authenticated first cloud smoke. | Authorized deployment/SQL owners; independent tester observes/runs smoke under approval | CP-17; exact reviewed artifact/previews and execution approval | **Given** owner-approved target/users and installed pilot schema, **when** a real signed-in user creates/edits a draft, reloads through a new request/session and submits its old revision, **then** SQL-persisted content/revision reloads, stale request returns 409 with no extra revision/audit, OBO identity and denial checks match approved users, and redacted actual evidence is recorded. Any incompatibility stops; no fake integration/fallback. |
+| CP-19 | Deploy full approved lifecycle checkpoint and run bounded real-user/real-SQL lifecycle and concurrency smoke; document actual status. | Authorized deployment owner + independent UnitTester; SQL owner verifies evidence; Architect reviews final docs | CP-14/15, CP-18; separate approval if target/change/write scope changes | **Given** at least two distinct approved humans and exact named synthetic objects, **when** editor save/validate, independent review/publish, exact assign, history, retire and unassign plus bounded conflicting writes execute, **then** observed revisions/audit/immutable release bytes and current fail-closed behavior match contract on the real target. Only checked features are labelled cloud-verified; remaining failures stay open. |
+
+### Delivery milestones and review gates
+
+**Status overlay:** full-lifecycle sources and independent code/test review
+have now completed before the first live draft proof. No pilot PR has yet
+been opened. Retain coherent scoped publication rather than inventing earlier
+PRs or calling the unbuilt container runnable/qualified. The milestone
+definitions below preserve the original sequence/acceptance intent; the
+remaining real execution order is the bootstrap-to-first-proof sequence above.
+
+- **PR/checkpoint 1 — runnable draft vertical slice:** CP-01–10, then the
+  corresponding CP-15/16. Include real auth/OBO SQL code, actual draft SQL
+  migrations/routines, browser browse/copy/save/reload, runnable container,
+  seed/smoke tools and deployable Bicep. It is an offline-tested deliverable
+  until CP-18, not a pile of interfaces/specs or a cloud-readiness assertion.
+  If review size warrants splitting, separate coherent Backend/migration,
+  UI and infra commits/PRs with explicit dependencies; keep this integrated
+  executable checkpoint as the milestone. Do not omit the application.
+- **First cloud proof:** CP-17/18 is authenticated draft persistence, reload
+  and stale-409 on the configured Fabric SQL target. It is deliberately
+  earlier than full cloud lifecycle acceptance, not a new approval to execute
+  now. While waiting for owners, complete the full lifecycle code.
+- **PR/checkpoint 2 — full lifecycle:** CP-11–16. It remains mandatory even
+  if cloud identity/DDL approval is delayed; do not quietly reduce to reads.
+- **Full cloud pilot acceptance:** CP-19 after actual first proof and complete
+  reviewed code. No independent authority/witness qualification gate is
+  introduced. Real compatibility failures require targeted fixes and renewed
+  affected review/tests, not disabling mutations or broadening credentials.
+
+### Retained validation procedure and pending operator execution
+
+The original procedure below is retained for reproducibility, **not commands
+executed by Planner, a request to repeat approved tests or a request for the
+user to test now**. Actual reported counts/limits above take precedence over
+these originally proposed commands; final runtime/validation docs must provide
+the implemented exact commands. Image build/start remains pending because
+Docker/Podman was unavailable; do not convert it into a pass or install tools
+to clear it under this task. For every step use the worktree root above.
+Prerequisites: approved plan/contract, independent implementation ready,
+Python 3.13, Node.js 24, uv, existing approved Bicep/container tooling and the
+required dependencies/Chromium. Only testers perform validation/build/lint;
+missing tooling is a reported blocker, not permission for installation here.
+
+1. **Existing-contract regressions:** run
+   `uv run --project ontology --locked python ontology/contracts/validate.py`,
+   `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`
+   and
+   `uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'`.
+   Test author must preserve discovery/import compatibility if new pilot
+   tests need an extra: execute the API discovery with the approved pilot
+   extra as well, or isolate pilot tests so the existing command stays valid.
+   Expected: schema/local/I3 regressions pass with no live network.
+2. **Pilot Python checks:** after CP-03 defines the isolated extra, proposed
+   exact commands are
+   `uv run --project ontology --locked --extra cloud-pilot --group api-test python -m unittest discover -s ontology/contracts/cloud_pilot -p 'test_*.py'`
+   and
+   `uv run --project ontology --locked --extra cloud-pilot --group api-test python -m unittest discover -s ontology/api -p 'test_cloud_pilot*.py'`.
+   UnitTester finalizes these against actual test roots and supplies explicit
+   request-order/transaction-adapter observations, not precomputed expected
+   “integration” outputs. Expected: affected tests pass, zero skipped affected
+   assertions; no token, network or real SQL access.
+3. **Browser/build checks:** run `npm --prefix ontology/web run build` and
+   `npm --prefix ontology/web test` for unchanged local behavior, then proposed
+   `npm --prefix ontology/web run build:pilot` and
+   `npm --prefix ontology/web run test:pilot`, which authors must implement
+   and document. Reuse existing Playwright, a dedicated loopback test server
+   and network-blocked injected pilot collaborators; never an existing server
+   or local demo-token fallback in production. Expected: local and pilot UI
+   cases pass; pilot assets contain no local fixture/actor execution path.
+   Schedule suites serially unless tester proves port/storage isolation.
+4. **Infrastructure/container checks:** infrastructure tester runs
+   `.venv/bin/python -m unittest discover -s infra/tests -p 'test_ontology_pilot_bicep.py'`
+   using existing root test tooling, compiling all new entry/modules with
+   `bicep build --no-restore --stdout` captured by the harness. Run
+   `bicep lint --no-restore <each-new-template>` and unchanged hosted/authority
+   regressions as affected; record actual template inventory. UnitTester runs
+   CP-07's offline context creation and local container build/start/health and
+   static-header checks with external auth/SQL mocked, no live ACR push/build.
+   Expected: complete allowlisted artifact builds, all graph/assertion checks
+   pass; report native-driver/tool errors without installing or weakening TLS.
+5. **Scope/evidence:** independent tester runs `git diff --check` and records
+   exact commands, exits, test counts/skips, versions and redacted failures;
+   CodeReviewer inspects the full scoped diff and untracked-file inventory.
+   Expected: preservation boundaries and required source/test reviews hold.
+   Report mocks/model tests, container execution and actual cloud observations
+   separately; do not infer Fabric transaction/isolation/concurrency support.
+6. **Later cloud only:** CP-15 supplies numbered exact commands/actions for
+   implemented build-context, migration, seed and smoke runners, working
+   directory, explicit identity/target approval prerequisites, expected
+   observations and sanitized failure output. Infrastructure deployment/config
+   is reviewed **Bicep/Terraform only**, CLI limited to reads/builds, separately
+   approved previews and invocation of exact reviewed IaC. SQL DDL/grants
+   belong to a distinct reviewed database migration stage, never an ARM
+   `deploymentScripts` or arbitrary resource/configuration workaround. Runtime
+   smoke writes use real signed-in users/OBO, never a migration/CLI SQL identity.
+   No deployment, sign-in, grant/consent, SQL DDL/data write or cloud load is
+   authorized by any offline test result.
+
+## Risks
+
+- **Identity binding/routine support:** exact Fabric Government SQL principal
+  functions, routine permissions, transaction/isolation and ODBC semantics
+  must support the proposed enforcement. Mock adapters test application intent,
+  not those platform facts; qualify with the later bounded target checks.
+- **Sovereign endpoint/settings mismatch:** existing probe settings accept
+  Warehouse, while Database profile checking is offline. Add pilot-specific
+  strict settings/adapters without relaxing existing contracts. Verify actual
+  Government endpoints, audiences, Linux ODBC and proposed hosting APIs/SKU
+  externally before apply; never switch clouds or disable TLS to pass.
+- **Privilege/custody prerequisite:** owner must supply approved certificate
+  custody/reference, registered public certificate, delegated consent and
+  least-privilege users. This pilot does not require the separate witness
+  custody ceremony or authorize any credential generation/retrieval now.
+- **Declarative coverage:** existing Bicep does not create Fabric/Entra.
+  Reuse explicitly approved existing prerequisites, or author supported
+  reviewed Bicep/Terraform additions for necessary Azure configuration.
+  If no approved declarative mechanism exists, report the gap for owner
+  resolution; no portal, imperative Graph/CLI or deploymentScripts exception
+  is assumed. SQL migrations are not Azure resource provisioning.
+- **Uncertain writes/concurrency:** driver affected-row and commit uncertainty,
+  validation-to-save races and assign/retire lock ordering can corrupt apparent
+  success. Explicit routines/transactions plus independent failure tests are
+  required; cloud race smoke is evidence for its cases, not a universal proof.
+- **Scope confusion:** pilot audit/roles/history are not governed integrity,
+  anti-rollback or administrative exclusion. Distinct markers/assets/schema
+  and truthful docs prevent the pilot being adopted as `/ontology/v1`.
+- **Review size/UI coupling:** existing forms import the local transport.
+  Use the approved injection/pure extraction boundary and two executable
+  milestones; avoid one enormous unreviewed PR or a second framework.
+- **Delayed live approval:** does not block implementing/test-reviewing the
+  complete lifecycle. Keep live qualification pending rather than fabricating
+  evidence, silently disabling writes or reopening authority work.
+
+## Open questions
+
+**Architect resolves technical choices in CP-01, not repeated owner prompts:**
+final prefix/envelopes, strict auth client contract, transaction/routine and
+database identity-binding implementation, lock ordering, UI transport reuse
+and bounded App Service graph. Proposed paths above are sufficient to start
+after that review; no additional ADR project is required.
+
+**Genuine owner inputs needed only before concrete live execution:**
+
+1. Approval of the exact existing Fabric target and new pilot namespace,
+   migration/grant manifest and synthetic seed/smoke objects/write budget.
+   Target is known to the owner; do not ask them to paste it or inspect local
+   profiles to write code/this plan.
+2. Approved pilot SPA/API registrations/client scope/redirect and OBO consent;
+   protected certificate reference/custodian and retrieval authorization;
+   at least two distinct participating human users with explicit catalog/
+   use-case roles and qualified SQL principal mappings/least privileges.
+   Use approved existing prerequisites or separately reviewed declarative
+   configuration; no keys/secrets enter tracked examples.
+3. Named hosting/registry/network/certificate-access resources, Government
+   region/SKU/API compatibility/cost acceptance, deployment identity and exact
+   preview/apply authority. No resource names/SKUs are represented as approved
+   by this plan.
+4. Explicit approval of the staged IaC invocation, separate database
+   migration/grant execution, draft seeding and first authenticated smoke.
+   Bundle resolved scope once rather than repeated abstract approvals;
+   later changed scope requires its own approval. Preserve existing resources.
+
+**HANDOFF:** Same Architect `9de90db7` reviews this Planner-authored status
+update next; return approval or numbered actionable fixes. Documentation
+authors finish their separately reviewed deliverables, then Delivery prepares
+the scoped pilot PR. Preserve completed Backend/UI/Infra source/test approvals;
+do not restart architecture or claim image/native/cloud qualification.
+Resolve named deployment/admission approvals, then perform the first real
+single-editor draft/save/reload/stale-409 proof before later distinct-person
+full lifecycle and customer concurrency/isolation acceptance. No Planner
+self-review, application/test edits, validation, installs, keys, commits or
+cloud operations were performed or authorized in this update.
+
+---
+
+# Historical checkpoint: candidate witness-image Bicep codification — implementation/tests APPROVED; documentation review/publication separate
 
 ## Goal
 

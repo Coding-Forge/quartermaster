@@ -31,6 +31,186 @@ context/literal preservation, query bounds, invalid plans, denial without
 fallback, legacy contracts and a no-tools structured model request. The browser
 suite exercises both renderers through the unified endpoint, without a picker.
 
+## Synthetic cloud pilot — supplied offline evidence
+
+**2026-12-15 update; supplied independent execution/review records, not
+documentation-author runs.** Backend source/Python tests are **APPROVED by
+`761ec48b`**, exact source hash verified. UI source/shared components/browser
+tests are **APPROVED by `162`**. Bootstrap/main/infrastructure tests/offline
+workflow are **APPROVED by `77`**. All application/infrastructure source/test
+gates for the supplied checkpoint are closed. The Infra author's scoped
+`infra/bicep/ontology-pilot/README.md` is now approved by the same Architect;
+these four documentation updates still require that Architect's review.
+Final CI wiring of both already-passing browser suites is a separately owned
+pending delta, not a reason to relabel the supplied local tests as pending
+or to claim those browser suites have already executed in CI.
+
+This is the separate `/ontology-pilot/v1` / `ontology_pilot_synthetic` backend
+and pilot browser, not governed `/ontology/v1`, `ontology_i2`, the local
+test-identity workspace, authority/witness runtime or legacy hosted websites.
+Their historical evidence below is not evidence that the new pilot is deployed.
+
+| Supplied final evidence | Result | What it establishes / limit |
+|---|---|---|
+| Pilot API/identity/ODBC adapter tests | **32 PASS** | Network-blocked HTTP/JWT/admission/OBO ordering and RPC/result/fault contracts with mocked cloud/native boundaries, not real OBO or SQL |
+| Pilot contracts, final run | **26 PASS, 0 skipped** | SQL/lifecycle source contracts, operator guards, context and Dockerfile assertions; not SQL execution or an image build |
+| Earlier API regression run | **146 PASS** | Earlier supplied isolated API baseline; not a new final all-component run |
+| Earlier catalog regression run | **291 PASS** | Earlier supplied catalog baseline; separate from pilot contract discovery |
+| Final pilot browser | **34 PASS, 0 skipped; 17.268 s** | Behavioral/fault-injection browser coverage; test server substitutes MSAL, API responses are synthetic |
+| Actual dist / bundled MSAL / CSP | **4 PASS, 0 skipped; 3.076 s** | Real built pilot assets/MSAL and strict CSP/redirect bridge under ephemeral loopback HTTPS; not Government sign-in/OBO |
+| Pilot build/typecheck | **PASS; 0.784 s** | `build:pilot` TypeScript/Vite check/build; not container/native/runtime proof |
+| Fresh bootstrap/main infrastructure tests | **18 PASS, 0 skipped; 16.754 s** | Compiled ARM/synthetic scope/input/stage graph checks, not provisioning |
+| Infrastructure compilation/lint | **7 compile + 7 lint clean; 12.02 s** | Offline template checks only |
+| Actual Backend settings loader, socket-blocked | **PASS; 3.46 s** | Synthetic emitted configuration accepted by real loader without network, not actual bindings/people/permissions |
+
+All four reported UI failures were fixed before the supplied final browser
+results and final source/test approval. Do not retain earlier failing/pending
+review labels as current dispositions. Counts above are separate observations,
+not additive proof of a combined final run.
+
+**Docker and Podman were unavailable.** No image build/start was performed;
+there is no actual image digest, native Driver 18/Fabric execution, certificate
+OBO, effective SQL least-privilege, cloud transaction/race or deployment proof.
+The final 26-test zero-skip result does **not** close those missing execution
+classes. Source inspection of transactions/permissions is not a native SQL
+engine, and a passing mock is not owner qualification.
+
+### Pilot offline reproduction
+
+These are optional **offline** reproduction procedures, not executions by this
+documentation author or approval for live calls. For every step use the
+worktree root
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05`.
+Prerequisites: Python 3.13, uv, Node.js 24 as applicable; dependency downloads
+must be permitted. No tenant credentials, SQL target, PIM, cloud consent,
+grants, resource changes or system-package installation is required.
+
+1. **Synchronize the isolated Python dependencies.** The actual `cloud-pilot`
+   extra and `ontology/uv.lock` are authoritative; do not alter the root
+   `.venv`/legacy requirements.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv sync --project ontology --locked --extra cloud-pilot --extra api --group api-test
+   ```
+
+   Expected: locked environment sync, exit 0. If it fails, report command,
+   dependency/tool error and exit; do not add credentials, native packages or
+   cloud access to unblock the tests.
+
+2. **Run the independent pilot API and contract suites.** Requires step 1;
+   network/token/ODBC effects are blocked or mocked.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv run --project ontology --locked --extra cloud-pilot --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_cloud_pilot_*.py'
+   uv run --project ontology --locked --extra cloud-pilot --extra api --group api-test python -m unittest discover -s ontology/contracts/cloud_pilot -p 'test_*.py'
+   ```
+
+   Expected on the approved snapshot: 32 and 26 tests respectively, `OK`; final
+   contracts have zero skips. If a command fails or skips, report the exact
+   command, test names/fixed failures, count/skips and exit; do not silently
+   substitute live identity/SQL or count a skip as passed native coverage.
+
+3. **Reproduce the separate isolated regressions.** Requires step 1. These
+   commands identify the earlier supplied 146 API / 291 catalog evidence
+   classes; discovery now includes new matching tests, so current counts may
+   differ and must be recorded rather than relabelled as those earlier runs.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   uv run --project ontology --locked --extra cloud-pilot --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+   ```
+
+   Expected: `OK` for each suite. Report current counts/skips, command, failed
+   names and exit on failure. These do not replace separate optional-provider
+   suites, live acceptance or legacy hosted-app regression evidence.
+
+4. **Install browser dependencies and build the actual pilot assets.**
+   Requires Node.js 24; `npm ci` uses the component lockfile. No deployment
+   approval is implied.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   npm --prefix ontology/web ci
+   npm --prefix ontology/web run build:pilot
+   ```
+
+   Expected: successful typecheck/Vite build to ignored `ontology/web/dist-pilot/`,
+   exit 0. Failure: report command, compiler/bundler error and exit. Do not edit
+   generated assets or substitute the local `dist/` build.
+
+5. **Install the isolated Chromium browser, if absent.** Requires step 4 and
+   approved dependency downloads; existing platform libraries must suffice.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05/ontology/web
+   npx playwright install chromium
+   ```
+
+   Expected: browser available, exit 0. If platform libraries/downloads fail,
+   report the exact missing library/tool error and exit; coordinate with the
+   environment owner rather than installing system packages.
+
+6. **Run pilot behavioral browser checks.** Requires steps 4–5 and free
+   loopback port 18773. Playwright owns the synthetic server; never reuse an
+   existing server or run this concurrently with step 7.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05
+   npm --prefix ontology/web run test:pilot
+   ```
+
+   Expected on the approved snapshot: 34 passes, zero skips, exit 0.
+   Failure: report command, failed test/locator, count/skips and exit, with
+   synthetic artifacts only. This test-only MSAL substitution is not a
+   production mock switch or real authentication proof.
+
+7. **Check actual built assets/MSAL/CSP separately.** Requires steps 4–5,
+   `openssl` already available for ephemeral loopback TLS, and free port
+   18773 after step 6 exits. No real certificates, accounts or credentials.
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/ontology-cloud-pilot-0cff1c05/ontology/web
+   npx playwright test --config tests/pilot/built.playwright.config.ts
+   ```
+
+   Expected on the approved snapshot: four passes, zero skips, exit 0.
+   Failure: report command, failed test/CSP or bridge error, counts/skips and
+   exit. The fixture's self-signed loopback TLS exception is test-local;
+   never disable live TLS verification or broaden production CSP to pass.
+
+Infrastructure reproduction remains with the separately owned
+[`validate-ontology-cloud-pilot.yml`](../.github/workflows/validate-ontology-cloud-pilot.yml)
+and [Infra runbook](../infra/bicep/ontology-pilot/README.md); both its source/tests
+and that pilot-specific README's Architect review are approved.
+None of these offline procedures starts the pilot or invokes an image builder,
+cloud deployment, migration, seed or SQL grant.
+
+### Pilot live acceptance scope — not completed evidence
+
+The first cloud milestone is a real admitted **editor's** synthetic draft
+save, new-request reload of the persisted revision, and stale-revision
+rejection without an extra revision/audit. No second person's participation
+or publication is part of that first milestone; no concurrent second-person
+sign-in is required. RG+ACR bootstrap requires no human admission. Enabled
+runtime/operator configuration nevertheless requires at least two genuine,
+owner-approved human-policy entries: an editor and a distinct non-editor
+reviewer/publisher. Actual independent-person review/publication is a later
+bounded acceptance step requiring that non-editor's participation; mocks
+cannot supply that person.
+
+Missing real second-person bindings hold enabled configuration, not bootstrap.
+There is no open admission architecture decision: do not fabricate identities,
+relax settings, amend the API or report a one-entry runtime as accepted.
+Concurrent-user isolation
+remains **customer deployment acceptance**, not an additional operator
+qualification prerequisite. Native target/identity qualification and each
+named-resource/migration/policy/draft-seed approval remain separate from test
+success. Exact live execution awaits real approved bindings and permissions;
+no fake URL, assertion, user grant or cloud result is supplied here.
+
 ## 1. How to interpret the evidence
 
 ### Proposed ontology SQL acceptance (S6; not execution evidence)

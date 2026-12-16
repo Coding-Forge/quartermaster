@@ -15,9 +15,37 @@ Government-cloud architecture choices, proposed roadmap, and a Playwright-record
 synthetic UI walkthrough. See [publishing and recording instructions](docs/README.md)
 before enabling Pages; creating the site does not publish it.
 
+## Separate ontology cloud-pilot checkpoint
+
+The functional synthetic catalog-management **backend and independent tests are
+APPROVED by reviewer `761ec48b`**, with exact source hash verified per the supplied
+handoff. UI/shared-component/browser-test gates are **APPROVED by `162`**;
+bootstrap/main/test/offline-workflow gates are **APPROVED by `77`**.
+This is approved offline implementation, not a deployed or independently witnessed
+authority. It uses `/ontology-pilot/v1` and `ontology_pilot_synthetic`; it does
+not activate governed `/ontology/v1`, change `ontology_i2`, deploy the local
+test-identity workspace, or replace the legacy websites described below.
+All pilot SQL, including operator stages, requires per-user certificate-backed
+Government OBO, with no managed-identity or CLI SQL fallback. Initial imports
+are synthetic fixture **drafts only**, never approvals, releases or pins.
+
+Supplied backend evidence: **32 pilot API passes**, final **26 pilot-contract
+passes, zero skips**, and earlier **146 API / 291 catalog regression passes**.
+Fresh UI evidence is 34 browser passes, four real-dist/MSAL/CSP passes and a
+passing pilot build/typecheck. Fresh bootstrap evidence is 18 passes, seven
+clean compilations and seven clean lints plus a socket-blocked backend-settings
+check. The pilot Infra guide is also Architect-approved; final CI wiring of
+both passing browser suites remains with its original author/tester/reviewer.
+Docker/Podman were unavailable: no image build/start or native Fabric/OBO proof.
+Real bindings, permission approvals and live-stage approvals remain outstanding.
+
+See the [implemented backend/runtime boundary](ontology/README.md#separate-synthetic-cloud-pilot-backend),
+[staged operational approvals and open facts](docs/customer-deployment.md#separate-ontology-cloud-pilot--operational-hold),
+and [evidence limits](docs/testing-and-validation.md#synthetic-cloud-pilot--supplied-offline-evidence).
+
 ## What works
 
-The pilot and separate validation deployment serve a browser application and authenticated
+The legacy supply-chain pilot and separate validation deployment serve a browser application and authenticated
 FastAPI API from the same App Service. Government Entra sign-in is single
 tenant. The server controls supply-chain program access; in the separate
 Explore mode, Fabric SQL permissions govern the signed-in user's data access.

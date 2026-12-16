@@ -1,0 +1,23 @@
+{
+  "format": "ontology-pilot-migration-v1",
+  "version": 1,
+  "previous_version": 0,
+  "schema": "ontology_pilot_synthetic",
+  "files": [
+    "0001_schema.sql",
+    "0002_validation.sql",
+    "0003_routines.sql"
+  ],
+  "required_native_features": [
+    "individual-external-user-principal-id-and-sid",
+    "caller-context-static-ownership-chaining",
+    "execute-only-effective-permission-denials",
+    "serializable-updlock-holdlock-global-singleton",
+    "transactional-ddl-and-cross-table-foreign-keys",
+    "openjson-json-modify-for-json-and-xml-base64",
+    "regexp-like-rfc3986-and-unicode-patterns",
+    "latin1-general-100-bin2-utf8-roundtrip",
+    "sha2-256-varbinary-max",
+    "odbc-autocommit-rpc-confirmed-commit-result"
+  ]
+}

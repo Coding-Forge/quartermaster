@@ -1370,6 +1370,18 @@ authority-foundation = [
 authority-runtime = [
     { name = "uvicorn" },
 ]
+cloud-pilot = [
+    { name = "azure-identity" },
+    { name = "azure-keyvault-secrets" },
+    { name = "cryptography" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "msal" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyodbc" },
+    { name = "uvicorn" },
+]
 delegated-sql = [
     { name = "azure-identity" },
     { name = "azure-keyvault-secrets" },
@@ -1397,27 +1409,37 @@ api-test = [
 requires-dist = [
     { name = "aiohttp", marker = "extra == 'planning-sdk'", specifier = ">=3.11,<4" },
     { name = "azure-ai-projects", marker = "extra == 'planning-sdk'", specifier = ">=2.11,<3" },
+    { name = "azure-identity", marker = "extra == 'cloud-pilot'", specifier = ">=1.25,<2" },
     { name = "azure-identity", marker = "extra == 'delegated-sql'", specifier = ">=1.25,<2" },
     { name = "azure-identity", marker = "extra == 'planning-sdk'", specifier = ">=1.25,<2" },
+    { name = "azure-keyvault-secrets", marker = "extra == 'cloud-pilot'", specifier = ">=4.10,<5" },
     { name = "azure-keyvault-secrets", marker = "extra == 'delegated-sql'", specifier = ">=4.10,<5" },
     { name = "cryptography", marker = "extra == 'authority-foundation'", specifier = ">=42,<51" },
+    { name = "cryptography", marker = "extra == 'cloud-pilot'", specifier = ">=42,<51" },
     { name = "cryptography", marker = "extra == 'delegated-sql'", specifier = ">=42,<51" },
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.115,<1" },
     { name = "fastapi", marker = "extra == 'authority-foundation'", specifier = ">=0.115,<1" },
+    { name = "fastapi", marker = "extra == 'cloud-pilot'", specifier = ">=0.115,<1" },
     { name = "httpx", marker = "extra == 'authority-foundation'", specifier = ">=0.28,<1" },
+    { name = "httpx", marker = "extra == 'cloud-pilot'", specifier = ">=0.28,<1" },
     { name = "httpx", marker = "extra == 'planning-sdk'", specifier = ">=0.28,<1" },
     { name = "jsonschema", extras = ["format-nongpl"], specifier = ">=4.23,<5" },
+    { name = "msal", marker = "extra == 'cloud-pilot'", specifier = ">=1.39,<2" },
     { name = "msal", marker = "extra == 'delegated-sql'", specifier = ">=1.39,<2" },
     { name = "pydantic", marker = "extra == 'authority-foundation'", specifier = ">=2.10,<3" },
+    { name = "pydantic", marker = "extra == 'cloud-pilot'", specifier = ">=2.10,<3" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'authority-foundation'", specifier = ">=2.10,<3" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'cloud-pilot'", specifier = ">=2.10,<3" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'delegated-sql'", specifier = ">=2.10,<3" },
     { name = "pyodbc", marker = "extra == 'authority-foundation'", specifier = ">=5.2,<6" },
+    { name = "pyodbc", marker = "extra == 'cloud-pilot'", specifier = ">=5.2,<6" },
     { name = "pyodbc", marker = "extra == 'delegated-sql'", specifier = ">=5.2,<6" },
     { name = "pyodbc", marker = "extra == 'sql-preflight'", specifier = ">=5.2,<6" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.34,<1" },
     { name = "uvicorn", marker = "extra == 'authority-runtime'", specifier = ">=0.56,<0.57" },
+    { name = "uvicorn", marker = "extra == 'cloud-pilot'", specifier = ">=0.56,<0.57" },
 ]
-provides-extras = ["authority-foundation", "authority-runtime", "sql-preflight", "api", "planning-sdk", "delegated-sql"]
+provides-extras = ["cloud-pilot", "authority-foundation", "authority-runtime", "sql-preflight", "api", "planning-sdk", "delegated-sql"]
 
 [package.metadata.requires-dev]
 api-test = [{ name = "httpx", specifier = ">=0.28,<1" }]

@@ -56,10 +56,12 @@ jobs:
           python-version: '3.13'
           enable-cache: true
           cache-dependency-glob: ontology/uv.lock
-      - name: Install isolated local API and test dependencies
-        run: uv sync --project ontology --locked --extra api --group api-test
-      - name: Test management endpoints with in-process clients and no network
-        run: uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+      - name: Install isolated local and pilot API test dependencies
+        run: uv sync --project ontology --locked --extra api --extra cloud-pilot --group api-test
+      - name: Test local and pilot management endpoints with no cloud access
+        run: uv run --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+      - name: Test pilot packaging, operator and SQL contracts with no cloud access
+        run: uv run --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/contracts/cloud_pilot -p 'test_*.py'
 
   web:
     runs-on: ubuntu-latest

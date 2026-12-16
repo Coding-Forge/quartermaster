@@ -4699,6 +4699,523 @@ Later approval/qualification blockers are concrete:
    gates. Public documentation, a VM, capacity one, a local latch or ordinary
    Blob acknowledgement closes none of these gates.
 
+## 18. PROPOSED — separate synthetic cloud pilot
+
+**2026-12-15; Architect-authored; pending originating Planner review.**
+This section alone specifies a **new**, separately labelled application:
+`/ontology-pilot/v1`, contract `ontology-cloud-pilot-v1`, mode
+`synthetic-cloud-pilot`, schema `ontology_pilot_synthetic`. It does not amend,
+activate or inherit §1–17, `/ontology/v1`, authority/witness protocols,
+`ontology_i2`, local test-identity routes/UI or the legacy hosted app.
+It is a proposed implementable contract, not deployed behavior or cloud proof.
+ADRs [0009](adr/0009-separate-synthetic-cloud-pilot.md),
+[0010](adr/0010-pilot-delegated-sql-workflow.md) and
+[0011](adr/0011-pilot-hosting-and-deployment-stages.md) record the decisions.
+
+### 18.1 Components, bounds and common wire types
+
+Backend owns new `ontology/api/cloud_pilot/`, `ontology/pilot/`,
+`ontology/cloud_pilot.py` and `ontology/migrations/cloud_pilot/`. Frontend
+owns the separate pilot entry/transport and pure extraction under
+`ontology/web/`; default local entry/build/serve behavior stays unchanged.
+Infrastructure author owns `infra/bicep/ontology-pilot/` and pilot pipelines.
+No production factory accepts a request-selected store, transport or identity.
+Only test factories may inject mocked collaborators.
+
+All DTOs below are Pydantic-style **specifications**, not executable models:
+strict types, required fields unless an explicit default is shown,
+`extra="forbid"`, no coercion of strings/bools to integers. Reject unknown or
+duplicate query keys, duplicate JSON keys, nonfinite numbers, compressed bodies,
+malformed UTF-8 and unpaired surrogates. No bearer/identity in URL/cookie/body.
+IDs use the existing catalog schema `$defs.id`, max 128; versions use its
+three-part numeric pattern plus transport max 128. Versions are opaque strings,
+not an instruction to select latest. UUIDs are lowercase canonical strings.
+`Revision = int[1..9007199254740991]`; `AssignmentRevision` also allows 0.
+Overflow fails before effects. UTC timestamps use RFC3339 with `Z`.
+`Hash` is 64 lowercase SHA-256 hex characters.
+
+Limits: request body ≤1 MiB, catalog/release bytes ≤768 KiB, JSON depth ≤32;
+JSON response ≤1 MiB, errors ≤8 KiB. Read pages have `limit=50`, range 1..100;
+read at most limit+1 rows, never unbounded fetch-then-slice. Admission contains
+1..50 users, 1..50 catalog IDs and 0..50 use-case IDs. At least two distinct
+approved human person handles/OIDs are required for an enabled deployment.
+No global history scan is exposed. SQL statement/lock deadline 15 seconds,
+connection deadline 30 seconds; request deadline 60 seconds. At most two
+in-flight SQL operations per process; excess is 429, not a queued write retry.
+
+```text
+Success[T] = {
+  mode: Literal["synthetic-cloud-pilot"],
+  contract: Literal["ontology-cloud-pilot-v1"],
+  request_id: UUID, data: T
+}
+Failure = {
+  mode: Literal["synthetic-cloud-pilot"],
+  contract: Literal["ontology-cloud-pilot-v1"], request_id: UUID,
+  error: {
+    code: ErrorCode, message: SafeFixedText,
+    outcome: Literal["not-applied","unknown","not-applicable"],
+    issues: list[{path: str, code: str}]  # <=20; no submitted values
+  }
+}
+Page[T] = {items: list[T], next_after: str | int | null}
+State = Literal["draft","validated","reviewed","published","retired"]
+ReleasePin = {
+  catalog_id: Id, catalog_version: Version, release_id: UUID,
+  published_revision: Revision, release_sha256: Hash
+}
+VersionSummary = {
+  catalog_id: Id, catalog_version: Version, revision: Revision, state: State,
+  document_sha256: Hash, release: ReleasePin | null
+}
+VersionRecord = VersionSummary & {
+  catalog: CatalogDocument,
+  validation: {document_sha256: Hash, schema_sha256: Hash} | null,
+  review: {reviewer_ref: Id, reviewed_at: UTC, document_sha256: Hash} | null
+}
+Assignment = {
+  use_case_id: Id, revision: AssignmentRevision, target: ReleasePin | null,
+  target_state: Literal["published","retired"] | null
+}
+Event = {
+  revision: Revision, action: Action, request_id: UUID,
+  actor_ref: Id, occurred_at: UTC, document_sha256: Hash | null,
+  previous_target: ReleasePin | null, target: ReleasePin | null
+}
+```
+
+`CatalogDocument` is the unchanged `catalog.schema.json` 1.0.0, including
+`is_synthetic=true`, with `validate_catalog` reference checks. Pydantic
+envelopes do not replace it. `actor_ref`/`reviewer_ref` are approved synthetic
+person handles, satisfying `$defs.id`; never place an OID (which need not
+match that grammar), name or email in `governance.reviewed_by`.
+OID/tenant/protected SQL identity are internal audit provenance, not general
+browser history fields. `Action` is exactly `seed-draft`, `copy-draft`,
+`save-draft`, `validate`, `review`, `publish`, `retire`, `assign`, `unassign`.
+
+All API responses, including failures, carry `Cache-Control: no-store`,
+`X-Ontology-Mode: synthetic-cloud-pilot`,
+`X-Ontology-Contract: ontology-cloud-pilot-v1`,
+and server-generated `X-Request-ID` matching the envelope. Incoming request
+IDs are not trusted/reused. Success follows confirmed commit and DTO/size
+validation; response-delivery failure never means rollback. The sole non-envelope
+API success is the explicitly documented release-byte route below.
+No 204 mutation responses, governed receipts/stamps, fences, checkpoint tokens,
+idempotency keys, ETags-as-writes or automatic mutation retries are defined.
+
+### 18.2 Authentication, admission and connection order
+
+1. Enforce configured HTTPS external origin/Host and trusted proxy boundary,
+   route/method/body/header bounds; reject `X-Demo-Actor`, local-identity,
+   asserted-role/grant and asserted-user headers. Never trust App Service
+   principal headers as bearer verification. No CORS; an Origin when present
+   must equal the configured public origin. No wildcard proxy trust.
+2. Validate one Bearer access token, ≤16,384 characters, RS256 only, exact
+   v2 issuer `https://login.microsoftonline.us/{tenant_id}/v2.0`, exact
+   configured single API-client GUID audience, canonical `tid` and `oid`,
+   `ver=2.0`, required numeric `exp`, `nbf`, `iat` with ≤30s clock leeway,
+   delegated `scp` containing `access_as_user`, and `azp` in the exact approved
+   SPA client list (not the API registration). Reject app-only assertions.
+   Owner admits user objects only; `oid` by itself is not evidence of humanity.
+3. Signing keys come only from the fixed tenant Government discovery/JWKS
+   endpoints, never token `jku`/`x5u`/issuer-selected URLs. TLS validation,
+   no redirects, 10s network deadline, ≤256 KiB/32 signing keys. Cache a
+   successfully obtained key set for at most 300s; unknown `kid` permits one
+   bounded refresh, never acceptance of an unknown key or stale expired set.
+   Cache unavailability is 503, cryptographically invalid tokens are 401.
+   Do not copy indefinite per-key caching defaults without bounding them.
+4. Look up `(tid, oid)` in immutable server-only admission. Every request
+   rechecks current action role/catalog/use-case scope before OBO/SQL.
+   Explicit path resources must be admitted even if absent. For assignment
+   operations, initial use-case admission precedes SQL; current/proposed
+   targets are additionally checked transactionally and before disclosure.
+   Bodies cannot provide identities, roles, grants, certificate references,
+   SQL/connection/profile settings or policy updates. Source `connection_ref`
+   remains inert schema metadata and cannot redirect the store.
+5. Retrieve only the approved **versioned** Government Key Vault certificate
+   reference; MI may read that secret, not SQL. Validate certificate/key match,
+   validity and RSA≥2048 as existing helpers do. Create a request-local MSAL
+   confidential client/cache and exchange the validated API assertion for
+   `https://database.usgovcloudapi.net/.default` through Government Entra.
+   No credential chain, client-credentials SQL, CLI or service-identity fallback.
+6. Open a fresh caller-token SQL connection, pooling/recovery disabled, to the
+   exact configured host/database pair. Require Database suffix
+   `*.high-database.fabric.microsoft.us` **and** exact allowlist membership;
+   suffix alone is not admission. Warehouse
+   `*.high-datawarehouse.fabric.microsoft.us` settings/connectors are not
+   accepted or silently widened. Driver 18, TCP/1433, Encrypt=yes,
+   TrustServerCertificate=no, hostname verification, bound values only;
+   no request connection strings or identifier interpolation.
+7. Via `read_subject`, compare protected SQL principal mapping to validated
+   `(tid, oid, person_ref)` and policy digest before the requested operation.
+   Same-connection routines derive/check identity and current SQL policy again.
+   Close cursor/connection/client and erase request references on every exit;
+   no token or connection caching across users. No SQL before JWT/admission.
+
+Settings are strict and have no commercial/default-discovery alternatives.
+Required groups: enabled flag, public origin/trusted ingress, tenant, separate
+SPA/API registrations/scope, versioned certificate reference, exact SQL
+host/database/schema, reviewed schema/validator/migration digests,
+admission manifest/digest and explicit owner-qualified target profile.
+The qualification setting is an operator assertion backed by later actual
+evidence, not a mocked witness record, new qualification framework or proof.
+Missing/invalid groups, fewer than two admitted humans, unknown settings or
+mock-mode flags prevent enabled factory/container startup. Disabled deployment
+does not serve a fallback application. No SQL/DDL probe runs at import/startup.
+Schema/manifest mismatches detected by a request fail closed.
+Admission must permit at least one complete two-human catalog workflow: an
+editor and a different person admitted as reviewer/publisher for that catalog.
+This static consistency check neither verifies real user objects nor grants
+them rights; owners verify both people, mappings and effective SQL permissions
+later. Person handles are immutable identity bindings, not editable role labels.
+
+### 18.3 Closed REST surface
+
+All paths below are relative to `/ontology-pilot/v1`; all protected successes
+use `Success[data-type]`. Unlisted methods/routes are 405/404 with the safe
+failure envelope, not static-SPA fallback. No PATCH or generic action/SQL route.
+
+```text
+CopyDraft = {
+  source_catalog_id: Id, source_version: Version,
+  expected_source_revision: Revision,
+  catalog_version: Version, name: SchemaText, description: SchemaText,
+  change_summary: SchemaText
+}
+SaveDraft = {expected_revision: Revision, catalog: CatalogDocument}
+Transition = {expected_revision: Revision}
+Assign = {expected_revision: AssignmentRevision, target: ReleasePin}
+Unassign = {expected_revision: AssignmentRevision}
+```
+
+| Method/path | Request / success data | Admission and meaning |
+|---|---|---|
+| GET `/health` | none / `{status:"ok"}` 200 | Public liveness only; no identity/config secrets/SQL or readiness claim. |
+| GET `/web-config` | none / `{tenant_id:UUID,client_id:UUID,api_scope:str,authority:str,redirect_uri:str}` 200 | Public, approved nonsecret SPA settings only; no roles/OIDs/SQL. Scope `api://{api_client_id}/access_as_user`; exact origin + `/auth/redirect`. |
+| GET `/capabilities` | none / `{catalogs:list[{catalog_id:Id,roles:list[Role]}],use_case_ids:list[Id],features:list[str]}` 200 | Auth/admission only, no SQL; configured catalogs may be unused. `Role` editor/reviewer/publisher. Fixed features `catalog-management`, `assignment-management`, `history`; no execution/planning. |
+| GET `/catalog-schema` | none / `{schema:dict,schema_sha256:Hash}` 200 | Auth/admission; packaged unchanged schema, no SQL. No selector. |
+| GET `/catalogs` | none / `list[{catalog_id:Id,name:SchemaText}]` 200 | OBO scoped existing catalogs only, binary catalog ID order; ≤50. Never selects a version. |
+| GET `/catalogs/{id}/versions` | `?limit=50&after_version=Version` / `Page[VersionSummary]` 200 | Any catalog role; ascending binary version-string order (not semver latest). `after_version` omitted initially. |
+| POST `/catalogs/{id}/versions` | CopyDraft / VersionRecord 201 + exact version `Location` | Source read plus destination editor. Creates revision 1 by copying; same ID means unused new version, different ID requires entirely unused destination catalog. |
+| GET `/catalogs/{id}/versions/{v}` | none / VersionRecord 200 | Any catalog role, exact current head including retired inspection. |
+| PUT `/catalogs/{id}/versions/{v}` | SaveDraft / VersionRecord 200 | Editor; matching IDs and expected revision; full draft save, no upsert. |
+| POST `/catalogs/{id}/versions/{v}/validate` | Transition / VersionRecord 200 | Editor; draft→validated; schema/reference validation, not physical-source validation. |
+| POST `/catalogs/{id}/versions/{v}/review` | Transition / VersionRecord 200 | Reviewer, non-editor human; validated→reviewed. |
+| POST `/catalogs/{id}/versions/{v}/publish` | Transition / VersionRecord 200 | Publisher, non-editor human; reviewed→published. |
+| POST `/catalogs/{id}/versions/{v}/retire` | Transition / VersionRecord 200 | Publisher; published→retired; does not delete/unassign/rewrite release. |
+| GET `/catalogs/{id}/versions/{v}/history` | `?limit=50&after_revision=Revision` / `Page[Event]` 200 | Current catalog admission; ascending revisions; omit `after_revision` initially. |
+| GET `/catalogs/{id}/versions/{v}/revisions/{r}` | none / VersionRecord 200 | Exact immutable revision, inspection only; never active resolution. |
+| GET `/catalogs/{id}/versions/{v}/release` | none / exact stored JSON bytes, 200 | Current catalog admission; published **or retired inspection**, not an active-consumption route. Headers below. |
+| GET `/use-cases` | none / `list[{use_case_id:Id}]` 200 | Configured admitted IDs only, ≤50, binary order; admission does not assign a pin; no SQL. |
+| GET `/use-cases/{id}/assignment` | none / Assignment 200 | Use-case admission + current-target catalog admission, checked in SQL. Never assigned = revision 0; unassignment retains incremented revision. |
+| PUT `/use-cases/{id}/assignment` | Assign / Assignment 200 | Publisher on proposed and any current target plus use-case admission. Exact pin and expected assignment revision; no implicit selection. |
+| POST `/use-cases/{id}/unassign` | Unassign / Assignment 200 | Publisher on current target + use-case admission; no DELETE-body ambiguity. |
+| GET `/use-cases/{id}/history` | `?limit=50&after_revision=Revision` / `Page[Event]` 200 | Use-case + all target catalog admissions for each returned event; current-target admission also required. Filter whole event if either target not admitted. |
+| GET `/use-cases/{id}/resolve` | none / `{assignment_revision:Revision,target:ReleasePin}` 200 | Use-case/current-target admission, exact active published target only; retired/unassigned 409. No rows/tools are executed. |
+
+The table's release route returns `application/json` **without envelope**;
+headers include the common markers, `X-Release-ID`, `X-Release-SHA256`,
+`X-Published-Revision`, `X-Current-Revision`, and
+`X-Ontology-Inspection: historical`. Return immutable stored bytes, not a
+re-serialization. The client must enforce the byte bound/hash before download
+or inspection. Only `/resolve` establishes active state at its transaction
+point; release/history downloads confer no active authorization.
+
+No query/body is allowed except those listed. Pages use exclusive keyset
+continuations: `next_after` is the last scanned version/revision if more
+physical rows remain, otherwise null. SQL filters admission before returning
+events; bounded scanning of at most 101 physical rows can produce an empty
+filtered page with a continuation. No unauthorized target fields are exposed.
+There is no cross-page snapshot/currentness guarantee, count or cursor service;
+each page rechecks current admission. Revisions/events already returned are
+immutable, but newly created versions can sort behind an earlier continuation.
+UI refreshes explicitly rather than treating traversal as a complete snapshot.
+
+### 18.4 Lifecycle, authoring, pins and release bytes
+
+- Seed/copy starts a fresh draft at revision 1 with no validation/review/release
+  or assignment; the executing human is its first editor. Copy preserves
+  definitions, sources, owner/policy references; changes only destination IDs,
+  version/name/description/change summary and cleared governance metadata.
+  Source revision, read admission and destination nonexistence are checked in
+  the same transaction. Copy can inspect/copy a retired source explicitly,
+  but yields a new draft, never reactivates its release. Editors are cumulative
+  per destination version, not inherited from the source version.
+- Save is allowed from draft/validated/reviewed only. Even identical submitted
+  bytes advance revision, set draft, clear validation/review, and union the
+  editor's OID/person handle into the permanent editor set. Draft governance
+  must be `status=draft`, reviewed/published fields null. Existing IDs,
+  keys/bindings/endpoints/cardinalities/source settings and owner/policy
+  references cannot be removed/rebound. Existing descriptive/property
+  metadata is editable; new definitions/properties are append-only, explicitly
+  mapped to existing sources with complete keys and same-source endpoints,
+  matching current local form scope. No physical provisioning/type inference.
+- Validate, review, publish and retire each advance revision by exactly one,
+  even without document-byte changes. Validate records the exact document and
+  schema/validator digest. Review binds that validation/document hash and
+  records the DB-derived non-editor reviewer and DB UTC time. Review/publish
+  exclude **any** cumulative editor OID or person handle, regardless of later
+  role changes. Reviewer/publisher may be one non-editor person. Repeated
+  transitions from the wrong state return 409, never no-op success.
+- Mutable-stage catalog governance remains draft/null; review metadata is in
+  the workflow envelope/SQL revision. At publish the routine derives published
+  governance status/reviewer/time and its own UTC publication time. It validates
+  the final document and freezes one release ID, published revision and bytes.
+  Post-publish saves/review/revalidation/publish are forbidden; copy to a new
+  version is the edit path.
+- Release format `pilot-release-utf8-v1`: a single BOM-free UTF-8 encoding of
+  the stored validated document after the routine's publication-field updates,
+  produced by the fixed migration's JSON serializer. No whitespace/key-order
+  normalization is promised beyond that pinned implementation; no JCS or
+  Python/SQL serializer equivalence is asserted. The exact stored octets are
+  canonical **for this release**, with SHA-256 over those octets. Persist
+  bytes/hash together; never reconstruct bytes from relational projections.
+  Target JSON modification/UTF-8 conversion/hash behavior needs qualification.
+- Retirement appends a retired workflow revision and preserves the exact
+  release bytes/hash/published revision. Its inspection document remains the
+  published release; the envelope says retired. Do not rewrite governance in
+  the frozen bytes to `retired`. Earlier mutable/published snapshots remain
+  inspectable and clearly historical.
+- Assignment/reassignment/unassignment each advances the **assignment**
+  revision only, with one snapshot/audit. Pin includes exact release ID/hash/
+  published revision, not the catalog's later retirement revision. Routine
+  compares all pin fields to the release and locks its current version state.
+  Assigning the already pinned active target explicitly still advances the
+  revision. Unassigning an already unassigned use case returns 409.
+- Retirement and assignment/resolve serialize through the same SQL lock.
+  Retirement is allowed while assigned, retaining the historical/current pin
+  for inspection; it **blocks active resolution**, not history. A transaction
+  after retirement commits cannot assign/resolve that release. A resolver
+  linearized before retirement may finish delivering later: no lease,
+  continued-use guarantee or external-consumer recall is claimed.
+  Reassignment/unassignment needs current-target scope even when retired.
+  No latest/default/cached-release or local-fixture fallback exists.
+
+### 18.5 SQL schema, routine boundary and atomicity
+
+All following objects are **new** under `ontology_pilot_synthetic`; no object,
+grant, import or migration touches I2/governed/legacy namespaces.
+Binary/case-sensitive logical-key comparisons; UTC `datetime2(7)`,
+GUID `uniqueidentifier`, bounded IDs/versions `nvarchar(128)`, revisions
+`bigint` constrained to the safe-integer bounds, hashes `binary(32)`,
+bounded UTF-8 octets `varbinary(max)`. JSON projections may use `nvarchar(max)`
+but do not define release identity. PK/UQ/FK/CHECK details must be explicit in
+reviewed DDL; do not assume temporal/ledger/CDC or deferred constraints.
+
+| Table | Required key/content |
+|---|---|
+| `SchemaMigration` | PK version; artifact/manifest/schema/validator digests, applied UTC, operator binding; exact reviewed version chain only. |
+| `StoreLock` | PK singleton=1; created only by fresh migration; serial transaction lock target, not a witness/fence. |
+| `PolicyState` | Singleton manifest digest/version. |
+| `PrincipalBinding` | PK database principal ID; unique SID and `(tenant_id,oid)`; tenant/OID, immutable person handle, enabled; no mock/group bindings. |
+| `CatalogGrant` | PK `(principal_id,catalog_id,role)`; role editor/reviewer/publisher. |
+| `UseCaseGrant` | PK `(principal_id,use_case_id)`; scope only, never automatic assignment. |
+| `Catalog` | PK catalog ID; current display name from admitted definitions. |
+| `CatalogVersion` | PK `(catalog_id,version)`; head revision/state, nullable release ID; unique release when present. |
+| `CatalogRevision` | PK `(catalog_id,version,revision)`; complete bytes/hash/state, validation/review bindings, release reference, request ID, actor/time/action; immutable after insert. |
+| `VersionEditor` | PK `(catalog_id,version,tenant_id,oid)`; immutable person handle and first edit revision; never delete/reset. |
+| `Release` | PK release UUID; UQ `(catalog_id,version)`; published revision FK, exact immutable bytes/hash/format and schema/validator digests. |
+| `UseCaseAssignment` | PK use-case ID; head revision, nullable release UUID. |
+| `AssignmentRevision` | PK `(use_case_id,revision)`; target/previous-target pins, action/actor/time/request ID; immutable, revisions start 1. |
+| `AuditEvent` | PK request UUID; unique domain key + domain revision; domain catalog-version or assignment, action, actor tenant/OID/person/principal binding, target-bearing provenance, hashes and DB UTC. |
+
+Revision 0 unassigned is virtual until the first assignment; no revision-0
+audit/snapshot is manufactured. Head bootstrap may use a nullable pointer
+inside a transaction, but every committed head must reference its completed
+revision. Cyclic release/revision links are populated in a checked insertion
+order with nullable bootstrap fields; no deferred-FK claim. Precommit checks
+assert head, snapshot, editor set, release and audit consistency. Uniqueness/
+FK checks alone do not replace those routine checks.
+
+Finite top-level routine names:
+`read_subject`, `list_catalogs`, `list_versions`, `read_version`,
+`list_version_history`, `read_version_revision`, `read_release`,
+`read_assignment`, `list_assignment_history`, `resolve_assignment`,
+`copy_draft`, `save_draft`, `validate_version`, `review_version`,
+`publish_version`, `retire_version`, `assign_release`, `unassign`.
+Separate operator-only `seed_draft`; fixed reviewed migration scripts are not
+callable runtime routes. Public config/schema/capabilities/use-case IDs come
+from packaged/server config, not SQL. Helpers are private, no schema-wide
+EXECUTE grant. RPC values are parameterized; names are a static allowlist.
+
+Read routines take only selectors, bounded page parameters and expected policy
+digest. Mutations additionally take their specified domain body and the
+server-generated request ID; **no actor/grants/connection/session identity
+parameters**. `seed_draft` accepts only an approved synthetic manifest/catalog
+digest and draft document, with separately approved seed-executor permission;
+it enforces unused destination, validation, editor provenance and atomic audit.
+No seed routine can insert a reviewed/published/retired state or assignment.
+
+ADRs 0010's caller-context principal mapping and execute-only rights are
+mandatory. All routines begin SERIALIZABLE, take
+`StoreLock WITH (UPDLOCK,HOLDLOCK)` first, derive/check current protected
+principal/policy and scopes, then access heads in binary key order. The
+singleton must pre-exist; missing/duplicate lock state is storage failure.
+Protected policy-maintenance and seed tooling obey the same lock order.
+Read operations therefore have one transaction point for head/publication
+checks; copy's source/destination absence and retire/assign conflicts serialize.
+This intentionally coarse exclusion is not administrative exclusion.
+
+Mutation routine: check expected revision/state/nonexistence → enforce role/
+person separation and fixed catalog schema/reference/preservation checks →
+derive revision/time/release changes → insert immutable snapshot/editor union/
+release if any → update head → insert exactly one audit → check invariants →
+COMMIT → emit typed result/confirmed-commit marker. No result rows before commit.
+Known denials/errors roll back everything. SQL must not trust an API boolean
+claiming validation; its fixed validator covers the unchanged schema authority
+as specified in ADR 0010. Review/publish check the hash actually validated/
+reviewed, not just a state string. A post-save validation can never apply to a
+different revision. Missing/duplicate/unexpected SQL result sets or bindings
+are failures, not permissively coerced responses.
+
+The real ODBC adapter invokes a transaction-owning routine with no outer
+transaction, drains/checks bounded result metadata and confirmed-commit output.
+No write replay/reconnection. Lost connection, cancellation, deadline or invalid
+output after a possible COMMIT is `outcome-unknown`, even if rollback/close
+succeeds. Deadlock/timeout is `not-applied` only with definite full rollback
+observed. Success must not be inferred from affected-row counts.
+Uncertain UI state blocks further mutations until an explicit admitted
+head/history read and human reconciliation; absence of its request ID is not,
+alone, proof of rollback. There is no durable automatic retry queue.
+
+### 18.6 Browser, transport, configuration and safe failures
+
+Pilot React uses approved Government MSAL authorization-code/PKCE, bundled
+locally, memory token cache only, no local-session/demo branch or persistent
+token storage. Fetch same-origin fixed-prefix endpoints with bearer headers,
+`credentials:"omit"`, `cache:"no-store"`, `redirect:"error"`. Acquire tokens
+**before** submission; a failed/uncertain mutation is never reissued after
+token refresh. Verify mode/contract before consuming data. Session/account/
+admission changes clear catalog, pins/history and pending results immediately.
+
+Serve only `web/dist-pilot/`: `/`, fixed `/assets/*`, and `/auth/redirect`.
+No repository/source directories, wildcard API-to-index fallback, docs/OpenAPI
+or service worker. Main CSP:
+`default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self' https://login.microsoftonline.us; frame-src 'self' https://login.microsoftonline.us; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`.
+The narrowly scoped style-attribute allowance supports existing React Flow
+positioning; no inline script/eval/CDN. Independent browser tests must confirm
+the actual diagram/MSAL bundle works without broadening script CSP.
+Redirect bridge allows `frame-ancestors 'self'` and `X-Frame-Options:SAMEORIGIN`;
+main uses DENY. Both have nosniff, no-referrer, no-store; HTTPS has HSTS.
+Do not apply a Cross-Origin-Opener-Policy that breaks the MSAL popup/bridge.
+No CORS/Access-Control-Allow-Origin. TLS may terminate at qualified App Service
+ingress; explicit origin/proxy enforcement must not trust client-sent forwarded
+headers. API and bridge cannot redirect bearer requests.
+
+These are component/transport requirements, **not a new UI specification**.
+UI Designer specifies interactions; preserve existing dirty/unfinished-form
+guards and read-only diagram accessibility. Save-409 retains edits until
+confirmed discard/reload; lifecycle/assignment conflicts refresh without retry
+and do not silently reuse approval or change a pin. Sign-out/session changes
+clear data; stale async results cannot repopulate it. Persistent UI badge says
+“Synthetic cloud pilot — not qualified governed authority.” Roles in UI are
+affordances only; server/SQL enforce authorization. Render metadata/errors as
+text, never HTML.
+
+| HTTP | Fixed error codes / meaning |
+|---|---|
+| 400 | `request-invalid`: malformed encoding/JSON/query/duplicate fields. |
+| 401 | `authentication-required`, `token-invalid`, `reauthentication-required`; safe Bearer challenge, no raw Entra claims/errors; no automatic write replay. |
+| 403 | `access-denied`, `origin-denied`, `identity-binding-denied`, `delegation-denied`; reject before SQL when determinable; do not disclose target/policy. |
+| 404 | `not-found`: admitted object/revision/release absent, or unknown route. Unadmitted objects get generic 403 without existence lookup. |
+| 405 | `method-not-allowed`, correct Allow header. |
+| 409 | `revision-conflict`, `destination-exists`, `state-conflict`, `assignment-unassigned`, `target-retired`, `pin-mismatch`; definite no mutation effects. No fresh document/revision is automatically substituted. |
+| 413 | `request-too-large`. |
+| 415 | `media-type-unsupported`: JSON required for bodies; compression unsupported. |
+| 422 | `validation-failed`: strict DTO/catalog/reference/preservation errors, fixed paths/codes only. |
+| 429 | `capacity-exceeded`; no mutation enqueued, no retry instruction. |
+| 502 | `store-result-invalid`: malformed/inconsistent read output; no partial data. |
+| 503 | `identity-unavailable`, `configuration-mismatch`, `store-unavailable`, `outcome-unknown`; last code whenever a mutation may have committed. |
+| 504 | `deadline-exceeded` only for reads or definitely unapplied mutation; otherwise 503 `outcome-unknown`. |
+| 500 | `internal-error`: fixed safe message; possible mutation effects still classified unknown. |
+
+Failure `outcome` is `not-applicable` for reads/transport-only requests,
+`not-applied` for mutations definitely rejected/rolled back, `unknown` after
+possible effects. Failures never claim committed success without a verified
+result. No raw Pydantic/jsonschema/ODBC/MSAL/Key Vault exception text, submitted
+values, SQL, tokens, certificates, connection strings or identity/grant arrays
+in error bodies/logs. Log only server request ID, fixed route/action/result/stage,
+latency and counts; disable generic access logs containing URLs/headers/bodies.
+Restricted SQL audit retains approved identity provenance. Diagnostic logging
+failure cannot downgrade authoritative audit requirements or leak a result.
+
+### 18.7 Delivery, independent tests and remaining owner decisions
+
+The plan checkpoint is Architect-reviewed separately; this authored section
+and ADRs require **originating Planner review before implementation**, with
+Backend/Frontend implementability review. UI Designer → Architect **and**
+Frontend review precedes the disjoint Backend/Frontend/infra implementation
+wave. Independent UnitTester authors/runs application/browser tests and all
+build/lint; independent infrastructure author/tester owns infra/pipeline work.
+CodeReviewer reviews all changed application/SQL/UI/container/IaC/pipeline and
+test sources. No developer self-authored/run tests/build/lint.
+
+Independent test handoff (not executions or instructions to run cloud now):
+
+- Network-blocked unit/browser tests instrument actual request order:
+  bad JWT/scope/catalog/use-case admission performs no OBO/SQL; missing
+  certificate/delegation never falls back; Database vs Warehouse settings,
+  principal/digest mismatch and wrong markers fail closed.
+- Draft slice: copy fresh draft, save/reload revision, old revision 409,
+  failed copy/save no partial snapshot/head/audit, every successful save
+  advances, save conflict preserves inputs, production factory rejects fakes.
+- Lifecycle: every transition advances; all editors (including earlier
+  editors/aliases/role changes) excluded from review/publish; reviewer/publisher
+  may share a non-editor; save clears validation/review; release hash/bytes
+  survive retirement; exact pin/current/proposed admission; history filtering;
+  no post-retire resolve or fallback. Direct SQL DML/routine bypass assertions
+  are authored independently; mocks do not prove actual privileges.
+- Fault/race model tests: stale publish vs save, competing saves, copy absence,
+  assign vs retire, head/audit insertion failures, lost commit response, token
+  expiry and cancellation never cause replay. Actual SQL scripts/permissions/
+  locks and container native drivers require separate real-target observations.
+- Tester reports exact commands, working directory, prerequisites, exits,
+  counts/skips and scope; later runbooks provide numbered exact actions against
+  implemented tools. No invented commands/results or fake “live SQL engine”.
+  Preserve local/API/I3/legacy regressions; test local and pilot builds separately.
+
+Dedicated container/COPY allowlist, native ODBC/TLS dependencies, ontology-only
+uv extra, synthetic configuration, operator migration/seed and smoke tools and
+Bicep stages follow ADR 0011. Migration runner requires explicit exact target/
+schema, reviewed checksums/version chain and confirmation; refuses existing
+unrecognized initialization, never overwrites or runs on API startup.
+Migration/consent/grants are separately approved stages, not infrastructure
+imperative-workaround scripts. Seed only draft definitions, never mock approvals,
+releases or assignments. No actual target, credential, subscription/tenant
+profile or local-custody reads are needed for implementation.
+
+Genuine unresolved live decisions, to bundle with the owner before execution:
+
+1. SQL/security owner qualification of **selected** individual contained-user
+   `USER_ID`+SID mapping, caller-context ownership chaining/execute-only
+   permissions, inherited workspace rights, fixed catalog-validation routines,
+   JSON/UTF-8/hash support, SERIALIZABLE/lock semantics, ODBC commit/error
+   behavior and exact Government host/audience/driver compatibility. No
+   unverified Fabric function/permission guarantee is asserted. Unsupported
+   mechanisms require a focused architecture amendment, not broad DML/fallback.
+2. Exact host/database/new namespace and approved migration/digest, two real
+   humans/person mappings/roles, SPA/API registrations/redirect/scope/consent,
+   versioned certificate custody/access and protected server/SQL admission.
+   Actual settings are later owner-provided ignored files, not tracked examples.
+3. Dedicated Government hosting/registry/network names, region/SKU/API support,
+   TLS/proxy/CSP behavior, cost and approved declarative prerequisite coverage.
+   App Service front TLS is acceptable; witness direct TLS is irrelevant here.
+4. Named-resource preview/apply, image publication, separate SQL migration,
+   separate grants/consent, bounded draft seed/smoke write budget and execution
+   approval. First real proof is authenticated draft save/new-request reload/
+   stale-409 with no extra audit; full real-user lifecycle/race smoke follows.
+
+None is a witness/anti-rollback qualification prerequisite. Offline full
+lifecycle implementation continues while owner inputs wait; no read-only
+substitution and no claim that mock transactions prove cloud behavior.
+
+**HANDOFF:** Originating Planner
+`authorPlannere78dbe87-dcb9-4e30-992d-e47d843ce1ae` independently reviews §18
+and ADRs 0009–0011, then UI Designer → Architect + Frontend review and parallel
+disjoint authorship with independent testing/final CodeReviewer approval.
+No application/test/UI-spec edits, tests/build/lint, installs, keys, cloud
+operations or commits were performed in this architecture checkpoint.
+
 **HANDOFF:** Design accepted; AF2 code, unexecuted SQL, mocked tests and
 documentation are independently Code Reviewer approved. Identity/security, platform,
 records and operations qualification is not established by design/code review

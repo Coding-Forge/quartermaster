@@ -233,6 +233,72 @@ definitions attempt. Missing evidence, possible application dispatch,
 ambiguous state or another latch stops. No rollback/success claim or business
 SQL replay is authorized; Planner reviews before implementation/execution.
 
+### Current-state read-consumer amendment — 2026-12-16 (Planner review pending)
+
+**Context.** The user approved the next bounded read-only demo consuming the
+populated Fabric catalog. Supplied accepted reconciliation establishes current
+33-table schema and demo counts 1/2/1/6, unchanged draft `0.1.0`, six synthetic
+documents, snapshot 2026-12-01 and quantity 2; original 29 tables remain
+empty/inactive. Definitions' ordinary independent verification was accepted.
+Instances' historical proof is zero-byte, terminal absent, cause unknown and
+historical session closure unproven. WRITE HOLD persists; Witness is deferred.
+Existing no-consumer wording and completed-write requirements cannot silently
+be treated as permission to use these contents.
+
+**Options.**
+
+1. Relax published-only/governed readers or normal instances `verify`: rejected;
+   this invents authority/history and broadens existing admission.
+2. Require write-proof repair, hold release or Witness before any new reader:
+   rejected for this explicitly approved current-state demo; the reader neither
+   repairs history nor needs governed activation.
+3. Use fixtures or reconstructed documents as the demo result: rejected; does
+   not consume actual stored SQL rows.
+4. Admit one isolated current-state reader with separate private read approval
+   and evidence, leaving all historical/governed boundaries intact: selected.
+
+**Decision.** Adopt proposed [§19.8](../api-contract.md#198-proposed--isolated-current-state-read-only-demo-consumer).
+This is the sole exception to this ADR's no-consumer restriction and §19.4's
+postcommit stop: new default-off `demo_read.py`, `adapters/demo_read_odbc.py`
+and `operator_demo_read.py`, not another population mode or old-reader adapter.
+The full input/SQL/result/bounds/failure specification lives in §19.8.
+Normal `validate_dynamic`, `completed_write`, ordinary verify, governed readers
+and original 29-table admission remain unchanged/fail-closed.
+
+Bind a separately endorsed accepted-current-state baseline, original private
+target/identity bindings, frozen historical ledger hash and a finite single-use
+**read** admission. Compare all stored dynamic IDs/times/receipt bytes against
+that baseline, without claiming dispatch-time validation or historical closure.
+Take the original ledger's exclusion lock read-only; never append, reserve,
+repair or release a historical latch. Store only separate new read-attempt
+evidence. The accepted report validates expectations, never supplies result rows.
+
+Use existing human Azure CLI Government identity and native ctypes Driver 18
+primitives, without changing pinned sources or adding dependencies/pyodbc
+fallback. A tiny isolated registry/decoder handles these four tables' binary
+payloads, not arbitrary SQL. Autocommit stays ON; explicit SERIALIZABLE
+BEGIN, two bounded read passes, ROLLBACK and confirmed idle/cleanup avoid the
+old manual-mode probe ambiguity. No commit, write-lock hints or writes.
+Original-table reads are bounded EXISTS only; source names do not resolve to
+Gold queries. Unsupported consistency/visibility/cleanup stops without fallback.
+
+**Consequences.** The deterministic dependency is demonstrably derived from
+SQL-returned records and links while retaining draft/catalog/source/receipt/
+hash provenance. Equality with accepted current rows is not ordinary historical
+verification, publication, authority, Gold readiness or continuing currentness.
+Separate local read-attempt files add minimal custody without mutating held
+write history; private owner trust/exclusion is not a cross-host authority or
+tamper-proof service. SERIALIZABLE reads can block and have finite budgets.
+The isolated native decoder needs independent binary/type/cleanup tests rather
+than pretending the initializer already supports these rowsets.
+
+Planner reviews this authored amendment/contract independently before Backend
+implementation; UnitTester and CodeReviewer own separate test/source gates.
+Live read remains separately gated after source/test/docs review and exact
+private config/target/operator/query/window/evidence approval. This amendment
+authorizes no live call, write, grant, provisioning, HTTP/UI/model integration,
+history repair, hold release or governed activation.
+
 ## Consequences
 
 - Meets the requested real Fabric destination without manufacturing lifecycle
@@ -255,7 +321,12 @@ SQL replay is authorized; Planner reviews before implementation/execution.
   The diagram follows reconciled population and must distinguish observed,
   proposed and partial states.
 
-**HANDOFF — Planner:** independently review the exact-state recovery amendment
+**HANDOFF — Planner:** independently review the current-state read-consumer
+amendment and API contract §19.8 before implementation. This author approved
+only Planner's current plan, not these authored artifacts. No live smoke is
+approved; WRITE HOLD remains. Earlier handoff retained below is historical.
+
+**Historical HANDOFF — Planner:** independently review the exact-state recovery amendment
 and API contract §19.7; the author has not reviewed/approved either artifact.
 Backend/UnitTester/Code Reviewer then own separate implementation/test reviews;
 authorized operator and independent evidence reviewer own live reconciliation.

@@ -5221,3 +5221,589 @@ documentation are independently Code Reviewer approved. Identity/security, platf
 records and operations qualification is not established by design/code review
 or mocks. No private reads, cloud/token/SQL/native action, provisioning,
 delegation, ontology migration/load or activation performed.
+
+## 19. PROPOSED — bounded I2 draft/demo operator population
+
+**2026-12-16; Architect-authored; revised for Planner findings 1–4;
+independent recheck pending.**
+The current amendment in `docs/plan.md` is **Architect APPROVED**: DP1
+resolves its physical-format/finite-payload questions below. This disposition
+reviews Planner's plan, not this contract. No implementation or live result is
+claimed. [ADR 0012](adr/0012-isolated-i2-demo-population.md) records the decision.
+
+### 19.1 Closed scope and compatibility
+
+Deliver an executable `ontology/operator_demo_population.py` and supporting
+`ontology/` modules, not another mock-only runner. The approved destination is
+the existing Fabric database display name `ontology_catalog`, existing schema
+`ontology_i2`; physical host/database identifiers must be privately verified.
+Checkpoint 1 stores unchanged draft definitions; checkpoint 2 stores actual
+bounded synthetic instances. Only both reconciled checkpoints establish this
+bounded demo population. Then produce the separately reviewed draw.io page.
+
+This is **not** `/ontology/v1`, `/ontology-pilot/v1`, the loopback API, hosted
+OBO, or governed I2 activation. There are **no new HTTP paths/methods, status
+codes, CORS rules or UI changes**. Existing routes/authentication remain
+unchanged. No network listener, browser access, bearer input or request-selected
+target is added. Witness/genesis/authority service, MI and hosted OBO are
+**not prerequisites for this operator-only demo**. They are not bypassed in
+any governed runtime. Existing CLI identity is suitable subject to §19.5.
+
+Inspected implementation: `sql_contract.py`, `sql_migrations.py`,
+`operator_initialize.py`, `adapters/operator_initialization.py`,
+`adapters/operator_sql_preflight.py`, `operational_records.py`,
+`operational_example.py`, `contracts/validate.py`, the catalog fixture and
+existing migrations, plus local/hosted API entry points and component README.
+`CatalogRevision.state` admits only published/retired; operational revisions
+depend on `Release`. `synthetic_scenario()` requires published input. Do not
+relabel the fixture or call that constructor with a fabricated release.
+Its baseline facts below may be explicitly reproduced; its wrapper may not.
+
+Preserve original migration bytes/manifests, format IDs, `SqlDependencies`,
+retained readers, refusal tests and authority fences. Do not seed or modify
+any original table, including `FormatRegistry`, `StoreState`, `ChangeSet`,
+`CatalogRevision`, `Release`, assignment/binding/dataset/operational/receipt
+tables. No union/view/adapter exposes demo rows to old readers. Old schema
+checks may continue to refuse unknown additions; do not broaden them to make
+the demo appear activated. No hosted image/upload or API startup wiring.
+
+### 19.2 Versioned additive storage
+
+New reviewed artifacts: `ontology/migrations/0002_i2_demo_population.sql`
+and `.manifest.json`; extension identifier **`i2-draft-demo-1`**. This is a
+separate extension, not a change to `i2-direct-dependency-1` or I1's format.
+Do not rerun schema initialization (it correctly refuses an existing schema).
+
+Exactly four new tables, no new schema, routines, views, triggers, external
+objects, synonyms, grants or changes to existing constraints/indexes:
+
+| `ontology_i2` table | Required columns / constraints |
+|---|---|
+| `DemoExtension` | `extension_id` PK fixed `i2-draft-demo-1`; `migration_sha256`, `manifest_sha256`, `base_schema_sha256`; `run_id` unique; `installed_at_utc`; `operator_reference`. Exactly one row, inserted by migration. |
+| `DemoImportReceipt` | `import_id` PK; `extension_id` FK to DemoExtension; `checkpoint` unique, restricted to `definitions` or `instances`; `run_id` unique; `manifest_bytes`, `manifest_sha256`, `payload_sha256`, `catalog_sha256`; `row_count` (1 or 6 respectively); `recorded_at_utc`; `operator_reference`. Receipt means rows committed together, **not** independent verification or publication. |
+| `DemoCatalog` | `catalog_id`, `catalog_version` composite PK fixed `quartermaster-supply-chain`, `0.1.0`; `import_id` unique FK to definitions receipt; `status` fixed `draft`; `raw_bytes`, `raw_sha256`, `canonical_bytes`, `canonical_sha256`; `schema_sha256`, `validator_sha256`. Exactly one row; definitions remain inside the complete catalog document, not five invented revisions. |
+| `DemoRecord` | `catalog_id`, `catalog_version` FK to DemoCatalog plus `record_id` form PK; `import_id` FK to instances receipt; `record_kind`, `definition_id` (nullable only for evidence), `evidence_kind` (nonnull only for evidence); `source_id` fixed `quartermaster-gold`; `as_of_date` fixed `2026-12-01`; `key_bytes`, `key_sha256`, `record_bytes`, `record_sha256`. Exactly six rows enumerated below. |
+
+All columns NOT NULL except the two explicitly nullable kind selectors.
+Use `uniqueidentifier` for run/import IDs; `date` for snapshot;
+`varchar(32)` for UTC timestamps with canonical UTC validation;
+`nvarchar(128) COLLATE Latin1_General_100_BIN2` for identifiers/operator
+references; `char(64)` binary-collated lowercase SHA-256; `int` for row_count;
+`varbinary(max)` for bytes. Extension/checkpoint/kind strings may use
+binary-collated `varchar(64)`. Named CHECKs enforce fixed values, role/kind
+combinations and byte limits; FKs are NO ACTION. PK record IDs are restricted
+to the six roles in §19.3, with matching kind/definition/evidence selectors.
+No updates/deletes/cascades are executable loader operations.
+
+Cross-row endpoint/input integrity and receipt-checkpoint matching are
+validated by the loader inside its transaction and independently on readback;
+embedded links are not SQL FKs. This deliberately small representation is not
+a general graph store or production integrity boundary. Catalog JSON Schema
+and reference validation remain authoritative for definitions. The demo record
+envelope is a distinct, strict bounded contract, not an I1 operational document.
+
+The migration manifest pins exact SQL/raw artifact hashes, statement order,
+column/type/collation/check/FK/index inventory, before/after **schema-only**
+fingerprints and the singleton insert template. It contains no instance
+inserts or grants. Runtime physical object/index IDs are not schema identity.
+Baseline: privately verified original 29-table schema, all 29 tables empty,
+and zero existing demo objects. After migration: 33 tables, one extension row;
+all other tables empty. Imports require the exact matching extension/inventory.
+Any existing migration target, even empty/matching, blocks **migration**.
+Definitions require zero catalog/record/receipt rows; instances require exactly
+the verified definitions catalog/receipt, zero records and no instances receipt.
+No adoption/upsert, additional catalogs, correction revision or generic import.
+
+### 19.3 Exact finite payload and provenance
+
+Definitions input is the unchanged raw
+`ontology/contracts/fixtures/supply-chain.catalog.json`. Preserve its raw bytes
+and separately its canonical bytes. It contains **1 source, 3 entity types,
+2 relationship types, 6 properties total** (supplier 1, part 2, program 1,
+supplies 0, requires 2). Governance stays draft with reviewed_by/reviewed_at/
+published_at null. Logical owner/policy/connection references stay inert:
+do not resolve them, create principals or infer grants.
+
+Checkpoint 2 is the **baseline only** from `operational_example.py`:
+quantity 2, not its quantity-3 correction. This is one synthetic example group,
+not the full Gold dataset or a read from Fabric Gold. No notebook rerun or
+external data read is involved. Every record has these envelope fields:
+
+```text
+DemoRecordDocument = {                         # strict, extra="forbid"
+  mode: Literal["i2-draft-demo"], is_synthetic: Literal[true],
+  record_id: Role, kind: Literal["entity","relationship","evidence"],
+  definition_id: Role | null, evidence_kind: Literal["direct-dependency"] | null,
+  source_id: Literal["quartermaster-gold"], as_of_date: Literal["2026-12-01"],
+  key: list[tuple[field: str, type: Literal["string"], value: str]],
+  payload: dict, endpoints: list[{direction: "source"|"target", record_id: Role}],
+  input_links: list[{role: Role, record_id: Role}]
+}
+```
+
+`Role` is exactly supplier, part, program, supplies, requires, direct-dependency.
+No UUID release/source/workspace identities are copied from the mock example.
+Complete keys are ordered arrays of typed triples. IDs are local to the exact
+catalog/source/snapshot/import, never global business identities.
+
+| record_id / kind | Exact payload | Exact key fields/values and links |
+|---|---|---|
+| supplier / entity | `{"supplier-id":"DEMO-SUP-001"}` | `supplier-id=DEMO-SUP-001` |
+| part / entity | `{"part-number":"DEMO-PART-001","sole-source":true}` | `part-number=DEMO-PART-001` |
+| program / entity | `{"program-id":"DEMO-PROG-001"}` | `program-id=DEMO-PROG-001` |
+| supplies / relationship | `{}` | `source.supplier-id=DEMO-SUP-001`, `target.part-number=DEMO-PART-001`; endpoints source→supplier, target→part |
+| requires / relationship | `{"bom-id":"DEMO-BOM-001","bom-quantity":2}` | `source.program-id=DEMO-PROG-001`, `target.part-number=DEMO-PART-001`; endpoints source→program, target→part |
+| direct-dependency / evidence | Exact object below | `object-schema=dbo`, `object-name=qm_gold_exposure_evidence`, `bom-id=DEMO-BOM-001`; five input links |
+
+```json
+{"supplier-id":"DEMO-SUP-001","part-number":"DEMO-PART-001","program-id":"DEMO-PROG-001","sole-source":true,"bom-id":"DEMO-BOM-001","bom-quantity":2,"as-of-date":"2026-12-01","dataset-version":"quartermaster-starter-v1","calculation-version":"direct-dependency-v1","is-synthetic":true,"schedule-impact-calculated":false,"object-schema":"dbo","object-name":"qm_gold_exposure_evidence"}
+```
+
+Entity/relationship definition_id equals record_id, evidence_kind=null;
+evidence definition_id=null, evidence_kind=direct-dependency. Nonrelationships
+have empty endpoints; nonevidence has empty input_links. Relationship endpoint
+order is source then target. Evidence input_links are exactly
+`{role:r,record_id:r}` for supplier, part, program, supplies, requires, in that
+order. Thus **3 entities + 2 relationships + 1 evidence = 6 records,
+4 endpoint links, 5 evidence input links**. Links refer to these stored records,
+not external files/URLs. `requires` keys follow endpoint-key grain; BOMId remains
+lineage as in the catalog/example, not an invented key component.
+
+Use the existing canonicalizer semantics
+`i1-sorted-ascii-json-preserve-arrays-v1` (sorted keys, compact separators,
+ASCII escaping, array order preserved, no floats/coercion/normalization);
+reuse the pure helper, not the release validator/repository. SHA-256 is over
+exact bytes; distinct raw/canonical hashes must not be interchanged.
+Instance payload hash is SHA-256 of the canonical array in the Role order
+above. Definition payload hash is SHA-256 of the canonical catalog.
+
+Two tracked finite import manifests (proposed
+`ontology/migrations/0002_i2_demo_definitions.manifest.json` and
+`0002_i2_demo_instances.manifest.json`) pin all source paths/raw hashes,
+catalog/schema/validator/canonicalizer bytes and hashes, this contract's
+payload version, counts, ordered record/key/link hashes, and relevant
+`operational_example.py`/`operational_records.py` bytes. Instance manifest
+includes the six complete record documents above, draft catalog hash,
+`example_semantics="baseline-quantity-2-only"`,
+`completeness="one-synthetic-group-only"`,
+`transform_version="i2-draft-demo-projection-v1"`,
+`calculation_version="direct-dependency-v1"`,
+`dataset_version="quartermaster-starter-v1"`,
+`snapshot="2026-12-01"` and
+`limitations=["synthetic-example-not-live-source","no-schedule-impact","no-source-history"]`.
+These are demo provenance labels, not registered/sealed Dataset or CalculationRun.
+Recorded timestamps are actual import UTC, never backdated to the snapshot.
+No invented effective intervals, revision history, reviews or assignments.
+
+Backend must compute and pin actual digest literals from reviewed bytes in
+these manifests; none are claimed calculated here. UnitTester independently
+derives/compares them. Approval must name those actual manifest/artifact
+digests; placeholders, runtime-learned expected hashes and self-hashing cycles
+are invalid. A manifest hash is external to its own bytes. Migration receipt
+values are bound by the private permit, not embedded into its SQL hash.
+
+### 19.4 Executable modes, bounds and transaction ownership
+
+Proposed closed CLI (not implemented/runnable yet):
+
+```text
+operator_demo_population.py --allow-demo-population
+  --mode validate|inspect|migrate|definitions|instances|verify
+  --manifest ABSOLUTE_FILE
+  [--config ABSOLUTE_FILE --permit ABSOLUTE_FILE --custody-directory ABSOLUTE_DIR]
+```
+
+No opt-in means fixed `disabled`, before config/file/identity/driver/network
+access. Reject duplicate/unknown arguments without echo. The closed matrix is:
+
+| Mode | Allowed manifest `stage` | Private arguments | Required state / result |
+|---|---|---|---|
+| validate | migration, definitions, instances | none | Offline artifact/payload validation only; no target state claim |
+| inspect | migration, definitions, instances | config + read permit + custody directory | Exact cumulative **before** state for that stage |
+| migrate | migration only | config + write permit + custody directory | Before migration → migrated |
+| definitions | definitions only | config + write permit + custody directory | Migrated → definitions |
+| instances | instances only | config + write permit + custody directory | Definitions → instances |
+| verify | migration, definitions, instances | config + read permit + custody directory | Exact cumulative **after** state for that stage |
+
+`--permit` selects the indicated strict read/write envelope (§19.5), not two
+permit flags. Partial private argument sets and wrong manifest/mode combinations
+fail before identity/driver access. The same strict config schema applies to
+all five online modes; validate accepts none of it. Read modes have no expected
+future state or payload digest fields. Inspect is not loose discovery: mismatch
+retains observed evidence but fails. Verify never writes or migrates, accepts a
+before state, resumes an attempt, clears an uncertainty latch, or verifies a
+later stage as an earlier one. To verify instances, supply the instances
+manifest; it pins both predecessor manifests and verifies the whole cumulative
+state. Definitions likewise pins migration. Previous verification evidence
+hashes are required in the next write permit, not a future hash guessed by a
+read invocation. Neither read mode creates schema/rows. No mode runs another
+mode automatically; no arbitrary SQL/path/target overrides.
+Allowlisted tracked artifacts only, read once with symlink/race/hash checks;
+configuration/manifests cannot supply executable SQL or external payload refs.
+
+All three manifests are strict `extra="forbid"` envelopes sharing
+`format="i2-draft-demo-manifest-v1"`, `stage`, `extension_id`, ordered
+`artifacts:[{path,raw_sha256}]`, and the applicable finite payload fields in
+§19.3. Paths are repository-relative members of the reviewed artifact allowlist,
+not directories/URLs. The migration-specific fields are exactly
+`base_schema_sha256`, `after_schema_sha256`, `before_inventory`,
+`after_inventory`, `sql_sha256`,
+`statements:[{ordinal,byte_offset,byte_length,sha256,operation,table}]` and
+`extension_template`. There are exactly five contiguous, ordered SQL slices:
+CREATE TABLE DemoExtension, DemoImportReceipt, DemoCatalog, DemoRecord, then
+one parameterized INSERT into DemoExtension. No GO/dynamic SQL, conditional
+DDL, extra statement, user-supplied SQL or other row insert is accepted.
+Ordinals are integers 1–5, offsets/lengths are byte counts over strict UTF-8
+SQL with first offset 0, each next offset equal to the prior end, and final
+end equal to raw SQL length. Slice and whole-file hashes must match reviewed
+bytes. Inventories are the complete schema arrays defined in §19.5; their
+digests must equal the corresponding schema-only hashes. The final INSERT
+lists the seven columns in the template order below and exactly seven `?`
+value markers, bound in that order; it cannot choose identifiers at runtime.
+`extension_template` has exactly `extension_id="i2-draft-demo-1"`,
+`migration_sha256=sql_sha256`, `manifest_sha256="$manifest-sha256"`,
+`base_schema_sha256`, `run_id="$permit.run_id"`,
+`installed_at_utc="$actual-utc"`, `operator_reference="$permit.operator_reference"`.
+These are closed substitution markers, never expressions. `$manifest-sha256`
+is the hash of the final raw manifest bytes, stored only after hashing, not a
+self-hash field. Migration `payload_sha256` hashes this instantiated singleton
+under the deterministic projection below (omitting only run ID/time); the
+projection digest lives in the write permit, not the manifest. No circular
+state/hash dependency or arbitrary migration payload is admitted.
+
+Limits: catalog raw/canonical each ≤64 KiB; record ≤8 KiB; key ≤2 KiB;
+manifest ≤128 KiB; SQL artifact ≤128 KiB; total imported payload ≤256 KiB;
+JSON depth ≤16, strict UTF-8/unique keys/no nonfinite/floating values.
+Exact counts above are limits, not defaults. One active online process per
+stable target ledger, not per evidence directory; one non-replenishing attempt
+per permit/run UUID, reserved durably before identity/SQL work (§19.5).
+No automatic retry/resume/replay.
+One SQL connection at a time; close before opening independent readback.
+Connection timeout 15s, statement/lock timeout 15s, transaction budget 60s,
+whole invocation 180s. Capture bounded private evidence ≤2 MiB.
+
+The new loader/adapter owns the connection, autocommit setting, transaction,
+commit/rollback and cleanup; injectable low-level clients must not commit.
+Imports use autocommit off, XACT_ABORT ON, SERIALIZABLE with target-qualified
+locking of the extension row and checkpoint key ranges. Recheck exact state,
+artifact/approval window and original empty-table invariants under the lock.
+Use fixed reviewed SQL and bound parameter values only. Insert receipt then
+catalog, or receipt then **all six records**, in a single transaction; validate
+stored bytes/rows/links/counts before commit. No receipt is committed alone.
+Close, reconnect and independently query committed bytes/counts/hashes.
+
+**Migration deliberately uses sequential autocommit, not transactional DDL.**
+The existing initializer and `adapters/operator_initialization_odbc.py`
+verify Driver 18 autocommit=1 and submit fixed SQL slices individually.
+The recorded 2026-12-15 04:02:06Z–04:02:23Z initialization completed 38 DDL
+statements and independently reconciled 29 empty tables (see
+`docs/testing-and-validation.md`, Fabric schema initialization evidence).
+That supports this bounded fixed-DDL approach, not DDL rollback or new target
+observations. Reuse its native connection/session/statement checks and
+intent-before-dispatch/completion capture pattern, with a new reviewed artifact
+registry; do not broaden or rerun the old initializer.
+
+For migrate only, verify autocommit on and zero entry transaction state,
+exclusive coordinated schema-change window, exact absent demo objects and
+unchanged base before the first slice. Capture intent/completion for each of
+the four CREATEs (constraints inline), then the singleton INSERT. No BEGIN,
+transactional-DDL qualification experiment or rollback claim is required.
+Stop at the first failure; confirmed earlier creations remain. Known partial
+DDL is `partial-applied` and is never a successful migrated state; unacknowledged
+submission is `unknown`. A missing singleton does not prove no DDL ran.
+Neither state permits retry/resume/adoption/automatic cleanup; fresh read-only
+inspection and a separately reviewed scoped recovery decision are required.
+Even all four empty tables without the singleton block a second migrate.
+Fresh independent verification alone establishes the migrated stage.
+
+Only the two data imports require atomic DML. The existing native initializer
+has no transaction-completion interface and is not an import client. The
+existing `operator_sql_preflight.py` supplies a Driver 18 `pyodbc` connection
+pattern, but uses autocommit=True; the new adapter must explicitly own
+autocommit=False, commit/rollback, bound binary/UUID parameters and result
+draining, with no imported helper changing its transaction policy. Before
+either import, verify actual Driver 18/session transaction settings and required
+DML/locking support on the approved target. Unsupported settings/SQL stop the
+import (`transaction-unsupported`); do not substitute autocommit row inserts.
+Offline review/tests establish the implementation, not target atomicity.
+Any genuinely unresolved target DML/locking incompatibility is reported at
+that boundary, not a blanket prerequisite for the already-evidenced DDL path.
+
+Known precommit failure: rollback, confirm transaction closure and read-only
+reconcile previous state; report rolled-back only with confirmation. Failure
+to confirm rollback, lost commit acknowledgement, cancellation/process death
+after dispatch or mismatched readback: **outcome unknown**, stop writes,
+preserve private attempt/evidence and require separately approved inspection.
+Never infer rollback from a missing receipt or rerun to find out.
+This rollback policy applies to DML, not already autocommitted migration slices.
+Committed rows remain immutable; postcommit reversal is stop/use no consumer,
+retain evidence, and obtain a new specifically reviewed deletion/migration
+approval. No DROP/DELETE rollback is shipped by this task.
+
+### 19.5 Private target, identity and evidence
+
+Reuse `GovernmentDatabaseProfile` and operator preflight/initialization
+validation/custody patterns, **not** their old permits or synthetic I2 session
+interfaces. Autocommit submission is appropriate only for §19.4's migration,
+not the imports. Private config is strict,
+owner-only mode 0600, regular single-link file under ignored `ontology/.local/`,
+with no symlink traversal. Custody directory is owner-only 0700, bounded and
+durable; reserve attempt and verify evidence can be retained before submission.
+No implicit environment/config discovery or token/endpoint CLI arguments.
+
+The strict config fields are exactly `profile` (existing
+GovernmentDatabaseProfile fields), `expected_tenant_id`,
+`expected_subscription_id`, `expected_operator_oid`,
+`expected_sql_principal`, `target_evidence_path`, `target_evidence_sha256`,
+`ledger_path`, `ledger_id`, `ledger_genesis_sha256`. Profile fields are exactly
+`host`, `database`, `authority`, `scope`, `encrypt`,
+`trust_server_certificate`, `hostname_validation`, with the existing
+GovernmentDatabaseProfile checks; `expected_sql_principal` is the exact
+privately approved SQL principal name, not a principal to create.
+UUIDs are canonical
+lowercase hyphenated strings; hashes are lowercase 64-hex; all private paths
+are absolute protected local paths. The profile binds exactly one allowlisted
+Government host/generated physical database, authority and SQL audience;
+it cannot contain credentials, executable SQL, mode flags or grant settings.
+Keep display-name→physical database/workspace membership
+verification in private owner-approved target evidence; display names/suffixes
+alone are insufficient. Require current schema inventory/fingerprint, database
+identity equality, database VIEW DEFINITION, complete visibility of all 29
+original tables, existing required SQL rights and an approved exclusive change
+window. Any nonempty original table or conflicting/partial extension stops.
+Permissions are verified, never granted; no identity fallback/escalation.
+
+Use existing signed-in Azure CLI human account only, with
+`environmentName=AzureUSGovernment`, exact tenant/subscription/user context and
+token oid equal to the separately approved operator. Pin Government SQL
+resource `https://database.usgovcloudapi.net/`, issuer/tenant/audience/lifetime
+consistency and encrypted Driver 18 transport
+(`Encrypt=yes;TrustServerCertificate=no`, hostname validation). SQL service
+validates the token; local decoding is a consistency check, not signature
+authentication. Verify actual admitted SQL principal against the privately
+approved mapping. Stop if that mapping/visibility cannot be established.
+No `az login`, cloud/account switching, consent, grants, certificate setup,
+OBO/MI/SP/default credential chain or provisioning is performed by this tool.
+
+**Local custody, not an authority service.** During owner-approved offline
+private-input preparation, create one protected durable target ledger outside
+the selectable evidence directories; assign its UUID once and retain the hash
+of its immutable genesis (format, ledger UUID, exact physical target/profile
+digest). The owner-approved target evidence pins this genesis and its canonical
+absolute path; config and every permit must match that same binding. Neither a
+new config file nor another `--custody-directory` authorizes another ledger.
+Target evidence is the protected human-approved anchor, not runner-generated
+authority. This retains the existing private-owner trust boundary; it is not
+tamper resistance against an owner who rewrites all approval inputs.
+
+The loader never creates, replaces, truncates, relocates, resets or repairs the
+ledger. Missing/unreadable/corrupt, mismatched genesis/UUID/path/target, symlink,
+wrong ownership/mode/link count, duplicate IDs, broken record chain or
+invalid reservation encoding fail `custody-invalid` before identity/network.
+The directory is 0700, ledger 0600, regular single-link, no symlink traversal.
+Ledger growth is bounded at 8 MiB; exhaustion stops before reservation/SQL,
+never rotates or truncates it. This is single-operator local exclusion, not a
+cross-host lease; operating from copied private roots is not authorized.
+Hold one exclusive ledger lock for the entire invocation. Atomically reserve
+both permit_id and run_id and fsync the reservation before identity access;
+IDs are consumed on every exit including pre-SQL failure and process death.
+Append bounded, sequenced, hash-chained intent/completion/outcome entries and
+fsync before SQL dispatch and after acknowledgement; do not remove entries.
+Each reservation records its protected evidence destination; completed writes
+record the final evidence hash and exact stage/run/import IDs and time bounds.
+Readback/verify resolves that stage's write and predecessor evidence through
+these ledger references, checks file protection/hash and artifact/target
+binding, and never substitutes the current read permit's IDs for write IDs.
+Absent/incomplete required write evidence prevents successful verification.
+Evidence destinations are custody files, never executable/payload references.
+The selectable custody directory holds evidence only and must be writable and
+durable before reservation. It cannot change exclusion or replenish attempts.
+
+An unfinished dispatched intent, partial migration or unknown DML outcome
+latches the physical target against **all later writes**, even with new IDs
+or another evidence directory. A closed, fully captured pre-dispatch failure
+does not latch it. Read-only inspect/verify may reserve fresh IDs against a
+valid latched ledger and retain reconciliation evidence; they never clear the
+latch. Missing/corrupt ledger requires private recovery/reconciliation of the
+original ledger and retained evidence, not a new identity/file. Any clearing
+or recovery write needs a separately reviewed exact-state recovery decision;
+no reset/repair/unlock CLI is delivered. Normal success does not require a
+new authority, signature service, Witness deployment or cloud resource.
+
+Private permits are strict extra-forbid discriminated envelopes. Shared fields:
+
+```text
+{permit_id: UUID, run_id: UUID, mode: NonValidateMode, stage: Stage,
+ config_sha256: Hash, expected_operator_oid: UUID, operator_reference: Id,
+ target_evidence_sha256: Hash, expected_schema_sha256: Hash,
+ ledger_id: UUID, ledger_genesis_sha256: Hash,
+ manifest_sha256: Hash,
+ not_before_utc: UTC, expires_utc: UTC, max_attempts: Literal[1],
+ approval_reference: Id}
+```
+
+For `inspect|verify`, add exactly
+`expected_observed_projection_sha256: Hash`. It is the known before-state for
+inspect or the deterministic committed stage expectation for verify, never a
+future observation/evidence hash. There is no `payload_sha256`,
+`expected_before_sha256`, `expected_after_sha256`, import ID or migration SQL
+hash field in a read permit. Artifacts and predecessor manifests are still
+validated transitively via the selected manifest.
+
+For `migrate|definitions|instances`, add exactly
+`migration_sha256`, `payload_sha256`, `expected_before_projection_sha256`,
+`expected_after_projection_sha256`, `prior_verification_evidence_sha256`
+(null for migrate, required hash otherwise), and `import_id` (null for migrate,
+one prechosen UUID for either import). Expected schema is before-state schema.
+Definitions/instances bind their own run/import IDs and exact verified
+predecessor evidence; they do not prescribe predecessor runtime IDs.
+
+These are protected records of the user's approved demo scope and the exact
+operator/window/artifact binding, not a new signed authority/Witness system
+or a grant. Do not reopen the user's population authorization or require
+another approval service. Existing consumed initialization permits cannot be
+reused. Check the current bounded window before each DDL dispatch, DML dispatch
+and DML commit; expiry stops remaining work, never refunds an attempt.
+
+**Deterministic expectation versus full observed evidence.** Name all state
+hashes `projection_sha256`; never compare a preapproved hash to full evidence.
+Projection version is `i2-draft-demo-state-v1`:
+
+- Canonical document is `{format, schema, tables}`. `schema` contains all
+  original and admitted demo table/column/type/collation/nullability/constraint/
+  FK/index definitions from the reviewed inventories, no engine object IDs,
+  allocation statistics or creation/modification timestamps. Normalize engine
+  expressions with the existing reviewed schema-comparison semantics, not
+  whitespace-stripping. Sort schema objects by binary UTF-8 qualified name,
+  members by declared ordinal (constraint/index names break ties).
+- `tables` contains **every** original and demo table in binary UTF-8 qualified
+  name order, each `{name, count, rows}`; absent demo tables are absent schema/
+  table entries, not empty-table substitutes. Every original table must have
+  count=0 and rows=[] at every stage. Demo rows contain every column except
+  DemoExtension.run_id/installed_at_utc and
+  DemoImportReceipt.run_id/recorded_at_utc. Exclude no payload/provenance/hash
+  bytes, including manifest bytes and operator_reference.
+- Replace each receipt `import_id` and its DemoCatalog/DemoRecord FK values
+  with the semantic string `definitions` or `instances`, determined by the
+  joined receipt checkpoint, before sorting/hashing; reject missing/ambiguous
+  joins. All other identifiers/values remain exact. Sort rows by canonical
+  encoded PK tuple bytes after this replacement; PK column order is the
+  reviewed SQL declaration order. Binary columns encode as lowercase hex
+  strings; integers remain strict integers, null remains JSON null, all SQL
+  text is exact Unicode, dates are YYYY-MM-DD. No float, trimming, collation
+  folding or Unicode normalization. Apply §19.3's sorted-ASCII compact JSON
+  canonicalizer to the complete document, no BOM/newline; hash those bytes
+  with SHA-256. Schema-only fingerprints use the same schema array encoding.
+- Payload digests remain distinct: canonical catalog or six-record array
+  (§19.3); migration hashes the projected singleton column object above.
+  Raw artifact, payload, schema, state projection and evidence digests are
+  distinct typed fields, never interchangeable. State expectations are computed
+  offline from fixed artifacts, known predecessor rows and the permit's
+  operator reference, not learned from the observed output. They live outside
+  the manifests they hash, avoiding a self-hashing cycle.
+
+Excluded dynamic values are still **validated**, not trusted or discarded.
+For the current write, UUIDs equal the permit and durable reservation; import
+IDs are unique and FKs exact. For predecessors, validate canonical UUIDs,
+uniqueness, exact receipt/catalog/record joins and equality to independently
+retained predecessor evidence/ledger. Independent verify binds current dynamic
+values to the completed write reservation/evidence too. UTC timestamps must
+be canonical `YYYY-MM-DDTHH:MM:SS.ffffffZ`, within that stage's captured dispatch/
+acknowledgement interval and approved window, with definitions before instances;
+permit validation requires enough window for the invocation budget. Capture
+actual bounds and reject unknown/unverifiable time/ID provenance. Engine IDs
+may differ from any prior environment but must map uniquely to the observed
+qualified inventory without extra objects.
+
+Full observed evidence retains all returned columns, physical IDs, UUIDs,
+timestamps, query/dispatch/acknowledgement bounds and validation results,
+in addition to canonical projection bytes/digest. Its `evidence_sha256` is
+SHA-256 over the final canonical evidence document (binary values hex, arrays
+in recorded query/row order), with that digest stored externally, not inside
+its own document. It is calculated **after** capture and cannot be a future
+approval expectation. A matching projection without successful dynamic checks,
+complete capture and fresh readback is not verification.
+
+General stdout/diagnostics contain only mode, run UUID, counts/hashes, fixed
+error code and outcome; no principal details, host/database strings, tokens,
+connection strings, raw SQL/rows, private paths or exception text. Private
+evidence retains approved target/identity comparisons, exact manifests,
+before/after inventories/counts/digests, submission/transaction/cleanup outcomes,
+timestamps and fresh-connection readback bytes/hashes. Never persist tokens.
+Evidence hashes prove matching bytes, not independent authority or successful
+commit by themselves. A separate reviewer/operator uses `verify` with its own
+fresh permit/process and source manifests; it must not trust the loader receipt
+as its sole oracle or use a cached/mock result. This fresh read permit requires
+only the already-derivable expected projection, never a not-yet-produced
+full after-evidence hash.
+
+Result envelope (CLI JSON, not an HTTP response):
+
+```text
+{mode: Mode, run_id: UUID|null, code: FixedCode|null,
+ outcome: "disabled"|"validated"|"inspected"|"not-applied"|"rolled-back"|
+          "partial-applied"|"committed-unverified"|"verified"|"unknown",
+ counts: dict[AllowlistedTableOrKind, StrictInt],
+ manifest_sha256: Hash|null, evidence_sha256: Hash|null}
+```
+
+Fixed failures: `disabled`, `request-invalid`, `config-invalid`,
+`artifact-mismatch`, `payload-invalid`, `bounds-exceeded`, `approval-denied`,
+`identity-denied`, `target-mismatch`, `schema-mismatch`, `existing-target`,
+`permission-denied`, `transaction-unsupported`, `timeout`, `cancelled`,
+`sql-failed`, `rollback-unconfirmed`, `commit-unknown`, `readback-mismatch`,
+`evidence-failed`, `cleanup-failed`, `custody-invalid`, `attempt-consumed`,
+`target-latched`, `partial-ddl`. Exit 0 only for successful requested mode
+with complete evidence/cleanup; nonzero otherwise. Commit known but readback
+unavailable is committed-unverified, not rollback or population success.
+
+### 19.6 Independent acceptance and operator handoff
+
+Planner reviews §19/ADR 0012 before implementation. Backend authors executable
+loader, adapter and versioned artifacts; UnitTester independently authors
+network-blocked tests in `ontology/contracts/`; independent code review covers
+both. Required cases: default-off before side effects; strict parser/hash/bounds;
+wrong cloud/tenant/operator/physical target/SQL principal; incomplete visibility;
+nonempty original tables; existing/partial/conflicting demo state; stale permit;
+duplicate invocation/concurrency across different evidence directories;
+missing/corrupt/replaced ledger and target-wide uncertainty latch;
+every valid/invalid mode/manifest/private-config combination; migration slice/
+template/hash-cycle rejection; equal deterministic projections despite distinct
+valid runtime IDs/times, but rejection of invalid dynamic values; read-only
+permits without future hashes; exact-stage verify rejecting earlier/later states;
+partial/autocommit DDL failure at each slice with no retry/rollback claim;
+incorrect keys/endpoints/input links or
+quantity/snapshot; driver commit injection; rollback/cancellation/ambiguous
+commit; evidence/cleanup failures; fresh readback tampering. Retain all original
+production activation/authority refusal regressions without weakened assertions.
+
+Later operator runbook must provide numbered executable steps, each with
+explicit working directory
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/catalog-demo-population`,
+preprovisioned Python 3.13/uv/locked dependencies/native Driver 18 prerequisites,
+separate exact-target approvals, private file preparation, exact implemented
+commands, expected output and fixed failure-report fields. No install or command
+is requested in this design review. The proposed invocation order is:
+offline validate → approved inspect → separately approved migrate → independent
+migration verify → separately approved definitions → independent definitions
+verify → separately approved instances → independent instances verify.
+
+Expected cumulative table rows:
+
+| Stage | DemoExtension | DemoImportReceipt | DemoCatalog | DemoRecord | Original 29 tables |
+|---|---:|---:|---:|---:|---:|
+| migrated | 1 | 0 | 0 | 0 | 0 each, unchanged |
+| definitions reconciled | 1 | 1 | 1 | 0 | 0 each, unchanged |
+| instances reconciled | 1 | 2 | 1 | 6 | 0 each, unchanged |
+
+Independent verification compares exact raw/canonical document bytes, manifest
+digests, all six payloads/complete keys, four endpoints, five evidence links,
+provenance and schema/production invariants. Definitions-only success must be
+labelled partial. The later editable diagram distinguishes actual verified
+state from proposal, definitions from instances, and operator/importer/tester/
+reviewer responsibilities from SQL grants. It must state Witness deferred and
+original governed runtime unchanged. No draw.io success/population claim now.
+
+**HANDOFF — Planner:** independently review §19 and ADR 0012; this author has
+reviewed only your plan. Then Backend/UnitTester/Code Reviewer implement and
+independently validate DP2/DP5 before any separately approved operator action.

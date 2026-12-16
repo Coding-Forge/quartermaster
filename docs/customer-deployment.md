@@ -23,6 +23,14 @@ CI-equivalent suites pass and hosted CI is active.
 Infrastructure examples below require explicit operator approval and
 may create billable resources.
 
+**Explicit I2 demo exception (2026-12-16):** older Witness/genesis-first
+sequencing does not apply to the user-approved bounded synthetic
+`ontology_catalog.ontology_i2` demo import. Follow its separate
+[operator runbook](../ontology/README.md#demo-i2-operator-runbook) and exact
+stage approvals, not pilot deployment instructions. No writes are claimed;
+future governed production qualification and hosted OBO requirements remain
+unchanged. This exception grants no publication or production authority.
+
 ## Separate ontology cloud pilot — operational hold
 
 **2026-12-15:** this is a separate, approved **offline implementation**, not

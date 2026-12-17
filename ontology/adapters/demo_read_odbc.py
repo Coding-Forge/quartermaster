@@ -42,7 +42,9 @@ BINARY_CAPS = MappingProxyType({
     "record_bytes": 8192, "key_bytes": 2048,
 })
 STATE_SQL = (
-    "SELECT @@TRANCOUNT AS transaction_count, XACT_STATE() AS transaction_state, "
+    "DECLARE @entry_count int = @@TRANCOUNT; "
+    "DECLARE @entry_state smallint = XACT_STATE(); "
+    "SELECT @entry_count AS transaction_count, @entry_state AS transaction_state, "
     "@@LOCK_TIMEOUT AS lock_timeout_ms, "
     "CAST(CASE WHEN (@@OPTIONS & 2)=2 THEN 1 ELSE 0 END AS int) AS implicit_transactions, "
     "transaction_isolation_level AS isolation_level FROM sys.dm_exec_sessions "

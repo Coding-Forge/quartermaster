@@ -305,6 +305,7 @@ class ReadCase(unittest.TestCase):
         self.token_value = token()
         self.fault = None
         self.second_capture = None
+        self.state_observations = {}
         self.refresh()
 
     def write(self, path, value):
@@ -358,6 +359,7 @@ class ReadCase(unittest.TestCase):
 
         class Session:
             active = False
+            began = False
             index = 0
             pass_number = -1
 
@@ -371,11 +373,15 @@ class ReadCase(unittest.TestCase):
                     self.index += 1
                 if operation == "begin":
                     self.active = True
+                    self.began = True
                 elif operation == "rollback":
                     if case.fault == "rollback":
                         raise read.ReadError("rollback-unconfirmed")
                     self.active = False
                 elif operation == "state":
+                    phase = "active" if self.active else "postrollback" if self.began else "idle"
+                    if phase in case.state_observations:
+                        return deepcopy(case.state_observations[phase])
                     result = {**IDLE}
                     if self.active:
                         result.update(transaction_count=1, transaction_state=1)
@@ -433,6 +439,76 @@ class ReadCase(unittest.TestCase):
 
 
 class DemoReadFlowTests(ReadCase):
+    def test_idle_zero_one_retains_failure_evidence_without_begin_or_capture(self):
+        observed = [{**IDLE, "transaction_state": 1}]
+        self.state_observations["idle"] = observed
+        result = self.consume()
+        self.assert_failure(result, "transaction-unsupported")
+        self.assertEqual(self.operations(), ["cli:show", "cli:get-access-token", "connect"]
+                         + list(adapter.SEQUENCE[:adapter.SEQUENCE.index("begin")])
+                         + ["close"])
+        evidence = self.evidence()
+        self.assertEqual(evidence["passes"], [{}, {}])
+        self.assertFalse(evidence["rollback_confirmed"])
+        self.assertTrue(evidence["closed"] and evidence["worker_dead"])
+        self.assertIsNone(evidence["dependency"])
+
+    def test_strict_state_shapes_and_values_never_relax_idle_gate(self):
+        for observed in (
+            [], [IDLE, IDLE], [{**IDLE, "unexpected": 0}],
+            [{key: value for key, value in IDLE.items() if key != "transaction_state"}],
+            [{**IDLE, "transaction_count": 2, "transaction_state": 1}],
+            [{**IDLE, "transaction_count": 1, "transaction_state": -1}],
+            [{**IDLE, "lock_timeout_ms": 14999}],
+            [{**IDLE, "implicit_transactions": 1}],
+            [{**IDLE, "isolation_level": 2}],
+        ) + tuple([{**IDLE, column: value}] for column in IDLE
+                  for value in (None, False, "0", [0], {"value": 0})):
+            with self.subTest(observed=observed):
+                self.admission.update(admission_id=str(uuid4()), run_id=str(uuid4()))
+                self.refresh()
+                before = len(self.operations()) if self.events.exists() else 0
+                self.state_observations["idle"] = observed
+                self.assert_failure(self.consume(), "transaction-unsupported")
+                operations = self.operations()[before:]
+                self.assertNotIn("begin", operations)
+                self.assertNotIn("rollback", operations)
+                self.assertFalse(any(operation in adapter.PASS for operation in operations))
+                self.assertEqual(self.evidence()["passes"], [{}, {}])
+
+    def test_active_and_postrollback_mismatch_withhold_result_and_preserve_cleanup_gate(self):
+        active = {**IDLE, "transaction_count": 1, "transaction_state": 1}
+        for phase, observed, code in (
+            ("active", [IDLE], "transaction-unsupported"),
+            ("active", [{**active, "transaction_count": 2}], "transaction-unsupported"),
+            ("active", [{**active, "transaction_state": -1}], "transaction-unsupported"),
+            ("active", [{**active, "transaction_state": True}], "transaction-unsupported"),
+            ("postrollback", [active], "rollback-unconfirmed"),
+            ("postrollback", [{**IDLE, "transaction_state": 1}], "rollback-unconfirmed"),
+            ("postrollback", [{**IDLE, "transaction_state": None}], "rollback-unconfirmed"),
+        ):
+            with self.subTest(phase=phase, observed=observed):
+                self.admission.update(admission_id=str(uuid4()), run_id=str(uuid4()))
+                self.refresh()
+                before = len(self.operations()) if self.events.exists() else 0
+                self.state_observations = {phase: observed}
+                self.assert_failure(self.consume(), code)
+                operations = self.operations()[before:]
+                self.assertEqual(operations.count("begin"), 1)
+                expected_cleanup = (["rollback", "state", "close"] if phase == "active"
+                                    else ["rollback", "state", "cancel", "close"])
+                self.assertEqual(operations[-len(expected_cleanup):], expected_cleanup)
+                evidence = self.evidence()
+                self.assertIsNone(evidence["dependency"])
+                self.assertTrue(evidence["closed"] and evidence["worker_dead"])
+                self.assertEqual(evidence["rollback_confirmed"], phase == "active")
+                if phase == "active":
+                    self.assertFalse(any(operation in adapter.PASS for operation in operations))
+                    self.assertEqual(evidence["passes"], [{}, {}])
+                else:
+                    self.assertEqual(len(evidence["passes"]), 2)
+                    self.assertEqual(evidence["cleanup_code"], "rollback-unconfirmed")
+
     def test_sql_to_result_two_passes_rollback_durable_evidence_and_hold(self):
         # Expectations may validate, but cannot fill a missing result.
         # load_bundle legitimately builds expectations before the acquisition.

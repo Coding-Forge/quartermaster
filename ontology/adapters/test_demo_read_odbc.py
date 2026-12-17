@@ -47,6 +47,31 @@ STATE_COLUMNS = (
 )
 IDLE = {"transaction_count": 0, "transaction_state": 0, "lock_timeout_ms": 15000,
         "implicit_transactions": 0, "isolation_level": 4}
+# Literal SQLDescribeColW scripts, deliberately independent of the registry.
+PAYLOAD_DESCRIPTORS = {
+    "DemoImportReceipt": (
+        ("import_id", -9), ("extension_id", -9), ("checkpoint", -9), ("run_id", -9),
+        ("manifest_bytes", -3), ("manifest_sha256", -9), ("payload_sha256", -9),
+        ("catalog_sha256", -9), ("row_count", 4), ("recorded_at_utc", -9),
+        ("operator_reference", -9),
+    ),
+    "DemoCatalog": (
+        ("catalog_id", -9), ("catalog_version", -9), ("import_id", -9), ("status", -9),
+        ("raw_bytes", -3), ("raw_sha256", -9), ("canonical_bytes", -3),
+        ("canonical_sha256", -9), ("schema_sha256", -9), ("validator_sha256", -9),
+    ),
+    "DemoRecord": (
+        ("catalog_id", -9), ("catalog_version", -9), ("record_id", -9),
+        ("import_id", -9), ("record_kind", -9), ("definition_id", -9),
+        ("evidence_kind", -9), ("source_id", -9), ("as_of_date", -9),
+        ("key_bytes", -3), ("key_sha256", -9), ("record_bytes", -3),
+        ("record_sha256", -9),
+    ),
+}
+BINARY_LIMITS = {
+    "raw_bytes": 65536, "canonical_bytes": 65536, "manifest_bytes": 131072,
+    "record_bytes": 8192, "key_bytes": 2048,
+}
 
 
 def canonical(value):
@@ -96,7 +121,15 @@ class DemoReadRegistryTests(unittest.TestCase):
         expected["queries"]["state"] = {
             "sql": EXPECTED_STATE_SQL, "columns": STATE_COLUMNS, "max_rows": 1,
         }
+        for table, descriptors in PAYLOAD_DESCRIPTORS.items():
+            expected["queries"]["rows:" + table]["columns"] = descriptors
         self.assertEqual(adapter.query_set_sha256(), sha(canonical(expected)))
+        previous = json.loads(canonical(expected))
+        for table, descriptors in PAYLOAD_DESCRIPTORS.items():
+            previous["queries"]["rows:" + table]["columns"] = [
+                (name, -4 if kind == -3 else kind) for name, kind in descriptors
+            ]
+        self.assertNotEqual(adapter.query_set_sha256(), sha(canonical(previous)))
         with self.assertRaises(TypeError):
             adapter.QUERIES["arbitrary"] = adapter.QUERIES["identity"]
 
@@ -112,7 +145,7 @@ class DemoReadRegistryTests(unittest.TestCase):
             self.assertNotIn("WHERE", query.sql)
             for name, kind in query.columns:
                 self.assertIn("[" + name + "]", query.sql)
-                self.assertEqual(kind, -4 if name.endswith("_bytes") else
+                self.assertEqual(kind, -3 if name.endswith("_bytes") else
                                  4 if name == "row_count" else -9)
         self.assertIn("[checkpoint]", adapter.QUERIES["rows:DemoImportReceipt"].sql)
         self.assertIn("CONVERT(nvarchar(10),[as_of_date],23)",
@@ -129,6 +162,24 @@ class DemoReadRegistryTests(unittest.TestCase):
         self.assertEqual(read.SOURCE_PATHS, SOURCE_PATHS)
         expected = {name: sha((read.ROOT / name).read_bytes()) for name in SOURCE_PATHS}
         self.assertEqual(read.reader_source_sha256(), sha(canonical(expected)))
+
+    def test_binary_descriptor_source_edit_invalidates_source_pin_without_sql_edit(self):
+        source_name = "ontology/adapters/demo_read_odbc.py"
+        current = (read.ROOT / source_name).read_bytes()
+        prior = current.replace(b"expression, kind = quoted, -3",
+                                b"expression, kind = quoted, -4").replace(
+                                    b"if kind == -3:", b"if kind == -4:")
+        self.assertNotEqual(current, prior)
+        prior_map = {name: sha(prior if name == source_name else
+                               (read.ROOT / name).read_bytes()) for name in SOURCE_PATHS}
+        self.assertNotEqual(read.reader_source_sha256(), sha(canonical(prior_map)))
+        # A modeled prior pin is not a historical admission or live qualification.
+        for table, descriptors in PAYLOAD_DESCRIPTORS.items():
+            sql = adapter.QUERIES["rows:" + table].sql
+            for name, kind in descriptors:
+                if kind == -3:
+                    self.assertIn("[" + name + "]", sql.split(" FROM ")[0])
+                    self.assertNotIn("CAST([" + name + "]", sql)
 
 
 class DemoReadNativeTests(unittest.TestCase):
@@ -157,8 +208,9 @@ class DemoReadNativeTests(unittest.TestCase):
 
     def configure(self, session, library, operation, rows, *,
                   name_override=None, type_override=None, extra_set=False,
-                  column_count=None):
+                  column_count=None, descriptors=None, cell_overrides=None):
         query = adapter.QUERIES.get(operation)
+        described = descriptors if descriptors is not None else query.columns if query else ()
         current = [-1]
         attributes = {}
 
@@ -172,7 +224,7 @@ class DemoReadNativeTests(unittest.TestCase):
             return 0
 
         def describe(handle, column, name, capacity, length, kind, size, scale, nullable):
-            expected_name, expected_type = query.columns[column - 1]
+            expected_name, expected_type = described[column - 1]
             text = name_override if name_override is not None else expected_name
             write_wide(name, text)
             store(length, c.c_short, len(text))
@@ -184,7 +236,7 @@ class DemoReadNativeTests(unittest.TestCase):
             return 0 if current[0] < len(rows) else 100
 
         def get_data(handle, column, target, out, capacity, indicator):
-            name, _ = query.columns[column - 1]
+            name, _ = described[column - 1]
             value = rows[current[0]][name]
             if value is None:
                 store(indicator, c.c_long, -1)
@@ -200,13 +252,16 @@ class DemoReadNativeTests(unittest.TestCase):
             else:
                 write_wide(out, value)
                 store(indicator, c.c_long, len(value.encode("utf-16-le")))
-            return 0
+            override = (cell_overrides or {}).get(name, {})
+            if "indicator" in override:
+                store(indicator, c.c_long, override["indicator"])
+            return override.get("status", 0)
 
         library.SQLSetStmtAttr.side_effect = set_attr
         library.SQLGetStmtAttr.side_effect = get_attr
         library.SQLNumResultCols.side_effect = lambda handle, out: (
             store(out, c.c_short, column_count if column_count is not None else
-                  len(query.columns) if query else 0) or 0)
+                  len(described)) or 0)
         library.SQLDescribeColW.side_effect = describe
         library.SQLFetch.side_effect = fetch
         library.SQLGetData.side_effect = get_data
@@ -222,6 +277,23 @@ class DemoReadNativeTests(unittest.TestCase):
             None if name in ("definition_id", "evidence_kind") else
             "x"
         ) for name in COLUMNS["DemoRecord"]}
+
+    def payload_row(self, table):
+        """Synthetic complete cells keyed only by the independent script."""
+        row = {name: b"\x00\xff\x00A\x00" if kind == -3 else "synthetic"
+               for name, kind in PAYLOAD_DESCRIPTORS[table]}
+        row.update(import_id="ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF")
+        if table == "DemoImportReceipt":
+            row.update(
+                extension_id="i2-draft-demo-1", checkpoint="instances",
+                run_id="FEDCBAFE-DCBA-4FED-8CBA-FEDCBAFEDCBA",
+                manifest_sha256="a" * 64, payload_sha256="b" * 64,
+                catalog_sha256="c" * 64, row_count=6,
+                recorded_at_utc="2026-12-16T17:00:00.000000Z",
+                operator_reference="synthetic-review")
+        elif table == "DemoRecord":
+            row.update(definition_id=None, evidence_kind=None, as_of_date="2026-12-01")
+        return row
 
     def worker_with_native_states(self, states, options=None):
         """Real state/control decoder; unrelated capture validation is isolated.
@@ -391,12 +463,13 @@ class DemoReadNativeTests(unittest.TestCase):
                          sha(canonical(rows)))
 
     def test_every_binary_cap_indicator_warning_null_and_unknown_length(self):
-        for column, cap in {"raw_bytes": 65536, "canonical_bytes": 65536,
-                            "manifest_bytes": 131072, "record_bytes": 8192,
-                            "key_bytes": 2048}.items():
+        self.assertEqual(dict(adapter.BINARY_CAPS), BINARY_LIMITS)
+        for column, cap in BINARY_LIMITS.items():
             for indicator, status, accepted in (
-                (0, 0, True), (3, 0, True), (cap, 0, True),
-                (-1, 0, False), (-4, 0, False), (cap + 1, 0, False), (3, 1, False),
+                (0, 0, True), (1, 0, True), (3, 0, True),
+                (cap - 1, 0, True), (cap, 0, True),
+                (-1, 0, False), (-4, 0, False), (-2, 0, False), (-7, 0, False),
+                (cap + 1, 0, False), (3, 1, False), (cap, 1, False), (3, -1, False),
             ):
                 with self.subTest(column=column, indicator=indicator, status=status):
                     session, library = self.session()
@@ -404,19 +477,142 @@ class DemoReadNativeTests(unittest.TestCase):
                     def get_data(handle, index, target, buffer, capacity, length,
                                  cap=cap, indicator=indicator, status=status):
                         self.assertEqual((target, capacity), (-2, cap))
-                        c.memmove(buffer, b"\x00\xff\x00", 3)
+                        payload = (b"\x00\xff\x00A" * ((cap + 3) // 4))[:cap]
+                        c.memmove(buffer, payload, cap)
                         store(length, c.c_long, indicator)
                         return status
                     library.SQLGetData.side_effect = get_data
                     if accepted:
-                        value = session._cell(1, column, -4, "rows:DemoRecord")
-                        self.assertEqual(len(value), 2 * indicator)
-                        if indicator >= 3:
-                            self.assertTrue(value.startswith("00ff00"))
+                        value = session._cell(1, column, -3, "rows:DemoRecord")
+                        payload = (b"\x00\xff\x00A" * ((cap + 3) // 4))[:indicator]
+                        self.assertEqual(value, payload.hex())
                     else:
-                        with self.assertRaises((read.ReadError, native_module.InitializationError)):
-                            session._cell(1, column, -4, "rows:DemoRecord")
+                        with self.assertRaises((read.ReadError,
+                                                native_module.InitializationError)) as caught:
+                            session._cell(1, column, -3, "rows:DemoRecord")
+                        if status == 0:
+                            self.assertEqual(caught.exception.code, "bounds-exceeded")
                     self.assertEqual(library.SQLGetData.call_count, 1)
+
+    def test_literal_descriptors_decode_all_five_binary_fields_and_complete_receipt(self):
+        for table, descriptors in PAYLOAD_DESCRIPTORS.items():
+            with self.subTest(table=table):
+                session, library = self.session()
+                operation = "rows:" + table
+                row = self.payload_row(table)
+                self.position(session, operation)
+                self.configure(session, library, operation, [row], descriptors=descriptors)
+                expected = {name: value.hex() if isinstance(value, bytes) else
+                            value.lower() if name in ("import_id", "run_id") else value
+                            for name, value in row.items()}
+                rows = session.dispatch(operation)
+                self.assertEqual(rows, [expected])
+                if table == "DemoImportReceipt":
+                    self.assertIs(type(rows[0]["row_count"]), int)
+                    self.assertEqual(rows[0]["row_count"], 6)
+                self.assertEqual(library.SQLGetData.call_count, len(descriptors))
+                for index, (name, kind) in enumerate(descriptors, 1):
+                    call = library.SQLGetData.call_args_list[index - 1]
+                    self.assertEqual(call.args[1], index)
+                    self.assertEqual(call.args[2], -2 if kind == -3 else
+                                     -25 if kind == 4 else -8)
+                    if kind == -3:
+                        self.assertEqual(call.args[4], BINARY_LIMITS[name])
+                self.assertEqual(session.trace[-1]["rows_sha256"], sha(canonical(rows)))
+                library.SQLMoreResults.assert_called_once()
+                library.SQLFreeHandle.assert_called_once()
+
+    def test_literal_binary_alternate_descriptors_rejected_before_fetch(self):
+        for table, descriptors in PAYLOAD_DESCRIPTORS.items():
+            for index, (name, kind) in enumerate(descriptors):
+                if kind != -3:
+                    continue
+                for alternate in (-4, -2, -9, 4, 12):
+                    with self.subTest(table=table, column=name, alternate=alternate):
+                        session, library = self.session()
+                        script = list(descriptors)
+                        script[index] = (name, alternate)
+                        operation = "rows:" + table
+                        self.position(session, operation)
+                        self.configure(session, library, operation, [self.payload_row(table)],
+                                       descriptors=script)
+                        with self.assertRaises(read.ReadError) as caught:
+                            session.dispatch(operation)
+                        self.assertEqual(caught.exception.code, "payload-invalid")
+                        library.SQLFetch.assert_not_called()
+                        library.SQLGetData.assert_not_called()
+                        library.SQLFreeHandle.assert_called_once()
+
+    def test_literal_receipt_column_order_names_count_and_extra_results_fail_closed(self):
+        original = PAYLOAD_DESCRIPTORS["DemoImportReceipt"]
+        wrong_name = list(original)
+        wrong_name[4] = ("MANIFEST_BYTES", -3)
+        wrong_order = list(original)
+        wrong_order[0], wrong_order[1] = wrong_order[1], wrong_order[0]
+        for script, extra in (
+            (wrong_name, False), (wrong_order, False),
+            (original[:-1], False), (original + (("extra", -9),), False),
+            (original, True),
+        ):
+            with self.subTest(script=script, extra=extra):
+                session, library = self.session()
+                operation = "rows:DemoImportReceipt"
+                self.position(session, operation)
+                self.configure(session, library, operation, [self.payload_row("DemoImportReceipt")],
+                               descriptors=script, extra_set=extra)
+                with self.assertRaises(read.ReadError):
+                    session.dispatch(operation)
+                if not extra:
+                    library.SQLFetch.assert_not_called()
+                    library.SQLGetData.assert_not_called()
+                library.SQLFreeHandle.assert_called_once()
+
+    def test_literal_receipt_uuid_null_integer_and_text_guards(self):
+        cases = [
+            ("import_id", "not-a-uuid", {}),
+            ("run_id", "abcdefabcdef4abc8defabcdefabcdef", {}),
+            ("import_id", "{abcdefab-cdef-4abc-8def-abcdefabcdef}", {}),
+            ("run_id", "abcdefab-cdef-4abc-8def-abcdefabcdeg", {}),
+            ("row_count", 6, {"indicator": 4}),
+            ("row_count", 6, {"indicator": -4}),
+            ("operator_reference", "x" * 129, {}),
+            ("checkpoint", "\U0001f600" * 33, {}),
+            ("operator_reference", "synthetic", {"indicator": 3}),
+        ] + [(name, None, {}) for name, _ in PAYLOAD_DESCRIPTORS["DemoImportReceipt"]]
+        for name, value, override in cases:
+            with self.subTest(column=name, value=value, override=override):
+                session, library = self.session()
+                row = self.payload_row("DemoImportReceipt")
+                row[name] = value
+                operation = "rows:DemoImportReceipt"
+                self.position(session, operation)
+                self.configure(session, library, operation, [row],
+                               descriptors=PAYLOAD_DESCRIPTORS["DemoImportReceipt"],
+                               cell_overrides={name: override})
+                with self.assertRaises((read.ReadError, read.DemoError,
+                                        native_module.InitializationError)):
+                    session.dispatch(operation)
+                library.SQLFreeHandle.assert_called_once()
+                calls = [call for call in library.SQLGetData.call_args_list
+                         if call.args[1] == 5]
+                self.assertLessEqual(len(calls), 1)
+
+    def test_literal_receipt_accepts_declared_text_and_signed_integer_boundaries(self):
+        for count in (-(2 ** 31), 0, 2 ** 31 - 1):
+            with self.subTest(count=count):
+                session, library = self.session()
+                row = self.payload_row("DemoImportReceipt")
+                row.update(row_count=count, checkpoint="x" * 64,
+                           operator_reference="\U0001f600" * 64)
+                operation = "rows:DemoImportReceipt"
+                self.position(session, operation)
+                self.configure(session, library, operation, [row],
+                               descriptors=PAYLOAD_DESCRIPTORS["DemoImportReceipt"])
+                decoded = session.dispatch(operation)[0]
+                self.assertIs(type(decoded["row_count"]), int)
+                self.assertEqual(decoded["row_count"], count)
+                self.assertEqual(decoded["checkpoint"], row["checkpoint"])
+                self.assertEqual(decoded["operator_reference"], row["operator_reference"])
 
     def test_dispatch_rejects_sql_shape_parameters_and_operation_before_native(self):
         cases = [

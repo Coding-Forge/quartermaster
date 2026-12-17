@@ -12,6 +12,7 @@ import io
 import json
 import os
 import sys
+import threading
 import time
 import unittest
 from contextlib import redirect_stdout
@@ -439,6 +440,62 @@ class ReadCase(unittest.TestCase):
 
 
 class DemoReadFlowTests(ReadCase):
+    def consume_observing_cancel_schedule(self, callback_order=None):
+        """Observe successful start in the worker, not daemon callback timing."""
+        original_worker = adapter.worker
+        case = self
+
+        def observed_worker(connection, *args):
+            release, completed = threading.Event(), threading.Event()
+            scheduled = []
+            original_start = threading.Thread.start
+
+            def observed_start(thread):
+                target = thread._target
+                is_cancel = getattr(target, "__name__", None) == "cancel"
+                if is_cancel and callback_order is not None:
+                    def controlled_cancel():
+                        try:
+                            if callback_order == "after-worker":
+                                case.assertTrue(release.wait(5), "cancel release timed out")
+                            target()
+                        finally:
+                            completed.set()
+                    thread._target = controlled_cancel
+                result = original_start(thread)
+                if is_cancel:
+                    case.assertTrue(thread.daemon)
+                    # start() has succeeded; this write runs synchronously before
+                    # the worker can request close, irrespective of callback IO.
+                    case.event("cancel-request")
+                    scheduled.append(thread)
+                    if callback_order == "before-close":
+                        case.assertTrue(completed.wait(2), "cancel callback timed out")
+                return result
+
+            class ObservedConnection:
+                def send_bytes(self, value):
+                    if callback_order is not None and json.loads(value)["event"] == "finished":
+                        case.event("worker-finished")
+                    connection.send_bytes(value)
+
+                def close(self):
+                    # In the delayed case the real daemon cannot execute its
+                    # callback until after close AND the finished result. Only
+                    # this test wrapper waits; production cleanup is unchanged.
+                    try:
+                        release.set()
+                        if callback_order is not None and scheduled:
+                            case.assertTrue(completed.wait(2), "cancel callback timed out")
+                    finally:
+                        connection.close()
+
+            with patch.object(threading.Thread, "start", observed_start):
+                original_worker(ObservedConnection(), *args)
+
+        with patch.object(adapter, "worker", observed_worker):
+            return self.consume()
+
     def test_idle_zero_one_retains_failure_evidence_without_begin_or_capture(self):
         observed = [{**IDLE, "transaction_state": 1}]
         self.state_observations["idle"] = observed
@@ -492,12 +549,15 @@ class DemoReadFlowTests(ReadCase):
                 self.refresh()
                 before = len(self.operations()) if self.events.exists() else 0
                 self.state_observations = {phase: observed}
-                self.assert_failure(self.consume(), code)
+                self.assert_failure(self.consume_observing_cancel_schedule(), code)
                 operations = self.operations()[before:]
                 self.assertEqual(operations.count("begin"), 1)
+                # "cancel" is callback execution, not the cancel request. The
+                # daemon may execute it on either side of the close request.
+                requests = [operation for operation in operations if operation != "cancel"]
                 expected_cleanup = (["rollback", "state", "close"] if phase == "active"
-                                    else ["rollback", "state", "cancel", "close"])
-                self.assertEqual(operations[-len(expected_cleanup):], expected_cleanup)
+                                    else ["rollback", "state", "cancel-request", "close"])
+                self.assertEqual(requests[-len(expected_cleanup):], expected_cleanup)
                 evidence = self.evidence()
                 self.assertIsNone(evidence["dependency"])
                 self.assertTrue(evidence["closed"] and evidence["worker_dead"])
@@ -508,6 +568,36 @@ class DemoReadFlowTests(ReadCase):
                 else:
                     self.assertEqual(len(evidence["passes"]), 2)
                     self.assertEqual(evidence["cleanup_code"], "rollback-unconfirmed")
+
+    def test_cancel_callback_before_close_or_after_finished_preserves_cleanup_requests(self):
+        self.state_observations["postrollback"] = [{**IDLE, "transaction_state": 1}]
+        for callback_order in ("before-close", "after-worker"):
+            with self.subTest(callback_order=callback_order):
+                self.admission.update(admission_id=str(uuid4()), run_id=str(uuid4()))
+                self.refresh()
+                before = len(self.operations()) if self.events.exists() else 0
+                started = time.monotonic()
+                result = self.consume_observing_cancel_schedule(callback_order)
+                self.assertLess(time.monotonic() - started, 10)
+                self.assert_failure(result, "rollback-unconfirmed")
+                operations = self.operations()[before:]
+                requests = [operation for operation in operations
+                            if operation not in ("cancel", "worker-finished")]
+                self.assertEqual(requests[-4:], ["rollback", "state", "cancel-request", "close"])
+                self.assertEqual(operations.count("begin"), 1)
+                self.assertEqual(operations.count("cancel-request"), 1)
+                self.assertEqual(operations.count("cancel"), 1)
+                if callback_order == "before-close":
+                    self.assertLess(operations.index("cancel"), operations.index("close"))
+                else:
+                    self.assertLess(operations.index("close"), operations.index("worker-finished"))
+                    self.assertLess(operations.index("worker-finished"), operations.index("cancel"))
+                evidence = self.evidence()
+                self.assertEqual(evidence["cleanup_code"], "rollback-unconfirmed")
+                self.assertFalse(evidence["rollback_confirmed"])
+                self.assertTrue(evidence["closed"] and evidence["worker_dead"])
+                self.assertIsNone(evidence["dependency"])
+                self.assertEqual(len(evidence["passes"]), 2)
 
     def test_sql_to_result_two_passes_rollback_durable_evidence_and_hold(self):
         # Expectations may validate, but cannot fill a missing result.
@@ -708,6 +798,50 @@ class DemoReadAdmissionTests(ReadCase):
                 self.assertEqual(list(self.evidence_dir.iterdir()), [])
         self.assertFalse(self.events.exists())
 
+    def test_modeled_pre_binary_correction_pins_rejected_before_attempt_or_identity(self):
+        # Model only the superseded descriptor/source bytes. Never edit or
+        # manufacture a historical admission, evidence file or approved hash.
+        queries = {
+            name: {"sql": query.sql, "columns": query.columns, "max_rows": query.max_rows}
+            for name, query in adapter.QUERIES.items()
+        }
+        binary_columns = {
+            "rows:DemoCatalog": ("raw_bytes", "canonical_bytes"),
+            "rows:DemoImportReceipt": ("manifest_bytes",),
+            "rows:DemoRecord": ("record_bytes", "key_bytes"),
+        }
+        for operation, names in binary_columns.items():
+            queries[operation]["columns"] = tuple(
+                (name, -4 if name in names else kind)
+                for name, kind in queries[operation]["columns"])
+        previous_query_pin = hashed({
+            "queries": queries, "controls": dict(adapter.CONTROLS),
+            "sequence": adapter.SEQUENCE,
+        })
+        source_name = "ontology/adapters/demo_read_odbc.py"
+        source = (read.ROOT / source_name).read_bytes()
+        previous_source = source.replace(
+            b"expression, kind = quoted, -3", b"expression, kind = quoted, -4"
+        ).replace(b"if kind == -3:", b"if kind == -4:")
+        self.assertNotEqual(source, previous_source)
+        previous_source_pin = hashed({
+            name: hash_bytes(previous_source if name == source_name else
+                             (read.ROOT / name).read_bytes())
+            for name in read.SOURCE_PATHS
+        })
+        original = deepcopy(self.admission)
+        for field, stale, current in (
+            ("query_set_sha256", previous_query_pin, adapter.query_set_sha256()),
+            ("reader_source_sha256", previous_source_pin, read.reader_source_sha256()),
+        ):
+            with self.subTest(field=field):
+                self.assertNotEqual(stale, current)
+                self.admission = {**original, field: stale}
+                self.refresh()
+                self.assert_failure(self.consume(), "artifact-mismatch")
+                self.assertEqual(list(self.evidence_dir.iterdir()), [])
+                self.assertFalse(self.events.exists())
+
     def test_config_target_baseline_and_protection_fail_before_identity(self):
         for key, value in (("workspace_name", "wrong"), ("display_database", "wrong"),
                            ("physical_mapping_verified", 1)):
@@ -882,6 +1016,35 @@ class DemoReadCaptureTests(ReadCase):
                     read.validate_capture(self.capture, inputs)
                 self.assertEqual(caught.exception.code, "payload-invalid")
                 self.tables[table][0][column] = old
+
+    def test_empty_binary_decoder_outputs_rejected_even_with_matching_empty_hashes(self):
+        for table, column, hash_column in (
+            ("DemoCatalog", "raw_bytes", "raw_sha256"),
+            ("DemoCatalog", "canonical_bytes", "canonical_sha256"),
+            ("DemoImportReceipt", "manifest_bytes", "manifest_sha256"),
+            ("DemoRecord", "record_bytes", "record_sha256"),
+            ("DemoRecord", "key_bytes", "key_sha256"),
+        ):
+            with self.subTest(table=table, column=column):
+                capture = deepcopy(self.capture)
+                row = capture["rows:" + table][0]
+                row[column] = ""
+                row[hash_column] = hash_bytes(b"")
+                inputs = deepcopy(self.inputs())
+                changed = {t: capture["rows:" + t] for t in self.tables}
+                # Match only this synthetic capture so drift detection does
+                # not mask the downstream required-document/key rejection.
+                inputs["baseline"]["demo_rows_sha256"] = hashed(changed)
+                inputs["baseline"]["projection_sha256"] = projection_oracle(
+                    self.schema, {t: [] for t in adapter.TABLES} | changed)
+                # The native zero indicator is legal, but an empty required
+                # document/key must never become an accepted SQL capture.
+                with (
+                    patch.object(adapter, "normalize_schema", return_value=self.schema),
+                    self.assertRaises(read.ReadError) as caught,
+                ):
+                    read.validate_capture(capture, inputs)
+                self.assertEqual(caught.exception.code, "payload-invalid")
 
     def test_self_consistent_changed_document_hashes_still_require_pinned_links_and_quantity(self):
         inputs = self.inputs()

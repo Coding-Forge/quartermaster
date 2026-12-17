@@ -33,11 +33,25 @@ suite exercises both renderers through the unified endpoint, without a picker.
 
 ## Isolated read-only demo consumer — offline validation
 
-### Latest supplied checkpoint — state precapture correction
+### Latest supplied checkpoint — binary-descriptor correction
 
 **2026-12-16; supplied results, not documentation-author execution.**
-The reader now precaptures `@@TRANCOUNT` as `int` and `XACT_STATE()` as
-`smallint` before the DMV SELECT, matching §19.8. It preserves all five
+Same Code Reviewer **193e3a57 APPROVED final source/tests**, including the
+contract-test follow-up, per the final hand-off; this supersedes the plan's
+pending-review status, not its retained intermediate history.
+The only three source changes are exact binary discriminators **-4 → -3**
+in the adapter query registry, `ReadSession._cell` and dependent
+`demo_read.py::_typed_capture`. All five binary columns now require
+**SQL_VARBINARY (-3)**, while retrieval remains **SQL_C_BINARY (-2)**.
+SQL_LONGVARBINARY (-4), SQL_BINARY (-2) and other descriptors fail closed.
+Caps remain `raw_bytes=65536`, `canonical_bytes=65536`,
+`manifest_bytes=131072`, `record_bytes=8192`, `key_bytes=2048`.
+SQL/projections, one-call retrieval, exact metadata checks, canonical binary
+validation and all nonbinary, admission, custody and lifecycle behavior
+remain unchanged.
+
+The earlier precapture of `@@TRANCOUNT` as `int` and `XACT_STATE()` as
+`smallint` before the DMV SELECT remains, matching §19.8. It preserves all five
 columns/order/types: `transaction_count` INTEGER (4), `transaction_state`
 SMALLINT (5), `lock_timeout_ms` INTEGER (4), `implicit_transactions`
 INTEGER (4), `isolation_level` SMALLINT (5). Strict idle **0/0**, active
@@ -49,34 +63,57 @@ Three older attempts were rejected with retained row fingerprints matching
 **count=0/state=1**; **no live reader result was accepted**. Self-observing
 query timing is a **hypothesis, not a proven engine cause**. The earlier
 14-test fake-native reproduction supported comparator/native decoding only.
-Neither it nor the latest mocks establish that precapture fixes a live target.
+Neither it nor the latest mocks establish a successful live read.
+
+The later correctly staged precapture attempt (`bd9b5377`) passed
+BEGIN/active-state checks but failed `payload-invalid` in
+`rows:DemoImportReceipt`. ROLLBACK, idle confirmation, close and worker exit
+**0** were reported. This supersedes earlier “precapture not run live”
+wording, but is **not successful receipt acquisition or dependency acceptance**.
+No failing column/descriptor was retained; the cause remains unproven.
+Microsoft's legacy SQL Server Native Client
+[Data Type Usage](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-results/data-type-usage)
+and [SQLDescribeCol](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-api/sqldescribecol)
+documentation maps `varbinary(max)` to SQL_VARBINARY. It supports the exact
+mapping correction, not an observed Driver 18 descriptor or a proven cause.
+**The current binary correction has not been executed live.**
 
 | Latest supplied offline check | Actual result |
 |---|---|
-| `ontology/adapters/test_demo_read_odbc.py` | **16 PASS in 0.468s** |
-| `ontology/contracts/test_demo_read.py` | **30 PASS in 13.819s** |
-| Ruff, three Python files | **PASS** |
+| `ontology/adapters/test_demo_read_odbc.py` | **22 PASS in 0.510s** |
+| `ontology/contracts/test_demo_read.py` | **33 PASS in 15.216s** |
+| Two cleanup methods repeated five times each | **10 PASS in 14.849s** |
+| Ruff, four scoped Python files | **PASS** |
 | Diff whitespace check | **PASS** |
-| Independent Code Reviewer | **APPROVED final source/tests**, bound to the final reviewed bytes |
+| Same independent Code Reviewer 193e3a57 | **APPROVED final source/tests**, bound to the final reviewed bytes |
 
-The first contract run had **three subcase test-assertion errors**. The original
-author corrected them; the final run passed all 30 tests. This is not a
-no-intermediate-failure claim. Regressions cover strict state rejection,
-native-shaped decoding and the exact fixed batch/registry, with current-byte
-source/query fingerprint expectations; counts are focused runs, not full-suite
-or live qualification. Later source/test edits require affected revalidation
-and independent review.
+Retained intermediate results: **22 adapter PASS**, but **32 contract tests
+with 10 failures and 2 errors**. Backend corrected the missing dependent
+typed-capture discriminator; Unit Tester corrected a new-test empty baseline
+fixture and lint. A prior flaky cleanup assertion observed callback-completion
+order instead of dispatch; test-only synchronous dispatch observation and
+controlled callback timings now cover both orders. **Production cleanup is
+unchanged.** These corrected issues are history, not the final result above.
+Regressions include independently scripted literal descriptors, all five
+binary fields and bounds, receipt decoding, strict state checks and cleanup.
+Counts are focused network-blocked mock runs, not full-suite or live
+qualification. Later edits require affected revalidation and independent review.
 
-Current source/query fingerprints differ from the older permits: **old permits
-are not reusable**. Preserve historical evidence and consumed admissions
+Current source fingerprints changed despite unchanged SQL: require fresh
+binding to final source/query fingerprints; **old permits are not reusable**.
+Preserve historical evidence and consumed admissions
 unchanged. **WRITE HOLD persists.** No new live retry/execution, dependency,
 UI/API or migration qualification is authorized or claimed. This correction
 has not been run live; independent Architect documentation review is pending.
+Any separately authorized live execution must use only a **directly staged
+archive of the exact reviewed bytes under the enclosing `ontology/.local/`**,
+not the nested Git worktree. Offline worktree validation is not live staging
+or execution approval.
 
 ### Retained initial offline checkpoint
 
 The following supplied results and “not run” wording describe the earlier
-checkpoint, before the three rejected attempts and the correction above.
+checkpoint, before the rejected attempts and later corrections above.
 
 **2026-12-16 supplied handoff; not documentation-author execution.**
 The isolated default-off `ontology/demo_read.py`,
@@ -137,7 +174,8 @@ Mock checks do not require native-driver/cloud access.
 2. **Require new exact read approval and immutable private inputs.** Target
    owner and independent reconciliation reviewer must endorse actual
    config/baseline hashes against already accepted reconciliation, final
-   source/helper and query fingerprints (including the precapture correction),
+   source/helper and query fingerprints (including precapture and the final
+   binary-descriptor correction),
    exact target/operator/principal, query scope, ≤30-minute window,
    exclusion and evidence destination. Require the full 180-second entry
    budget. Historical write permits/target dates are not read admission;
@@ -145,7 +183,8 @@ Mock checks do not require native-driver/cloud access.
    docs. Missing prerequisites means stop with **no new live SQL read**,
    not permission to probe/provision.
 3. **Only a separately authorized operator may perform the one read.** Use
-   the README's exact command structure from its stated cwd, not the
+   the README's exact command structure from the directly staged reviewed archive
+   under `ontology/.local/`, **not the nested Git worktree**, and not the
    population CLI, generic SQL or hosted endpoints. Expected acceptance,
    if actually observed, is `consumed-current-state-only`, exit 0,
    SQL-derived snapshot `2026-12-01`/quantity 2/counts 1/2/1/6, durable

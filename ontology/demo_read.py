@@ -560,7 +560,7 @@ def _typed_capture(capture):
                         ("Q11a", "filter_definition")))
                     check(value is not None or nullable, "schema-mismatch")
                 check(value is None or
-                      (type(value) is str if kind in (1, -9, -4) else
+                      (type(value) is str if kind in (1, -9, -3) else
                        type(value) is bool if kind == -7 else type(value) is int),
                       "payload-invalid")
         charged += len(canonical({operation: rows}))

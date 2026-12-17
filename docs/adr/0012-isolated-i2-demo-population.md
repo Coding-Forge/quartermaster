@@ -299,6 +299,68 @@ private config/target/operator/query/window/evidence approval. This amendment
 authorizes no live call, write, grant, provisioning, HTTP/UI/model integration,
 history repair, hold release or governed activation.
 
+### Offline instances assessment amendment — 2026-12-17 (Planner review pending)
+
+**Context.** Architect independently **APPROVED** the new top offline-only
+assessment checkpoint in Planner's `docs/plan.md`, supplied base `33c2f30`.
+That is not review of this authored amendment. The retained ledger has a
+`complete` / `commit` acknowledgement at sequence 55, an existing empty
+instances proof, no terminal for that write run and unproven old session
+closure. Sequence 57 and the accepted reconciliation retain
+`not-applied` / `readback-mismatch` for a different, readback run. Those
+observations can corroborate current rows, not normal workflow completion.
+The corrected accepted read retains `i2-demo-read-evidence-v1`, including two
+full pass objects and cleanup/worker outcomes. Full revision 305e701 is
+provenance only; PR #99 is not a dependency or merge prerequisite.
+
+**Options.**
+
+1. Reuse reader/custody/recovery imports or replay the ledger: rejected; crosses
+   the approved isolation boundary and risks operational admission/mutation.
+2. Repair evidence, append disposition, persist an assessment or clear HOLD:
+   rejected; missing historical closure cannot be supplied by current state.
+3. Add a signing/approval service or require nonexistent historical traces:
+   rejected; neither is needed for bounded offline assessment of human-reviewed
+   retained originals.
+4. Standalone stdlib library, eight explicit raw-hash-bound protected files,
+   immutable caller expectations and redacted in-memory output: selected.
+
+**Decision.** Adopt [§19.9](../api-contract.md#199-proposed--offline-instances-evidence-assessment-only)
+as the complete callable, retained-format, cross-binding, finite custody/parser
+and fixed-result/error specification. Only
+`ontology/demo_instances_assessment.py` is proposed application source.
+Duplicate small read-only safety validators locally, intentionally; no shared
+helper extraction or operational imports. Inspect ledger structure/hash chain
+and finite inline documents, never operationally replay it. Compare retained
+current rows/provenance and full A/B observations without requalifying the
+reader, a live schema, historical dispatch timing or an approval authority.
+
+The eight required files are historical ledger, zero-byte proof, accepted
+corrected read, accepted reconciliation, read config, baseline, consumed
+admission and preparation provenance. Original owner-approval/execution/
+attempt packets, population config/target files and source/archive trees are
+not additional traversal inputs. Embedded snapshots/hash/path bindings suffice
+for this assessment; no embedded path is followed. Preparation provenance's old
+config hash is intentionally distinct from the corrected config hash.
+Human reviewers supply expected full hashes and review labels directly in
+immutable input records; labels are not signatures, and owner honesty/
+independent derivation cannot be established by the function.
+
+**Consequences.** Even completely favorable current 1/2/1/6 draft rows,
+quantity 2, snapshot 2026-12-01, read cleanup and worker exit 0 return only
+`current-state-corroborated-hold-unresolved`, with WRITE HOLD true and
+authoritative false. Invalid/partial/conflicting inputs yield fixed redacted
+rejection without partial favorable summaries. No writes, locks, persistence,
+CLI/API/UI, native/process/network access, history repair or clearance.
+Strict bounded no-follow stable reads reduce local substitution hazards;
+they are not tamper-proof custody or a multi-host lease. Independent Planner
+review precedes Backend; independent Unit Tester and Code Reviewer gates remain.
+
+**HANDOFF — Planner:** independently review this amendment and §19.9; the author
+approved only your plan, not these specifications. Backend handoff is one
+standalone module after that review, with existing source, tests, protected
+originals and accepted read format unchanged. No execution or publication.
+
 ## Consequences
 
 - Meets the requested real Fabric destination without manufacturing lifecycle

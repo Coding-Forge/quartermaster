@@ -62,7 +62,57 @@ See the [execution and reconciliation evidence](../docs/testing-and-validation.m
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
 
-**2026-12-16 read-consumer update:** a separate, implemented default-off
+## Offline instances evidence assessment — 2026-12-17
+
+`demo_instances_assessment.py` implements only the stdlib library callable
+`assess_instances(*, inputs: AssessmentInputs) -> InstancesAssessment`.
+Use the exact immutable input classes, eight explicit protected artifact
+references, independently supplied full raw-byte SHA-256 hashes and finite
+expectations defined in
+[§19.9](../docs/api-contract.md#199-proposed--offline-instances-evidence-assessment-only).
+There is no runner or configuration file to create. Hashes and human review
+labels are trust inputs, not signatures or automatic trust.
+
+The assessment performs bounded, stable, read-only validation and structural
+correlation, returning deterministic, redacted results **in memory only**.
+It has no CLI/API/UI/SDK, network, subprocess, native loading, writes, locks,
+persistence, operational replay or source execution. Source pin
+`305e70102633c8b045f2bb93a9cedc1d597a9557` is provenance metadata only;
+PR #99 is not a dependency.
+
+Even favorable results are **HOLD unresolved, non-authoritative**
+(`write_hold=True`, `authoritative=False`). Accepted current state cannot
+prove the old session closed or repair history: retain the sequence **55**
+commit acknowledgement, **zero-byte** proof, **absent terminal** and
+**unproven historical closure**, with originals unchanged. Ordinary verify,
+migration, publication, admission and clearance gates are unchanged.
+See the [validation and troubleshooting record](../docs/testing-and-validation.md#offline-instances-evidence-assessment--2026-12-17).
+The same Code Reviewer **APPROVED** the final Backend module and independently
+authored UnitTester tests after retained-format and error-precedence corrections:
+**19 tests PASS in 3.779s; scoped Ruff and diff check PASS** (supplied results,
+not documentation-author execution). The earlier **14-test PASS** missed a
+real-format incompatibility; the first actual eight-artifact assessment
+rejected with `reconciliation-invalid`, leaving originals unmodified.
+Architect-corrected, Planner-approved §19.9 requires the whole database-wide
+Q12b inventory, not Q5 parent membership; preserves padded Q5 text; and requires
+exact `identity_comparisons`, all 183 read trace entries, and all four counts
+before all four rowsets. Whole-artifact bindings remain strict, not relaxed.
+**Supplied actual rerun checkpoint, not documentation-author execution:** the
+same independent operator invoked the offline assessor once against the exact
+eight unchanged references, hashes and expectations; approved source/test hashes
+matched, with no findings. The result was
+`outcome="current-state-corroborated-hold-unresolved"`,
+`code="hold-unresolved"`, `write_hold=True`, `authoritative=False`, in memory
+only—not a generic PASS or historical recovery. It corroborated current
+**1/2/1/6** draft counts, quantity **2**, snapshot **2026-12-01**, confirmed
+read cleanup and worker exit **0** from retained evidence. Before/after hashes
+and custody were unchanged; there were no writes, operational calls or other
+invocations. Historical closure remains **UNPROVEN**; no clearance or new
+authority follows. This documentation amendment awaits final independent
+Architect review. Earlier reader checkpoints below remain historical, not
+results from this assessment.
+
+**Historical 2026-12-16 read-consumer update:** a separate, implemented default-off
 [current-state demo reader](#isolated-read-only-fabric-demo-consumer) now has a
 live-capable library/CLI. Its approval and tests are **offline only**;
 **no live reader result accepted or qualified**. Three older attempts were

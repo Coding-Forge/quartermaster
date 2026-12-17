@@ -1,3 +1,256 @@
+# Current checkpoint — 2026-12-17: offline-only instances postcommit assessment
+
+## Goal
+
+Plan the user-approved, isolated offline assessment of the instances postcommit
+evidence gap, preserving all originals and **WRITE HOLD**. Return only a
+deterministic, redacted, allowlisted assessment in memory; even favorable
+current-state evidence must leave the outcome **HOLD unresolved and
+non-authoritative**. This is not clearance, operational disposition, admission
+or historical write/session-closure proof.
+
+Worktree:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/instances-offline-disposition-20261217`;
+supplied base **33c2f30**, supplied fresh/clean worktree. These are supplied
+facts, not Planner-executed Git verification. Architect has resolved that
+**PR #99 is not a dependency or merge prerequisite**.
+Architect **APPROVED** the original assessment plan. Architect authored
+§19.10 and ADR 0012; Planner independently **APPROVED** that output with the
+ten-config-key and author-time-inspection clarifications. Architect's subsequent
+§19.10 actual-format amendment is also supplied as Planner **APPROVED**:
+whole-inventory Q12b, retained identity comparisons, 183-entry trace,
+all four counts followed by all four rowsets, and exact error precedence.
+These are supplied
+handoff statuses, not a new review or self-approval. This current status
+amendment is ready for independent Architect review, which remains pending.
+Planner's current edit is only this top checkpoint.
+All previous checkpoints below remain unchanged as history.
+
+### Current implementation and validation status
+
+The following are supplied final results, not Planner-executed checks:
+
+- Backend's new `ontology/demo_instances_assessment.py`: Code Reviewer
+  **FINAL APPROVED by the same Code Reviewer after actual-format fixes**.
+  Supplied source SHA-256:
+  `d08a3f5970919635460c537897b5ec7ac61f10e682aee977ed69e7b6cca32dd5`.
+- Unit Tester's new `ontology/contracts/test_demo_instances_assessment.py`:
+  **FINAL APPROVED by the same Code Reviewer after actual-format fixes**.
+  Supplied test SHA-256:
+  `c155186f557dfc66530507df831975d33a33f1de08b05dd09d129dc3abaa1700`.
+- Actual final focused unittest result: **19 tests PASS (3.779s)**.
+  Scoped **Ruff PASS; diff check PASS**. The meaningful cases include actual
+  retained-format fixtures and combined-invalid cases checking error precedence.
+  No result here is a Planner rerun.
+- The implementation remains a separate standalone stdlib-only library with
+  **eight explicit inputs**, no PR #99 dependency, and unchanged pinned helpers.
+  No HOLD clearance, live writes or persistence is introduced.
+- The **same independent operator's actual offline acceptance rerun against
+  the exact same eight retained synthetic artifacts succeeded**, with outcome
+  **`current-state-corroborated-hold-unresolved`**, code **`hold-unresolved`**
+  and **no findings**, per the supplied operator handoff. Exact references,
+  hashes, independent expectations and the final source/test hashes above
+  matched. Originals' before/after hashes and custody were unchanged; the
+  assessment performed **no writes or operational calls**. This is attributed
+  actual offline acceptance, not a Planner rerun or an inference from tests.
+  It is **not HOLD clearance, publication or live authority**.
+  Docs Writer is updating README/testing with the latest checks.
+  Final Architect documentation/status review and one implementation PR
+  remain **pending**; no publication is performed by this Planner task.
+
+Historical validation states retained, not superseded into success:
+
+- The initial source SHA-256 was
+  `cc4b606521444c4ac2225a73bcb974ef4adc83b8b23c630f4144a7860722383f`;
+  initial test SHA-256 was
+  `de5ea8072c95a82875598f5d61ef03d9b787d026c78c95a6d1bf18b5148fe20f`.
+  Their earlier final-review approval and **14 tests PASS (1.802s)**, scoped
+  Ruff/diff PASS were reported, but those fixtures were insufficient to
+  establish actual-format compatibility. Earlier provisional classification
+  failures remain history as well.
+- The first actual retained-evidence acceptance returned
+  **`reconciliation-invalid`**. Preserve that failure and private artifacts;
+  do not call that first attempt successful, erase it or repair originals.
+  The contract amendment, implementation fixes, expanded 19-case validation,
+  renewed same-reviewer approvals and successful actual rerun are the current
+  checkpoint, not retroactive success of the first acceptance attempt.
+
+Retain the distinction between historical and current observations:
+
+- The instances commit acknowledgement at ledger sequence **55** remains.
+  Historical proof is **zero-byte**, terminal is **absent**, and historical
+  session closure is **unproven**. Do not repair, reconstruct or append evidence.
+- The successful actual offline rerun corroborated current synthetic
+  **1 DemoExtension / 2 DemoImportReceipt /
+  1 draft DemoCatalog / 6 DemoRecord**, quantity **2**, snapshot **2026-12-01**,
+  with **cleanup confirmed and worker exit 0**. None proves historical closure
+  or normal instances workflow success; WRITE HOLD remains unresolved.
+- Corrected read evidence must use **`i2-demo-read-evidence-v1`**, correlated
+  with pinned provenance **305e701** as metadata only. Never import or execute
+  that revision or protected source. The short revision is not a substitute
+  for independently supplied full expected file hashes.
+
+## Scope / Out of scope
+
+- Backend: one new stdlib-only module,
+  `ontology/demo_instances_assessment.py`. Imports of SDK, application,
+  reader, custody, recovery, disposition or protected-source modules are
+  forbidden, as are network and subprocess facilities. Do not invoke any
+  operational replay or existing ledger state machine.
+- Inputs are explicit protected references plus full, independently supplied
+  expected hashes. Permit only bounded, stable, read-only regular files;
+  enforce no symlinks, single-link, owner and mode checks, strict JSON,
+  duplicate-key rejection, exact types and finite limits. Structurally inspect
+  the historical ledger without operational replay. Do not follow embedded
+  paths or discover inputs through directories, latest/default selection,
+  environment or implicit traversal. Approved §19.10 fixes precise rules and bounds.
+- Small read-only safety helpers are intentionally duplicated inside the new
+  module because operational custody imports are forbidden. The approved
+  contract documents that boundary; no shared-helper extraction or changes.
+- Unit Tester: one new
+  `ontology/contracts/test_demo_instances_assessment.py`, using only synthetic
+  artifacts, network-blocked and assessment-write-blocked execution. Existing
+  sources/tests and pinned inputs remain unchanged.
+- Architect: minimal amendment to existing `docs/api-contract.md` §19 and
+  `docs/adr/0012-isolated-i2-demo-population.md`, independently reviewed by
+  Planner. Docs Writer: align existing `ontology/README.md` and the runbook/
+  validation notes in `docs/testing-and-validation.md`, reviewed by Architect.
+  Planner alone owns this plan; Architect independently reviews it.
+- No durable assessment output, optional persistence, CLI, HTTP API, UI,
+  launcher, locks, custody mutation, admission or automatic HOLD clearance.
+  No writes to protected inputs or historical sources, replay/import execution,
+  native loading, live access, SQL, provisioning, retries or broader I2 work.
+  No changes to existing helper/reader/pinned files, schema, dependencies,
+  manifests or hosted packaging; the new module is not a hosted runtime module.
+- Frontend and API tasks: **none** in `ontology/web/src/` or `ontology/api/`.
+  Hosted `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/` and
+  `foundry/tools/` are excluded, as are `fabric/notebooks/` and `infra/bicep/`.
+  No replacement frontend/backend tree, Playwright run or full contract-suite
+  run without a concrete affected-scope reason.
+- This checkpoint performs no tests, specification/code/test/other-file edits,
+  commit, push, publication or self-review. Downstream implementation and
+  documentation tasks are handoff work, not Planner actions.
+
+## Tasks
+
+IA1–IA6 and IA9 are complete per the supplied handoff. IA7 is in progress;
+IA8 and IA10 remain pending.
+Recorded approvals apply to their reviewed artifacts, not to this status edit.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| IA1 | Independently review the original top checkpoint and isolated boundary — **APPROVED**. | Architect | Original checkpoint authored | **Given** the approved offline-only request and existing §19/ADR 0012, **when** reviewing this plan, **then** issue APPROVED or numbered CHANGES REQUESTED, confirm PR #99 is not a prerequisite, intentional local safety-helper duplication and no operational imports, and retain unresolved HOLD without expanding scope. |
+| IA2 | Author the minimal exact assessment contract amendment — **complete: §19.10 and ADR 0012**. | Architect | IA1 approved | **Given** the approved scope and historical/current evidence distinction, **when** authoring the amendment, **then** define the exact library API, eight explicit reference/hash inputs, ledger structural checks without replay, provenance correlation, file safety/stability rules, JSON/type/size limits, deterministic allowlisted in-memory outputs and fixed redacted errors; resolve local helper duplication and retain non-authoritative unresolved HOLD on every favorable assessment. Include no persistence, discovery, import execution or live authority. |
+| IA3 | Independently review Architect's contract output only — **APPROVED with ten-config-key/author-time-inspection clarifications; amended actual formats APPROVED**. | Planner | IA2 authored | **Given** Architect's actual §19.10/ADR amendment, **when** reviewing, **then** confirm the exact ten retained config keys and author-time inspection boundary, full independent hashes and metadata-only 305e701 correlation, whole-inventory Q12b equality without Q5-parent filtering, retained identity comparisons, exact 183-entry trace, four counts before four rowsets and unchanged first-failure precedence. Do not review or approve this Planner-authored plan. |
+| IA4 | Implement only the isolated assessment module — **complete; FINAL Code Reviewer APPROVED**. | Backend; no test authorship | IA1 approved; IA3 approved | **Given** explicit protected references/full expected hashes and the approved contract, **when** assessing, **then** perform only bounded stable read-only validation and structural correlation, return deterministic redacted allowlisted data in memory, preserve sequence 55/zero-byte proof/absent terminal/unproven closure and unresolved non-authoritative HOLD, and neither import operational modules nor traverse embedded references, write, lock, mutate, replay or perform external work. Only the new module changes. |
+| IA5 | Independently author synthetic adversarial tests and execute focused validation — **complete after actual-format fixes; 19 PASS (3.779s), scoped Ruff/diff check PASS**. | Unit Tester exclusively owns the new test file | IA3 approved; IA4 available for final execution | **Given** independently constructed synthetic actual-format fixtures and blocked network/write operations, **when** exercising favorable, hostile and combined-invalid inputs, **then** verify exact amended contract/error precedence, whole Q12b inventory, identity comparisons, 183-entry trace and four-counts-then-four-rowsets ordering, independent hash/provenance correlation, immutable originals, file safety/stability checks, duplicate keys/type/limit rejection, no embedded-path following/import replay/side effects, deterministic redaction and persistent unresolved HOLD. Favorable current counts/quantity/snapshot/cleanup cannot manufacture historical proof or closure. Preserve the insufficient initial 14-test result and first actual acceptance failure; report actual final results without weakened assertions. |
+| IA6 | Independently review final source/tests and validation — **same Code Reviewer FINAL APPROVED both new files after actual-format fixes**. | Code Reviewer, separate from Backend and Unit Tester | IA4–IA5 complete and validation passes | **Given** final module/test bytes identified by the current hashes above, amended approved contract and actual 19-test results, **when** reviewing, **then** approve or enumerate findings, explicitly check actual-format/error-precedence coverage, import/side-effect isolation, local helper safety, historical/current separation and no PR #99 dependency or durable output. Require affected revalidation/re-review after fixes; do not broaden existing source changes. |
+| IA7 | Align existing README and runbook/validation notes. | Docs Writer | IA6 approved; IA3 approved | **Given** approved final behavior and actual test results, **when** updating the two existing documents, **then** describe a library-only in-memory assessment, explicit inputs/independent hashes and fixed redacted failures, distinguish current accepted state from missing historical proof/closure, retain originals and WRITE HOLD, and add no executable CLI, persistence, live instructions or clearance claim. |
+| IA8 | Independently review documentation and final scoped handoff — **pending**, including this status amendment. | Architect | IA7 authored; IA9 result available for final disposition | **Given** final documentation, this status amendment, approved source/test results and actual acceptance outcome, **when** reviewing, **then** issue APPROVED or numbered CHANGES REQUESTED, verify consistency with §19.10/ADR and unresolved non-authoritative HOLD, and report readiness without commit, publish, merge or live action. The current status amendment may be reviewed now, but final documentation/acceptance disposition must not be presumed. |
+| IA9 | Complete independent actual offline acceptance of retained synthetic evidence — **complete: same independent operator's exact-eight-artifact rerun succeeded; `current-state-corroborated-hold-unresolved`, code `hold-unresolved`, no findings**. | Independent acceptance validator | IA6 approved; explicit reviewed inputs available | **Given** the same eight explicit retained synthetic inputs and independently supplied expectations, **when** performing authorized read-only offline acceptance after actual-format fixes, **then** report the actual redacted outcome, exact reference/hash/expectation/source/test matches, unchanged before/after original hashes and custody, no writes or operational calls, and corroborated counts 1/2/1/6, draft status, quantity 2, snapshot 2026-12-01, confirmed cleanup and worker exit 0. Retain the first `reconciliation-invalid` result as history and sequence 55 acknowledgement/zero-byte proof/absent terminal/unproven historical closure. Preserve originals/private artifacts and unresolved non-authoritative HOLD; success is offline acceptance only, not clearance, publication or live authority. Do not infer success from the 19 unit tests or persist an assessment. |
+| IA10 | Prepare one scoped implementation PR — **pending; not authorized for execution by this status-only task**. | Repository delivery owner | IA8 approved; IA9 outcome reviewed | **Given** independent final review and the actual acceptance disposition, **when** separately handing off repository delivery, **then** identify one scoped implementation PR without private artifacts, secrets, unrelated changes, merge or live authority. Planner performs no Git publication. |
+
+### Focused offline validation handoff — not executed by Planner
+
+1. Purpose: validate only the new library and its affected boundaries.
+   Working directory for all commands:
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/instances-offline-disposition-20261217`.
+   Prerequisites: IA3 approval, final module/test available, Python 3.13 and the
+   existing locked ontology environment at
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv`.
+   Unit Tester must use synthetic fixtures; fixture creation occurs outside
+   the assessment-write-blocked interval. Block network and all assessment
+   writes, suppress bytecode, and verify protected bytes/metadata are unchanged.
+   No live approval is implied. If prerequisites are absent, stop and report;
+   no install, sync or dependency changes are authorized.
+2. Run the new unittest through repository discovery:
+   `UV_PROJECT_ENVIRONMENT=/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_demo_instances_assessment.py'`.
+   Expected: all tests pass, including import/side-effect isolation and
+   favorable-current-state/unresolved-historical-HOLD cases.
+3. Select only directly affected existing regressions, with written impact
+   justification and exact file/method selectors. If reader compatibility is
+   directly implicated, use the same command prefix with
+   `-p 'test_demo_read.py' -k <affected_method>` instead of the new-test selector.
+   No operational workflow execution or full contract suite by default;
+   do not edit existing tests or import operational modules into the new library.
+4. With already available Ruff, run
+   `ruff check ontology/demo_instances_assessment.py ontology/contracts/test_demo_instances_assessment.py`,
+   then `git diff --check`. Expected: scoped lint/diff checks pass; no unrelated
+   changes. Do not install tooling if unavailable.
+5. Report exact commands/selectors, counts, failures, blocked-side-effect
+   coverage and any justified omitted/added regression checks to Code Reviewer.
+   On failure report fixed codes and synthetic assertion details only, never
+   protected paths, raw evidence, credentials or private diagnostics.
+   The final supplied results are recorded above; Planner has not rerun them.
+   No UI/Playwright validation is needed. Retained-evidence acceptance is
+   separate; the same independent operator's exact-eight-artifact actual rerun
+   succeeded with `current-state-corroborated-hold-unresolved`, code
+   `hold-unresolved`, no findings and unchanged originals/custody, per the
+   supplied handoff. The initial `reconciliation-invalid` result remains
+   history. Neither success clears HOLD nor establishes historical closure.
+
+## Risks
+
+- A structural ledger check is not operational replay, authenticated approval,
+  or proof of historical closure. A successful current read must never upgrade
+  the incomplete instances write or clear HOLD.
+- Hash agreement alone does not establish independent expected-hash provenance.
+  Missing, mismatched or self-derived expected hashes must not become admission.
+- Read-only filesystem operations still face substitution/race, symlink,
+  hard-link, ownership and permission hazards. Precise stable-read checks and
+  finite bounds are fixed by approved §19.10; do not fix inputs.
+- Operational helper reuse would cross forbidden imports and can create
+  custody mutations. Intentional small local duplication needs independent
+  safety review, reported complete for the final source, not a shared-helper refactor.
+- Existing docs retain earlier supplied observations; corrected read evidence
+  at pinned metadata 305e701 must be explicitly supplied and validated, not
+  inferred from an old README, branch state, PR #99 or directory discovery.
+- The initial 14 passing tests missed actual-format incompatibilities. Expanded
+  19-case coverage and final review do not replace independent acceptance of
+  the same eight artifacts or erase the first `reconciliation-invalid` result.
+
+## Open questions
+
+- The actual independent retained-synthetic-evidence acceptance outcome is
+  resolved: the same operator's exact-eight-artifact rerun succeeded with
+  `current-state-corroborated-hold-unresolved`, code `hold-unresolved`, no
+  findings. The first attempt's `reconciliation-invalid` failure remains
+  recorded; no historical closure or clearance is inferred.
+- Are Docs Writer's README/testing updates complete and consistent with
+  §19.10/ADR 0012 and the final reported results? Architect review is pending.
+- Will Architect approve this current status amendment and final documentation/
+  acceptance handoff? Original plan approval does not approve later edits.
+- Who will own the one implementation PR after final review? No Git publication
+  occurs in this task.
+- Contract questions about exact inputs, ten config keys, author-time inspection,
+  safety bounds and duplicated helpers are resolved by the approved contract
+  and clarifications; no new specification is invented here.
+- No open question about PR #99 dependency, persistence or HOLD authority:
+  PR #99 is not required, persistence is excluded, and HOLD stays unresolved.
+
+**HANDOFF — Architect:** current status amendment ready for independent review.
+Original plan APPROVED; Architect-authored §19.10/ADR 0012 Planner APPROVED with
+clarifications and amended exact actual formats Planner APPROVED; the same
+Code Reviewer FINAL APPROVED corrected source/tests at the current hashes
+above; **19 tests PASS (3.779s), scoped Ruff/diff check PASS**. Initial 14-test
+success was insufficient; first actual acceptance was `reconciliation-invalid`.
+The same independent operator's **exact-eight-artifact actual offline rerun
+succeeded**: **`current-state-corroborated-hold-unresolved`**, code
+**`hold-unresolved`**, **no findings**; exact references/hashes/expectations and
+source/tests matched, originals' before/after hashes and custody unchanged,
+no assessment writes or operational calls. Current counts **1/2/1/6**, draft
+status, quantity **2**, snapshot **2026-12-01**, confirmed cleanup and worker
+exit **0** are corroborated. Historical acknowledgement **55**, zero-byte proof,
+absent terminal and unproven closure remain unchanged. This is attributed actual
+offline acceptance, **not HOLD clearance, publication or live authority**.
+README/testing updates remain Docs Writer's handoff work. Final Architect
+documentation/status review and one implementation PR remain **pending**.
+Preserve history/private artifacts and unresolved WRITE HOLD. Planner changed
+only this top checkpoint; no tests, other-file edits, private-artifact access,
+operational/live calls, Git changes or self-review performed.
+
+---
+
 # Current checkpoint — 2026-12-17: bounded synthetic Fabric publication (NEW approval)
 
 ## Goal

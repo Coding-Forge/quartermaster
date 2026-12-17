@@ -31,6 +31,106 @@ context/literal preservation, query bounds, invalid plans, denial without
 fallback, legacy contracts and a no-tools structured model request. The browser
 suite exercises both renderers through the unified endpoint, without a picker.
 
+## Offline instances evidence assessment — 2026-12-17
+
+**Supplied final handoff, not documentation-author execution:** Code Reviewer
+**APPROVED** `ontology/demo_instances_assessment.py` and independently authored
+`ontology/contracts/test_demo_instances_assessment.py`, with **no findings**.
+The same Code Reviewer approved the final Backend module and UnitTester tests
+after retained-format corrections and the error-precedence follow-up.
+The **19 focused tests PASS in 3.779s**; scoped Ruff and diff check **PASS**.
+These synthetic tests cover deterministic redacted HOLD, mandatory hashes,
+strict inputs/JSON/bounds, ledger and cross-artifact correlation, protected-file
+custody/stability, cancellation and import/side-effect isolation. They do not
+establish acceptance of retained evidence or live qualification.
+**Earlier checkpoint:** the initial **14 tests PASS in 1.802s** missed a
+real-format incompatibility. The first actual eight-artifact assessment
+rejected with `reconciliation-invalid`; original inputs were unmodified.
+Architect corrected §19.10 and Planner approved the correction. Final tests now
+cover the retained inventory/padding, required read envelope/trace and error
+precedence; these are synthetic tests, not actual-artifact acceptance.
+**Supplied actual rerun checkpoint, not documentation-author execution:** the
+same independent operator invoked only the offline assessor, once. The exact
+eight protected references, full raw-byte hashes and expectations were unchanged,
+and approved source/test hashes matched. The actual result, with **no findings**,
+was `outcome="current-state-corroborated-hold-unresolved"`,
+`code="hold-unresolved"`, `write_hold=True`, `authoritative=False`, returned
+in memory only. This is current-state corroboration, not a generic PASS or
+historical recovery. The retained evidence corroborated **1/2/1/6** draft
+counts, quantity **2**, snapshot **2026-12-01**, confirmed read cleanup and
+worker exit **0**; this rerun made no new live read. Before/after hashes and
+custody were unchanged. There were no writes, operational calls or other
+invocations. Strict eight-input bindings remain unchanged. Historical sequence
+**55**'s commit acknowledgement, **zero-byte** proof and **absent terminal**
+remain: historical session closure is **UNPROVEN**. No clearance or new
+authority follows. Final independent Architect documentation review is pending.
+
+### Library use and troubleshooting
+
+For the exact input classes, formats, limits and fixed errors, use
+[approved contract §19.10](api-contract.md#1910-proposed--offline-instances-evidence-assessment-only)
+and [ADR 0012's amendment](adr/0012-isolated-i2-demo-population.md#offline-instances-assessment-amendment--2026-12-17-planner-review-pending).
+Their retained proposal/review headings are specification history; the supplied
+handoff identifies the contract and final source/tests as approved.
+
+- The only callable is
+  `assess_instances(*, inputs: AssessmentInputs) -> InstancesAssessment`.
+  Supply exactly eight `ProtectedRef` inputs: historical ledger, existing
+  zero-byte instances proof, accepted corrected read, reconciliation, read
+  config, baseline, consumed admission and reader provenance. Every reference
+  needs an explicit absolute protected path and independently reviewed full
+  raw-byte SHA-256. `AssessmentExpectations` supplies three human review labels
+  and the historical read-config hash, distinct from the corrected config hash.
+  Labels are not signatures; the library cannot establish independent hash
+  derivation or authenticate the reviewer. No new runner, config file or
+  approval artifact is required.
+- Prerequisites include Linux no-follow support, distinct single-link regular
+  files owned by the effective user with mode **0600**, immediate parents
+  **0700**, protected ancestors, and the finite schemas/bounds in §19.10.
+  Do not alter originals or permissions to force acceptance. No discovery,
+  embedded-path traversal, operational replay or source execution occurs.
+  The source pin `305e70102633c8b045f2bb93a9cedc1d597a9557` is metadata
+  only, not a file hash or executable dependency; PR #99 is not required.
+- Retained-format validation preserves Q5's padded `"U "` text and checks the
+  **whole database-wide Q12b inventory**, including parent zero and parents
+  outside Q5, without filtering or a Q5-parent-membership guard. The complete
+  approved array must match both read passes and the reconciliation query
+  trace. Read `identity_comparisons` and all **183** trace entries are required;
+  each pass uses **all four counts, then all four rowsets**, never interleaved.
+  Exact schemas, typed equality, raw hashes and whole-artifact bindings remain
+  strict, not relaxed to accept the retained format.
+- A favorable **synthetic example**, not an acceptance observation, returns
+  `outcome="current-state-corroborated-hold-unresolved"`,
+  `code="hold-unresolved"`, `write_hold=True`, `authoritative=False`.
+  Current **1/2/1/6** draft counts, quantity **2**, snapshot **2026-12-01**,
+  confirmed read cleanup and worker exit **0** cannot prove old-session
+  closure. Preserve sequence **55**'s commit acknowledgement, zero-byte proof,
+  absent terminal and unproven historical closure. Sequence 57's
+  `not-applied` / `readback-mismatch` is a different readback run, not the
+  instances terminal.
+- Rejections return fixed redacted codes, no partial favorable summaries:
+  for example `request-invalid` for invalid input records,
+  `custody-invalid` for protection failures, `artifact-mismatch` for raw
+  hash mismatch, `binding-mismatch` for inconsistent bindings and
+  `input-changed` for instability. Check the caller-supplied expectations and
+  §19.10 prerequisites with the authorized reviewer; do not repair history,
+  relearn hashes from rejected inputs or expose private paths/raw evidence in
+  failure reports. Cancellation is `cancelled`; unexpected errors are
+  `assessment-failed`. Malformed reconciliation trace uses
+  `reconciliation-invalid` before a simultaneously malformed read where its
+  query selector is available; malformed read envelope/trace uses
+  `read-invalid`. Otherwise valid cross-artifact disagreement uses
+  `binding-mismatch`; first-failure precedence remains unchanged.
+
+All output remains deterministic and in memory. There is no CLI/API/UI/SDK,
+network, subprocess, native loading, write, lock or persistence path.
+**WRITE HOLD remains unresolved and non-authoritative on every favorable
+result.** It reconstructs no historical proof, proves no historical session
+closure and grants no authority. Ordinary verify, migration, publication, admission and clearance gates
+are unchanged. Earlier reader histories below are preserved, not re-executed
+or requalified. These documentation additions await independent Architect
+accuracy review.
+
 ## Bounded synthetic Fabric publication — validation status
 
 **2026-12-17; supplied handoff, not documentation-author execution.**

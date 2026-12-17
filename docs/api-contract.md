@@ -7528,3 +7528,501 @@ amendment. Plan disposition above reviews only your plan. Backend owns source,
 UnitTester independently owns tests, CodeReviewer owns source/SQL/test review;
 later DocsWriter/Architect and authorized operator/independent verifier own
 their distinct gates. HOLD remains permanently explicit in this scope.
+
+### 19.10 PROPOSED — offline instances evidence assessment only
+
+**2026-12-17; Architect-authored; independent Planner review pending.**
+Architect **APPROVED** only the new top offline-assessment checkpoint in
+`docs/plan.md` (supplied base `33c2f30`). This amendment is not self-approved.
+PR #99 is **not** a dependency. The accepted reader's retained
+`i2-demo-read-evidence-v1` format is unchanged. Revision
+`305e70102633c8b045f2bb93a9cedc1d597a9557` is provenance text only:
+never check out, import, inspect an archive of, or execute that revision.
+
+#### Closed component and callable
+
+One new stdlib-only `ontology/demo_instances_assessment.py`; imports are inert.
+No application, reader, adapter, custody, recovery, disposition or protected
+source imports, including pure helpers. Intentionally duplicate only small
+read-only file/JSON/hash/type validators locally; no shared-helper refactor.
+No network, SDK, subprocess/process/thread creation, native loading, SQL,
+locks, writes, persistence, CLI, HTTP, UI, launcher or environment discovery.
+There are no REST paths, status codes, auth headers, CORS or hosted changes.
+Do not invoke any ledger replay/state machine or normal verification.
+
+Library specification below uses **frozen, slotted dataclasses**, not Pydantic
+or request JSON. Exact runtime classes and exact built-in scalar types are
+required (no subclasses/coercion, notably `bool` is not `int`).
+All fields are required; there are no default paths, optional files, callbacks,
+user schemas, mappings, limits or arbitrary-tree loading entry points.
+
+```text
+ProtectedRef(path: str, sha256: Hash)                 # repr=False for both fields
+AssessmentExpectations(
+  review_reference: Id, read_approval_reference: Id,
+  reconciliation_review_reference: Id,
+  historical_read_config_sha256: Hash
+)                                                    # repr=False for all fields
+AssessmentInputs(
+  historical_ledger: ProtectedRef, instances_proof: ProtectedRef,
+  accepted_read: ProtectedRef, reconciliation: ProtectedRef,
+  read_config: ProtectedRef, baseline: ProtectedRef,
+  admission: ProtectedRef, reader_provenance: ProtectedRef,
+  expectations: AssessmentExpectations
+)                                                    # repr=False for all fields
+assess_instances(*, inputs: AssessmentInputs) -> InstancesAssessment
+```
+
+`Hash` = exact lowercase 64-hex SHA-256; `Id` = 1..128 printable ASCII,
+no controls. All eight expected **raw-byte** hashes must be explicitly supplied
+by the existing human reviewer from independently reviewed retained originals,
+not learned by this function or substituted with a revision/approval string.
+The three review references are human review labels, **not signatures**.
+The calling human selects the accepted read/reconciliation and supplies these
+expectations; the function cannot authenticate that human, prove independent
+hash derivation or resist an owner replacing every input and expectation.
+This is the entire trust basis: no approval service, signing scheme, fresh
+permit or new private approval artifact is required.
+
+Required files, and only these files, in fixed processing order:
+
+| Input | Exact retained format / maximum raw size |
+|---|---|
+| historical_ledger | `i2-draft-demo-ledger-v1` canonical JSONL; 256 KiB, genesis plus exactly 57 records |
+| instances_proof | Existing **zero-byte** instances-write evidence file; expected SHA-256 must be `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`; not JSON |
+| accepted_read | `i2-demo-read-evidence-v1`; 2 MiB |
+| reconciliation | Original `i2-draft-demo-evidence-v1`; 2 MiB |
+| read_config | Original `i2-demo-read-config-v1`; 16 KiB |
+| baseline | Original `i2-demo-current-state-baseline-v1`; 32 KiB |
+| admission | Consumed original `i2-demo-read-admission-v1`; 16 KiB |
+| reader_provenance | Original `offline-corrected-reader-provenance-v1`; 32 KiB |
+
+No separate terminal file exists to open: absence means absence of an
+`outcome` record for the instances run in this exact retained ledger.
+No attempt, execution-record, owner-approval, source/archive/inventory,
+population-config or target-anchor file is needed. The last two have retained
+embedded snapshots/hash bindings below; do not recursively open their paths.
+Do not demand nonexistent instances write bounds, populated proof, old cleanup
+trace or historical closure. Missing required files are rejection, not a
+partial assessment; an existing empty proof is the expected historical gap.
+
+#### Read-only custody and finite parser
+
+Paths are explicit normalized absolute Linux paths, UTF-8 ≤4096 bytes,
+≤64 nonempty components each ≤255 bytes; reject NUL, controls, `.`, `..`,
+repeated separators and trailing slash. No `resolve()`, glob, directory scan,
+environment, latest/default, URL, embedded-reference traversal or path repair.
+All eight paths must differ and their opened `(st_dev, st_ino)` must differ.
+Embedded path strings are checked/compared as text only.
+
+Walk from `/` with directory descriptors and `dir_fd` relative opens, using
+`O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK`; final files use
+`O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK`. Require `lstat`/no-follow stat
+and opened-fd identity agreement before reading. Reject unsupported flags/
+platforms, symlinks at **any** component, special files, FIFO, socket/device,
+nonregular final files and hard links (`st_nlink != 1`) without blocking.
+Every ancestor is a directory owned by root or effective uid, with no
+group/world write or special permission bits; immediate file parents must
+instead be effective-uid-owned mode **0700**. Final files must be owned by
+effective uid with exact mode **0600**, no special bits. Never chmod/chown/
+utime/lock/create anything to make an input admissible.
+
+Keep the opened file and immediate-parent descriptors until final validation.
+Read incrementally ≤64 KiB/chunk, never more than per-file cap+1, ≤6 MiB
+aggregate raw bytes per sweep. Before/after each read compare device, inode,
+uid, gid, full mode, link count, size, mtime_ns and ctime_ns and exact byte
+count. Retain the first immutable byte snapshots. Before **any favorable
+return**, rewind/re-read each fd boundedly, compare bytes/hash/metadata,
+and rewalk each supplied path without following links to check the same
+ancestors/parent/file identities and protections. Reject substitutions,
+growth/truncation or changes; no retry or reread-as-new-baseline. Close every
+descriptor on every exit. Atime is not an integrity signal; this is read-only
+syscall custody, not a tamper-proof multi-file snapshot or remote exclusion.
+
+Nonempty JSON files: strict UTF-8 without BOM, exactly one JSON value plus
+optional surrounding JSON whitespace, no duplicate keys at **any** depth,
+no NaN/Infinity/floats, no surrogate code points, no trailing nonwhitespace.
+All integers signed 64-bit, exact `int`; exact booleans only where specified.
+Preflight nesting lexically (honoring quoted strings/escapes) before decoding:
+depth ≤32; decoded total ≤500,000 nodes per invocation, each object ≤128 keys,
+array ≤2048 elements, key ≤4096 UTF-8 bytes, string ≤262144 UTF-8 bytes.
+Ledger line ≤16 KiB; every line canonical ASCII JSON and final LF required.
+`C(x)` below is ASCII JSON, sorted object keys, compact separators,
+`ensure_ascii=True`, no floats, preserved array order, **no trailing LF**;
+`H(x)=sha256(C(x))`. Raw hashes never substitute for canonical hashes.
+Apply the same parser limits to explicitly decoded inline hex JSON below;
+hex strings must be even-length lowercase hex and respect decoded byte caps.
+
+#### Closed retained envelopes and cross-bindings
+
+All named objects below have exactly their listed keys, unless a specific
+bounded opaque subtree is declared. `UUID` is canonical lowercase hyphenated;
+`UTC` is a valid `YYYY-MM-DDTHH:MM:SS.ffffffZ` string. `Path` uses the lexical
+path rule above only. `Ref={path:Path,sha256:Hash}`. No embedded `Ref` is opened.
+§19.8's ReadConfig, ReadBaseline and ReadAdmission schemas apply unchanged,
+including exact key sets, Hash/UUID/UTC/Id types and `max_attempts: int=1`.
+Use no wall clock: validate positive historical admission duration ≤30 minutes,
+not whether it is currently valid. Its expiration cannot reject offline review
+or renew admission. Baseline `write_hold is True` and historical strings stay
+`instances-proof-missing-terminal-absent` / `unproven`.
+
+Let L/P/R/Q/C/B/A/V be the eight snapshots in table order, respectively.
+Require:
+
+- `C.baseline == {path: inputs.baseline.path, sha256: inputs.baseline.sha256}`;
+  A's config/baseline hashes equal the corresponding raw hashes.
+  `R.admission == A`, `R.baseline == B` by exact typed canonical equality.
+- `B.reconciliation` equals the explicit Q path/hash; B's review reference
+  equals `expectations.reconciliation_review_reference`.
+  A's approval reference equals `expectations.read_approval_reference`.
+- `B.historical_ledger` has exactly `path,ledger_id,genesis_sha256,size_bytes,
+  file_sha256`, matching the explicit L path/size/hash and parsed genesis.
+  `R.historical_ledger_before_sha256 == R.historical_ledger_after_sha256 ==
+  inputs.historical_ledger.sha256`.
+- `R.input_hashes` has exactly **six** path→Hash entries: explicit C/B/Q/A
+  paths/hashes, `C.population_config.path/sha256`, and
+  `Q.config.target_evidence_path/target_evidence_sha256`. These six paths must
+  be distinct. `C.population_config.sha256 == B.population_config_sha256`;
+  target hash equals `B.target_evidence_sha256`. Neither extra path is read.
+- Q.config has exactly the §19.5 ten config keys (`profile,expected_tenant_id,
+  expected_subscription_id,expected_operator_oid,expected_sql_principal,
+  target_evidence_path,target_evidence_sha256,ledger_path,ledger_id,
+  ledger_genesis_sha256`); Q.target and R.target
+  have exactly §19.8's implemented target keys (`format,profile,
+  display_database,workspace_name,physical_mapping_verified,expected_tenant_id,
+  expected_subscription_id,expected_operator_oid,ledger_path,ledger_id,
+  ledger_genesis_sha256,base_schema_sha256,database_collation,
+  schema_change_window,approval_reference`). R.target equals Q.target.
+  Validate the seven profile fields/types in §19.5; require Government
+  authority/scope, encrypt/hostname_validation true, trust_server_certificate
+  false. Treat host/database/principal as bounded inert text, never connect.
+  Target profile/tenant/subscription/operator/ledger fields equal Q.config;
+  ledger path/id/genesis match B/L, display/workspace are
+  `ontology_catalog`/`ontology`, physical_mapping_verified is true.
+  Target schema-change window has exactly not_before_utc/expires_utc/reference,
+  valid positive UTC interval and Id; its historical expiry is not a gate.
+  `R.expected_identity` is exactly Q.config's four expected tenant,
+  subscription, operator and SQL-principal fields; A's operator equals that
+  operator. UUID/hash/Id types remain strict, even when comparing equal values.
+
+V's **exact** keys are `candidate_baseline_change,candidate_config_changes,
+commit_object_raw_sha256,created_at_utc,extraction_method,format,
+historical_input_sha256,live_read_not_run,no_admission_created,
+no_independent_verification_claimed,prior_failure,query_fingerprint_method,
+reviewed_source_sha256,reviewed_test_path,reviewed_test_sha256,
+runtime_query_set_sha256,runtime_reader_source_sha256,selected_git_tree_sha256,
+source_archive_sha256,source_archive_size_bytes,source_commit,
+source_inventory_entries_sha256,source_inventory_map_sha256,source_origin,
+source_root,status,supplied_reviews,write_hold`. `source_commit` is exactly the
+full 305e701 revision above; runtime query/source hashes equal A's corresponding
+hashes. `historical_input_sha256` has exactly `accepted_reconciliation,baseline,
+historical_ledger,population_config,read_config,target_anchor`: match Q/B/L,
+C.population_config and B.target_evidence hashes, respectively, except
+`read_config` matches **expectations.historical_read_config_sha256**, not C's
+hash. That provenance records the *old* config; corrected C changed baseline
+path/evidence directory without changing accepted baseline bytes.
+All `*_sha256` fields are Hash, created_at is UTC, archive size is int 1..4 MiB,
+three source/test paths are lexical Path. Other descriptive strings ≤4096 bytes;
+candidate_config_changes is ≤8 such strings; supplied_reviews has exactly
+contract/docs/source_tests strings. Four flags live_read_not_run,
+no_admission_created,no_independent_verification_claimed,write_hold are true.
+The first three and `status` describe **preparation time**, not a denial or
+attestation of the subsequent read. Never execute extraction_method/commands,
+follow source paths, inspect Git/PR state, or interpret review prose as authority.
+
+#### Structural ledger checks, not operational replay
+
+Genesis is exactly `{format:"i2-draft-demo-ledger-v1",ledger_id:UUID,
+profile_sha256:Hash}`; its no-LF hash equals B's genesis and its profile hash
+equals H(Q.config.profile). Each subsequent line is exactly
+`{sequence:int,previous_sha256:Hash,kind:str,data:object}`; sequence is 1..57
+without gaps, previous hash hashes the immediately preceding line **without LF**.
+Validate every record's data shape, including records unrelated to instances:
+
+| kind | Exact data keys / types |
+|---|---|
+| reserve | permit:Permit, evidence_path:Path, reserved_at_utc:UTC |
+| intent / complete | run_id:UUID, operation:Id (≤64), at_utc:UTC |
+| outcome | run_id:UUID, code:null or Id, outcome:one of inspected/not-applied/rolled-back/partial-applied/committed-unverified/verified/unknown, evidence_path:Path, evidence_sha256:Hash |
+| recovery-completion | at_utc:UTC; failed_run_id/recovery_run_id/verification_run_id:UUID; failed_evidence_sha256/recovery_evidence_sha256/recovery_manifest_sha256/verification_evidence_sha256:Hash |
+| pre-dispatch-disposition | approval_reference:Id, at_utc:UTC, classification:"no-business-dispatch", diagnosis_sha256:Hash, expected_previous_record_sha256:Hash, failed_evidence_sha256:Hash, failed_run_id:UUID, reconciliation_evidence_sha256:Hash, reconciliation_run_id:UUID |
+
+Permit's exact shared keys: `permit_id,run_id,mode,stage,config_sha256,
+expected_operator_oid,operator_reference,target_evidence_sha256,
+expected_schema_sha256,ledger_id,ledger_genesis_sha256,manifest_sha256,
+not_before_utc,expires_utc,max_attempts,approval_reference`.
+Modes migrate/definitions/instances/recover-migration add exactly
+`migration_sha256,payload_sha256,expected_before_projection_sha256,
+expected_after_projection_sha256,prior_verification_evidence_sha256,import_id`;
+inspect/verify instead add exactly `expected_observed_projection_sha256`.
+Recover-migration also adds exactly `failed_run_id,failed_evidence_sha256,
+diagnosis_sha256,reconciliation_sha256,expected_ledger_tip_sha256`.
+Stages are migration/definitions/instances/migration-recovery. Suffix hashes,
+IDs, references and timestamps use the types above; max_attempts is int 1;
+prior_verification hash/import_id may be null only for migration stages.
+Require positive ≤30-minute permit intervals, not current validity.
+Every reservation matches Q.config hash/operator/target/ledger/genesis;
+run/permit IDs are unique. Events/outcomes reference an earlier reserved run;
+outcome paths equal their reservation path. Recovery/disposition references
+must name earlier reserved runs; validate their data types, **not** operational
+resolution semantics. No old evidence path is opened to prove a transition.
+
+For this fixed retained history, seq 39 is the sole instances-write reserve:
+mode/stage instances; its evidence_path equals explicit P.path.
+Seq 40..55 are the eight alternating intent/complete pairs with operations
+DemoImportReceipt-0, DemoRecord-0..5, commit, in that order, all for that run;
+timestamps nondecreasing. Thus seq **55** is
+`kind="complete",data.operation="commit"`: the retained **commit acknowledgement**,
+not a literal `commitAck` key/event and not proof of terminal cleanup.
+There is **no outcome anywhere** for that run, nor recovery/disposition naming
+it as failed/recovered/resolved. Seq 56 is verify/instances reserve for Q's
+permit/run/path; seq 57 is that run's outcome with Q's hash and
+`outcome="not-applied",code="readback-mismatch"`. Q.permit equals seq 56's permit.
+No appended records accepted. Never require old instances closure or synthesize
+a terminal from seq 57, which belongs to a **different** run.
+
+#### Retained reconciliation/read checks and bounded inline content
+
+Q root keys are exactly `acknowledged_ddl,code,completed_at_utc,config,format,
+identity_checked_at_utc,manifests,observations,outcome,permit,sessions,
+started_at_utc,target`. Require format above, acknowledged_ddl int 0,
+code `readback-mismatch`, outcome `not-applied`. Preserve those values:
+the human-accepted **observation** is not normal instances verification.
+Observations is exactly one object with exactly
+`identity,metadata,observed_at_utc,schema,tables`. Its identity is the read
+identity below plus integer create_table/alter_schema fields; its database/
+principal/collation/owner match Q.config/target. Its normalized schema has
+33 entries in UTF-8 name order and H(schema)==B.schema_sha256.
+Each schema entry is exactly `[qualified_name,columns,keys,checks,fks,indexes]`
+with §19.5's inventory arrays, bounded by the common parser limits; treat
+these hash-pinned inventory arrays as **opaque**, not a SQL schema interpreter.
+Qualified names are exactly the 29 original names listed below and four demo
+names. Tables has exactly those 33 **unqualified** keys; originals are [].
+Four demo rows use the exact §19.2 column sets/types/PKs, counts 1/2/1/6.
+Q.manifests has exactly migration/definitions/instances lowercase hex strings,
+each decoded ≤128 KiB. Q.sessions is 1..4 arrays, each ≤256 trace objects:
+driver entries have driver_name/driver_version strings and autocommit bool;
+execute entries kind/sql_sha256/started_at_utc/completed_at_utc;
+query entries add columns (≤32 distinct strings) and rows (≤512 flat scalar
+objects whose keys equal columns). No trace execution or historical-closure
+inference; nested trace values obey the same byte/node limits.
+
+R root keys are exactly `admission,baseline,begin_possible,cleanup_code,closed,
+code,completed_at_utc,dependency,dispatches,expected_identity,format,
+historical_ledger_after_sha256,historical_ledger_before_sha256,
+identity_comparisons,input_hashes,limitations,passes,provenance,
+rollback_confirmed,run_id,started_at_utc,target,trace,validation,worker_dead,
+worker_exitcode`. Require code/cleanup_code null,
+begin_possible/closed/rollback_confirmed/worker_dead true, worker_exitcode int 0,
+validation `matched-current-state-only`, run_id=A.run_id, and exact §19.8
+limitations tuple (JSON array). Start≤completion are within A's window.
+
+R.identity_comparisons has exactly these eleven keys:
+`audience,cloud,issuer,operator_oid,subscription_id,tenant_id` (str),
+`claim_inspection_not_signature_verification,human_account,matched` (bool),
+`expires_epoch,not_before_epoch` (int, never bool). Require all three booleans
+true; cloud exactly `AzureUSGovernment`; tenant_id/subscription_id/operator_oid
+canonical UUIDs equal Q.config's corresponding expected fields and
+R.expected_identity, with operator_oid also equal A.expected_operator_oid.
+Audience is exactly `https://database.usgovcloudapi.net/` or the same literal
+without its trailing slash. Issuer is exactly
+`https://sts.windows.net/<tenant_id>/` or
+`https://login.microsoftonline.us/<tenant_id>/v2.0`, substituting that exact
+validated tenant UUID. Epochs are integer Unix UTC seconds with
+`0 <= not_before_epoch < expires_epoch <= 253402300799`;
+not_before_epoch's instant is ≤ R.dispatches[1].started_at_utc (connect), and
+expires_epoch's instant is > R.completed_at_utc. Compare instants without
+rounding microseconds, wall-clock checks or token acquisition. These are
+retained claim/context **comparisons**, not authenticated claims, signature
+verification, fresh identity admission or proof of historical session closure.
+Never read/decode a token or follow an issuer/audience URL.
+
+Passes is **two complete objects**, not just B digests, with C(passA)==C(passB).
+Each pass has exactly these 84 query keys; the following is also the required
+dispatch/trace sequence for **each** pass (JSON object key order is irrelevant):
+identity; permission:<T> for all 33 tables; Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9,Q10,
+Q11a,Q11b,Q12a,Q12b; Q13:<T> for all original 29; then **all four count:<T>**
+in demo order, then **all four rows:<T>** in demo order. Never interleave a
+table's count and rowset. Permission order is original 29 then demo four;
+Q13 order is original 29. Original table order/names:
+FormatRegistry, StoreState, ChangeSet, SourceIdentity, CatalogVersion,
+CatalogRevision, Release, ReleaseSource, RecordContract, UseCase,
+AssignmentRevision, SourceSnapshot, Dataset, DatasetState, IngestRun,
+CalculationRun, ExecutionBinding, BindingRevision, ManagedRecord,
+RecordRevision, RecordSegment, RelationshipEndpoint, EvidenceLink,
+DatasetRecord, DatasetMember, GroupHistory, HistoryStatus, AuditTarget,
+MutationReceipt. Demo order: DemoExtension, DemoImportReceipt, DemoCatalog,
+DemoRecord. Identity is one row with database_name/principal_name/
+database_collation/schema_owner strings and view_definition int 1, matching
+Q.config/target and owner dbo. Permission rows are exactly [{can_select:int=1}],
+Q13 rows [{has_rows:int=0}], count rows [{row_count:int=N}]; rowsets exactly N.
+No bool-as-int comparisons. Pass canonical size ≤512 KiB each.
+
+Metadata in Q and each pass has exactly those 13 Q keys, each ≤512 flat row
+objects (Q12a exactly [{explicit_permission_count:int=0}]); exact column names,
+scalar/nullability types are the **existing** closed Q2..Q12b `.columns`
+specifications in `adapters/operator_initialization_queries.py` and §19.8.
+Backend may read that existing module as text at authoring time only to copy
+these exact finite metadata schema constants. The assessment module must never
+import, execute or read that adapter module or protected source at runtime.
+SQL BIT fields remain bool; other numeric fields int; text str; nullable only
+Q5.principal_id/Q6.collation_name/Q11a.filter_definition. Q4 is [];
+Q2 has one exact_name int 1. Preserve exact projected text, including Q5's
+retained padded `"U "` type values; do not strip/normalize them to manufacture
+a parent-membership check.
+
+Q12b is a **database-wide** inventory, not a child-only inventory of Q5.
+Validate the entire array in Q.observations[0].metadata and both R passes:
+≤512 rows; each row exactly `{object_id:int,parent_id:int,internal_type:int}`,
+object_id 1..2147483647, parent_id 0..2147483647, internal_type 0..255;
+object_id unique and `(parent_id,internal_type,object_id)` tuples strictly
+increasing in retained order. Require typed canonical equality of Q's complete
+approved array with **each** R pass's Q12b array, in addition to full A/B
+equality. The actual retained arrays contain 51 rows: 48 parent_id=0 and three
+parents outside Q5. These are not omissions or exceptions to filter away.
+Completeness is bound to the independently expected raw Q/R hashes plus whole
+array equality, not merely a count, subset or Q5 membership. Never filter,
+truncate, reorder, deduplicate, require empty, or apply a Q5-parent guard.
+Also require exactly one query trace across Q.sessions with sql_sha256 equal
+to the Q12b SQL hash in both R pass dispatches; its columns must be exactly
+`["object_id","parent_id","internal_type"]` and its rows canonically equal Q's
+entire metadata.Q12b array. Its start≤completion are within Q's start/completion
+interval. No SQL/hash is recomputed from source or executed. This is retained
+inventory correlation, not reader replay or live schema qualification.
+
+R.dispatches is exactly 185 objects, each exactly
+`operation:Id,sql_sha256:Hash|null,started_at_utc:UTC,maximum_seconds:int`.
+Operations are identity, connect, setup:1..9, isolation, state, begin, state,
+the above 84-query pass sequence twice, rollback, state, in that order.
+Budgets are 45 for initial identity, 25 for connect, otherwise 15.
+Only connect has null sql hash; timestamps nondecreasing within R's interval.
+No SQL is reconstructed/executed or source fingerprint recomputed.
+
+R.trace is required and contains exactly **183** objects, each with exactly
+`operation:Id,sql_sha256:Hash,started_at_utc:UTC,completed_at_utc:UTC,
+count:int,rows_sha256:Hash`. For zero-based i=0..182, operation and sql_sha256
+equal R.dispatches[i+2]'s corresponding fields: setup:1..9, isolation, state,
+begin, state, pass A's 84 queries, pass B's 84 queries, rollback, state.
+Require count int 0..512, never bool. For the **168 pass query entries**
+(trace indices 13..96 and 97..180), count equals the length of that exact
+pass/operation rowset and rows_sha256 equals H(that entire retained rowset),
+including its order and exact scalar types. For the twelve control entries
+(setup:1..9, isolation, begin, rollback), count=0 and rows_sha256=H([]).
+For the three state entries (indices 10,12,182), count=1 and rows_sha256 is
+H([{transaction_count:0,transaction_state:0,lock_timeout_ms:15000,
+implicit_transactions:0,isolation_level:4}]) for idle indices 10/182, and the
+same single row with transaction_count/transaction_state both int 1 for active
+index 12. All state row fields are integers, not booleans.
+
+Each trace entry has R.started_at_utc ≤ started_at_utc ≤ completed_at_utc ≤
+R.completed_at_utc, within A's historical window; trace starts and completions
+are each nondecreasing in trace order. Dispatch timestamps obey their own
+ordering/window rule above. **Do not equate trace timestamps to dispatch
+timestamps or require either stream uniformly before/after the other**:
+worker trace times and parent-recorded dispatch times are different retained
+observations. Correlate streams by index/operation/hash, not timestamp equality.
+Missing/extra trace entries, fields, passes or identity-comparison fields are
+rejections, not optional legacy formats. Malformed R fields or intra-R
+trace/count/digest mismatches use `read-invalid`; Q trace mismatches use
+`reconciliation-invalid`; otherwise valid Q-versus-R disagreement uses
+`binding-mismatch`. Existing first-failure precedence remains unchanged.
+
+Validate both R passes' demo rowsets and Q.tables independently, then compare
+their canonical **row sets** (sort by canonical PK arrays for comparison only;
+do not impose lexical UUID ordering on retained SQL receipt order).
+For R, H({four demo arrays **in retained order**})==B.demo_rows_sha256.
+For Q and R compute §19.5's small deterministic projection locally:
+copy rows; drop only DemoExtension/DemoImportReceipt run_id/install/record times,
+replace import/FK UUIDs with their validated receipt checkpoint roles, sort
+rows by canonical PK, tables by qualified name, include empty originals and
+Q's normalized schema. H(projection)==B.projection_sha256. This is projection
+comparison, **not** ledger/SQL operational replay or dispatch-time validation.
+
+For each demo row validate every column type/hash/UUID/UTC and all joins:
+extension≤definitions≤instances timestamps; distinct extension/receipt run IDs,
+two distinct receipt import IDs/checkpoints, correct catalog/record FKs.
+Instances receipt run/import IDs equal seq 39's permit. Extension identifiers
+and catalog/source/version/status are §19.8's fixed values. Receipt row_count
+is int 1/6. Hex byte/hash pairs: manifest ≤128 KiB, catalog raw/canonical
+≤64 KiB each, key ≤2048 bytes, record ≤8192 bytes. Hash decoded raw bytes;
+canonical JSON must reproduce canonical/key/record bytes. Receipt manifests
+equal Q.manifests' corresponding decoded bytes; manifest hash/payload/catalog
+fields equal their receipt fields. Catalog raw parses to canonical bytes;
+catalog hash matches receipts, governance.status is draft and catalog identity
+matches its row. Schema/validator hashes are provenance only: no import,
+JSON-Schema engine, reference resolution or catalog requalification.
+Each manifest is a hash-pinned **opaque JSON object** under common bounds;
+only definitions/instances require the payload_sha256/catalog_sha256 Hash
+fields just described. Do not load any manifest artifact paths. The migration
+manifest is provenance only; no migration SQL is an input or parsed/executed.
+Each of the six decoded record documents and its key must exactly satisfy
+§19.3's closed finite payload/key/endpoint/input-link table, including strict
+quantity int 2 and snapshot 2026-12-01. H(documents in Role order) matches
+instances payload_sha256. Four endpoints/five input links must resolve within
+these six rows; source/object names never resolve externally.
+
+R.dependency and R.provenance use exactly §19.8's schemas/ordered receipts/
+records, recomputed from **R's decoded rows**, including byte hashes, baseline,
+projection and row digests, four/five link counts and dataset/calculation labels.
+Require typed canonical equality, not just asserted counts. This narrow
+finite projection is not a replacement reader or an operational result.
+
+#### Deterministic redacted outcome and errors
+
+```text
+InstancesAssessment(                                  # frozen, slotted
+  format: Literal["i2-demo-instances-assessment-v1"],
+  outcome: "current-state-corroborated-hold-unresolved" | "rejected",
+  code: FixedAssessmentCode,
+  write_hold: Literal[true], authoritative: Literal[false],
+  history: HistoricalGap | None, current: CurrentSummary | None,
+  limitations: tuple[str, ...]
+)
+HistoricalGap(                                        # frozen, slotted
+  commit_ack_sequence: Literal[55], proof_size_bytes: Literal[0],
+  terminal_present: Literal[false], session_closure: Literal["unproven"]
+)
+CurrentSummary(                                       # frozen, slotted
+  counts: tuple[Literal[1],Literal[2],Literal[1],Literal[6]],
+  catalog_status: Literal["draft"], quantity: Literal[2],
+  snapshot: Literal["2026-12-01"], read_cleanup_confirmed: Literal[true],
+  read_worker_exitcode: Literal[0]
+)
+```
+
+Only a completely valid, stable input set returns the corroborated outcome,
+code `hold-unresolved`, with those two summaries. All other outcomes are
+rejected with history/current **both None**, never partial favorable content.
+Every return has write_hold true, authoritative false and exactly:
+`("offline-assessment-only","human-reviewed-hash-bindings-not-signatures",
+"synthetic-current-state-only","draft-not-publication-or-authority",
+"instances-historical-proof-missing","historical-session-closure-unproven",
+"write-hold-remains")`. Current read cleanup/exit 0 says nothing about the old
+instances session. There is no clear/unlock/verified/admitted/success state.
+
+Closed failure codes: `request-invalid` (input classes/scalars/paths/expected
+hash syntax), `custody-invalid` (open/protection/unsupported platform/close),
+`bounds-exceeded`, `artifact-mismatch` (raw expected hash),
+`json-invalid`, `ledger-invalid`, `context-invalid` (C/B/A shapes),
+`provenance-invalid`, `reconciliation-invalid`, `read-invalid`,
+`binding-mismatch` (otherwise valid cross-input disagreement),
+`input-changed`, `cancelled` (KeyboardInterrupt/SystemExit),
+`assessment-failed` (unexpected internal exception).
+Fixed processing precedence: validate all callable inputs first; snapshot/hash/
+decode files in table order; validate L, C/B/A, V, Q, R, then cross-bindings and
+final stability sweep in table order. First failure wins; close failure changes
+a favorable result to custody-invalid, never masks an earlier rejection.
+Return fixed failures, never native exceptions/raw exception args or chains,
+even for malformed inputs. No repr/log/stdout/stderr/telemetry of inputs,
+identities, paths, hashes, payload, arbitrary references or diagnostics.
+KeyboardInterrupt/SystemExit during assessment become rejected/cancelled after
+fd cleanup, without propagating or serializing their details. No durable
+assessment or serialization API.
+
+**HANDOFF — Planner:** independently review this authored §19.10 and ADR 0012
+amendment before Backend begins. Backend owns only the new module, Unit Tester
+only the new synthetic adversarial test file; independent Code Reviewer gates
+source/tests. Include every protection/parser/binding/partial-conflict failure,
+actual seq-55/57 distinctions, preparation-vs-read provenance, A/B equality,
+redaction/determinism and blocked imports/network/writes. No tests, SQL/cloud
+calls, tokens, Git publication or HOLD clearance were performed/authorized here.

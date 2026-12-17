@@ -1,4 +1,197 @@
-# Current checkpoint — 2026-12-16: narrow demo-reader state precapture fix
+# Current checkpoint — 2026-12-16: narrow demo-reader binary descriptor correction
+
+## Goal
+
+Record the approved, narrowly scoped offline binary SQL descriptor correction.
+**Plan and contract approved; Backend correction, independent final offline
+validation and final source/test review reported complete.** Docs Writer's two
+documentation updates are in progress in parallel, pending Architect review;
+Architect documentation/status approval and publication remain pending.
+No new scope is authorized.
+Planner edits only this current checkpoint in the existing plan; performs no
+tests, source/other-file edits, live retry, publication or self-review.
+Earlier checkpoints below remain unchanged.
+
+All implementation, validation and review statuses here are supplied handoff
+results, not Planner-executed checks or independent requalification:
+
+- Backend aligned the registry and `_cell` in
+  `ontology/adapters/demo_read_odbc.py` and directly dependent
+  `ontology/demo_read.py::_typed_capture` to exact **SQL_VARBINARY (-3)**.
+  SQL, state, production cleanup and caps are unchanged.
+- Independent final validation: **22 adapter tests PASS (0.510s)** and
+  **33 contract tests PASS (15.216s)**.
+- The two cleanup test methods repeated five times each:
+  **10 PASS (14.849s)**. **Ruff on four scoped Python files and diff check PASS**.
+- Same Code Reviewer **193e3a57** issued **FINAL APPROVED** for all four
+  source/test artifacts, with **no outstanding findings**. The actual source
+  diff is exactly the three binary **-4 → -3** discriminator alignments;
+  test-only asynchronous cleanup instrumentation is correct. The previously
+  pending contract-test follow-up is complete.
+
+Retained intermediate corrected issues: the earlier independent run had
+**22 adapter tests PASS**, but **32 contract tests with 10 failures and
+2 errors**. The missing dependent `_typed_capture` discriminator alignment
+caused valid -3 binary projections to enter the integer path; Backend corrected
+only that dependency **-4 → -3**. Unit Tester corrected new-test lint and an
+empty baseline fixture. The prior asynchronous cleanup-completion assertion
+was made deterministic using **test-only cancel requests and controlled
+callback timings**; production cleanup is unchanged. These corrected
+intermediate results remain history, not the current final validation outcome.
+
+Supplied live result from correctly staged **bd9b5377**: BEGIN and active-state
+checks passed; acquisition failed `payload-invalid` inside
+`rows:DemoImportReceipt`; ROLLBACK, idle confirmation, close and worker exit
+**0** passed. This is not a successful payload read or live qualification.
+The exact failing column/type is **unknown**; descriptors were not retained.
+This result supersedes earlier “precapture not run live” wording only for the
+current checkpoint; historical statements remain dated history.
+
+**PRE-CORRECTION INSPECTION HISTORY:** Offline inspection found binary registry
+metadata and `_cell` discrimination both pinned to `SQL_LONGVARBINARY (-4)` in
+`ontology/adapters/demo_read_odbc.py`; `docs/api-contract.md` §19.8 pinned the
+same. Microsoft's [Data Type Usage](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-results/data-type-usage)
+maps `varbinary(max)` to `SQL_VARBINARY`; its
+[SQLDescribeCol documentation](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-api/sqldescribecol)
+also specifies that large-value descriptor mapping. These are **legacy SQL
+Server Native Client documents**, not observed Driver 18 metadata or proof of
+this live failure's cause. Plan/contract approval does not establish either.
+
+## Scope / Out of scope
+
+- Work only in
+  `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-read-binary-descriptors`,
+  branch `fix/demo-read-binary-descriptors`, supplied base `ea1d5ee5`,
+  including merged PR **#95**. Branch/base/staging are supplied context, not
+  Planner command verification. All paths below are relative to that worktree.
+- Backend source **only** `ontology/adapters/demo_read_odbc.py` and the directly
+  dependent `ontology/demo_read.py::_typed_capture`: approved exact
+  change is binary registry metadata **and** `_cell` discriminator from
+  `SQL_LONGVARBINARY (-4)` to **`SQL_VARBINARY (-3)`**. Preserve raw binary
+  projections and **`SQL_C_BINARY (-2)`** retrieval. Align only the
+  `_typed_capture` binary discriminator from -4 to -3, preserving its bounded
+  canonical binary string/projection validations and all other behavior.
+  Do not accept both SQL
+  types, cast payloads, truncate data or weaken exact name/type equality.
+- Preserve all five binary caps: `raw_bytes=65536`,
+  `canonical_bytes=65536`, `manifest_bytes=131072`, `record_bytes=8192`,
+  `key_bytes=2048`; one bounded GetData call, SQL_SUCCESS-only, known
+  nonnegative indicator ≤cap, required-field NULL rejection, exact bytes and
+  downstream nonempty/hash/JSON checks. Keep UUID normalization/validation,
+  integer/text bounds, row/column order/count, extra-result rejection and all
+  transaction, cleanup, two-pass, admission, custody and privacy gates unchanged.
+- Unit Tester exclusively owns changes in existing
+  `ontology/adapters/test_demo_read_odbc.py` and, where relevant,
+  `ontology/contracts/test_demo_read.py`. Architect owns the precise §19.8
+  amendment in existing `docs/api-contract.md`; Planner independently reviews
+  **Architect output only**, never this plan. Docs Writer later aligns existing
+  `ontology/README.md` and `docs/testing-and-validation.md`; Planner alone
+  records subsequent status in this plan with independent Architect review.
+- Frontend/API tasks: **none** in `ontology/web/src/` or `ontology/api/`.
+  Hosted `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+  `foundry/tools/`, plus `fabric/notebooks/` and `infra/bicep/` are excluded.
+  No dependency, UI, schema, storage, diagnostics/raw-capture or privacy
+  expansion; no helper/population changes, new docs/ADR, historical rewrite,
+  permit refresh, HOLD clearance, cloud action, live retry or merge.
+
+## Tasks
+
+Current task status: **BD1–BD2 approved; BD3 correction and BD4–BD5 independent
+validation reported complete; BD6 FINAL APPROVED** by Code Reviewer 193e3a57
+for all four source/test artifacts, with no outstanding findings.
+**BD7 in progress**: Docs Writer's two documentation updates are proceeding in
+parallel, pending Architect review; independent Architect documentation/status
+approval remains pending. **BD8 publication pending**. The retained task
+contracts below are unchanged; their
+earlier interim-failure references are historical, superseded for current
+validation and review by the final results and explicit approval above.
+This amendment authorizes only the plan status edit: no source/test/other-document
+edits, test execution or live actions by Planner. Publication below is a retained
+downstream gate, not an action requested by this amendment; it means repository
+PR publication only, not ontology publication or live authority.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| BD1 | Independently review this scope amendment and source/docs applicability of the exact descriptor correction. | Architect | This amendment authored | **Given** current source, §19.8, supplied interim failures and the legacy references, **when** reviewing, **then** issue APPROVED or numbered CHANGES REQUESTED, assess the narrowly added `_typed_capture` dependency and whether the existing contract already dictates its type alignment, distinguish inferred mapping from unobserved Driver 18 metadata, and claim no proven live failing column/cause or expanded feature. |
+| BD2 | Resolve the exact descriptor contract requirement without unnecessary amendment. | Architect authors any necessary contract output; Planner independently reviews Architect output only | BD1 approved | **Given** accepted applicability and current §19.8, **when** checking the dependent type alignment, **then** explicitly determine whether the existing contract already requires `_typed_capture` to follow -3; if so record that determination without another contract change. Only if required, author a precise amendment for independent Planner approval. Retain SQL_VARBINARY (-3) for exactly the five BINARY_CAPS columns, SQL_C_BINARY (-2) retrieval, unchanged caps/guards and exact metadata equality; reject alternate types. Stop if unresolved. |
+| BD3 | Apply only the approved registry, `_cell` and directly dependent `_typed_capture` descriptor alignment. | Backend; no test authorship | BD1 scope approved; BD2 contract resolved and any amendment independently approved | **Given** the resolved exact contract and supplied failing contract tests, **when** correcting the two allowed source files, **then** registry metadata, `_cell` and `_typed_capture` agree on binary type -3, with only -4 → -3 in `_typed_capture`'s discriminator; valid bounded canonical binary strings/projections retain their existing validation rather than entering the integer path. GetData still requests -2; all caps, malformed/oversize/noncanonical rejection, SQL projections and every nonbinary/state/cleanup/security behavior remain unchanged. No dual-type compatibility, casts, truncation or broader refactor. |
+| BD4 | Independently author native descriptor and payload regressions. | Unit Tester exclusively authors tests; Backend owns source fixes | BD2 approved; BD3 available for final execution | **Given** literal scripted SQLDescribeColW names/types independently authored rather than derived from QUERIES/BINARY_CAPS, **when** dispatching rowsets, **then** -3 succeeds for all five binary columns and -4, SQL_BINARY (-2), wrong names/types, column-count and extra-result mismatches fail closed. **Given** embedded zero bytes, zero/exact-cap lengths, NULL, SQL_NO_TOTAL, over-cap indicators and truncation/warnings, **when** retrieving each binary field, **then** preserve exact indicated bytes on permitted input and reject invalid input with one SQL_C_BINARY call, preserving downstream empty-payload rejection. **Given** a scripted DemoImportReceipt rowset, **when** decoded, **then** manifest bytes, uppercase UUID normalization/canonical validation, row_count integer and bounded text succeed correctly; malformed UUID, required NULL and invalid integer/text cases still fail. |
+| BD5 | Execute focused network-blocked unittest validation and check exact current-byte fingerprints. | Unit Tester; Backend corrects source only | BD3–BD4 | **Given** the resolved contract, final source/tests and the existing contract tests exposing `_typed_capture`'s stale discriminator, **when** rerunning the focused suites below after correction, **then** report actual commands/counts/failures and final source/query fingerprints, demonstrate the existing failure is resolved without weakening assertions or canonical binary bounds, and retain state precapture/strict transaction/cleanup regressions. Preserve the interim 22 adapter PASS and 32 contract tests with 10 failures/2 errors as interim history; claim final PASS only from actual final execution. Existing registry-derived descriptor fixtures are not independent proof; do not reuse historical PASS counts or permits. |
+| BD6 | Independently review final source/tests and validation. | Code Reviewer, separate from Backend and Unit Tester | BD5 passes | **Given** final bytes and actual offline results, **when** reviewing, **then** approve or enumerate findings against §19.8 and this scope, confirm independent scripted descriptors and unchanged safety gates; later edits require affected revalidation/re-review. |
+| BD7 | Align existing README/testing notes; independently review final documentation and plan status. | Docs Writer authors notes after code approval; Planner owns plan status; Architect reviews independently | BD6 approved; BD2 contract approved | **Given** actual offline results and the supplied failed live attempt, **when** documenting, **then** distinguish supplied observation, legacy-document mapping and offline evidence, preserve history and WRITE HOLD, claim no Driver 18 descriptor capture or successful live read, and obtain Architect approval of final documentation and any plan status update. |
+| BD8 | Publish the scoped branch as a PR; notify user, no merge. | Authorized publication owner | BD6 and BD7 approved; stable reviewed bytes | **Given** independently reviewed source/tests/docs and offline validation, **when** committing/pushing/opening the scoped PR, **then** preserve unrelated work, report actual CI and offline-only disposition, request user review, and perform no merge, live retry or historical evidence/permit rewrite. Planner does not publish. |
+
+### Offline validation handoff — retained commands, completed results above; not Planner execution
+
+1. Purpose: validate native descriptors and reader contracts without live
+   identity/driver/network activity. Working directory for both commands:
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-read-binary-descriptors`.
+   Prerequisites: BD2 approval, BD3/BD4 ready, network-blocked synthetic mocks
+   and existing shared environment
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv`
+   with the required locked `sql-preflight` dependencies. No install/sync or
+   dependency change; report missing prerequisites and stop.
+2. Run focused adapters:
+   `UV_PROJECT_ENVIRONMENT=/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv uv run --offline --project ontology --locked --no-sync --extra sql-preflight python -B -m unittest discover -s ontology/adapters -p 'test_demo_read_odbc.py'`.
+3. Run focused contracts:
+   `UV_PROJECT_ENVIRONMENT=/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_demo_read.py'`.
+4. Expected: both pass with BD4/BD5 coverage and no real native loading, network
+   or credentials. Report exact commands, counts, fixed failure codes and
+   assertion failures to Code Reviewer; retain corrections and reruns honestly,
+   never raw/private diagnostics. Additional affected offline checks belong to
+   Unit Tester within scope. No UI/Playwright validation is warranted.
+
+## Risks
+
+- Adapter-only success does not establish reader contract consistency:
+  `_typed_capture` must use the exact same binary discriminator while retaining
+  bounded canonical binary string/projection validation. The dependent correction
+  and passing contract rerun are supplied above; final contract-test review
+  is now reported complete. Offline approval does not establish live behavior.
+- Legacy Native Client documentation supports the proposed mapping but does not
+  establish actual Driver 18 behavior. Unknown failing column/type means the
+  correction may not resolve the live failure; stop rather than broaden acceptance.
+- Existing native fixtures derive descriptors from the registry and can hide a
+  mistaken expectation. Independent literal descriptors are a required gate.
+- Confusing SQL_VARBINARY (-3), SQL_LONGVARBINARY (-4), SQL_BINARY (-2) and the
+  retrieval target SQL_C_BINARY (-2) could break decoding or weaken rejection.
+- Source/query fingerprints change even if SQL text does not. Historical
+  admissions, consumed permits and approvals remain immutable and nonreusable.
+  Offline success cannot clear WRITE HOLD or qualify a live read.
+
+## Open questions
+
+- Scope/contract applicability is approved for the exact -3 correction; no new
+  contract question or dual-type acceptance is opened by this status update.
+- Code Reviewer 193e3a57's previously pending contract-test follow-up is
+  resolved: FINAL APPROVED for all four source/test artifacts, no outstanding
+  findings.
+- Docs Writer's two documentation updates are in progress in parallel, pending
+  Architect review. Their completion, independent Architect documentation/status
+  approval and repository publication remain pending; do not infer them from
+  source/test approval or test PASS.
+- Which live column/type caused `payload-invalid` remains unknown and is not a
+  prerequisite to an honestly qualified offline correction. No new diagnostic
+  capture or live investigation is authorized by this checkpoint.
+
+**HANDOFF — Architect:** independently review this current checkpoint status;
+Planner has not self-reviewed it. Plan/contract are approved; independent final
+offline results are 22 adapter PASS (0.510s), 33 contract PASS (15.216s),
+10 repeated cleanup PASS (14.849s), and four-file Ruff/diff PASS. Preserve the
+corrected intermediate issues and unchanged scope/history. Code Reviewer
+193e3a57 issued FINAL APPROVED for all four source/test artifacts, with no
+outstanding findings; exact source changes are the three -4 → -3 discriminator
+alignments and the test-only asynchronous cleanup instrumentation is correct.
+Docs Writer's two documentation updates are proceeding in parallel, pending
+your review alongside this status amendment. Architect documentation/status
+approval and scoped repository publication remain pending; no PR or publication
+completion is claimed. No observed current Driver 18
+type, proven live cause, successful live qualification, live retry, merge or
+HOLD clearance is claimed or authorized. This session changes only this plan.
+
+---
+
+# Historical checkpoint — 2026-12-16: narrow demo-reader state precapture fix
 
 ## Goal
 

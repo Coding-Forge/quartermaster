@@ -66,7 +66,9 @@ milestones, remaining work and the proposed approval sequence.
 [current-state demo reader](#isolated-read-only-fabric-demo-consumer) now has a
 live-capable library/CLI. Its approval and tests are **offline only**;
 **no live reader result accepted or qualified**. Three older attempts were
-rejected; the current precapture correction has not been run live. This does not change the default
+rejected; a later correctly staged precapture attempt passed transaction checks
+but failed receipt acquisition. The current binary-descriptor correction has
+not been run live. This does not change the default
 fixture workspace or qualify the older delegated SQL adapter.
 
 ## Isolated read-only Fabric demo consumer
@@ -78,11 +80,31 @@ Their retained proposal/review headings are specification history, not live
 execution evidence. Supplied Code Reviewer **41cacfaf APPROVED** the
 Backend-authored source and independently UnitTester-authored tests, with no
 findings, offline only. See the [scoped validation record](../docs/testing-and-validation.md#isolated-read-only-demo-consumer--offline-validation).
-This documentation awaits independent Architect **73954cfd** accuracy review.
+This documentation awaits independent Architect accuracy review.
 
-**Latest supplied checkpoint — typed state precapture:** the reader now captures
-`@@TRANCOUNT` into `@entry_count int` and `XACT_STATE()` into
-`@entry_state smallint` before the DMV SELECT, as pinned in §19.8. The same
+**Latest supplied checkpoint — binary descriptors:** same Code Reviewer
+**193e3a57 APPROVED final source/tests**, including the contract-test follow-up,
+per the final hand-off (superseding the plan's pending-review status).
+The only three source changes are binary discriminators **-4 → -3**:
+the adapter query registry, `ReadSession._cell` and the dependent
+`demo_read.py::_typed_capture`. All five binary columns require exact
+**SQL_VARBINARY (-3)**; **SQL_C_BINARY (-2)** remains the retrieval target,
+not an accepted SQL descriptor. SQL_LONGVARBINARY (-4) and SQL_BINARY (-2)
+remain rejected. Caps are unchanged: `raw_bytes=65536`,
+`canonical_bytes=65536`, `manifest_bytes=131072`, `record_bytes=8192`,
+`key_bytes=2048`. One-call bounded retrieval, exact metadata equality,
+nonempty/hash/JSON validation and all nonbinary guards remain unchanged.
+
+Microsoft's legacy SQL Server Native Client
+[Data Type Usage](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-results/data-type-usage)
+and [SQLDescribeCol](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-api/sqldescribecol)
+documentation maps `varbinary(max)` to SQL_VARBINARY. This is documented
+legacy mapping, **not retained Driver 18 descriptor evidence** or proof of
+the failed live read's cause.
+
+The earlier typed state precapture remains: `@@TRANCOUNT` into
+`@entry_count int` and `XACT_STATE()` into `@entry_state smallint` before
+the DMV SELECT. The same
 five columns/order and ODBC types remain: `transaction_count` INTEGER (4),
 `transaction_state` SMALLINT (5), `lock_timeout_ms` INTEGER (4),
 `implicit_transactions` INTEGER (4), `isolation_level` SMALLINT (5).
@@ -93,14 +115,23 @@ and cleanup are unchanged.
 
 The three older rejected attempts retained the **count=0/state=1 row
 fingerprint**; no read was accepted. Observation timing remains a
-**hypothesis, not a proven engine cause**. Supplied latest offline results:
-**16 adapter tests PASS in 0.468s**, **30 contract tests PASS in 13.819s**,
-**Ruff on three Python files PASS**, **diff check PASS**. The first contract
-run had **three subcase test-assertion errors**, corrected by the original
-author before the final all-PASS run. Independent Code Reviewer **APPROVED
-the final source/tests**, bound to those final bytes, not future changes.
-The earlier review above is historical, not approval of this correction.
-Current source/query fingerprints have changed: old permits are **not reusable**;
+**hypothesis, not a proven engine cause**. A later correctly staged precapture
+attempt (`bd9b5377`) passed BEGIN/active checks, then failed `payload-invalid`
+in `rows:DemoImportReceipt`; ROLLBACK, idle confirmation, close and worker
+exit **0** were reported. The failing column/type was not retained and the
+cause remains unproven. This was not a successful receipt/dependency read.
+
+Supplied final independent offline results, not documentation-author execution:
+**22 adapter tests PASS in 0.510s**, **33 contract tests PASS in 15.216s**;
+two cleanup methods repeated five times each: **10 PASS in 14.849s**;
+**Ruff on four scoped Python files and diff check PASS**. Intermediate issues
+were corrected: the missing dependent typed-capture alignment, a new-test
+fixture/lint issue and a prior flaky assertion of callback completion order.
+The latter now observes dispatch synchronously with controlled callback
+timings in tests only; **production cleanup is unchanged**.
+Review binds the final source/tests, not future edits or live behavior.
+Current source fingerprints changed despite unchanged SQL; fresh binding of
+the final source/query fingerprints is required. Old permits are **not reusable**;
 historical evidence and consumed admissions remain unchanged. No live retry,
 execution, dependency/UI/API/migration qualification or WRITE HOLD clearance
 follows. Architect reviews this documentation separately.
@@ -258,7 +289,7 @@ Admission binds actual final reader/helper source-map and query-registry
 fingerprints, raw config/baseline, operator and a positive **≤30-minute**
 window with the **180-second** invocation budget remaining at entry/reservation.
 It must be newly endorsed for the final source bytes, including the final
-import-only edit; an earlier source fingerprint is not reusable. The old
+binary-descriptor correction; an earlier source fingerprint is not reusable. The old
 schema-change window is historical context, not current read approval.
 These are private human trust bindings, not signed authorization or SQL grants.
 
@@ -279,9 +310,14 @@ at 2 MiB. Exhaustion/unknown entries stop, not automatic rotation.
 directory is the deliberately nonoperational absolute placeholder
 `/ABSOLUTE/PATH/TO/REVIEWED-CHECKOUT`. As a prerequisite, replace this placeholder
 with your absolute checkout root in both the working-directory declaration and
-the `cd` command below before using the offline steps
-(branch `feat/i2-demo-readonly-consumer`; supplied base
-`008e6841af40225982dd2c256ac29db74cad7473`).
+the `cd` command below before using the offline steps.
+For offline checks, use the reviewed `fix/demo-read-binary-descriptors`
+worktree. **For any separately authorized live invocation, use only a directly
+staged archive of the exact reviewed bytes under the enclosing
+`ontology/.local/`, not the nested Git worktree
+`ontology/.local/worktrees/demo-read-binary-descriptors`.** Select that staged
+root as the live cwd and bind fresh admission to its final fingerprints;
+staging does not authorize execution or permit reuse.
 These instructions were not executed by the documentation author.
 
 1. **Prepare the offline boundary.** Use Linux, Python **3.13**, uv and the
@@ -320,7 +356,7 @@ These instructions were not executed by the documentation author.
    ```
 
    Expect schema/reference validation and passing focused suites (supplied
-   latest checkpoint: **30 contracts + 16 adapters**). These are not
+   latest checkpoint: **33 contracts + 22 adapters**). These are not
    driver/SQL qualification. On failure report actual counts, safe failing
    test IDs and fixed codes; redact synthetic token strings and all private
    paths/identifiers. Do not substitute live clients to resolve a mock failure.
@@ -342,7 +378,8 @@ These instructions were not executed by the documentation author.
    identity is supplied by this procedure. Missing approval/rights means
    **live SQL read not run**; do not probe the target to fill gaps.
 5. **Future approved invocation only—not a command to run now.** From the
-   same cwd, an authorized operator would use this exact command structure
+   directly staged reviewed archive root described above, an authorized
+   operator would use this exact command structure
    once, substituting only independently approved protected absolute paths.
    The placeholders below are deliberately nonoperational:
 
@@ -366,7 +403,9 @@ These instructions were not executed by the documentation author.
    provenance, both passes, unchanged historical ledger, rollback/cleanup,
    evidence hash and limitations; summary counts alone are insufficient.
    No accepted live reader result is recorded; the three older attempts were
-   rejected and the precapture correction is offline-only. On failure stop:
+   rejected; the later staged precapture attempt failed receipt acquisition
+   despite passing transaction/cleanup checks. The current binary correction
+   has not been run live. On failure stop:
    report command with paths replaced by placeholders, UTC window, exit
    status, outcome/code and safe test IDs/counts only. Run/evidence IDs and
    hashes go only through the approved private evidence channel; never send

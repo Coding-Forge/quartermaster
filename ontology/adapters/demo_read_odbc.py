@@ -99,7 +99,7 @@ def _registry():
         for column in COLUMNS[table]:
             quoted = f"[{column}]"
             if column in BINARY_CAPS:
-                expression, kind = quoted, -4
+                expression, kind = quoted, -3
             elif column == "row_count":
                 expression, kind = quoted, 4
             elif column == "as_of_date":
@@ -192,7 +192,7 @@ class ReadSession:
 
     def _cell(self, index, name, kind, operation):
         n, check = self.native, self.check
-        if kind == -4:
+        if kind == -3:
             cap = BINARY_CAPS[name]
             buffer, indicator = n.c.create_string_buffer(cap), n.length()
             check(n.checked("SQLGetData", 3, n.stmt, n.stmt, index, -2,

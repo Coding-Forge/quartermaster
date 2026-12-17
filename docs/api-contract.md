@@ -6417,19 +6417,72 @@ varbinary(max): implement the small isolated read dispatcher/decoder in the new
 adapter, retaining exact SQLDescribeCol name/type checks, one-row fetches and
 SQLMoreResults=SQL_NO_DATA. Text projections above are SQL_WVARCHAR (-9);
 row_count SQL_BIGINT (-5), integers SQL_INTEGER (4), state SQL_SMALLINT (5);
-binary payloads are SQL_LONGVARBINARY (-4) per the reviewed schema.
+the five binary payload columns below require SQL_VARBINARY (-3).
 
-For each binary cell use one SQLGetData(SQL_C_BINARY=-2) into an explicit
-column-sized buffer: raw/canonical catalog 65536, manifest 131072, record 8192,
-key 2048 bytes. Require SQL_SUCCESS, a nonnegative known indicator ≤cap,
-no NULL for required fields, no SQL_NO_TOTAL, truncation/warning or repeated
-unbounded GetData loop. Preserve exactly indicated bytes (including zero
-bytes), then apply required nonempty/hash/JSON checks. Text uses existing
+**2026-12-16 binary-descriptor correction; independent Planner review required:**
+this amends the proposed reader contract, not a claim of implemented or
+observed platform behavior. At this checkpoint the adapter's registry and
+`ReadSession._cell` still select SQL_LONGVARBINARY (-4); the narrowly approved
+follow-up changes both expectations to SQL_VARBINARY (-3), leaving SQL text
+and raw binary projections unchanged. Exactly these `BINARY_CAPS` entries
+receive that descriptor and the existing byte caps:
+
+| Table.column | SQLDescribeColW SQL type | SQLGetData C target | Buffer cap (bytes) |
+|---|---|---|---|
+| DemoCatalog.raw_bytes | SQL_VARBINARY (-3) | SQL_C_BINARY (-2) | 65536 |
+| DemoCatalog.canonical_bytes | SQL_VARBINARY (-3) | SQL_C_BINARY (-2) | 65536 |
+| DemoImportReceipt.manifest_bytes | SQL_VARBINARY (-3) | SQL_C_BINARY (-2) | 131072 |
+| DemoRecord.record_bytes | SQL_VARBINARY (-3) | SQL_C_BINARY (-2) | 8192 |
+| DemoRecord.key_bytes | SQL_VARBINARY (-3) | SQL_C_BINARY (-2) | 2048 |
+
+The original and corrected demo DDL declare all five as `varbinary(max) NOT
+NULL`, with the listed DATALENGTH bounds; the reader selects them without
+conversion. Microsoft's [Data Type Usage](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-results/data-type-usage)
+explicitly maps `varbinary(max)` to SQL_VARBINARY, and
+[SQLDescribeCol](https://learn.microsoft.com/en-us/sql/relational-databases/native-client-odbc-api/sqldescribecol)
+documents the large-value SQL_VARBINARY descriptor. These are legacy SQL Server
+Native Client references: they support this documented-mapping contract
+correction, not an observed Driver 18/Fabric GCC High mapping. MAX storage and
+client buffer caps do not themselves imply SQL_LONGVARBINARY.
+
+The supplied corrected-state-probe live attempt passed BEGIN/active checks,
+then failed `payload-invalid` in `rows:DemoImportReceipt`; ROLLBACK, idle
+confirmation, close and worker exit 0 were reported. No failing column or
+descriptor was retained. Descriptor mismatch is not a proven cause, and this
+correction does not establish a successful payload read or authorize a live
+retry, diagnostic capture, permit reuse or WRITE HOLD clearance. Actual
+platform compatibility remains unqualified; any future authorized observation
+that conflicts with this exact mapping requires contract resolution, not
+automatic acceptance of another type.
+
+Before fetching, require the existing exact column count, order, names and
+SQLDescribeColW type equality. For these five columns reject SQL_LONGVARBINARY
+(-4), SQL_BINARY (-2) and every SQL type other than -3 with `payload-invalid`;
+SQL_C_BINARY (-2) is only the retrieval target, not an accepted SQL descriptor.
+Do not introduce a dual-type/blanket allowlist, short cast or payload conversion.
+
+For each binary cell use one SQLGetData(SQL_C_BINARY=-2) into the explicit
+column-sized buffer above. Require SQL_SUCCESS (0), rejecting
+SQL_SUCCESS_WITH_INFO, truncation/warnings and native failures under the
+existing checked-call/diagnostic rules. Require a known indicator in
+`0 <= indicator <= cap`; NULL (SQL_NULL_DATA), SQL_NO_TOTAL and other negative
+or over-cap indicators fail the existing `bounds-exceeded` guard. All five
+binary fields are required; NULL is never an empty payload. Preserve exactly
+the indicated bytes, including embedded zero bytes, without terminator
+interpretation, padding or truncation, then encode as lowercase hex. A zero
+indicator is permitted by the bounded decoder but the existing downstream
+nonempty/hash/JSON validation must reject an empty required payload. No second
+GetData call, chunking or unbounded loop is admitted. Text uses existing
 bounded UTF-16 checks and exact declared-length bounds; nullable kind selectors
 alone may be NULL. No stringification/type coercion, trimming or collation
 folding. UUID case normalization is only for SQL UUID casts; validate the
 canonical encoding. Extra/missing columns, result sets or diagnostics stop.
 Native scratch caps are not guarantees about driver-internal allocation.
+Integer/row-type checks, hashes, row bounds, extra-result rejection and all
+transaction, cleanup, two-pass, admission, custody and privacy gates are
+unchanged. Independent literal native-descriptor/payload regressions and
+Planner approval of this amendment are required before accepting the source
+correction; registry-derived fixtures alone do not qualify the mapping.
 
 #### Read transaction, drift detection and cleanup
 

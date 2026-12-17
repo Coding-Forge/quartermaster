@@ -137,6 +137,44 @@ class OfflineCase(unittest.TestCase):
 
 
 class PublicationArtifactTests(OfflineCase):
+    def test_reader_v2_manifest_preserves_every_non_source_member_and_exact_source_delta(self):
+        original_path = "ontology/migrations/0004_i2_demo_publication.manifest.json"
+        reader_path = "ontology/migrations/0004_i2_demo_publication_reader_v2.manifest.json"
+        original_raw = (ROOT / original_path).read_bytes()
+        original = json.loads(original_raw)
+        reader = json.loads((ROOT / reader_path).read_bytes())
+        self.assertEqual(
+            sha(original_raw),
+            "c52a42241a8a026e8e7f98e6f864edc5bbe76be4b799c89f6753b158669f7eec",
+        )
+        self.assertEqual(set(reader), set(original))
+        self.assertEqual(
+            {key: value for key, value in reader.items() if key != "source_hashes"},
+            {key: value for key, value in original.items() if key != "source_hashes"},
+        )
+        self.assertEqual(set(reader["source_hashes"]), set(original["source_hashes"]))
+        changed = {
+            path for path in original["source_hashes"]
+            if original["source_hashes"][path] != reader["source_hashes"][path]
+        }
+        self.assertIn("ontology/adapters/demo_publication_odbc.py", changed)
+        self.assertLessEqual(changed, {
+            "ontology/demo_publication.py", "ontology/demo_publication_custody.py",
+            "ontology/operator_demo_publication.py", "ontology/adapters/demo_publication_odbc.py",
+        })
+        self.assertEqual(
+            {path: sha((ROOT / path).read_bytes()) for path in reader["source_hashes"]},
+            reader["source_hashes"],
+        )
+        self.assertEqual(
+            sha((ROOT / "ontology/migrations/0004_i2_demo_publication.sql").read_bytes()),
+            "5f122d754da297760aea75586714cfea4f4a0046bde101ba986abc2cc303863c",
+        )
+        self.assertEqual(
+            digest(reader["registry"]),
+            "84f54c3236c7cecacf7a929df83b61130e8051f1a6d6bf9bc3e17e19fcdeb02a",
+        )
+
     def test_seven_slices_cover_raw_sql_and_exact_append_only_objects(self):
         sql_path = ROOT / "ontology/migrations/0004_i2_demo_publication.sql"
         manifest_path = sql_path.with_suffix(".manifest.json")

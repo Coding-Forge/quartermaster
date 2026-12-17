@@ -249,6 +249,9 @@ def worker(channel, inputs, deadline, cli_runner=None, session_factory=None, inh
             new_rows = {"events": passes[0]["rows:DemoPublicationEvent"],
                         "release": passes[0]["rows:DemoPublishedCatalog"][0]
                         if passes[0]["rows:DemoPublishedCatalog"] else None}
+            if inputs["mode"] == "inspect-install" and inputs.get("recovery"):
+                second_candidate, second_original = candidate_from_capture(passes[1], inputs)
+                validate_new_rows(passes[1], inputs, second_candidate, second_original)
             if inputs["mode"] == "validate-current":
                 validate_new_rows(passes[0], inputs, candidate, original, stage="inspect-install")
                 row = validation_row(inputs, candidate, passes, now())

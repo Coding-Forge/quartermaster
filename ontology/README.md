@@ -73,7 +73,7 @@ fixture workspace or qualify the older delegated SQL adapter.
 
 ## Bounded synthetic Fabric publication
 
-**2026-12-17 — implemented, default off; live result not established here.**
+**2026-12-17 — parser recovery approved offline; fresh live inspection not executed.**
 `operator_demo_publication.py` provides six closed modes:
 `validate-artifacts`, `install`, `inspect-install`, `validate-current`,
 `publish`, `inspect-release`. This is separate from the SQLite mock lifecycle,
@@ -92,8 +92,12 @@ This is SQL DDL/data publication, not Azure infrastructure provisioning or
 general I2 approval.
 
 Follow the numbered [operator runbook](../docs/customer-deployment.md#bounded-synthetic-fabric-publication--operator-runbook)
-for prerequisites, exact working directory, six mode commands, separate live
-gates and stop conditions. After validate-current, the original human must
+for prerequisites, exact working directory, the recovery inspection sequence,
+separate live gates and stop conditions. **Do not rerun install.** Before
+validate-current reservation or credentials, the original human must separately
+supply `InspectionCompletion` only after actually receiving successful
+post-final-gate inspect-install return (CLI JSON and exit 0). After
+validate-current, that human must
 actually receive its successful **post-final-gate result and CLI exit 0**;
 durable evidence alone cannot authorize publication. Independent technical
 review and that human's explicit owner acceptance are separate requirements.
@@ -103,17 +107,33 @@ Exact input/candidate/hash contracts remain in
 [API contract §19.9](../docs/api-contract.md#199-proposed--fresh-synthetic-publication-held-history-stays-held)
 and [ADR 0012](../docs/adr/0012-isolated-i2-demo-population.md#fresh-synthetic-publication-amendment--2026-12-17);
 their proposal/review headings retain specification history. Current supplied
-source/test approval, the added exceptional-inspection regressions (final
-matrix review pending) and **PASS** retained-artifact offline preflight are recorded in
+source/test approval and **PASS** retained-capture offline validation are recorded in
 [testing and validation](../docs/testing-and-validation.md#bounded-synthetic-fabric-publication--validation-status).
-The initial combined run passed **71 tests in 374.863s**; the expanded custody
-suite passed **58 tests in 461.427s**. Together with 21 other previously passed
-tests, these cover **79 distinct tests**, not a combined 79-test run.
-One guarded offline invocation returned `artifacts-valid` / `code:null`,
-without SQL, native calls, tokens, network or phase reservation. All **33
-originals** retained their bytes/inodes/custody; **27 staged artifacts** matched
-exactly. Independent packet byte/custody review remains in progress.
-No live installation or publication has occurred.
+Same CodeReviewer **b98 FINAL OFFLINE ACCEPTANCE APPROVED** all nine source/test
+artifacts. Independent runner **c98** reports **96 contract/custody PASS in
+626.930s**, **3 operator PASS in 0.684s**, and **18 adapter PASS in 0.051s**:
+**117 distinct cases across three separate runs**, not one combined run.
+Both actual retained captures passed **20/20 predicates each** in **0.435206s**;
+75 protected files remained unchanged.
+
+The actual first install acknowledged **all seven autocommit submissions**;
+two equal retained captures showed three new tables, three triggers and
+extension/events/releases **1/0/0**. Nevertheless it **FAILED**, CLI exit **1**,
+`partial-ddl`, `installed_capture:null`; its attempt remains consumed.
+Reported cleanup completed, but did not undo autocommitted DDL. It is neither
+verified installation nor publication. Original **1/2/1/6 DRAFT**, 29 empty
+tables, 33 original files and **HOLD** remain unchanged.
+
+The finite parser now accepts SQL Server's normalized prefix `NOT column LIKE
+literal` only as the supported `NOT LIKE` predicate; it is not general NOT
+support. Read-only recovery binds the original failed permit/attempt/evidence
+and entire immutable extension row to reviewed corrected runtime through a
+closed compatibility declaration/report. The new
+`0004_i2_demo_publication_reader_v2.manifest.json` is a reader fingerprint,
+not new DDL; original SQL, manifest and query registry are preserved.
+No DDL retry, old-row rewrite or automatic progression is authorized.
+Fresh live recovery inspection, validate-current and publication remain
+**not executed** at this checkpoint.
 No live command was run to author these docs. Architect accuracy review is pending.
 
 ## Isolated read-only Fabric demo consumer

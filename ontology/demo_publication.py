@@ -44,7 +44,27 @@ POPULATION_SHA256 = "6c9e8ba0161ad4ef112fc93f6957c0f7ae46c0749e8474fe4d6360fe5e7
 TARGET_SHA256 = "1c86eaedb94512a0e0bdfe5923d7b60243e1e7eba0ac091284ea273b6d0e6d09"
 ACCEPTED_READ_SHA256 = "4129f52b39af4ba88e59391b3bbe1dc959c489c325b31c61e24ab0253abf107e"
 SQL_PATH = "ontology/migrations/0004_i2_demo_publication.sql"
-MANIFEST_PATH = "ontology/migrations/0004_i2_demo_publication.manifest.json"
+ORIGINAL_MANIFEST_PATH = "ontology/migrations/0004_i2_demo_publication.manifest.json"
+MANIFEST_PATH = "ontology/migrations/0004_i2_demo_publication_reader_v2.manifest.json"
+RECOVERY_ANCHORS = {
+    "workflow_id": "e82adb6d-f6bd-4cfe-bc1b-ebe11d5c946f",
+    "run_id": "ef5e4398-20e6-4e7f-8ae4-b1ef16f54d4d",
+    "permit_id": "32359c17-e58f-4cac-8392-247390b50f09",
+    "attempt": "0ffaa98d1bd50f1045ea23a7b552796bd32bbb576dd0d447efa6e7d3f27060ce",
+    "permit": "d5c8aa4e43ea930335ab6e9b0297953cd146ab6a0829ac516f39b411b70702f1",
+    "evidence": "d544ed5c2f5b095de2ac8c5e2abd50ad4c06a03a1ea74b10e23603a0118fe909",
+    "config": "6d0ea8a88080e37c7bdc74aba10e915e34c8e791b8aebc6fb889b0aa607a7335",
+    "policy": "cd90d5f25830cd22561cd9fa9b0aa693651080f7ce4db6ab7d54f44cae4fc6d4",
+    "manifest": "c52a42241a8a026e8e7f98e6f864edc5bbe76be4b799c89f6753b158669f7eec",
+    "source": "f3e824f032916e95d9b9bd586ee42dcfdef822f1fbf010ae2849cce677b01565",
+    "query": "84f54c3236c7cecacf7a929df83b61130e8051f1a6d6bf9bc3e17e19fcdeb02a",
+    "sql": "5f122d754da297760aea75586714cfea4f4a0046bde101ba986abc2cc303863c",
+    "extension": "a48983201c5ebc661dad0264aae5e4d288a195afacd615ab8871b733cd1b5aaa",
+}
+RECOVERY_SOURCE_PATHS = (
+    "ontology/adapters/demo_publication_odbc.py", "ontology/demo_publication.py",
+    "ontology/demo_publication_custody.py", "ontology/operator_demo_publication.py",
+)
 SCHEMA_PATH = "ontology/contracts/catalog.schema.json"
 CATALOG_PATH = "ontology/contracts/fixtures/supply-chain.catalog.json"
 VALIDATOR_PATH = "ontology/contracts/validate.py"
@@ -477,6 +497,182 @@ def candidate_from_capture(capture, inputs, *, installed=True):
     return candidate, document
 
 
+def validate_retained_install(inputs):
+    """Pure recovery validator over explicit protected snapshots; no I/O/SQL.
+
+    This reports compatibility of observations, never successful installation
+    or receipt of a subsequent invocation's completion.
+    """
+    from adapters.demo_publication_odbc import registry_document
+    from demo_publication_custody import (
+        ATTEMPT_FIELDS,
+        EVIDENCE_FIELDS,
+        HISTORICAL_PERMIT_FIELDS,
+    )
+
+    recovery = inputs["recovery"]
+    declaration, original = recovery["declaration"], recovery["manifest"]
+    permit, policy, anchor = inputs["permit"], inputs["policy"], RECOVERY_ANCHORS
+    attempt = exact(recovery["attempt"], ATTEMPT_FIELDS, "custody-invalid")
+    historical = exact(recovery["permit"], HISTORICAL_PERMIT_FIELDS, "approval-denied")
+    evidence = exact(recovery["evidence"], EVIDENCE_FIELDS, "custody-invalid")
+    raw = inputs["snapshots"].raw
+    for member, name in (("install_attempt", "attempt"), ("install_permit", "permit"),
+                         ("failed_install_evidence", "evidence"), ("original_manifest", "manifest")):
+        ref = declaration[member]
+        check(sha(raw[ref["path"]]) == ref["sha256"] == anchor[name], "artifact-mismatch")
+    check(attempt["format"] == "i2-demo-publication-attempt-v1"
+          and canonical(attempt) == raw[declaration["install_attempt"]["path"]]
+          and attempt["mode"] == historical["mode"] == evidence["mode"] == "install"
+          and attempt["workflow_id"] == historical["workflow_id"] ==
+          evidence["workflow_id"] == declaration["workflow_id"] == policy["workflow_id"] ==
+          anchor["workflow_id"]
+          and attempt["permit_id"] == historical["permit_id"] == anchor["permit_id"]
+          and attempt["run_id"] == historical["run_id"] == evidence["run_id"] == anchor["run_id"]
+          and attempt["permit_sha256"] == evidence["permit_sha256"] == anchor["permit"],
+          "custody-invalid")
+    for key, name in (("config_sha256", "config"), ("policy_sha256", "policy")):
+        check(attempt[key] == historical[key] == declaration[key] == permit[key] == anchor[name],
+              "approval-denied")
+    check(historical["format"] == "i2-demo-publication-permit-v1"
+          and historical["manifest_sha256"] == anchor["manifest"]
+          and historical["source_set_sha256"] == declaration["original_source_set_sha256"] ==
+          anchor["source"]
+          and historical["query_set_sha256"] == declaration["query_set_sha256"] ==
+          permit["query_set_sha256"] == digest(original["registry"]) == anchor["query"]
+          and historical["expected_operator_oid"] == policy["operator_oid"]
+          and type(historical["max_attempts"]) is int and historical["max_attempts"] == 1
+          and type(historical["expected_event_count"]) is int
+          and historical["expected_event_count"] == 0
+          and all(historical[k] is None for k in (
+              "expected_event_tip_sha256", "predecessor_evidence", "original_publish_permit",
+              "owner_approval", "technical_review")), "approval-denied")
+    identifier(historical["approval_reference"])
+    reserved = utc(attempt["started_at_utc"])
+    start, end = utc(historical["not_before_utc"]), utc(historical["expires_utc"])
+    check(timedelta(0) < end - start <= timedelta(minutes=30)
+          and start <= reserved and reserved + timedelta(seconds=180) < end, "approval-denied")
+    check(evidence["format"] == "i2-demo-publication-evidence-v1"
+          and evidence["outcome"] == "failed" and evidence["code"] == "partial-ddl"
+          and evidence["cleanup_code"] is None
+          and all(evidence[k] is True for k in (
+              "rollback_confirmed", "idle_confirmed", "closed", "worker_dead"))
+          and evidence["commit_attempted"] is False and evidence["commit_acknowledged"] is False
+          and type(evidence["worker_exitcode"]) is int and evidence["worker_exitcode"] == 0
+          and evidence["caveats"] == list(CAVEATS)
+          and evidence["historical_ledger_before_sha256"] ==
+          evidence["historical_ledger_after_sha256"] == policy["historical_ledger_sha256"],
+          "publication-latched")
+    check(utc(evidence["started_at_utc"]) <= reserved
+          <= utc(evidence["completed_at_utc"]), "custody-invalid")
+    for path in (inputs["config_path"], inputs["config"]["policy"]["path"],
+                 declaration["install_attempt"]["path"], declaration["install_permit"]["path"]):
+        check(evidence["input_hashes"].get(path) == sha(raw[path]), "custody-invalid")
+    identity = evidence["identity_comparisons"]
+    population = inputs["population"]
+    check(type(identity) is dict and identity["matched"] is True
+          and identity["cloud"] == "AzureUSGovernment" and identity["human_account"] is True
+          and identity["claim_inspection_not_signature_verification"] is True
+          and identity["operator_oid"] == policy["operator_oid"]
+          and identity["tenant_id"] == population["expected_tenant_id"]
+          and identity["subscription_id"] == population["expected_subscription_id"]
+          and identity["audience"] in ("https://database.usgovcloudapi.net/",
+                                       "https://database.usgovcloudapi.net")
+          and identity["issuer"] in (
+              f"https://sts.windows.net/{population['expected_tenant_id']}/",
+              f"https://login.microsoftonline.us/{population['expected_tenant_id']}/v2.0"),
+          "custody-invalid")
+    actual_sources = {}
+    for item in declaration["original_sources"]:
+        actual_hash = sha(raw[item["artifact"]["path"]])
+        check(actual_hash == item["artifact"]["sha256"], "artifact-mismatch")
+        actual_sources[item["repository_path"]] = actual_hash
+    check(actual_sources == original["source_hashes"] == recovery["source_hashes"]
+          and digest(recovery["source_hashes"]) == anchor["source"]
+          and original["registry"] == inputs["manifest"]["registry"] == registry_document()
+          and original["sql_sha256"] == inputs["manifest"]["sql_sha256"] ==
+          sha(inputs["artifacts"][SQL_PATH]) == anchor["sql"]
+          and canonical({k: v for k, v in original.items() if k != "source_hashes"}) ==
+          canonical({k: v for k, v in inputs["manifest"].items() if k != "source_hashes"}),
+          "artifact-mismatch")
+    corrected = {p: sha(b) for p, b in inputs["artifacts"].items()}
+    delta = sorted(p for p in corrected if corrected[p] != recovery["source_hashes"][p])
+    check(set(corrected) == set(recovery["source_hashes"]) == set(SOURCE_PATHS)
+          and corrected == inputs["manifest"]["source_hashes"]
+          and delta == declaration["changed_source_paths"]
+          and set(delta) <= set(RECOVERY_SOURCE_PATHS)
+          and RECOVERY_SOURCE_PATHS[0] in delta
+          and declaration["corrected_manifest_sha256"] == permit["manifest_sha256"] !=
+          anchor["manifest"]
+          and declaration["corrected_source_set_sha256"] == permit["source_set_sha256"] ==
+          digest(corrected) != anchor["source"], "artifact-mismatch")
+    new_rows = exact(evidence["new_rows"],
+                     "acknowledged_ddl pre_install_passes installed_capture", "publication-latched")
+    check(type(new_rows["acknowledged_ddl"]) is int and new_rows["acknowledged_ddl"] == 7
+          and new_rows["installed_capture"] is None, "publication-latched")
+    dispatches = evidence["dispatches"]
+    check(type(dispatches) is list and len(dispatches) <= 640, "bounds-exceeded")
+    writes = []
+    for dispatch in dispatches:
+        exact(dispatch, "operation sql_sha256 started_at_utc completed_at_utc code",
+              "custody-invalid")
+        operation = dispatch["operation"]
+        if operation.startswith(("ddl:", "insert:")) or operation == "commit":
+            writes.append(dispatch)
+    check([d["operation"] for d in writes] ==
+          [f"ddl:{n}" for n in range(1, 7)] + ["insert:DemoPublicationExtension"],
+          "custody-invalid")
+    for dispatch, submission in zip(writes, original["submissions"], strict=True):
+        check(dispatch["code"] is None and dispatch["sql_sha256"] == submission["sha256"]
+              and reserved <= utc(dispatch["started_at_utc"])
+              <= utc(dispatch["completed_at_utc"]) < end, "custody-invalid")
+    installed = evidence["passes"]
+    prepasses = new_rows["pre_install_passes"]
+    check(type(installed) is list and len(installed) == 2 and installed[0] == installed[1]
+          and type(prepasses) is list and len(prepasses) == 2 and prepasses[0] == prepasses[1],
+          "publication-latched")
+    extension_rows = installed[0]["rows:DemoPublicationExtension"]
+    check(type(extension_rows) is list and len(extension_rows) == 1
+          and digest(extension_rows) == declaration["original_extension_rows_sha256"] ==
+          anchor["extension"], "artifact-mismatch")
+    validation_inputs = {**inputs, "mode": "inspect-install",
+                         "install_extension": dict(extension_rows[0]),
+                         "install_run_id": anchor["run_id"]}
+    # Do not let caller state replace the retained metadata baseline.
+    validation_inputs.pop("installed_capture", None)
+    for capture in prepasses:
+        candidate_from_capture(capture, validation_inputs, installed=False)
+    captures = []
+    for capture in installed:
+        candidate, document = candidate_from_capture(capture, validation_inputs)
+        validate_new_rows(capture, validation_inputs, candidate, document)
+        table_ids = {row["object_id"] for row in capture["Q5"]
+                     if row["name"] in NEW_COLUMNS and row["type"].rstrip() == "U"}
+        count = sum(row["parent_object_id"] in table_ids for row in capture["Q8"])
+        check(1 <= count <= 512 and count == sum(
+            len(spec["checks"]) for spec in inputs["manifest"]["new_inventory"].values()),
+            "schema-mismatch")
+        captures.append({"capture_sha256": digest(capture), "predicate_count": count,
+                         "validated_predicate_count": count})
+    return {
+        "format": "i2-demo-publication-recovery-validation-v1",
+        "binding_sha256": digest({
+            "format": "i2-demo-publication-recovery-binding-v1",
+            "declaration": {k: v for k, v in declaration.items() if k != "offline_validation"}}),
+        "failed_install_evidence_sha256": anchor["evidence"],
+        "original_manifest_sha256": anchor["manifest"],
+        "corrected_manifest_sha256": permit["manifest_sha256"],
+        "original_source_set_sha256": anchor["source"],
+        "corrected_source_set_sha256": permit["source_set_sha256"],
+        "query_set_sha256": anchor["query"], "captures": captures,
+        "original_extension_rows_sha256": digest(extension_rows),
+        "checks": ["historical-bindings", "sql-registry-unchanged", "source-delta-exact",
+                   "pre-install-originals", "complete-installed-metadata", "all-predicates",
+                   "original-payloads", "immutable-extension", "new-counts"],
+        "outcome": "retained-captures-valid", "code": None,
+    }
+
+
 def make_event(inputs, candidate, *, sequence, event_id, occurred_at, previous, details):
     permit, policy = inputs["permit"], inputs["policy"]
     uuid(event_id)
@@ -632,7 +828,8 @@ def validate_new_rows(capture, inputs, candidate, original, *, stage=None):
         "installed_at_utc": extension["installed_at_utc"] if installing else
         inputs["install_extension"]["installed_at_utc"],
         "migration_sha256": inputs["manifest"]["sql_sha256"],
-        "manifest_sha256": inputs["permit"]["manifest_sha256"],
+        "manifest_sha256": inputs["recovery"]["declaration"]["original_manifest"]["sha256"]
+        if inputs.get("recovery") else inputs["permit"]["manifest_sha256"],
         **{k: inputs["policy"][k] for k in ("target_evidence_sha256", "historical_ledger_sha256",
                                            "baseline_sha256")},
         "policy_sha256": inputs["permit"]["policy_sha256"],
@@ -642,6 +839,8 @@ def validate_new_rows(capture, inputs, candidate, original, *, stage=None):
     check(extension == expected_extension, "schema-mismatch")
     if mode in ("install", "inspect-install"):
         check(not events and not releases, "event-conflict")
+        if inputs.get("recovery"):
+            check(capture == inputs["recovery"]["evidence"]["passes"][0], "drift-detected")
         return None
     check(len(events) == (3 if mode in ("inspect-release", "post-publish") else 1)
           and len(releases) == (1 if mode in ("inspect-release", "post-publish") else 0),
@@ -703,6 +902,7 @@ def run(*, enabled=False, mode=None, config_path=None, permit_path=None,
         return PublicationOutcome("rejected", code="request-invalid")
     from demo_publication_custody import (
         PublicationCustody,
+        _check_install_recovery,
         execute,
         load_inputs,
         normalized_path,
@@ -719,6 +919,8 @@ def run(*, enabled=False, mode=None, config_path=None, permit_path=None,
             custody = PublicationCustody(inputs)
             try:
                 custody.open()
+                if inputs.get("recovery"):
+                    _check_install_recovery(inputs)
                 custody.recheck()
             finally:
                 custody.close()

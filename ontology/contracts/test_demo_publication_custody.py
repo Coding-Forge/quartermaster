@@ -8,15 +8,19 @@ reconciliation and the 183-operation read trace; no protected data is loaded.
 
 import base64
 import fcntl
+import io
 import json
 import os
+import re
 import sys
 import time
 import unittest
 from copy import deepcopy
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -291,6 +295,30 @@ def engine_metadata(schema, collation, *, installed=False):
             data[key].sort(key=lambda r: (r["object_id"], r["column_id"]))
     data["modules"] = sorted(modules, key=lambda r: r["name"])
     return data
+
+
+def server_not_checks(metadata):
+    """Synthetic sys.check_constraints spelling; never alter retained inputs."""
+    result = deepcopy(metadata)
+    parents = {
+        row["object_id"] for row in result["Q5"]
+        if row["name"] in NEW_COLUMNS and row["type"].rstrip() == "U"
+    }
+    for row in result["Q8"]:
+        if row["parent_object_id"] in parents:
+            row["definition"] = re.sub(
+                r"(\[[a-z_0-9]+\]) NOT LIKE ('[^']*')",
+                r"NOT \1 like \2", row["definition"],
+            )
+    specific = next(
+        row for row in result["Q8"]
+        if row["name"] == "CK_DemoPublicationEvent_candidate_sha256_Hash"
+    )
+    specific["definition"] = (
+        "(datalength([candidate_sha256])=(64) AND "
+        "NOT [candidate_sha256] like '%[^0-9a-f]%')"
+    )
+    return result
 
 
 class PublicationCase(OfflineCase):
@@ -580,6 +608,8 @@ class PublicationCase(OfflineCase):
                 "publish", "inspect-release") else None,
             "predecessor_evidence": self.ref(self.evidence_path(previous)) if previous else None,
             "original_publish_permit": None,
+            "install_recovery": None,
+            "inspection_completion": None,
             "owner_approval": self.ref(self.root / "owner.json") if mode in (
                 "publish", "inspect-release") else None,
             "technical_review": self.ref(self.root / "review.json") if mode in (
@@ -800,6 +830,1024 @@ class PublicationCase(OfflineCase):
         finally:
             held.close()
         return inputs
+
+
+class PublicationRecoveryMetadataTests(PublicationCase):
+    def metadata_inputs(self):
+        return {
+            "manifest": self.manifest,
+            "reconciliation": json.loads((self.root / "reconciliation.json").read_bytes()),
+        }
+
+    def test_complete_metadata_accepts_prefix_not_without_repairing_observed_definitions(self):
+        capture = server_not_checks(self.after_metadata)
+        original = deepcopy(capture)
+        self.assertIsNone(adapter.validate_metadata(
+            capture, self.metadata_inputs(), installed=True))
+        self.assertEqual(capture, original)
+        self.assertGreater(
+            sum("NOT [" in row["definition"] for row in capture["Q8"]), 1)
+
+    def test_equivalent_spelling_does_not_hide_changed_meaning_or_constraint_flags(self):
+        capture = server_not_checks(self.after_metadata)
+        constraint_name = "CK_DemoPublicationEvent_candidate_sha256_Hash"
+        variants = [("positive-like", "definition", (
+            "(datalength([candidate_sha256])=(64) AND "
+            "[candidate_sha256] like '%[^0-9a-f]%')"))]
+        variants += [(field, field, True) for field in (
+            "is_disabled", "is_not_trusted", "is_not_for_replication", "is_system_named")]
+        for label, field, value in variants:
+            with self.subTest(case=label):
+                changed = deepcopy(capture)
+                constraint = next(r for r in changed["Q8"] if r["name"] == constraint_name)
+                constraint[field] = value
+                with self.assertRaises(pub.PublicationError) as caught:
+                    adapter.validate_metadata(changed, self.metadata_inputs(), installed=True)
+                self.assertEqual(caught.exception.code, "schema-mismatch")
+
+    def test_prefix_normalization_retains_column_trigger_and_database_wide_inventory_checks(self):
+        capture = server_not_checks(self.after_metadata)
+        for fault in ("column-ordinal", "column-nullability", "trigger", "Q12b"):
+            with self.subTest(fault=fault):
+                changed = deepcopy(capture)
+                if fault.startswith("column-"):
+                    table = next(r for r in changed["Q5"] if r["name"] == "DemoPublicationEvent")
+                    column = next(r for r in changed["Q6"] if r["object_id"] == table["object_id"])
+                    if fault == "column-ordinal":
+                        column["column_id"] = 99
+                    else:
+                        column["is_nullable"] = not column["is_nullable"]
+                elif fault == "trigger":
+                    changed["modules"][0]["uses_ansi_nulls"] = False
+                else:
+                    changed["Q12b"][0]["internal_type"] = 99
+                with self.assertRaises(pub.PublicationError) as caught:
+                    adapter.validate_metadata(changed, self.metadata_inputs(), installed=True)
+                self.assertEqual(caught.exception.code, "schema-mismatch")
+
+    def test_new_permit_recovery_member_is_required_and_always_null_for_install(self):
+        path = self.permit("install")
+        original = json.loads(path.read_bytes())
+        variants = []
+        missing = deepcopy(original)
+        del missing["install_recovery"]
+        variants.append(missing)
+        variants.append({**original, "install_recovery": self.ref(self.root / "baseline.json")})
+        variants.append({**original, "inspection_completion": self.ref(self.root / "baseline.json")})
+        for permit in variants:
+            with self.subTest(has_recovery="install_recovery" in permit):
+                self.write(path, canonical(permit))
+                result = self.invoke("install", path=path)
+                self.assertEqual(result.code, "approval-denied")
+                self.assertIsNone(result.run_id)
+                self.assertEqual(self.calls(), [])
+                self.assertEqual(list(self.work.iterdir()), [])
+
+
+class PublicationInstallRecoveryCase(PublicationCase):
+    """Entirely synthetic failed history and inert old-source byte snapshots.
+
+    Only private retained-anchor values are substituted. Grammar, metadata,
+    custody, report validation and the supervised worker remain production code.
+    No old source snapshot is ever imported or executed.
+    """
+
+    def recovery_packet(self):
+        self.after_metadata = server_not_checks(self.after_metadata)
+        changed = (
+            "ontology/adapters/demo_publication_odbc.py", "ontology/demo_publication.py",
+            "ontology/demo_publication_custody.py", "ontology/operator_demo_publication.py",
+        )
+        self.old_artifacts = dict(self.artifacts)
+        for path in changed:
+            self.old_artifacts[path] = (
+                "# Inert synthetic historical source; not executable recovery authority.\n"
+                "# " + path + "\n"
+            ).encode("ascii")
+        self.old_manifest = {
+            **deepcopy(self.manifest),
+            "source_hashes": {path: sha(raw) for path, raw in self.old_artifacts.items()},
+        }
+        archive = self.root / "original-source-snapshots"
+        archive.mkdir(mode=0o700)
+        original_sources = []
+        for index, path in enumerate(sorted(self.old_artifacts)):
+            stored = archive / f"{index:02}.bytes"
+            self.write(stored, self.old_artifacts[path])
+            original_sources.append({"repository_path": path, "artifact": self.ref(stored)})
+        self.old_manifest_path = archive / "original.manifest.json"
+        self.write(self.old_manifest_path, canonical(self.old_manifest))
+        self.historical_permit_path = self.root / "install.permit.json"
+        self.historical_permit = {
+            "format": "i2-demo-publication-permit-v1", "mode": "install",
+            "workflow_id": WORKFLOW, "permit_id": "60000000-0000-4000-8000-000000000001",
+            "run_id": "60000000-0000-4000-8000-000000000002",
+            "config_sha256": digest(self.config), "policy_sha256": digest(self.policy),
+            "manifest_sha256": digest(self.old_manifest),
+            "source_set_sha256": digest(self.old_manifest["source_hashes"]),
+            "query_set_sha256": digest(self.old_manifest["registry"]),
+            "expected_operator_oid": OID, "expected_event_count": 0,
+            "expected_event_tip_sha256": None, "predecessor_evidence": None,
+            "original_publish_permit": None, "owner_approval": None, "technical_review": None,
+            "not_before_utc": START, "expires_utc": END, "max_attempts": 1,
+            "approval_reference": "synthetic-historical-install-handoff",
+        }
+        self.write(self.historical_permit_path, canonical(self.historical_permit))
+        self.permits["install"] = self.historical_permit
+        self.historical_attempt_path = self.work / f"{WORKFLOW}.install.attempt"
+        self.historical_attempt = {
+            "format": "i2-demo-publication-attempt-v1", "mode": "install",
+            "workflow_id": WORKFLOW, "permit_id": self.historical_permit["permit_id"],
+            "run_id": self.historical_permit["run_id"],
+            "config_sha256": digest(self.config), "policy_sha256": digest(self.policy),
+            "permit_sha256": digest(self.historical_permit), "started_at_utc": STAMP,
+        }
+        self.write(self.historical_attempt_path, canonical(self.historical_attempt))
+        self.original_extension = {
+            "singleton": 1, "extension_id": "i2-demo-publication-1", "workflow_id": WORKFLOW,
+            "install_run_id": self.historical_permit["run_id"], "installed_at_utc": STAMP,
+            "migration_sha256": self.old_manifest["sql_sha256"],
+            "manifest_sha256": digest(self.old_manifest), "policy_sha256": digest(self.policy),
+            **{key: self.policy[key] for key in (
+                "target_evidence_sha256", "historical_ledger_sha256", "baseline_sha256")},
+        }
+        state = {
+            "objects": 7,
+            "tables": {**deepcopy(self.tables),
+                       "DemoPublicationExtension": [deepcopy(self.original_extension)],
+                       "DemoPublicationEvent": [], "DemoPublishedCatalog": []},
+        }
+        self.write(self.database, canonical(state))
+        capture = self.capture(state)
+        pre = self.capture({"objects": 0, "tables": self.tables}, installed=False)
+        writes = tuple(f"ddl:{n}" for n in range(1, 7)) + ("insert:DemoPublicationExtension",)
+        sequence = (
+            ("identity-cli", "connect") + tuple(f"setup:{n}" for n in range(1, 12))
+            + ("state", "begin", "state") + PASS_OLD + PASS_OLD + ("rollback", "state")
+            + writes + ("state", "begin", "state") + PASS_ALL + PASS_ALL
+            + ("rollback", "state")
+        )
+        fingerprints = {
+            **{op: row["sql_sha256"] for op, row in self.old_manifest["registry"]["queries"].items()},
+            **self.old_manifest["registry"]["controls"],
+            **{op: row["sha256"] for op, row in zip(
+                writes, self.old_manifest["submissions"], strict=True)},
+        }
+        dispatches = [{
+            "operation": operation, "sql_sha256": fingerprints.get(operation),
+            "started_at_utc": STAMP, "completed_at_utc": STAMP, "code": None,
+        } for operation in sequence]
+        retained_paths = [
+            self.config_path, self.root / "policy.json", self.root / "population.json",
+            self.root / "target.json", self.root / "baseline.json",
+            self.root / "reconciliation.json", self.root / "accepted.json",
+            self.root / "reader.json", self.root / "approval-basis.json",
+            self.ledger_path, self.historical_attempt_path, self.historical_permit_path,
+        ]
+        self.failed_install = {
+            "format": "i2-demo-publication-evidence-v1", "mode": "install",
+            "workflow_id": WORKFLOW, "run_id": self.historical_permit["run_id"],
+            "permit_sha256": digest(self.historical_permit),
+            "input_hashes": {str(path): sha(path.read_bytes()) for path in retained_paths},
+            "started_at_utc": STAMP, "completed_at_utc": STAMP,
+            "identity_comparisons": deepcopy(self.accepted["identity_comparisons"]),
+            "dispatches": dispatches, "passes": [capture, deepcopy(capture)], "candidate": None,
+            "new_rows": {"acknowledged_ddl": 7, "pre_install_passes": [pre, deepcopy(pre)],
+                         "installed_capture": None},
+            "commit_attempted": False, "commit_acknowledged": False,
+            "rollback_confirmed": True, "idle_confirmed": True, "closed": True,
+            "worker_dead": True, "worker_exitcode": 0, "code": "partial-ddl",
+            "cleanup_code": None, "outcome": "failed",
+            "historical_ledger_before_sha256": sha(self.ledger_raw),
+            "historical_ledger_after_sha256": sha(self.ledger_raw), "caveats": CAVEATS,
+        }
+        self.write(self.evidence_path("install"), canonical(self.failed_install))
+        self.declaration_path = self.root / "recovery.json"
+        self.report_path = self.root / "recovery-validation.json"
+        self.declaration = {
+            "format": "i2-demo-publication-install-recovery-v1",
+            "purpose": "one-failed-install-parser-compatibility", "workflow_id": WORKFLOW,
+            "config_sha256": digest(self.config), "policy_sha256": digest(self.policy),
+            "custody_device": self.work.stat().st_dev, "custody_inode": self.work.stat().st_ino,
+            "install_attempt": self.ref(self.historical_attempt_path),
+            "install_permit": self.ref(self.historical_permit_path),
+            "failed_install_evidence": self.ref(self.evidence_path("install")),
+            "original_manifest": self.ref(self.old_manifest_path),
+            "original_sources": original_sources,
+            "original_source_set_sha256": digest(self.old_manifest["source_hashes"]),
+            "query_set_sha256": digest(self.old_manifest["registry"]),
+            "original_extension_rows_sha256": digest([self.original_extension]),
+            "corrected_manifest_sha256": sha(self.manifest_raw),
+            "corrected_source_set_sha256": digest(self.manifest["source_hashes"]),
+            "changed_source_paths": list(changed), "owner_person_ref": "synthetic-owner",
+            "approval_basis": "existing-target-approval-exact-parser-recovery",
+            "review_reference": "independent-synthetic-parser-and-lineage-review",
+            "offline_validation": None,
+        }
+        self.recovery_anchors = {
+            "workflow_id": WORKFLOW, "run_id": self.historical_permit["run_id"],
+            "permit_id": self.historical_permit["permit_id"],
+            "attempt": digest(self.historical_attempt), "permit": digest(self.historical_permit),
+            "evidence": digest(self.failed_install), "config": digest(self.config),
+            "policy": digest(self.policy), "manifest": digest(self.old_manifest),
+            "source": digest(self.old_manifest["source_hashes"]),
+            "query": digest(self.old_manifest["registry"]), "sql": self.old_manifest["sql_sha256"],
+            "extension": digest([self.original_extension]),
+        }
+        for module in (pub, custody):
+            self.enterContext(patch.object(module, "RECOVERY_ANCHORS", self.recovery_anchors))
+        repository_bytes = custody.repository_bytes
+
+        def historical_fixture_bytes(path, *args, **kwargs):
+            # Match the independent synthetic old-manifest Ref to the
+            # repository's retained-artifact identity check too. Every other
+            # repository artifact still goes through the real byte reader.
+            if path == "ontology/migrations/0004_i2_demo_publication.manifest.json":
+                return self.old_manifest_path.read_bytes()
+            return repository_bytes(path, *args, **kwargs)
+
+        self.enterContext(patch.object(custody, "repository_bytes", historical_fixture_bytes))
+        self.expected_recovery_report = self.report_oracle()
+        self.write(self.report_path, canonical(self.expected_recovery_report))
+        self.declaration["offline_validation"] = self.ref(self.report_path)
+        self.write(self.declaration_path, canonical(self.declaration))
+        self.original_packet = {
+            path: path.read_bytes() for path in retained_paths + [
+                self.evidence_path("install"), self.old_manifest_path,
+                *(Path(item["artifact"]["path"]) for item in original_sources),
+            ]
+        }
+
+    def report_oracle(self):
+        # Twenty CHECKs come from the independent new_schema() DDL fixture:
+        # extension 7, event 5, published catalog 8, not from SUT counters.
+        declaration = {key: value for key, value in self.declaration.items()
+                       if key != "offline_validation"}
+        return {
+            "format": "i2-demo-publication-recovery-validation-v1",
+            "binding_sha256": digest({
+                "format": "i2-demo-publication-recovery-binding-v1",
+                "declaration": declaration,
+            }),
+            "failed_install_evidence_sha256": digest(self.failed_install),
+            "original_manifest_sha256": digest(self.old_manifest),
+            "corrected_manifest_sha256": sha(self.manifest_raw),
+            "original_source_set_sha256": digest(self.old_manifest["source_hashes"]),
+            "corrected_source_set_sha256": digest(self.manifest["source_hashes"]),
+            "query_set_sha256": digest(self.old_manifest["registry"]),
+            "captures": [{
+                "capture_sha256": digest(capture),
+                "predicate_count": 20, "validated_predicate_count": 20,
+            } for capture in self.failed_install["passes"]],
+            "original_extension_rows_sha256": digest([self.original_extension]),
+            "checks": ["historical-bindings", "sql-registry-unchanged", "source-delta-exact",
+                       "pre-install-originals", "complete-installed-metadata", "all-predicates",
+                       "original-payloads", "immutable-extension", "new-counts"],
+            "outcome": "retained-captures-valid", "code": None,
+        }
+
+    def permit(self, mode):
+        path = super().permit(mode)
+        value = json.loads(path.read_bytes())
+        value["install_recovery"] = self.ref(self.declaration_path)
+        completion = self.root / "inspection-completion.json"
+        value["inspection_completion"] = (
+            self.ref(completion) if completion.exists()
+            and mode in ("validate-current", "publish", "inspect-release") else None)
+        if mode == "inspect-install":
+            value["predecessor_evidence"] = self.ref(self.evidence_path("install"))
+            if not hasattr(self, "inspection_permit_path"):
+                self.inspection_permit_path = path
+        self.write(path, canonical(value))
+        self.permits[mode] = value
+        return path
+
+    def attest_received_inspection(self, result, *, transport="library", cli_exit_code=None):
+        """Synthetic external human input, only from an actually received return."""
+        # The CLI alternative receives the actual decoded main() output, not a
+        # result reconstructed from durable inspection evidence.
+        public_result = (
+            deepcopy(result) if type(result) is dict and transport == "cli"
+            else result.to_dict() if result is not None and hasattr(result, "to_dict") else None)
+        if (public_result is None or public_result["code"] is not None
+                or public_result["phase"] != "inspect-install"
+                or public_result["outcome"] != "installed-verified"
+                or transport not in ("library", "cli")
+                or transport == "library" and cli_exit_code is not None
+                or transport == "cli" and (type(cli_exit_code) is not int or cli_exit_code != 0)):
+            raise ValueError("successful post-return inspection was not observed")
+        receipt = {
+            "format": "i2-demo-publication-inspection-completion-v1",
+            "workflow_id": WORKFLOW, "install_recovery": self.ref(self.declaration_path),
+            "inspection_permit": self.ref(self.inspection_permit_path),
+            "inspection_permit_id": self.permits["inspect-install"]["permit_id"],
+            "inspection_run_id": public_result["run_id"],
+            "inspection_attempt_sha256": sha(
+                (self.work / f"{WORKFLOW}.inspect-install.attempt").read_bytes()),
+            "inspection_evidence_sha256": self.ref(self.evidence_path("inspect-install"))["sha256"],
+            "attested_by": "synthetic-owner", "operator_oid": OID,
+            "transport": transport, "cli_exit_code": cli_exit_code, "received_at_utc": STAMP,
+            "successful_result": public_result,
+            "successful_result_sha256": digest(public_result),
+        }
+        self.write(self.root / "inspection-completion.json", canonical(receipt))
+        return receipt
+
+    def detached_inputs(self):
+        path = self.permit("validate-artifacts")
+        return {
+            "config": deepcopy(self.config), "policy": deepcopy(self.policy),
+            "permit": json.loads(path.read_bytes()), "mode": "validate-artifacts",
+            "baseline": deepcopy(self.baseline), "population": deepcopy(self.population),
+            "target": deepcopy(self.target),
+            "reconciliation": json.loads((self.root / "reconciliation.json").read_bytes()),
+            "artifacts": dict(self.artifacts), "manifest": deepcopy(self.manifest),
+            "config_path": str(self.config_path), "permit_path": str(path),
+            "snapshots": SimpleNamespace(raw={
+                str(p): p.read_bytes() for p in self.root.rglob("*") if p.is_file()
+            }),
+            "recovery": {
+                "declaration": deepcopy(self.declaration), "manifest": deepcopy(self.old_manifest),
+                "attempt": deepcopy(self.historical_attempt), "permit": deepcopy(self.historical_permit),
+                "evidence": deepcopy(self.failed_install),
+                "source_hashes": dict(self.old_manifest["source_hashes"]),
+            },
+        }
+
+    def rebind_failed_history(self):
+        """Coherent synthetic hash chain so deep negative cases reach their predicate."""
+        self.write(self.evidence_path("install"), canonical(self.failed_install))
+        self.declaration["failed_install_evidence"] = self.ref(self.evidence_path("install"))
+        self.recovery_anchors["evidence"] = digest(self.failed_install)
+        self.write(self.declaration_path, canonical(self.declaration))
+
+    def bind_detached_history(self, inputs):
+        recovery = inputs["recovery"]
+        declaration, raw = recovery["declaration"], inputs["snapshots"].raw
+        historical_hash = digest(recovery["permit"])
+        historical_ref = declaration["install_permit"]
+        raw[historical_ref["path"]] = canonical(recovery["permit"])
+        historical_ref["sha256"] = historical_hash
+        recovery["attempt"]["permit_sha256"] = historical_hash
+        attempt_ref = declaration["install_attempt"]
+        raw[attempt_ref["path"]] = canonical(recovery["attempt"])
+        attempt_ref["sha256"] = digest(recovery["attempt"])
+        evidence = recovery["evidence"]
+        evidence["permit_sha256"] = historical_hash
+        evidence["input_hashes"][historical_ref["path"]] = historical_hash
+        evidence["input_hashes"][attempt_ref["path"]] = attempt_ref["sha256"]
+        evidence_ref = declaration["failed_install_evidence"]
+        raw[evidence_ref["path"]] = canonical(evidence)
+        evidence_ref["sha256"] = digest(evidence)
+        return {
+            **self.recovery_anchors, "permit": historical_hash,
+            "attempt": attempt_ref["sha256"], "evidence": evidence_ref["sha256"],
+        }
+
+    def assert_preidentity_refusal(self, mode, code, *, path=None):
+        before, calls = self.state(), self.calls()
+        result = self.invoke(mode, path=path)
+        self.assertEqual(result.code, code)
+        self.assertIsNone(result.run_id)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(self.calls(), calls)
+        self.assertFalse((self.work / f"{WORKFLOW}.{mode}.attempt").exists())
+
+
+class PublicationInstallRecoveryTests(PublicationInstallRecoveryCase):
+    def test_pure_report_validates_both_full_captures_preserves_null_failed_history_and_no_io(self):
+        self.recovery_packet()
+        inputs = self.detached_inputs()
+        original = deepcopy(inputs["recovery"])
+        forbidden = Mock(side_effect=AssertionError("pure recovery validation performed I/O"))
+        with patch("builtins.open", forbidden), patch.object(Path, "read_bytes", forbidden), patch(
+                "os.open", forbidden), patch.object(custody.PublicationCustody, "reserve", forbidden):
+            actual = pub.validate_retained_install(inputs)
+        self.assertEqual(actual, self.expected_recovery_report)
+        self.assertEqual(inputs["recovery"], original)
+        self.assertEqual(self.calls(), [])
+        self.assertIsNone(self.failed_install["new_rows"]["installed_capture"])
+        for path, raw in self.original_packet.items():
+            self.assertEqual(path.read_bytes(), raw)
+        self.declaration["offline_validation"] = None
+        self.write(self.declaration_path, canonical(self.declaration))
+        self.assertEqual(pub.validate_retained_install(self.detached_inputs()), actual)
+
+    def test_pure_gate_checks_later_predicates_payloads_permissions_modules_and_both_prepasses(self):
+        self.recovery_packet()
+        original = deepcopy(self.failed_install)
+        for fault, code in (
+            ("later-check", "schema-mismatch"), ("old-data", "drift-detected"),
+            ("visibility", "permission-denied"), ("module", "schema-mismatch"),
+            ("prepass", "schema-mismatch"), ("second-capture", "publication-latched"),
+        ):
+            with self.subTest(fault=fault):
+                self.failed_install = deepcopy(original)
+                captures = self.failed_install["passes"]
+                if fault == "later-check":
+                    for capture in captures:
+                        row = next(r for r in capture["Q8"]
+                                   if r["name"] == "CK_DemoPublishedCatalog_Bytes")
+                        row["definition"] = row["definition"].replace("65536", "65535")
+                elif fault == "old-data":
+                    for capture in captures:
+                        capture["rows:DemoRecord"][0]["as_of_date"] = "2026-11-30"
+                elif fault == "visibility":
+                    for capture in captures:
+                        capture["permission:DemoRecord"][0]["can_select"] = 0
+                elif fault == "module":
+                    for capture in captures:
+                        capture["modules"][-1]["uses_quoted_identifier"] = False
+                elif fault == "prepass":
+                    for capture in self.failed_install["new_rows"]["pre_install_passes"]:
+                        capture["Q12b"][0]["internal_type"] = 99
+                else:
+                    captures[1]["Q12b"][0]["internal_type"] = 99
+                self.rebind_failed_history()
+                with self.assertRaises(pub.PublicationError) as caught:
+                    pub.validate_retained_install(self.detached_inputs())
+                self.assertEqual(caught.exception.code, code)
+
+    def test_failed_install_acknowledgements_cleanup_and_historical_windows_are_not_renewed(self):
+        self.recovery_packet()
+        original = deepcopy(self.failed_install)
+        variants = [("acknowledged_ddl", count) for count in (6, 8, True)]
+        variants += [(field, value) for field, value in (
+            ("installed_capture", original["passes"][0]),
+            ("closed", False), ("worker_dead", False), ("worker_exitcode", True),
+            ("rollback_confirmed", False), ("idle_confirmed", False),
+            ("cleanup_code", "cleanup-failed"), ("commit_attempted", True),
+            ("commit_acknowledged", True), ("code", "sql-failed"),
+        )]
+        for field, value in variants:
+            with self.subTest(field=field, value_type=type(value).__name__):
+                self.failed_install = deepcopy(original)
+                if field in ("acknowledged_ddl", "installed_capture"):
+                    self.failed_install["new_rows"][field] = value
+                else:
+                    self.failed_install[field] = value
+                self.rebind_failed_history()
+                with self.assertRaises(pub.PublicationError) as caught:
+                    pub.validate_retained_install(self.detached_inputs())
+                self.assertEqual(caught.exception.code, "publication-latched")
+        self.failed_install = deepcopy(original)
+        self.rebind_failed_history()
+        for expires in ("2026-12-17T17:02:59.000000Z", "2026-12-17T17:30:01.000000Z"):
+            with self.subTest(historical_expiry=expires):
+                changed = self.detached_inputs()
+                # Preserve raw/Ref/consumed hashes as well as parsed fields:
+                # only the historical reservation-window predicate should fail.
+                historical = changed["recovery"]["permit"]
+                historical["expires_utc"] = expires
+                old_ref = changed["recovery"]["declaration"]["install_permit"]
+                historical_hash = digest(historical)
+                changed["snapshots"].raw[old_ref["path"]] = canonical(historical)
+                old_ref["sha256"] = historical_hash
+                changed["recovery"]["attempt"]["permit_sha256"] = historical_hash
+                attempt_ref = changed["recovery"]["declaration"]["install_attempt"]
+                changed["snapshots"].raw[attempt_ref["path"]] = canonical(changed["recovery"]["attempt"])
+                attempt_ref["sha256"] = digest(changed["recovery"]["attempt"])
+                evidence = changed["recovery"]["evidence"]
+                evidence["permit_sha256"] = historical_hash
+                evidence["input_hashes"][old_ref["path"]] = historical_hash
+                evidence["input_hashes"][attempt_ref["path"]] = attempt_ref["sha256"]
+                evidence_ref = changed["recovery"]["declaration"]["failed_install_evidence"]
+                changed["snapshots"].raw[evidence_ref["path"]] = canonical(evidence)
+                evidence_ref["sha256"] = digest(evidence)
+                anchors = {
+                    **self.recovery_anchors, "permit": historical_hash,
+                    "attempt": attempt_ref["sha256"], "evidence": evidence_ref["sha256"],
+                }
+                with patch.object(pub, "RECOVERY_ANCHORS", anchors):
+                    with self.assertRaises(pub.PublicationError) as caught:
+                        pub.validate_retained_install(changed)
+                self.assertEqual(caught.exception.code, "approval-denied")
+
+    def test_pure_old_new_artifact_and_registry_equivalence_cannot_be_asserted_by_totals(self):
+        self.recovery_packet()
+        for fault in ("SQL", "registry", "source", "delta", "extension"):
+            with self.subTest(fault=fault):
+                changed = self.detached_inputs()
+                if fault == "SQL":
+                    changed["artifacts"]["ontology/migrations/0004_i2_demo_publication.sql"] += b"\n"
+                elif fault == "registry":
+                    changed["manifest"]["registry"]["lock_order"].reverse()
+                elif fault == "source":
+                    changed["recovery"]["source_hashes"]["ontology/operational_records.py"] = "0" * 64
+                elif fault == "delta":
+                    changed["recovery"]["declaration"]["changed_source_paths"].pop()
+                else:
+                    for capture in changed["recovery"]["evidence"]["passes"]:
+                        capture["rows:DemoPublicationExtension"][0]["manifest_sha256"] = sha(self.manifest_raw)
+                with self.assertRaises(pub.PublicationError) as caught:
+                    pub.validate_retained_install(changed)
+                self.assertEqual(caught.exception.code, "artifact-mismatch")
+
+    def test_hash_consistent_wrong_consumed_ids_operator_and_historical_dto_are_rejected(self):
+        self.recovery_packet()
+        cases = (
+            ("attempt", "run_id", str(uuid4()), "custody-invalid"),
+            ("permit", "permit_id", str(uuid4()), "custody-invalid"),
+            ("evidence", "workflow_id", str(uuid4()), "custody-invalid"),
+            ("permit", "expected_operator_oid", str(uuid4()), "approval-denied"),
+            ("permit", "install_recovery", None, "approval-denied"),
+            ("attempt", "mode", "inspect-install", "custody-invalid"),
+        )
+        for part, field, value, code in cases:
+            with self.subTest(part=part, field=field):
+                inputs = self.detached_inputs()
+                inputs["recovery"][part][field] = value
+                anchors = self.bind_detached_history(inputs)
+                with patch.object(pub, "RECOVERY_ANCHORS", anchors):
+                    with self.assertRaises(pub.PublicationError) as caught:
+                        pub.validate_retained_install(inputs)
+                self.assertEqual(caught.exception.code, code)
+
+    def test_whole_original_extension_array_binds_each_of_its_eleven_columns(self):
+        self.recovery_packet()
+        original = deepcopy(self.failed_install)
+        replacements = {
+            "singleton": 2, "extension_id": "other-extension", "workflow_id": str(uuid4()),
+            "install_run_id": str(uuid4()), "installed_at_utc": "2026-12-17T17:00:01.000000Z",
+            "migration_sha256": "0" * 64, "manifest_sha256": "0" * 64,
+            "policy_sha256": "0" * 64, "target_evidence_sha256": "0" * 64,
+            "historical_ledger_sha256": "0" * 64, "baseline_sha256": "0" * 64,
+        }
+        self.assertEqual(set(replacements), set(NEW_COLUMNS["DemoPublicationExtension"]))
+        for field, value in replacements.items():
+            with self.subTest(field=field):
+                self.failed_install = deepcopy(original)
+                for capture in self.failed_install["passes"]:
+                    capture["rows:DemoPublicationExtension"][0][field] = value
+                self.rebind_failed_history()
+                with self.assertRaises(pub.PublicationError) as caught:
+                    pub.validate_retained_install(self.detached_inputs())
+                self.assertEqual(caught.exception.code, "artifact-mismatch")
+
+    def test_original_source_raw_tampering_and_unprotected_snapshots_stop_before_reservation(self):
+        self.recovery_packet()
+        ref = self.declaration["original_sources"][0]["artifact"]
+        path = Path(ref["path"])
+        original = path.read_bytes()
+        self.write(path, original + b"\n")
+        self.assert_preidentity_refusal("inspect-install", "artifact-mismatch")
+        self.write(path, original)
+        path.chmod(0o644)
+        try:
+            self.assert_preidentity_refusal("inspect-install", "custody-invalid")
+        finally:
+            path.chmod(0o600)
+
+    def test_fresh_inspection_is_two_pass_readonly_single_use_and_preserves_original_extension(self):
+        self.recovery_packet()
+        result = self.invoke("inspect-install")
+        self.assertEqual((result.code, result.outcome), (None, "installed-verified"))
+        evidence = self.evidence("inspect-install")
+        self.assertEqual(evidence["passes"], self.failed_install["passes"])
+        self.assertEqual(evidence["new_rows"], {"events": [], "release": None})
+        operations = [d["operation"] for d in evidence["dispatches"]]
+        self.assertEqual(operations.count("begin"), 1)
+        self.assertEqual(operations.count("rollback"), 1)
+        self.assertFalse(any(op.startswith(("ddl:", "insert:", "lock:")) or op == "commit"
+                             for op in operations))
+        for key in ("rollback_confirmed", "idle_confirmed", "closed", "worker_dead"):
+            self.assertIs(evidence[key], True)
+        for ref in (
+            self.ref(self.declaration_path), self.ref(self.report_path),
+            self.declaration["install_attempt"], self.declaration["install_permit"],
+            self.declaration["failed_install_evidence"], self.declaration["original_manifest"],
+            *(item["artifact"] for item in self.declaration["original_sources"]),
+        ):
+            self.assertEqual(evidence["input_hashes"][ref["path"]], ref["sha256"])
+        calls = self.calls()
+        self.assertEqual(self.invoke("inspect-install").code, "attempt-consumed")
+        self.assertEqual(self.calls(), calls)
+        self.assertEqual(self.state()["tables"]["DemoPublicationExtension"], [self.original_extension])
+        for path, raw in self.original_packet.items():
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_recovery_report_and_closed_lineage_fail_before_inspection_reservation(self):
+        self.recovery_packet()
+        original = deepcopy(self.declaration)
+        cases = (
+            ("extra", True, "approval-denied"),
+            ("purpose", "adopt-any-partial-install", "approval-denied"),
+            ("owner_person_ref", "another-owner", "approval-denied"),
+            ("workflow_id", str(uuid4()), "approval-denied"),
+            ("custody_inode", self.work.stat().st_ino + 1, "custody-invalid"),
+            ("corrected_source_set_sha256", "0" * 64, "approval-denied"),
+            ("offline_validation", None, "publication-latched"),
+        )
+        for key, value, code in cases:
+            with self.subTest(field=key):
+                self.write(self.declaration_path, canonical({**original, key: value}))
+                self.assert_preidentity_refusal("inspect-install", code)
+        self.write(self.declaration_path, canonical(original))
+        report = deepcopy(self.expected_recovery_report)
+        report["captures"][1]["validated_predicate_count"] = 19
+        self.write(self.report_path, canonical(report))
+        self.write(self.declaration_path, canonical({
+            **original, "offline_validation": self.ref(self.report_path)}))
+        self.assert_preidentity_refusal("inspect-install", "publication-latched")
+
+    def test_recovery_requires_inspection_then_same_lineage_and_actual_human_completion_before_publish(self):
+        self.recovery_packet()
+        # A fresh validation permit cannot substitute failed install evidence
+        # for the absent corrected inspection. Do not fabricate its phase file.
+        premature_path = self.permit("inspect-install")
+        premature = json.loads(premature_path.read_bytes())
+        premature["mode"] = "validate-current"
+        self.write(premature_path, canonical(premature))
+        self.assert_preidentity_refusal(
+            "validate-current", "publication-latched", path=premature_path)
+        inspection = self.invoke("inspect-install")
+        self.assertEqual(inspection.outcome, "installed-verified")
+        self.attest_received_inspection(inspection)
+        validation = self.invoke("validate-current")
+        self.assertEqual((validation.code, validation.outcome), (None, "validated-current"))
+        candidate = self.evidence("validate-current")["candidate"]
+        self.assertEqual(candidate["source_set_sha256"], digest(self.manifest["source_hashes"]))
+        self.assertNotEqual(candidate["source_set_sha256"], digest(self.old_manifest["source_hashes"]))
+        owner, _ = self.approvals()
+        without_receipt = deepcopy(owner)
+        del without_receipt["validation_completion"]
+        self.write(self.root / "owner.json", canonical(without_receipt))
+        self.assert_preidentity_refusal("publish", "publication-latched")
+        self.write(self.root / "owner.json", canonical(owner))
+        path = self.permit("publish")
+        permit = json.loads(path.read_bytes())
+        for field, value in (
+            ("install_recovery", None),
+            ("manifest_sha256", digest(self.old_manifest)),
+            ("source_set_sha256", digest(self.old_manifest["source_hashes"])),
+        ):
+            with self.subTest(field=field):
+                self.write(path, canonical({**permit, field: value}))
+                result = self.invoke("publish", path=path)
+                self.assertIsNotNone(result.code)
+                self.assertIsNone(result.run_id)
+                self.assertFalse((self.work / f"{WORKFLOW}.publish.attempt").exists())
+        self.write(path, canonical(permit))
+        self.assertEqual(self.invoke("publish", path=path).outcome, "committed-unverified")
+        self.assertEqual(self.invoke("inspect-release").outcome, "published-current-contents-verified")
+        self.assertEqual(self.evidence("install")["outcome"], "failed")
+        self.assertIsNone(self.evidence("install")["new_rows"]["installed_capture"])
+        self.assertEqual(self.state()["tables"]["DemoPublicationExtension"], [self.original_extension])
+
+    def test_equal_fresh_passes_with_equivalent_but_different_raw_check_spelling_are_drift(self):
+        self.recovery_packet()
+
+        def mutate(capture):
+            row = next(r for r in capture["Q8"]
+                       if r["name"] == "CK_DemoPublicationEvent_candidate_sha256_Hash")
+            row["definition"] = "(" + row["definition"] + ")"
+
+        self.fault = ("capture", "Q8", mutate, "all")
+        result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "drift-detected")
+        self.assertNotEqual(result.outcome, "installed-verified")
+        self.assertFalse(any(op.startswith(("ddl:", "insert:")) or op == "commit"
+                             for op in self.calls()))
+
+    def test_fresh_inspection_second_pass_drift_consumes_slot_without_refund(self):
+        self.recovery_packet()
+
+        def mutate(capture):
+            capture["Q12b"][0]["internal_type"] = 99
+
+        self.fault = ("capture", "Q12b", mutate, "second")
+        result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "drift-detected")
+        calls = self.calls()
+        self.fault = None
+        self.assertEqual(self.invoke("inspect-install").code, "attempt-consumed")
+        self.assertEqual(self.calls(), calls)
+        self.assert_preidentity_refusal("validate-current", "publication-latched")
+
+    def test_inspection_close_failure_never_authorizes_validation_or_reexecution(self):
+        self.recovery_packet()
+        self.fault = ("close", "fail")
+        result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "cleanup-failed")
+        self.assertNotEqual(result.outcome, "installed-verified")
+        self.assertEqual(self.evidence("inspect-install")["cleanup_code"], "sql-failed")
+        self.assertIs(self.evidence("inspect-install")["closed"], False)
+        self.fault = None
+        self.assert_preidentity_refusal("validate-current", "publication-latched")
+        calls = self.calls()
+        self.assertEqual(self.invoke("inspect-install").code, "attempt-consumed")
+        self.assertEqual(self.calls(), calls)
+
+    def test_validate_current_cannot_replace_the_final_recovery_ref_with_identical_bytes_at_new_path(self):
+        self.recovery_packet()
+        inspection = self.invoke("inspect-install")
+        self.assertEqual(inspection.outcome, "installed-verified")
+        self.attest_received_inspection(inspection)
+        alias = self.root / "replacement-recovery.json"
+        self.write(alias, self.declaration_path.read_bytes())
+        path = self.permit("validate-current")
+        permit = json.loads(path.read_bytes())
+        self.assertEqual(self.ref(alias)["sha256"], permit["install_recovery"]["sha256"])
+        permit["install_recovery"] = self.ref(alias)
+        self.write(path, canonical(permit))
+        self.assert_preidentity_refusal("validate-current", "publication-latched", path=path)
+
+
+class PublicationInspectionCompletionTests(PublicationInstallRecoveryCase):
+    def assert_validation_stays_latched(self):
+        retained = {
+            path: path.read_bytes() for path in self.work.iterdir()
+            if path.name.endswith((".attempt", ".evidence.json"))
+        }
+        self.assertEqual(self.state()["tables"]["DemoPublicationEvent"], [])
+        self.assert_preidentity_refusal("validate-current", "publication-latched")
+        self.assertEqual(self.state()["tables"]["DemoPublicationEvent"], [])
+        self.assertEqual(
+            {path: path.read_bytes() for path in self.work.iterdir()}, retained)
+        self.assertFalse((self.root / "inspection-completion.json").exists())
+
+    def test_expiry_during_inspection_evidence_persistence_blocks_event_one_despite_durable_success(self):
+        self.recovery_packet()
+        original = custody.PublicationCustody.evidence
+        clock = [STAMP]
+
+        def late_evidence(held, value):
+            result = original(held, value)
+            if value["mode"] == "inspect-install":
+                clock[0] = END
+            return result
+
+        with patch.object(pub, "now", side_effect=lambda: clock[0]), patch.object(
+                custody, "now", side_effect=lambda: clock[0]), patch.object(
+                operator, "now", side_effect=lambda: clock[0]), patch.object(
+                custody.PublicationCustody, "evidence", late_evidence):
+            result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "approval-denied")
+        self.assertNotEqual(result.outcome, "installed-verified")
+        evidence = self.evidence("inspect-install")
+        self.assertEqual((evidence["code"], evidence["outcome"]), (None, "installed-verified"))
+        self.assert_validation_stays_latched()
+
+    def test_monotonic_deadline_crossing_in_final_inspection_cleanup_blocks_event_one(self):
+        self.recovery_packet()
+        original = custody.PublicationCustody.close
+        monotonic = time.monotonic
+        offset = [0]
+
+        def late_close(held):
+            original(held)
+            if held.inputs["mode"] == "inspect-install" and held.reserved:
+                offset[0] = 181
+
+        with patch("time.monotonic", side_effect=lambda: monotonic() + offset[0]), patch.object(
+                custody.PublicationCustody, "close", late_close):
+            result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "timeout")
+        self.assertNotEqual(result.outcome, "installed-verified")
+        self.assertEqual(self.evidence("inspect-install")["outcome"], "installed-verified")
+        self.assert_validation_stays_latched()
+
+    def test_custody_close_failure_after_success_evidence_cannot_authorize_validation(self):
+        self.recovery_packet()
+        original = custody.PublicationCustody.close
+
+        def failed_close(held):
+            original(held)
+            if held.inputs["mode"] == "inspect-install" and held.reserved:
+                raise pub.PublicationError("cleanup-failed")
+
+        with patch.object(custody.PublicationCustody, "close", failed_close):
+            result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "cleanup-failed")
+        self.assertEqual(self.evidence("inspect-install")["outcome"], "installed-verified")
+        self.assert_validation_stays_latched()
+
+    def test_cancellation_after_persistence_retains_success_bytes_but_no_completion_authority(self):
+        self.recovery_packet()
+        original = custody.PublicationCustody.evidence
+
+        def interrupted_evidence(held, value):
+            original(held, value)
+            if value["mode"] == "inspect-install":
+                raise KeyboardInterrupt("synthetic post-persistence cancellation")
+            raise AssertionError("unexpected evidence phase")
+
+        with patch.object(custody.PublicationCustody, "evidence", interrupted_evidence):
+            result = self.invoke("inspect-install")
+        self.assertEqual(result.code, "evidence-failed")
+        self.assertNotEqual(result.outcome, "installed-verified")
+        self.assertEqual(self.evidence("inspect-install")["outcome"], "installed-verified")
+        with self.assertRaises(ValueError):
+            self.attest_received_inspection(result)
+        self.assert_validation_stays_latched()
+
+    def test_worker_death_keeps_inspection_consumed_and_cannot_issue_human_receipt(self):
+        self.recovery_packet()
+        self.fault = ("die", "rows:DemoRecord")
+        result = self.invoke("inspect-install")
+        self.assertIsNotNone(result.code)
+        self.assertNotEqual(result.outcome, "installed-verified")
+        with self.assertRaises(ValueError):
+            self.attest_received_inspection(result)
+        self.fault = None
+        self.assert_validation_stays_latched()
+        calls = self.calls()
+        self.assertEqual(self.invoke("inspect-install").code, "attempt-consumed")
+        self.assertEqual(self.calls(), calls)
+
+    def test_lost_library_return_or_missing_nonzero_cli_exit_does_not_create_receipt(self):
+        self.recovery_packet()
+        returned = self.invoke("inspect-install")
+        self.assertEqual(returned.outcome, "installed-verified")
+        # A real successful runtime result is insufficient if the outside
+        # supervising human did not receive it, or did not receive CLI exit 0.
+        with self.assertRaises(ValueError):
+            self.attest_received_inspection(None)
+        for exit_code in (None, 1, False, True):
+            with self.subTest(cli_exit=exit_code):
+                with self.assertRaises(ValueError):
+                    self.attest_received_inspection(
+                        returned, transport="cli", cli_exit_code=exit_code)
+                self.assert_validation_stays_latched()
+        evidence = self.evidence("inspect-install")
+        self.assertNotIn("inspection_completion", evidence)
+        self.assertNotIn("inspection_completion", returned.to_dict())
+
+    def test_failed_external_receipt_write_leaves_validation_unreserved_and_event_one_absent(self):
+        self.recovery_packet()
+        returned = self.invoke("inspect-install")
+        self.assertEqual(returned.outcome, "installed-verified")
+        with patch.object(self, "write", side_effect=OSError("synthetic receipt persistence failure")):
+            with self.assertRaises(OSError):
+                self.attest_received_inspection(returned)
+        self.assert_validation_stays_latched()
+
+    def test_receipt_closed_fields_hashes_result_owner_timing_and_transport_are_conjunctive(self):
+        self.recovery_packet()
+        returned = self.invoke("inspect-install")
+        self.assertEqual(returned.outcome, "installed-verified")
+        original = self.attest_received_inspection(returned)
+        variants = []
+        for field in original:
+            partial = deepcopy(original)
+            del partial[field]
+            variants.append(("missing:" + field, partial))
+        for field, value in (
+            ("format", "i2-demo-publication-inspection-completion-v0"),
+            ("workflow_id", str(uuid4())), ("inspection_permit_id", str(uuid4())),
+            ("inspection_run_id", str(uuid4())), ("inspection_attempt_sha256", "0" * 64),
+            ("inspection_evidence_sha256", "0" * 64),
+            ("attested_by", "technical-review-agent"), ("operator_oid", str(uuid4())),
+            ("received_at_utc", "2026-12-17T16:59:59.000000Z"),
+            ("received_at_utc", "2026-12-17T17:00:01.000000Z"),
+            ("successful_result_sha256", "0" * 64),
+            ("transport", "worker"), ("cli_exit_code", 0), ("extra", True),
+            ("install_recovery", self.ref(self.root / "baseline.json")),
+            ("inspection_permit", self.ref(self.historical_permit_path)),
+        ):
+            variants.append((field, {**original, field: value}))
+        for field, value in (
+            ("mode", "other"), ("phase", "validate-current"), ("outcome", "unknown"),
+            ("run_id", str(uuid4())), ("code", "cleanup-failed"), ("evidence_sha256", "0" * 64),
+            ("candidate_sha256", "0" * 64), ("release_id", str(uuid4())),
+            ("catalog_bytes_sha256", "a" * 64), ("historical_write_hold", False),
+            ("caveats", CAVEATS[:-1]), ("_catalog_bytes", "private-field-not-admitted"),
+        ):
+            altered = deepcopy(original)
+            altered["successful_result"][field] = value
+            altered["successful_result_sha256"] = digest(altered["successful_result"])
+            variants.append(("result:" + field, altered))
+        for transport, exit_code in (("cli", None), ("cli", 1), ("cli", False),
+                                     ("library", 0), ("library", True)):
+            altered = {**original, "transport": transport, "cli_exit_code": exit_code}
+            variants.append((f"transport:{transport}:{exit_code}", altered))
+        path = self.root / "inspection-completion.json"
+        retained_evidence = self.evidence_path("inspect-install").read_bytes()
+        for name, receipt in variants:
+            with self.subTest(case=name):
+                self.write(path, canonical(receipt))
+                self.assert_preidentity_refusal("validate-current", "publication-latched")
+                self.assertEqual(self.state()["tables"]["DemoPublicationEvent"], [])
+                self.assertEqual(self.evidence_path("inspect-install").read_bytes(), retained_evidence)
+
+    def test_unsafe_tampered_receipt_ref_and_inspection_permit_are_latched_without_credentials(self):
+        self.recovery_packet()
+        returned = self.invoke("inspect-install")
+        self.assertEqual(returned.outcome, "installed-verified")
+        self.attest_received_inspection(returned)
+        path = self.root / "inspection-completion.json"
+        raw = path.read_bytes()
+        permit_path = self.permit("validate-current")
+        permit = json.loads(permit_path.read_bytes())
+        self.write(path, raw + b"\n")
+        self.assert_preidentity_refusal("validate-current", "publication-latched", path=permit_path)
+        self.write(path, raw)
+        path.chmod(0o644)
+        try:
+            self.assert_preidentity_refusal("validate-current", "publication-latched")
+        finally:
+            path.chmod(0o600)
+        # The receipt is well formed, but its explicit permit Ref is now stale.
+        historical_raw = self.inspection_permit_path.read_bytes()
+        self.write(self.inspection_permit_path, historical_raw + b"\n")
+        try:
+            self.assert_preidentity_refusal("validate-current", "publication-latched")
+        finally:
+            self.write(self.inspection_permit_path, historical_raw)
+        self.write(permit_path, canonical({**permit, "inspection_completion": None}))
+        self.assert_preidentity_refusal("validate-current", "publication-latched", path=permit_path)
+
+    def test_actual_library_receipt_gates_event_one_and_is_retained_without_autoattestation(self):
+        self.recovery_packet()
+        returned = self.invoke("inspect-install")
+        self.assertEqual(returned.outcome, "installed-verified")
+        self.assert_validation_stays_latched()
+        receipt = self.attest_received_inspection(returned)
+        result = self.invoke("validate-current")
+        self.assertEqual((result.code, result.outcome), (None, "validated-current"))
+        self.assertEqual(len(self.state()["tables"]["DemoPublicationEvent"]), 1)
+        evidence = self.evidence("validate-current")
+        completion_ref = self.ref(self.root / "inspection-completion.json")
+        self.assertEqual(evidence["input_hashes"][completion_ref["path"]], completion_ref["sha256"])
+        self.assertEqual(
+            evidence["input_hashes"][receipt["inspection_permit"]["path"]],
+            receipt["inspection_permit"]["sha256"])
+        self.assertEqual(receipt["successful_result"], returned.to_dict())
+        self.assertNotIn("inspection_completion", self.evidence("inspect-install"))
+        owner, _ = self.approvals()
+        del owner["validation_completion"]
+        self.write(self.root / "owner.json", canonical(owner))
+        self.assert_preidentity_refusal("publish", "publication-latched")
+
+    def test_actual_cli_zero_receipt_is_an_explicit_alternative_not_stdout_only_success(self):
+        self.recovery_packet()
+        permit_path = self.permit("inspect-install")
+        library_run = pub.run
+
+        def injected_run(**kwargs):
+            return library_run(**kwargs, cli_runner=self.runner, session_factory=self.factory)
+
+        output, errors = io.StringIO(), io.StringIO()
+        with patch.object(operator, "run", side_effect=injected_run), redirect_stdout(
+                output), redirect_stderr(errors):
+            exit_code = operator.main([
+                "--allow-demo-publication", "--mode", "inspect-install",
+                "--config", str(self.config_path), "--permit", str(permit_path),
+            ])
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(errors.getvalue(), "")
+        returned = json.loads(output.getvalue())
+        self.assertEqual(returned["outcome"], "installed-verified")
+        self.assert_validation_stays_latched()
+        receipt = self.attest_received_inspection(
+            returned, transport="cli", cli_exit_code=exit_code)
+        self.assertEqual(receipt["successful_result_sha256"], digest(returned))
+        self.assertEqual(self.invoke("validate-current").outcome, "validated-current")
+
+    def test_publish_cannot_switch_the_inspection_receipt_ref_even_to_identical_bytes(self):
+        self.recovery_packet()
+        returned = self.invoke("inspect-install")
+        self.assertEqual(returned.outcome, "installed-verified")
+        self.attest_received_inspection(returned)
+        self.assertEqual(self.invoke("validate-current").outcome, "validated-current")
+        self.approvals()
+        completion = self.root / "inspection-completion.json"
+        alias = self.root / "replacement-inspection-completion.json"
+        self.write(alias, completion.read_bytes())
+        path = self.permit("publish")
+        permit = json.loads(path.read_bytes())
+        self.assertEqual(permit["inspection_completion"]["sha256"], self.ref(alias)["sha256"])
+        permit["inspection_completion"] = self.ref(alias)
+        self.write(path, canonical(permit))
+        self.assert_preidentity_refusal("publish", "publication-latched", path=path)
+
+    def test_new_execution_permits_cannot_use_the_pre_completion_historical_shape(self):
+        self.recovery_packet()
+        path = self.permit("inspect-install")
+        permit = json.loads(path.read_bytes())
+        del permit["inspection_completion"]
+        self.write(path, canonical(permit))
+        self.assert_preidentity_refusal("inspect-install", "approval-denied", path=path)
+
+    def test_historical_inspection_decoder_accepts_only_the_two_exact_closed_shapes(self):
+        self.recovery_packet()
+        path = self.permit("inspect-install")
+        current = json.loads(path.read_bytes())
+        preceding = {key: value for key, value in current.items()
+                     if key != "inspection_completion"}
+        self.assertEqual(custody._decode_inspection_permit(canonical(current)), current)
+        self.assertEqual(custody._decode_inspection_permit(canonical(preceding)), preceding)
+        for value in (
+            {**preceding, "extra": True},
+            {key: child for key, child in preceding.items() if key != "install_recovery"},
+            {**current, "inspection_completion": self.ref(self.root / "baseline.json")},
+        ):
+            with self.subTest(fields=sorted(value)):
+                with self.assertRaises(pub.PublicationError) as caught:
+                    custody._decode_inspection_permit(canonical(value))
+                self.assertEqual(caught.exception.code, "publication-latched")
+        # This narrow historical decoder does not authorize either wire shape
+        # for execution: the missing new field is separately rejected above.
 
 
 class PublicationFlowTests(PublicationCase):

@@ -151,6 +151,91 @@ class PublicationRegistryTests(OfflineCase):
             adapter.QUERIES["caller-sql"] = adapter.QUERIES["identity"]
 
 
+class PublicationPredicateRecoveryTests(OfflineCase):
+    def test_retained_sql_server_prefix_not_and_parentheses_match_literal_expected_ast(self):
+        expected = (
+            "and",
+            (("=", ("datalength", ("column", "candidate_sha256")), ("integer", 64)),
+             ("not-like", ("column", "candidate_sha256"), ("literal", "%[^0-9a-f]%"))),
+        )
+        forms = (
+            "DATALENGTH([candidate_sha256])=64 AND "
+            "[candidate_sha256] NOT LIKE '%[^0-9a-f]%'",
+            "(datalength([candidate_sha256])=(64) AND "
+            "NOT [candidate_sha256] like '%[^0-9a-f]%')",
+            "DATALENGTH(candidate_sha256)=64 AND "
+            "NOT (candidate_sha256 LIKE '%[^0-9a-f]%')",
+            "DATALENGTH(candidate_sha256)=64 AND "
+            "NOT ((([candidate_sha256]) LIKE ('%[^0-9a-f]%')))",
+        )
+        for expression in forms:
+            with self.subTest(expression=expression):
+                self.assertEqual(adapter._expression(expression), expected)
+
+    def test_not_comparison_and_or_precedence_and_operand_order_are_preserved(self):
+        negative = ("not-like", ("column", "a"), ("literal", "p"))
+        b = ("=", ("column", "b"), ("integer", 1))
+        c = ("=", ("column", "c"), ("integer", 2))
+        self.assertEqual(
+            adapter._expression("NOT a LIKE 'p' AND b=1 OR c=2"),
+            ("or", (("and", (negative, b)), c)),
+        )
+        self.assertEqual(
+            adapter._expression("c=2 OR NOT (a LIKE 'p') AND b=1"),
+            ("or", (c, ("and", (negative, b)))),
+        )
+        self.assertNotEqual(
+            adapter._expression("NOT a LIKE 'p' AND b=1 OR c=2"),
+            adapter._expression("NOT a LIKE 'p' AND (b=1 OR c=2)"),
+        )
+        self.assertEqual(
+            adapter._expression("NOT a LIKE 'NOT AND OR'"),
+            ("not-like", ("column", "a"), ("literal", "NOT AND OR")),
+        )
+        self.assertEqual(
+            adapter._expression("a BETWEEN 1 AND 3 AND NOT b LIKE 'p'"),
+            ("and", ((">=", ("column", "a"), ("integer", 1)),
+                     ("<=", ("column", "a"), ("integer", 3)),
+                     ("not-like", ("column", "b"), ("literal", "p")))),
+        )
+
+    def test_prefix_not_rejects_non_like_operands_and_unsupported_sql(self):
+        forbidden = (
+            "NOT (a LIKE 'p' AND b=1)", "NOT (a LIKE 'p' OR b=1)",
+            "NOT a=1", "NOT (a<>1)", "NOT a BETWEEN 1 AND 3", "NOT a IS NULL",
+            "NOT NOT a LIKE 'p'", "NOT (a NOT LIKE 'p')", "NOT a",
+            "NOT DATALENGTH(a) LIKE 'p'", "NOT 'a' LIKE 'p'",
+            "NOT a LIKE b", "NOT a LIKE 1", "NOT CAST(a AS varchar(64)) LIKE 'p'",
+            "NOT EXISTS (SELECT 1)", "NOT a LIKE 'p' ESCAPE '!'",
+            "NOT a LIKE 'p';", "NOT a LIKE 'p' trailing", "NOT (a LIKE 'p'",
+        )
+        for expression in forbidden:
+            with self.subTest(expression=expression):
+                with self.assertRaises(pub.PublicationError) as caught:
+                    adapter._expression(expression)
+                self.assertEqual(caught.exception.code, "schema-mismatch")
+
+    def test_normalization_does_not_equate_positive_like_or_different_pattern(self):
+        negative = adapter._expression("NOT a LIKE '%[^0-9a-f]%'")
+        for changed in ("a LIKE '%[^0-9a-f]%'", "NOT a LIKE '%[^0-9a-g]%'",
+                        "NOT b LIKE '%[^0-9a-f]%'"):
+            with self.subTest(changed=changed):
+                self.assertNotEqual(negative, adapter._expression(changed))
+
+    def test_parser_refuses_length_token_and_nesting_overflow_with_fixed_error(self):
+        oversized = (
+            "a=1" + " " * 16382,
+            # Four tokens per repeated clause, plus the final three = 4099.
+            "a=1 OR " * 1024 + "a=1",
+            "(" * 33 + "a=1" + ")" * 33,
+        )
+        for expression in oversized:
+            with self.subTest(length=len(expression)):
+                with self.assertRaises(pub.PublicationError) as caught:
+                    adapter._expression(expression)
+                self.assertEqual(caught.exception.code, "schema-mismatch")
+
+
 class PublicationNativeTests(OfflineCase):
     def setUp(self):
         super().setUp()

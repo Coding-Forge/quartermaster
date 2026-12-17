@@ -6808,6 +6808,8 @@ PublicationPermit = {
   expected_event_tip_sha256: Hash|null,
   predecessor_evidence: Ref|null,
   original_publish_permit: Ref|null,
+  install_recovery: Ref|null,
+  inspection_completion: Ref|null,
   owner_approval: Ref|null, technical_review: Ref|null,
   not_before_utc: UTC, expires_utc: UTC, max_attempts: 1,
   approval_reference: Id
@@ -7523,7 +7525,453 @@ technical review, agent/human distinction, same-version repeated publication,
 commit lost both persisted/nonpersisted, process death and missing evidence.
 Mocks establish contract behavior, not Fabric compatibility or human authority.
 
-**HANDOFF — Planner:** independently review §19.9 and the matching ADR 0012
+#### Exact failed-install parser recovery — 2026-12-17
+
+**PROPOSED; independent Planner review pending. Plan review: APPROVED** for
+Planner `319dcd0f`'s top recovery checkpoint in `docs/plan.md`, supplied base
+`8d9459b30fa702fe1b92f9adc3423876aaa74c19` in worktree
+`ontology/.local/worktrees/publication-parser-recovery-20261217`. This reviews
+the plan, not this authored contract or implementation. #101/#102 are supplied
+merged. Earlier “not run live” language is historical. No operation, validator,
+test or credential acquisition was performed to author this amendment.
+
+**Exact exception, not generic recovery.** One install failed with
+`code=partial-ddl`, outcome failed, CLI exit 1, after all seven autocommit
+acknowledgements. Supplied independent UnitTester/CodeReviewer diagnosis
+identifies the first parser failure: manifest `column NOT LIKE pattern`
+versus SQL Server's retained `NOT column LIKE pattern`. Later predicates have
+not yet passed corrected validation. Protected attempt, permit, packet source
+inventory and install-observation envelopes were statically inspected; the
+large raw evidence is retained, not replaced by its observation summary.
+Required anchors, to be rehashed/checked before admission:
+
+| Binding | Exact retained identity |
+|---|---|
+| Workflow | `e82adb6d-f6bd-4cfe-bc1b-ebe11d5c946f` |
+| Consumed install run / permit | `ef5e4398-20e6-4e7f-8ae4-b1ef16f54d4d` / `32359c17-e58f-4cac-8392-247390b50f09` |
+| Install attempt raw hash | `0ffaa98d1bd50f1045ea23a7b552796bd32bbb576dd0d447efa6e7d3f27060ce` |
+| Original install permit raw hash | `d5c8aa4e43ea930335ab6e9b0297953cd146ab6a0829ac516f39b411b70702f1` |
+| Failed evidence raw hash | `d544ed5c2f5b095de2ac8c5e2abd50ad4c06a03a1ea74b10e23603a0118fe909` |
+| Original config / policy raw hashes | `6d0ea8a88080e37c7bdc74aba10e915e34c8e791b8aebc6fb889b0aa607a7335` / `cd90d5f25830cd22561cd9fa9b0aa693651080f7ce4db6ab7d54f44cae4fc6d4` |
+| Original install manifest / source set | `c52a42241a8a026e8e7f98e6f864edc5bbe76be4b799c89f6753b158669f7eec` / `f3e824f032916e95d9b9bd586ee42dcfdef822f1fbf010ae2849cce677b01565` |
+| Unchanged registry / complete SQL bytes | `84f54c3236c7cecacf7a929df83b61130e8051f1a6d6bf9bc3e17e19fcdeb02a` / `5f122d754da297760aea75586714cfea4f4a0046bde101ba986abc2cc303863c` |
+
+Failed evidence is the original protected file
+`ontology/.local/demo-publication-prep-20261217T182706Z-068ae92544284af7/custody/e82adb6d-f6bd-4cfe-bc1b-ebe11d5c946f.install.evidence.json`.
+Its actual storage shape remains existing Evidence: `passes[0]` and
+`passes[1]` are complete equal installed query-ID maps;
+`new_rows={acknowledged_ddl:7,pre_install_passes:[A,B],
+installed_capture:null}`. Do not require or fabricate nonnull installed_capture.
+Cleanup must have code/cleanup_code as failed/null respectively (`code` is
+`partial-ddl`), rollback_confirmed/idle_confirmed/closed/worker_dead=true,
+worker_exitcode=0, commit_attempted/commit_acknowledged=false. Require the exact
+two pre-install captures too, with A=B and original 33-table validation.
+Installed captures must show extension/events/releases **1/0/0**, original
+1/2/1/6 DRAFT, 29 empty tables and all exact objects/constraints/modules.
+Acknowledgements and cleanup do not turn the old invocation into success.
+
+**Finite parser change.** Preserve existing atom/comparison/BETWEEN/AND/OR
+semantics, full token consumption and operand/array order. Add one bounded
+unary-NOT layer between comparison and AND (comparison > NOT > AND > OR).
+Accept prefix NOT only when its fully parsed operand, optionally enclosed
+in parentheses, is one positive LIKE predicate with a column left operand
+and string-literal pattern. Normalize that AST to the existing `not-like`
+node used by infix `column NOT LIKE literal`. For example,
+`NOT a LIKE p AND b=1` groups as `(NOT (a LIKE p)) AND (b=1)`, never
+`NOT ((a LIKE p) AND (b=1))`. Here p denotes a literal, not a permitted
+identifier argument. Reject NOT over AND/OR, comparisons, BETWEEN, IS NULL,
+another NOT/not-like, bare columns, unsupported functions/casts/subqueries,
+ESCAPE and trailing tokens; no De Morgan/double-negation/general optimizer.
+Retain length≤16384 code points; cap tokens≤4096 and nesting≤32 before
+recursion. This normalization applies symmetrically to observed and manifest
+predicates, not text replacement or an unchecked “equivalent” flag.
+All retained predicates/metadata must pass; another unsupported form stops
+for review, never triggers automatic grammar expansion.
+
+**Manifest/source preservation.** Keep tracked and protected
+`0004_i2_demo_publication.manifest.json` and all SQL bytes unchanged.
+Backend's only additional authored artifact is
+`ontology/migrations/0004_i2_demo_publication_reader_v2.manifest.json`,
+a reader manifest, **not executable migration/DDL**. Its closed schema stays
+the existing migration-manifest schema; every member except `source_hashes`
+must canonical-equal the original manifest, including all seven submission
+offsets/lengths/hashes, inventories/check expressions, trigger definitions,
+allowed internal types and complete registry. SQL file bytes must equal the
+retained originals; registry equality covers queries, controls, INSERTs,
+bindings and pass/lock order, not just SELECT hashes. Explicit source-map
+keys stay unchanged. Only the four publication Python paths listed in R3
+may differ; adapter must differ, and the actual delta must exactly equal the
+reviewed declaration below. Preserve every other helper/schema/data artifact.
+Old private source bytes are inert hash inputs, never imported/executed.
+Normal non-recovery admission is not given an old-manifest exception.
+
+The corrected runtime uses the new fixed reader-manifest path for its current
+fingerprint; original extension-row manifest identity remains the old hash.
+No “accept either hash”, manifest overwrite, source-hash substitution or
+config/policy replacement. Changed runtime/source/manifest expectations must
+be actual independently reviewed bytes before a live permit is issued.
+
+**Closed compatibility input.** `PublicationPermit.install_recovery` is a
+required nullable field for newly prepared corrected-runtime permits. It is
+null on the ordinary path and always null for install. For this recovery it
+is nonnull for offline validate-artifacts and each of inspect-install,
+validate-current, publish, inspect-release, always the same final Ref after
+offline preparation. No new mode, CLI switch, listener or REST route.
+Historical install permits are decoded using their exact pre-amendment closed
+field set, only in this pinned historical binding path; never inject this
+field into or rewrite consumed bytes.
+
+```text
+InstallRecovery = {                         # extra=forbid, no coercion
+  format: "i2-demo-publication-install-recovery-v1",
+  purpose: "one-failed-install-parser-compatibility",
+  workflow_id: UUID, config_sha256: Hash, policy_sha256: Hash,
+  custody_device: StrictInt[0..2^63-1], custody_inode: StrictInt[1..2^63-1],
+  install_attempt: Ref, install_permit: Ref, failed_install_evidence: Ref,
+  original_manifest: Ref,
+  original_sources: list[{repository_path: Id, artifact: Ref}, 1..64],
+  original_source_set_sha256: Hash, query_set_sha256: Hash,
+  original_extension_rows_sha256: Hash,
+  corrected_manifest_sha256: Hash, corrected_source_set_sha256: Hash,
+  changed_source_paths: list[Id,1..4],
+  owner_person_ref: PersonRef,
+  approval_basis: "existing-target-approval-exact-parser-recovery",
+  review_reference: Id,
+  offline_validation: Ref|null
+}
+RecoveryValidation = {
+  format: "i2-demo-publication-recovery-validation-v1",
+  binding_sha256: Hash, failed_install_evidence_sha256: Hash,
+  original_manifest_sha256: Hash, corrected_manifest_sha256: Hash,
+  original_source_set_sha256: Hash, corrected_source_set_sha256: Hash,
+  query_set_sha256: Hash,
+  captures: list[{capture_sha256: Hash, predicate_count: StrictInt[1..512],
+                  validated_predicate_count: StrictInt[1..512]}, exactly 2],
+  original_extension_rows_sha256: Hash,
+  checks: Literal[["historical-bindings","sql-registry-unchanged",
+    "source-delta-exact","pre-install-originals","complete-installed-metadata",
+    "all-predicates","original-payloads","immutable-extension","new-counts"]],
+  outcome: "retained-captures-valid", code: null
+}
+```
+
+`repository_path`/changed paths are exact admitted repository-relative paths,
+not arbitrary executable/file selectors; sort lists by ASCII path and reject
+duplicates. Source list keys must exactly match original manifest.source_hashes
+(the current 26-source map, excluding its own manifest), including all
+transitive files; retain the manifest separately. Recompute that map's canonical
+digest and each actual old file hash, never trust the packet's totals alone.
+`changed_source_paths` is exactly the actual old→corrected hash-map delta and
+a subset of the four R3 Python paths. Declaration query hash equals original,
+corrected registry and permit query hash. Old/new manifest/source identities
+are unequal where correction requires, never silently equated.
+
+`original_extension_rows_sha256` hashes canonical
+`failed_evidence.passes[0]["rows:DemoPublicationExtension"]` (the **whole
+one-row array**, all eleven columns), equal to pass 1 and every fresh inspection.
+The retained observation reports
+`a48983201c5ebc661dad0264aae5e4d288a195afacd615ab8871b733cd1b5aaa`;
+independently rederive it from actual evidence before pinning. Validate each
+row field: original singleton/extension/workflow/install run/time, migration
+SQL hash, **original** manifest hash, original policy/target/ledger/baseline.
+Do not rebuild the expected row using corrected permit.manifest_sha256.
+Derive the original row from those exact retained captures; no invented
+installed_at timestamp or successful install capture.
+
+The same original human owner must endorse the exact declaration/old→new
+pair through existing protected-file/operator handoff after independent
+source/test/compatibility review. This protected declaration is the endorsement
+input, not a second approval-policy or role artifact. Policy/config/workflow/
+directory/inode and historical anchors equal the unchanged originals.
+`approval_basis` is the fixed scope label for the existing target authorization,
+not proof that review or human handoff happened. The supervising operator must
+actually verify owner identity against policy, exact declaration/permit hashes
+and the referenced independent source/test/compatibility findings before
+handing the fresh permit to this workflow. A review-reference string, owner
+field, owner-controlled file or matching hashes alone cannot supply that
+endorsement. Trust remains the existing owner/operator custody boundary, not
+signatures, authenticated application authority or restored history.
+
+**Offline gate, no circular approval.** Declaration is ≤32 KiB, report≤16 KiB,
+original permit≤16 KiB, attempt≤4 KiB, failed evidence≤2 MiB, each source≤512 KiB,
+manifest≤256 KiB; existing aggregate/capture/invocation limits remain. Snapshot
+all Refs with existing protection/stability checks before credentials, hash
+and recheck under original ledger exclusion. No discovery from remote rows or
+new custody directory. Compatibility artifacts/report stay outside the fixed
+attempt/evidence directory, which retains its existing admitted names/bounds.
+
+`binding_sha256 = SHA256(canonical({format:
+"i2-demo-publication-recovery-binding-v1", declaration: D}))`, where D is
+the declaration with **only offline_validation omitted**. This explicit
+projection prevents report→declaration→report self-hashing; it excludes
+nothing else. Offline preparation may supply offline_validation=null only
+to validate-artifacts. UnitTester calls the corrected pure helper
+`demo_publication.validate_retained_install(inputs) -> RecoveryValidation`
+using the explicit config/permit/declaration snapshots loaded by the same
+offline validate-artifacts path. This helper is a supporting pure validator,
+not a new public run mode or transport. It validates **both actual retained
+installed captures**, all Q8 predicates against every expected manifest CHECK,
+complete metadata/keys/FKs/triggers/permissions, original data and new 1/0/0,
+plus both pre-install captures and all old/new artifact/custody bindings.
+It must use recovery-read inspection semantics, not rerun the failing old
+code or demand install success/non-null installed_capture.
+
+Report counts are computed from the actual matched new-table CHECK inventory;
+validated count must equal predicate count in each capture, no skip/first-error
+success. Report is deterministic from the bound bytes; each capture hash
+hashes its complete canonical query map. UnitTester retains the canonical
+returned report and actual commands/results for independent CodeReviewer
+review. Owner then pins its Ref in the final declaration and a fresh permit;
+binding_sha256 remains unchanged. Live modes require nonnull offline_validation,
+hash-check it and recompute this pure report to exact canonical equality
+**before reservation/credentials**. This is offline validation of retained
+observations, not a new successful live installation.
+
+Exact future offline action: from this recovery worktree root, UnitTester
+uses the plan's `uv run --offline --no-sync --project ontology --locked`
+environment and existing reviewed config at
+`ontology/.local/demo-publication-prep-20261217T182706Z-068ae92544284af7/publication-config.private.json`
+(resolved under the original repository root, not guessed inside this worktree).
+Load a separately prepared explicit corrected **validate-artifacts** permit
+with install_recovery Ref through the existing library path, call the pure
+helper above on those snapshotted inputs, and retain its complete canonical
+return. The failed-evidence Ref must name the exact file/hash above. Actual
+new declaration/permit/report absolute paths must be recorded by the independent
+preparer; none exist by implication of this document. No old permit reuse,
+new loader command, environment discovery or SQL/native/token call.
+Success requires all report checks and the complete plan R4 suites passing;
+record actual counts/exits, stop on any later predicate failure. Do not
+reexecute any validator as part of this Architect authoring task.
+
+**Fresh inspection gate and transitions.**
+
+1. `inspect-install` uses the existing **unused** phase slot in the same
+   original custody inode. Fresh permit≤30 minutes, max_attempts=1 and
+   >180 seconds remaining binds current corrected source/reader manifest,
+   unchanged query/config/policy, final install_recovery Ref and
+   predecessor_evidence=the exact failed install evidence Ref. Expect events=0,
+   tip=null, owner_approval/technical_review/original_publish_permit=null.
+   The failed install predicate above is the sole exception to ordinary
+   successful-install/non-null-installed_capture admission. Other failures,
+   missing evidence, fewer/more acknowledgements, unconfirmed closure, extra
+   custody entries/latches, or an already consumed inspect slot stop. Never
+   reserve install, alter the old attempt or treat it as successful.
+2. Read-only exclusion on the original historical ledger and exact target-wide
+   operator exclusion remain mandatory. Old permit/window is historical:
+   validate original reservation and seven dispatch acknowledgements against
+   that retained permit/identity/artifact binding, never renew it. Fresh
+   Government human identity and SELECT/VIEW DEFINITION admission use only
+   the original operator/physical target. No extra rights/grants/identity setup.
+   Explicit SERIALIZABLE BEGIN, two full installed PASS captures and ROLLBACK/
+   idle/closed/worker-death proof; **no UPDLOCK, INSERT, COMMIT or DDL**.
+   Registry/SQL/control bytes stay unchanged; choose only its existing
+   read-only operations.
+3. Require fresh passes byte-equal to one another and, after typed canonical
+   encoding, to the complete two retained installed captures. Run corrected
+   full validation on both; retain raw observed CHECK expressions, not repaired
+   metadata. Pin actual new-object IDs/Q12b/modules and whole extension row.
+   Old 33 artifacts/ledger/data remain exact. Required cleanup/evidence and
+   final invocation gates precede a fresh `installed-verified` **inspection**
+   result; failed install stays `failed/partial-ddl` with null installed_capture.
+   New inspection evidence keeps the existing closed Evidence format,
+   `new_rows={events:[],release:null}`, full fresh passes and complete
+   `input_hashes` including declaration/report, original permit/attempt/failed
+   evidence and old manifest/source references. No evidence rewrite/addition
+   to an old file and no SQL “recovery completed” row.
+4. `validate-current` is separately permitted only after successful corrected
+   inspect-install evidence in that exact phase slot **and the actual
+   post-final-return receipt defined below**. Fresh permit uses the
+   **same final recovery Ref/current source/reader manifest/unchanged query/
+   original config/policy** and predecessor_evidence=that fresh inspection.
+   The historical install failure remains recorded; replace only its ordinary
+   success prerequisite with the exact exception plus successful fresh
+   inspection, never globally skip the install phase. Recover install_run_id/
+   install_extension from the bound failed captures, and installed metadata
+   baseline from the **fresh inspection**. Revalidate all binding/report/
+   extension/metadata equality before reservation and in the transaction.
+   Then the existing two-pass locked validation and event-1-only atomic
+   transaction applies unchanged.
+5. Candidate/event 1 identify the corrected source set and unchanged query,
+   not the old runtime. Acquisition hash binds the full fresh capture including
+   original immutable extension row. Recovery declaration/report/raw original
+   evidence hashes remain in validation evidence.input_hashes. This existing
+   linkage suffices: do not modify catalog/snapshot/event/release schemas or
+   reclassify old provenance to make hashes equal.
+6. `publish` independently requires that same final recovery Ref and exact
+   corrected source/manifest/query/config/policy lineage; predecessor is the
+   newly successful validate-current evidence/event. Existing TechnicalReview,
+   original-human OwnerApproval and **validation_completion** must bind its
+   actual returned result/run/attempt/evidence/candidate. No successful-looking
+   validation file, offline report or recovery endorsement supplies human
+   post-return receipt. Existing fresh content revalidation, atomic events
+   2/3+immutable release, cleanup and completion gates remain. Release's owner
+   approval hash binds validation evidence and therefore the recovery lineage.
+7. `inspect-release` keeps the same Ref/corrected pair and all ordinary or
+   uncertain-publish rules, including original_publish_permit where required.
+   Its consumed publish permit must itself have that exact recovery Ref;
+   never treat the old install permit as a publish permit. If source/manifest/
+   declaration changes after inspection or validation, any phase is missing/
+   fails, or content/schema/SQL drifts, stop. No second pair, declaration
+   replacement, retry/refund, regenerated inspection or implicit compatibility.
+
+Only the exact historical install failure gets this scoped progression
+exception. It is not generic adoption, a latch reset or HOLD clearance.
+Existing non-recovery paths retain their refusals; subsequent uncertain
+mutations still fence. Recovery-inspection failure permanently consumes its
+slot and blocks validation/publication; read-only inspection elsewhere remains
+only as already admitted, not new repair authority. Disable-only rollback
+retains acknowledged objects; no writes to extension, original records or
+ledger, and no removal/reinstallation/compensation/consumer activation.
+
+**Recovery-inspection post-return completion fence — 2026-12-17; Planner
+independent review pending.** Durable `installed-verified` inspection evidence
+alone is nonauthorizing: persistence can precede custody-close failure, late
+expiry/deadline, cancellation or failed disclosure. Existing
+OwnerApproval.validation_completion protects publication, not event-1 creation.
+Require this separate protected, closed receipt from the **original supervising
+human owner/operator**, outside and only after the inspection invocation:
+
+```text
+InspectionCompletion = {                    # extra=forbid; ≤16 KiB
+  format: "i2-demo-publication-inspection-completion-v1",
+  workflow_id: UUID, install_recovery: Ref,
+  inspection_permit: Ref, inspection_permit_id: UUID, inspection_run_id: UUID,
+  inspection_attempt_sha256: Hash, inspection_evidence_sha256: Hash,
+  attested_by: PersonRef, operator_oid: UUID,
+  transport: "cli"|"library", cli_exit_code: Literal[0]|null,
+  received_at_utc: UTC,
+  successful_result: PublicationOutcome, successful_result_sha256: Hash
+}
+```
+
+The human must actually observe the complete successful **post-final-gate
+return**: normal library return, or complete CLI result **and process exit 0**.
+cli_exit_code is null only for library transport. Never issue from worker
+success, durable evidence, preapproval, an agent assertion or a runtime-generated
+receipt/marker. Failed/unknown return, exception, missing/nonzero exit,
+interruption or process death before observed successful completion prohibits
+issuance, even if immutable evidence says installed-verified/code null.
+The receipt records that earlier external observation; it does not attest its
+own persistence/return, so no recursive finalization marker is needed.
+
+Embed the exact received public result (library to_dict()/sole decoded CLI JSON,
+no private bytes/extra keys), ≤4 KiB canonical. Require mode=i2-demo-publication,
+phase=inspect-install, outcome=installed-verified, code=null, actual consumed
+inspection run ID, nonnull evidence/candidate hashes matching retained
+inspection evidence/canonical candidate, release_id/catalog_bytes_sha256=null,
+historical_write_hold=true and exact caveats. Hash canonical(successful_result),
+not reconstructed success or stdout whitespace. Attested person/OID equal
+original policy owner/operator; received_at_utc is canonical, no earlier than
+inspection evidence.completed_at_utc and no later than current admission time.
+Original inspection permit/window/dispatches remain historically checked,
+never current execution authority.
+
+For newly prepared permits, inspection_completion is required-null for
+validate-artifacts/install/inspect-install and every non-recovery mode. It is
+a required nonnull Ref for recovery validate-current/publish/inspect-release.
+Keep receipt outside the fixed custody attempt/evidence directory. Do not
+change the frozen InstallRecovery declaration/report to add it: inspection
+permit cannot reference its own future receipt. The fresh validate-current
+permit explicitly binds the receipt's raw hash; later recovery permits must
+carry that same Ref/hash, matching validation evidence.input_hashes. This adds
+no mode, config/policy, SQL object, catalog/event/release schema or authority.
+
+**Before validate-current reservation or any credentials/SQL**, under original
+ledger exclusion/custody admission, snapshot/hash-check the receipt and explicit
+inspection_permit Ref with existing owner/mode/link/path/stability rules.
+Bind permit raw hash/IDs to the consumed inspect-install attempt and evidence;
+bind attempt raw hash to that exact existing slot, evidence hash to actual
+immutable predecessor bytes, and workflow/config/policy/operator/target/current
+source/reader-manifest/query/final recovery Ref to the approved lineage.
+Require original inspection permit.mode=inspect-install,
+predecessor_evidence=the pinned failed install evidence, and no prospective
+completion Ref. All inspection evidence success/cleanup/capture/lineage gates
+remain conjunctive, never replaced by the receipt. Retain receipt/inspection
+permit hashes in new evidence.input_hashes and apply existing snapshot rechecks.
+Missing, partial, ill-formed, changed or mismatched completion is
+`publication-latched`: **no validation reservation, token/native/SQL access
+or event 1**. Publish/later recovery lineage rechecks the same binding and
+still separately requires human validation_completion before publication.
+
+Historical compatibility is read-only and closed: original failed-install
+permit retains its pre-recovery field set; an already-consumed recovery
+inspect-install permit may have its exact preceding field set with
+install_recovery but without inspection_completion. Accept that shape only
+as the raw-hash-bound historical inspection_permit, never a new execution
+permit or a substitute receipt. Do not rewrite bytes or infer successful
+return from historical evidence. If actual successful receipt was never
+observed, no attestation can be manufactured retrospectively. The consumed
+inspection slot stays consumed and downstream mutation stays latched.
+Receipt loss/write failure likewise blocks until an actual valid protected
+receipt of the genuinely observed successful return is available; it cannot
+repair a failed/unknown invocation or authorize retry/refund/HOLD clearance.
+Trust is the existing honest human handoff, not cryptographic proof against
+an owner falsifying all protected inputs; no new authenticated caller role.
+
+**Required independent regressions (existing R4/R5 fix loop; no new plan):**
+1. After Planner review and Backend fix, UnitTester, from this recovery worktree
+   root with existing dependencies and network/native/credentials blocked, runs
+   `uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_demo_publication_custody.py'`
+   and
+   `uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_operator_demo_publication.py'`.
+   Inject late expiry/deadline and custody-close failure **after success
+   evidence persistence**, cancellation/death and result/exit loss. A subsequent
+   validate-current must reject before reservation/credentials and leave event
+   count zero, evidence bytes/hash and consumed slots unchanged.
+2. Cover CLI nonzero/missing exit despite success JSON, library failure/unknown,
+   missing/partial/unsafe receipt and failed receipt write; wrong result/hash,
+   attempt/permit/evidence/run/workflow/owner/time/recovery/source bindings;
+   runtime-autoissued/preapproved receipts are not valid human handoff.
+   Positive end-to-end mock: actual successful return observed externally,
+   then receipt/ fresh validation permit issued, event 1 admitted once;
+   publish still refuses absent human validation_completion. Cover exact
+   historical permit shapes without weakening new permits or ordinary paths.
+3. Rerun plan R4's existing full offline regressions and retained-capture
+   validation against final changed fingerprints; report commands, actual
+   counts/exits and sanitized failures to CodeReviewer. Expected: all pass,
+   zero live access, no skipped fence cases. No execution is asserted here;
+   Backend freeze and independent-validator ownership remain unchanged.
+
+**Errors and independent acceptance.** Use existing fixed codes: unsupported/
+malformed recovery envelope or wrong scope/old→new identity is
+`approval-denied`; artifact/source/SQL/registry/hash mismatch
+`artifact-mismatch`; missing/changed protected files or original attempt/
+inode/chain/consumed IDs `custody-invalid`; incomplete/failed/missing offline
+report or predecessor progression `publication-latched`; fresh CHECK/metadata/
+trigger mismatch `schema-mismatch`; fresh-versus-retained drift
+`drift-detected`; extra events/releases existing conflict codes; exhausted
+phase `attempt-consumed`; bounds/cleanup/evidence/time use existing codes.
+No sensitive values/SQL/exception text in output. Valid specified recovery
+is not `artifact-format-unsupported` after implementation.
+
+Backend `795963cf` owns the four existing publication Python paths plus the
+new reader manifest only; SQL and old manifest stay byte-identical.
+UnitTester `4d0f903b` independently extends existing publication contract/
+custody/operator/adapter suites; no new dependencies or source tree.
+CodeReviewer `b98` reviews exact bytes and complete retained-predicate results.
+Required matrix: prefix/infix NOT LIKE equivalence and precedence; forbidden
+NOT operands/forms/trailing tokens/depth/size; every actual retained CHECK;
+old null installed_capture accepted **only** for the exact failed case;
+wrong evidence/attempt/permit/run/workflow/operator/inode/window; missing/
+forged/mismatched report/declaration; altered full extension column, either
+manifest/source delta/helper/SQL slice/registry/trigger/Q12b; fresh A/B or
+retained drift; insufficient visibility; cancellation/closure/fsync/process
+death and single-use exhaustion. End-to-end mocks must traverse corrected
+inspect→validate→human receipt→publish→inspect with old install still failed,
+and reject mixed old/new fingerprints at every boundary. Prove no DDL/native
+write/COMMIT in recovery inspection and no fixture substitution for SQL rows.
+Run the plan's exact offline commands from this worktree root with existing
+dependencies, zero network/credentials; report actual results, not prior counts.
+No test or live success is asserted here. Independent contract/source/test/docs
+and exact-target operation gates precede any later execution under the existing
+bounded user authorization; no new blanket approval or repeated general
+consent is inferred.
+
+**HANDOFF — Planner:** independently review this recovery amendment and the
+matching ADR 0012 exception before Backend resumes. Architect approved only
+your recovery plan; author has not reviewed this contract.
+
+**Historical HANDOFF — Planner:** independently review §19.9 and the matching ADR 0012
 amendment. Plan disposition above reviews only your plan. Backend owns source,
 UnitTester independently owns tests, CodeReviewer owns source/SQL/test review;
 later DocsWriter/Architect and authorized operator/independent verifier own

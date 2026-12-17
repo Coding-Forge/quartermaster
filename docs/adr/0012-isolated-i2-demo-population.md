@@ -423,6 +423,52 @@ tests, DocsWriter subsequent existing-doc updates and Architect their review.
 Authorized original operator and independent verifier own bounded live gates.
 No code/tests/private artifacts/SQL/cloud/Git publication changed by this task.
 
+### Exact failed-install parser recovery — 2026-12-17
+
+**Status:** Proposed; Planner independent review pending. Architect APPROVED
+the new Planner recovery checkpoint only, supplied base `8d9459b30fa702fe1b92f9adc3423876aaa74c19`.
+
+**Context.** The one publication install failed `partial-ddl` after all seven
+autocommit acknowledgements; retained equal captures report three tables,
+three triggers and 1/0/0. Its first proven parser defect is prefix NOT on LIKE;
+later predicates remain unproven. Install is permanently consumed/failed,
+with null installed_capture. A parser fix changes runtime/source/manifest
+fingerprints while the original extension row must remain immutable.
+
+**Options.** Retry/rewrite/adopt as old success or generally accept either
+manifest: rejected, loses failure provenance or weakens admission. Stop at
+an inspection with no defined downstream path: does not meet the authorized
+publication goal. Select one explicit old→corrected compatibility declaration,
+complete offline retained-capture validation, and a fresh read-only inspection
+in the existing unused inspect-install slot before separately gated validation/
+publication.
+
+**Decision.** Adopt §19.9's exact failed-install parser recovery as the sole
+exception to this ADR's failed-install progression restriction, not a generic
+recovery mechanism. Preserve old source/manifest/SQL/evidence/attempt/extension/
+policy/config and HOLD. Correct only finite NOT-on-LIKE normalization and the
+explicit lineage/admission handling; use a separate versioned reader manifest
+without changing SQL/query registry. Existing original-human protected
+handoff endorses the exact compatibility pair; no new identity or authority.
+Fresh inspection must fully match retained observations, pass corrected
+validation and complete cleanup/evidence before it can gate validate-current.
+Later phases must retain that exact recovery Ref and corrected fingerprint
+pair, preserve original install identity, and require the existing human
+post-return validation_completion before publish. No ledger latch is cleared
+and no failed result or installed_capture is rewritten.
+
+**Consequences.** Recovery can reach a separately reviewed new publication
+without certifying historical install success. Unsupported later predicates,
+drift, mismatched lineage or failed inspection stop; no retry/refund/new pair
+is automatic. Old 29 tables/held 1/2/1/6, unresolved historical import/session
+caveat, no assignment/hosted activation and existing trust limits remain.
+Offline validation is not live qualification. Planner reviews this authored
+exception/contract; Backend, independent UnitTester and CodeReviewer own
+implementation/testing/review, not Architect execution.
+
+**HANDOFF — Planner:** independently review this exception and §19.9 recovery
+amendment. No source/tests/private artifacts/SQL/cloud/Git operations performed.
+
 ### Historical consequences of the earlier population/read decisions
 
 - Meets the requested real Fabric destination without manufacturing lifecycle

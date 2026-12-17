@@ -245,6 +245,16 @@ def _expression(value):
     check(type(value) is str and len(value) <= 16384, "schema-mismatch")
     raw = re.findall(r"N?'(?:''|[^'])*'|\[[^\]]+\]|[A-Za-z_][A-Za-z_0-9]*|\d+|>=|<=|<>|[^\s]",
                      value)
+    check(len(raw) <= 4096, "schema-mismatch")
+    depth = 0
+    for token in raw:
+        if token == "(":
+            depth += 1
+            check(depth <= 32, "schema-mismatch")
+        elif token == ")":
+            depth -= 1
+            check(depth >= 0, "schema-mismatch")
+    check(depth == 0, "schema-mismatch")
     tokens = [t if t.startswith(("'", "N'")) else
               t[1:-1].lower() if t.startswith("[") else t.lower() for t in raw]
     position = 0
@@ -312,11 +322,21 @@ def _expression(value):
             flattened.extend(member[1] if member[0] == kind else (member,))
         return (kind, tuple(flattened)) if len(flattened) > 1 else flattened[0]
 
+    def negation():
+        if not peek("not"):
+            return comparison()
+        take("not")
+        check(not peek("not"), "schema-mismatch")
+        operand = comparison()
+        check(operand[0] == "like" and operand[1][0] == "column"
+              and operand[2][0] == "literal", "schema-mismatch")
+        return ("not-like", operand[1], operand[2])
+
     def conjunction():
-        members = [comparison()]
+        members = [negation()]
         while peek("and"):
             take("and")
-            members.append(comparison())
+            members.append(negation())
         return join("and", members)
 
     def disjunction():
@@ -482,7 +502,8 @@ def validate_metadata(capture, inputs, *, installed):
           and len(capture["modules"]) == 3, "schema-mismatch")
     if "installed_capture" in inputs:
         for key in METADATA + ("modules",):
-            check(capture[key] == inputs["installed_capture"][key], "schema-mismatch")
+            check(capture[key] == inputs["installed_capture"][key],
+                  "drift-detected" if inputs.get("recovery") else "schema-mismatch")
 
 
 class PublicationSession:

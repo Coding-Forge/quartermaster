@@ -34,60 +34,79 @@ suite exercises both renderers through the unified endpoint, without a picker.
 ## Bounded synthetic Fabric publication — validation status
 
 **2026-12-17; supplied handoff, not documentation-author execution.**
-CodeReviewer reports **APPROVED** for all **six source/artifact files** and
-**three independent test files**, with no source findings. The initial combined
-run reported **71 PASS in 374.863 seconds**. Subsequently, **eight test-only
-exceptional-inspection regression tests covering 43 cases** were added; the
-expanded custody suite reports **58 PASS in 461.427 seconds**. With **21 other
-tests previously PASS**, this is **79 distinct tests**, **not a combined
-79-test run**. Scoped **Ruff/diff/hash checks PASS; source unchanged**.
-The new custody matrix's **final CodeReviewer review is still running**;
-do not infer final approval of those additions from the earlier approval.
-No coverage percentage, exhaustive coverage or final acceptance is claimed.
+Architect/Planner approved the §19.9 recovery and `InspectionCompletion`
+contract. Same CodeReviewer **b98 FINAL OFFLINE ACCEPTANCE APPROVED** all
+**nine source/test artifacts**. The scoped runtime is four existing Python
+files plus the new reader-v2 manifest; the old SQL/manifest remain unchanged.
+Independent runner **c98** reports:
 
-The actual protected retained-artifact offline `validate-artifacts` preflight
-reports **PASS**, `outcome:"artifacts-valid"` / `code:null`, from **one guarded
-invocation** with **no SQL, native calls, tokens, network or phase reservation**.
-All **33 originals' bytes/inodes/custody remained unchanged**; **27 staged
-artifacts matched exactly**. Independent packet byte/custody review is
-**in progress, not final**. This preflight does not establish live acceptance.
-No live installation or publication has occurred. No deployed extension,
-successful live validate-current invocation,
-human completion receipt, release publication or independent live verification
-is established by this update. Architect documentation review is pending.
-No commands/tests/live operations were run to author these three docs.
-Record the remaining matrix and independent packet review outcomes before
-treating those review gates as complete.
+| Separate run | Actual result |
+|---|---|
+| Publication contract/custody | **96 PASS, 626.930s** |
+| Operator | **3 PASS, 0.684s** |
+| Adapter | **18 PASS, 0.051s** |
+
+These are **117 distinct cases across three separate runs**, not a combined
+117-case execution or a coverage-percentage claim. Both **actual retained
+installed captures** passed all **20/20 predicates each**, with the complete
+retained validation taking **0.435206s**. Reported **75 protected files
+unchanged**, **Ruff/catalog/diff PASS**, and **old SQL/manifest/query preservation
+PASS**. No private packet is reproduced here.
+
+The final offline result binds:
+
+| Artifact | SHA-256 |
+|---|---|
+| Corrected source set | `f094bef10cb11e1bf06c52226a06afac9e64df53526c4256129fff0de04b6734` |
+| `0004_i2_demo_publication_reader_v2.manifest.json` | `d9e112bab9a2726609d897f2b6e46713aecd9abd3d7c0d063bdbe46d14a4c134` |
+
+**Actual first-install history, not success:** all seven autocommit submissions
+were acknowledged; two equal captures show three tables, three triggers and
+publication extension/events/releases **1/0/0**. CLI nevertheless exited **1**,
+`failed` / `partial-ddl`, with **`installed_capture:null`**. The attempt remains
+consumed. Cleanup reported rollback/idle/closed/dead worker with worker exit 0;
+that is not CLI success or reversal of autocommitted DDL. Original **1/2/1/6
+DRAFT**, 29 empty tables and 33 original files remain unchanged.
+
+Offline proof validates retained observations using the corrected finite
+prefix-`NOT LIKE` parser and explicit old→new compatibility bindings. It does
+not rewrite the failed terminal, establish a fresh `installed-verified`
+inspection, qualify validation/publication or clear **HOLD**. Fresh live
+recovery inspection, validate-current and publication have **not executed**.
+No tests, commands, permits, reservations or live operations were executed
+to author these docs. Independent Architect documentation review is pending.
 
 ### Reproduce offline checks
 
 1. **Purpose/prerequisites:** independently rerun affected mock suites and
    catalog/regression checks using existing CPython 3.13, uv and the isolated
    ontology project, after approved source/contract handoff. Dependency
-   preparation may require approved package access; test identity/network/native
-   collaborators must remain mocked/blocked. Explicit working directory:
+   environment must already contain the locked dependencies; do not install or
+   sync in this checkpoint. Identity/network/native collaborators must remain
+   mocked/blocked. These are instructions for a separately assigned independent
+   runner, not authorization or documentation-author execution:
 
    ```bash
-   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
-   uv sync --project ontology --locked --extra sql-preflight
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/publication-parser-recovery-20261217
    ```
 
 2. **Focused checks:** from that same explicit root:
 
    ```bash
-   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
-   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_demo_publication*.py'
-   uv run --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_demo_publication_odbc.py'
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/publication-parser-recovery-20261217
+   uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_demo_publication*.py'
+   uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_operator_demo_publication.py'
+   uv run --offline --no-sync --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_demo_publication_odbc.py'
    ```
 
 3. **Catalog and affected-layer regressions:** same root; these are instructions,
    not a claim that the current final bytes passed these full suites:
 
    ```bash
-   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
-   uv run --project ontology --locked python ontology/contracts/validate.py
-   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
-   uv run --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_*.py'
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/publication-parser-recovery-20261217
+   uv run --offline --no-sync --project ontology --locked python ontology/contracts/validate.py
+   uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+   uv run --offline --no-sync --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_*.py'
    git diff --check
    ```
 
@@ -96,16 +115,30 @@ treating those review gates as complete.
    sanitized failures for CodeReviewer; stop on failures/missing prerequisites.
    No UI changed, so no publication-feature Playwright claim is made.
 
-Mocks test the finite publication/custody/native contracts, not actual Fabric
-trigger/DDL compatibility, real identity rights, production authorization,
-human receipt or cross-host exclusion. The added exceptional-inspection
-matrix covers binding absent/failed publish evidence to the exact consumed permit
-and rejecting mismatched custody/review/window/Ref inputs without re-execution.
-Its final review remains pending, distinct from the reported passing test run.
+5. **Retained-capture library contract (no new CLI):** from the recovery root
+   in steps 1–3, the independent runner uses the existing reviewed Python
+   environment and explicit protected config/validate-artifacts permit snapshots
+   with `install_recovery`. Under original held-ledger exclusion, use existing
+   `demo_publication_custody.load_inputs(config_path, permit_path,
+   "validate-artifacts")` and `PublicationCustody` admission/rechecks, then call
+   pure `demo_publication.validate_retained_install(inputs) -> RecoveryValidation`.
+   The helper itself performs no I/O, credentials, native loading or SQL.
+   Actual private paths must come from the independent preparer as absolute
+   paths such as `/ABS/PRIVATE/publication-config.private.json`, never guessed
+   worktree-relative packet paths. Retain the complete canonical report through
+   the protected handoff, outside the fixed attempt/evidence directory.
+   Expected: `retained-captures-valid`, `code:null`, both complete capture
+   hashes, **20 predicates/20 validated each**, all nine fixed report checks,
+   both pre-install captures and exact whole-extension/source/SQL bindings.
+   Report exceptions or mismatched counts/hashes and stop; no grammar expansion,
+   skipped predicate, report fabrication or live fallback. A final live permit
+   requires the independently reviewed report's Ref in the owner-endorsed final
+   declaration; live admission recomputes it to exact canonical equality.
 
-The separate retained-artifact offline preflight checks real protected input
-bytes/custody without credentials, SQL or a live reservation; it is not live
-acceptance. Use the exact six-mode commands, prerequisites and approval sequence
+Mocks test finite publication/custody/native contracts, not fresh Fabric
+behavior, real identity rights, production authorization, human receipt or
+cross-host exclusion. Retained actual captures add offline compatibility
+evidence, not a new live read. Use the existing six modes, prerequisites and approval sequence
 in the [operator runbook](customer-deployment.md#bounded-synthetic-fabric-publication--operator-runbook).
 Normative schemas remain [§19.9](api-contract.md#199-proposed--fresh-synthetic-publication-held-history-stays-held),
 including post-return human completion and consumed-permit inspection amendments.
@@ -113,12 +146,17 @@ including post-return human completion and consumed-permit inspection amendments
 ### Live acceptance is a separate record
 
 Record each actual safe result/exit status/run/evidence hash independently:
-Gate A `install` → `inspect-install`; current `validate-current` → **actual
+The consumed failed install is never rerun. Fresh recovery `inspect-install` →
+**actual human post-final-return receipt and separate InspectionCompletion** →
+separately permitted `validate-current` → **actual
 external human receipt of post-final-gate success** → independent technical
 review/owner acceptance and Gate B `publish` → fresh independent
 `inspect-release`. Successful-looking durable validation evidence alone
 cannot establish invocation completion or authorize owner attestation.
-Agents cannot substitute for that human observation.
+Agents/runtime cannot fabricate either completion, preapprove it or substitute
+durable evidence for human observation. Missing/mismatched inspection completion
+must block validation before reservation/credentials/event 1. Later permits
+retain the same recovery and inspection-completion Refs and corrected lineage.
 
 Only actual `published-current-contents-verified` readback with durable evidence
 establishes the bounded release: new extension/events/release **1/3/1**, exact

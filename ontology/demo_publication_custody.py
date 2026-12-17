@@ -1,6 +1,6 @@
 """Parent-owned read-only historical exclusion and non-replenishing phase slots.
 
-No initializer, replacement ledger, approval writer, recovery or retry exists.
+No initializer, replacement ledger, approval writer or retry exists.
 All SQL/identity operations are delegated to the supervised process boundary.
 """
 
@@ -17,8 +17,11 @@ from demo_publication import (
     MANIFEST_PATH,
     MODES,
     NEW_COLUMNS,
+    ORIGINAL_MANIFEST_PATH,
     PHASES,
     POPULATION_SHA256,
+    RECOVERY_ANCHORS,
+    RECOVERY_SOURCE_PATHS,
     ROOT,
     SOURCE_PATHS,
     SQL_PATH,
@@ -50,11 +53,25 @@ POLICY_FIELDS = (
     "historical_session_closure ordinary_population_admission technical_review_required "
     "human_owner_acceptance_required"
 )
-PERMIT_FIELDS = (
+HISTORICAL_PERMIT_FIELDS = (
     "format mode workflow_id permit_id run_id config_sha256 policy_sha256 manifest_sha256 "
     "source_set_sha256 query_set_sha256 expected_operator_oid expected_event_count "
     "expected_event_tip_sha256 predecessor_evidence original_publish_permit owner_approval technical_review "
     "not_before_utc expires_utc max_attempts approval_reference"
+)
+RECOVERY_INSPECTION_PERMIT_FIELDS = HISTORICAL_PERMIT_FIELDS + " install_recovery"
+PERMIT_FIELDS = RECOVERY_INSPECTION_PERMIT_FIELDS + " inspection_completion"
+INSPECTION_COMPLETION_FIELDS = (
+    "format workflow_id install_recovery inspection_permit inspection_permit_id inspection_run_id "
+    "inspection_attempt_sha256 inspection_evidence_sha256 attested_by operator_oid transport "
+    "cli_exit_code received_at_utc successful_result successful_result_sha256"
+)
+RECOVERY_FIELDS = (
+    "format purpose workflow_id config_sha256 policy_sha256 custody_device custody_inode "
+    "install_attempt install_permit failed_install_evidence original_manifest original_sources "
+    "original_source_set_sha256 query_set_sha256 original_extension_rows_sha256 "
+    "corrected_manifest_sha256 corrected_source_set_sha256 changed_source_paths owner_person_ref "
+    "approval_basis review_reference offline_validation"
 )
 BASELINE_FIELDS = (
     "format population_config_sha256 target_evidence_sha256 reconciliation "
@@ -208,6 +225,7 @@ class Snapshots:
     def __init__(self):
         self.raw = {}
         self.identities = {}
+        self.latching_paths = set()
 
     def read(self, path, limit, *, empty=False):
         if path not in self.raw:
@@ -235,19 +253,25 @@ class Snapshots:
 
     def recheck(self):
         for path, raw in tuple(self.raw.items()):
-            fd = protected_open(path)
             try:
-                check(_identity(os.fstat(fd)) == self.identities[path], "custody-invalid")
-                check(snapshot_fd(fd, max(1, len(raw)), empty=True) == raw, "custody-invalid")
-            finally:
-                os.close(fd)
+                fd = protected_open(path)
+                try:
+                    check(_identity(os.fstat(fd)) == self.identities[path], "custody-invalid")
+                    check(snapshot_fd(fd, max(1, len(raw)), empty=True) == raw, "custody-invalid")
+                finally:
+                    os.close(fd)
+            except Exception:
+                if path in self.latching_paths:
+                    raise PublicationError("publication-latched") from None
+                raise
 
     def hashes(self):
         return {p: sha(raw) for p, raw in self.raw.items()}
 
 
 def repository_bytes(path, limit=512 * 1024):
-    check(path in SOURCE_PATHS or path == MANIFEST_PATH, "artifact-mismatch")
+    check(path in SOURCE_PATHS or path in (MANIFEST_PATH, ORIGINAL_MANIFEST_PATH),
+          "artifact-mismatch")
     descriptors = []
     try:
         descriptors.append(os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW))
@@ -401,6 +425,161 @@ def _review_inputs(inputs, snapshots):
     inputs.update(owner=owner, review=review, validation_evidence=evidence)
 
 
+def _load_install_recovery(inputs):
+    try:
+        _snapshot_install_recovery(inputs)
+    except PublicationError as exc:
+        raise PublicationError("approval-denied" if exc.code in (
+            "payload-invalid", "config-invalid", "request-invalid") else exc.code) from None
+    except OSError:
+        raise PublicationError("custody-invalid") from None
+    except (KeyError, TypeError, ValueError):
+        raise PublicationError("approval-denied") from None
+
+
+def _snapshot_install_recovery(inputs):
+    """Snapshot the explicit compatibility packet, never discover old code."""
+    snapshots, permit, policy = (inputs[k] for k in ("snapshots", "permit", "policy"))
+    inputs["recovery"] = None
+    ref = permit["install_recovery"]
+    if ref is None:
+        return
+    check(inputs["mode"] != "install", "approval-denied")
+
+    def read_ref(value, limit):
+        exact(value, "path sha256", "approval-denied")
+        try:
+            return snapshots.ref(value, limit)
+        except OSError:
+            raise PublicationError("custody-invalid") from None
+
+    declaration = exact(decode(read_ref(ref, 32768), 32768), RECOVERY_FIELDS, "approval-denied")
+    check(declaration["format"] == "i2-demo-publication-install-recovery-v1"
+          and declaration["purpose"] == "one-failed-install-parser-compatibility"
+          and declaration["approval_basis"] == "existing-target-approval-exact-parser-recovery"
+          and declaration["workflow_id"] == policy["workflow_id"] == RECOVERY_ANCHORS["workflow_id"]
+          and declaration["owner_person_ref"] == policy["owner_person_ref"], "approval-denied")
+    try:
+        identifier(declaration["review_reference"])
+    except PublicationError:
+        raise PublicationError("approval-denied") from None
+    for key in ("custody_device", "custody_inode"):
+        check(type(declaration[key]) is int and declaration[key] == policy[key], "custody-invalid")
+    for key in ("config_sha256", "policy_sha256", "query_set_sha256"):
+        check(declaration[key] == permit[key], "approval-denied")
+    for key, name in (("original_source_set_sha256", "source"),
+                      ("original_extension_rows_sha256", "extension")):
+        check(declaration[key] == RECOVERY_ANCHORS[name], "approval-denied")
+    check(declaration["corrected_manifest_sha256"] == permit["manifest_sha256"]
+          and declaration["corrected_source_set_sha256"] == permit["source_set_sha256"],
+          "approval-denied")
+    root = Path(inputs["config"]["custody_directory"])
+    for key, suffix in (("install_attempt", ".attempt"), ("failed_install_evidence", ".evidence.json")):
+        check(declaration[key]["path"] ==
+              str(root / (policy["workflow_id"] + ".install" + suffix)), "custody-invalid")
+    # Compatibility files must not create new admitted custody-directory names.
+    for value in (ref, declaration["install_permit"], declaration["original_manifest"]):
+        check(not Path(value["path"]).is_relative_to(root), "custody-invalid")
+    original_raw = read_ref(declaration["original_manifest"], 256 * 1024)
+    original = exact(decode(original_raw, 256 * 1024),
+                     "format extension_id sql_sha256 submissions before_inventory "
+                     "new_inventory triggers allowed_internal_types registry source_hashes",
+                     "approval-denied")
+    check(sha(original_raw) == RECOVERY_ANCHORS["manifest"]
+          and repository_bytes(ORIGINAL_MANIFEST_PATH, 256 * 1024) == original_raw,
+          "artifact-mismatch")
+    sources = declaration["original_sources"]
+    check(type(sources) is list and 1 <= len(sources) <= 64, "bounds-exceeded")
+    source_hashes, paths = {}, []
+    for item in sources:
+        exact(item, "repository_path artifact", "approval-denied")
+        path = item["repository_path"]
+        check(type(path) is str and path in SOURCE_PATHS and path not in source_hashes,
+              "approval-denied")
+        check(not Path(item["artifact"]["path"]).is_relative_to(root), "custody-invalid")
+        source_hashes[path] = sha(read_ref(item["artifact"], 512 * 1024))
+        paths.append(path)
+    check(paths == sorted(paths) and set(paths) == set(SOURCE_PATHS)
+          and original["source_hashes"] == source_hashes
+          and digest(source_hashes) == RECOVERY_ANCHORS["source"], "artifact-mismatch")
+    changed = declaration["changed_source_paths"]
+    check(type(changed) is list and 1 <= len(changed) <= 4
+          and all(type(p) is str and p in RECOVERY_SOURCE_PATHS for p in changed)
+          and changed == sorted(set(changed)), "approval-denied")
+    attempt = exact(decode(read_ref(declaration["install_attempt"], 4096)),
+                    ATTEMPT_FIELDS, "custody-invalid")
+    historical = exact(decode(read_ref(declaration["install_permit"], 16384)),
+                       HISTORICAL_PERMIT_FIELDS, "approval-denied")
+    evidence = exact(decode(read_ref(declaration["failed_install_evidence"], 2 * MIB), 2 * MIB),
+                     EVIDENCE_FIELDS, "custody-invalid")
+    report_ref = declaration["offline_validation"]
+    report = None
+    if report_ref is not None:
+        check(not Path(report_ref["path"]).is_relative_to(root), "custody-invalid")
+        report_raw = read_ref(report_ref, 16384)
+        try:
+            report = decode(report_raw, 16384)
+        except PublicationError as exc:
+            raise PublicationError("bounds-exceeded" if exc.code == "bounds-exceeded"
+                                   else "publication-latched") from None
+    else:
+        check(inputs["mode"] == "validate-artifacts", "publication-latched")
+    inputs["recovery"] = {
+        "declaration": declaration, "manifest": original, "source_hashes": source_hashes,
+        "attempt": attempt, "permit": historical, "evidence": evidence, "report": report,
+    }
+
+
+def _check_install_recovery(inputs):
+    from demo_publication import validate_retained_install
+
+    report = validate_retained_install(inputs)
+    expected = inputs["recovery"]["report"]
+    if expected is not None:
+        check(canonical(expected) == canonical(report), "publication-latched")
+    else:
+        check(inputs["mode"] == "validate-artifacts", "publication-latched")
+    return report
+
+
+def _decode_inspection_permit(raw):
+    """Only the explicit, consumed, read-only inspection has a legacy shape."""
+    value = decode(raw, 16384)
+    if type(value) is dict and set(value) == set(RECOVERY_INSPECTION_PERMIT_FIELDS.split()):
+        return exact(value, RECOVERY_INSPECTION_PERMIT_FIELDS, "publication-latched")
+    value = exact(value, PERMIT_FIELDS, "publication-latched")
+    check(value["inspection_completion"] is None, "publication-latched")
+    return value
+
+
+def _load_inspection_completion(inputs):
+    """Snapshot the external receipt; no invocation produces this assertion."""
+    inputs["inspection_completion"] = inputs["inspection_permit"] = None
+    needed = bool(inputs.get("recovery")) and inputs["mode"] in (
+        "validate-current", "publish", "inspect-release")
+    ref = inputs["permit"]["inspection_completion"]
+    if not needed:
+        check(ref is None, "approval-denied")
+        return
+    try:
+        snapshots = inputs["snapshots"]
+        exact(ref, "path sha256", "publication-latched")
+        root = Path(inputs["config"]["custody_directory"])
+        check(not Path(normalized_path(ref["path"])).is_relative_to(root), "publication-latched")
+        completion = exact(decode(snapshots.ref(ref, 16384), 16384),
+                           INSPECTION_COMPLETION_FIELDS, "publication-latched")
+        permit_ref = exact(completion["inspection_permit"], "path sha256", "publication-latched")
+        check(not Path(normalized_path(permit_ref["path"])).is_relative_to(root),
+              "publication-latched")
+        raw = snapshots.ref(permit_ref, 16384)
+        inputs["inspection_permit"] = _decode_inspection_permit(raw)
+        inputs["inspection_completion"] = completion
+        snapshots.latching_paths.update((ref["path"], permit_ref["path"]))
+    except Exception as exc:  # noqa: BLE001 -- Unsafe/partial external receipt never admits a mutation.
+        raise PublicationError("bounds-exceeded" if getattr(exc, "code", None) ==
+                               "bounds-exceeded" else "publication-latched") from None
+
+
 def _retained(inputs, snapshots):
     """Validate actual retained read/reconciliation/provenance, not fixture shapes."""
     baseline, population = inputs["baseline"], inputs["population"]
@@ -535,7 +714,11 @@ def load_inputs(config_path, permit_path, mode):
     }.items():
         check(policy[key] == expected, "approval-denied")
     snapshots.ref(policy["approval_basis"], 16384)
-    permit = exact(decode(raw_permit), PERMIT_FIELDS, "approval-denied")
+    permit = decode(raw_permit)
+    if (type(permit) is dict and permit.get("install_recovery") is not None
+            and mode in ("validate-current", "publish", "inspect-release")):
+        check(permit.get("inspection_completion") is not None, "publication-latched")
+    permit = exact(permit, PERMIT_FIELDS, "approval-denied")
     check(permit["format"] == "i2-demo-publication-permit-v1"
           and permit["mode"] == mode and mode in MODES
           and type(permit["max_attempts"]) is int and permit["max_attempts"] == 1,
@@ -575,6 +758,8 @@ def load_inputs(config_path, permit_path, mode):
         "config_path": config_path, "permit_path": permit_path,
     }
     _retained(inputs, snapshots)
+    _load_install_recovery(inputs)
+    _load_inspection_completion(inputs)
     _review_inputs(inputs, snapshots)
     predecessor = permit["predecessor_evidence"]
     if mode in ("install", "validate-artifacts"):
@@ -585,7 +770,10 @@ def load_inputs(config_path, permit_path, mode):
         expected_mode = PHASES[PHASES.index(mode) - 1]
         check(prior["mode"] == expected_mode and prior["workflow_id"] == policy["workflow_id"],
               "approval-denied")
-        if mode != "inspect-release":
+        if mode == "inspect-install" and inputs["recovery"]:
+            check(predecessor == inputs["recovery"]["declaration"]["failed_install_evidence"]
+                  and prior == inputs["recovery"]["evidence"], "publication-latched")
+        elif mode != "inspect-release":
             check(prior["code"] is None and prior["outcome"] == SUCCESSES[expected_mode]
                   and prior["closed"] is True and prior["idle_confirmed"] is True
                   and prior["worker_dead"] is True,
@@ -723,6 +911,11 @@ class PublicationCustody:
                 evidence = self.evidence_rows[phase]
                 check(evidence["run_id"] == header["run_id"]
                       and evidence["permit_sha256"] == header["permit_sha256"], "custody-invalid")
+        recovery = inputs.get("recovery")
+        if recovery:
+            _check_install_recovery(inputs)
+            check(self.attempts.get("install") == recovery["attempt"]
+                  and self.evidence_rows.get("install") == recovery["evidence"], "custody-invalid")
         current, permit = inputs["mode"], inputs["permit"]
         check(current not in self.attempts and current not in self.evidence_rows,
               "attempt-consumed")
@@ -736,18 +929,27 @@ class PublicationCustody:
             inputs["publish_run_id"] = publish_header["run_id"]
             required = required[:-1]
         for phase in required:
+            if phase == "install" and recovery:
+                # Only this fully bound historical failure replaces the ordinary
+                # install prerequisite; it never becomes a successful install.
+                continue
             evidence = self.evidence_rows.get(phase)
             check(evidence is not None and evidence["code"] is None
                   and evidence["outcome"] == SUCCESSES[phase]
                   and evidence["closed"] is True and evidence["worker_dead"] is True
                   and evidence["idle_confirmed"] is True, "publication-latched")
+            if recovery:
+                if phase == "inspect-install":
+                    self._inspection_completion()
+                self._recovery_lineage(phase)
         if current != "install":
             installed = self.evidence_rows["install"]
             installed_passes = installed["passes"]
             check(type(installed_passes) is list and len(installed_passes) == 2
                   and installed_passes[0] == installed_passes[1]
                   and installed["new_rows"]["acknowledged_ddl"] == 7
-                  and installed["new_rows"]["installed_capture"] == installed_passes[0],
+                  and (recovery or
+                       installed["new_rows"]["installed_capture"] == installed_passes[0]),
                   "custody-invalid")
             extension_rows = installed_passes[0]["rows:DemoPublicationExtension"]
             check(type(extension_rows) is list and len(extension_rows) == 1, "custody-invalid")
@@ -757,11 +959,17 @@ class PublicationCustody:
                   self.attempts["install"]["run_id"], "custody-invalid")
             inputs["install_extension"] = dict(extension)
             inputs["install_run_id"] = self.attempts["install"]["run_id"]
+            if recovery:
+                inputs["installed_capture"] = installed_passes[0]
         if inputs.get("predecessor") is not None:
             prior = inputs["predecessor"]
             check(self.evidence_rows.get(prior["mode"]) == prior, "custody-invalid")
         if current in ("validate-current", "publish", "inspect-release"):
             installed = self.evidence_rows["inspect-install"]
+            if recovery:
+                check(len(installed["passes"]) == 2
+                      and installed["passes"][0] == installed["passes"][1] ==
+                      recovery["evidence"]["passes"][0], "drift-detected")
             inputs["installed_capture"] = installed["passes"][0]
         if current in ("publish", "inspect-release"):
             check(self.evidence_rows["validate-current"] == inputs["validation_evidence"],
@@ -771,6 +979,150 @@ class PublicationCustody:
             check(inputs.get("predecessor") == self.evidence_rows.get("publish"),
                   "custody-invalid")
             inputs["publish_permit"] = self._publish_permit(publish_header)
+
+    def _recovery_lineage(self, phase):
+        """Bind each successful corrected predecessor's actual consumed permit."""
+        inputs, header = self.inputs, self.attempts[phase]
+        evidence = self.evidence_rows[phase]
+        bindings = [path for path, value in evidence["input_hashes"].items()
+                    if value == header["permit_sha256"]]
+        check(len(bindings) == 1, "custody-invalid")
+        try:
+            raw = inputs["snapshots"].read(bindings[0], 16384)
+        except OSError:
+            raise PublicationError("custody-invalid") from None
+        check(sha(raw) == header["permit_sha256"], "custody-invalid")
+        if phase == "inspect-install":
+            completion = inputs["inspection_completion"]
+            check(completion is not None and completion["inspection_permit"] == {
+                "path": bindings[0], "sha256": header["permit_sha256"]}, "publication-latched")
+            prior = _decode_inspection_permit(raw)
+        else:
+            prior = exact(decode(raw, 16384), PERMIT_FIELDS, "approval-denied")
+            check(prior["inspection_completion"] == inputs["permit"]["inspection_completion"],
+                  "publication-latched")
+        check(prior["format"] == "i2-demo-publication-permit-v1"
+              and prior["mode"] == phase
+              and prior["permit_id"] == header["permit_id"]
+              and prior["run_id"] == header["run_id"],
+              "approval-denied")
+        check(prior["install_recovery"] == inputs["permit"]["install_recovery"],
+              "publication-latched")
+        for key in ("workflow_id", "config_sha256", "policy_sha256", "manifest_sha256",
+                    "source_set_sha256", "query_set_sha256", "expected_operator_oid"):
+            check(prior[key] == inputs["permit"][key], "artifact-mismatch")
+        previous = PHASES[PHASES.index(phase) - 1]
+        previous_path = str(Path(inputs["config"]["custody_directory"]) /
+                            (inputs["policy"]["workflow_id"] + "." + previous + ".evidence.json"))
+        check(prior["predecessor_evidence"] == {
+            "path": previous_path, "sha256": sha(inputs["snapshots"].raw[previous_path])},
+            "publication-latched")
+        declaration = inputs["recovery"]["declaration"]
+        refs = [inputs["permit"]["install_recovery"], declaration["offline_validation"],
+                declaration["install_attempt"], declaration["install_permit"],
+                declaration["failed_install_evidence"], declaration["original_manifest"]]
+        refs.extend(item["artifact"] for item in declaration["original_sources"])
+        if phase != "inspect-install":
+            refs.extend((inputs["permit"]["inspection_completion"],
+                         inputs["inspection_completion"]["inspection_permit"]))
+        check(all(ref is not None and evidence["input_hashes"].get(ref["path"]) == ref["sha256"]
+                  for ref in refs), "publication-latched")
+
+    def _inspection_completion(self):
+        """Bind actual external post-return inspection receipt before event 1."""
+        inputs, code = self.inputs, "publication-latched"
+        try:
+            from adapters.demo_publication_odbc import CONTROLS
+            from demo_publication import candidate_from_capture
+            from operator_demo_publication import _statement
+
+            completion = exact(inputs["inspection_completion"], INSPECTION_COMPLETION_FIELDS, code)
+            result = exact(completion["successful_result"], RESULT_FIELDS, code)
+            check(len(canonical(result)) <= 4096, "bounds-exceeded")
+            policy, permit = inputs["policy"], inputs["inspection_permit"]
+            attempt = self.attempts["inspect-install"]
+            evidence = self.evidence_rows["inspect-install"]
+            stem = str(Path(inputs["config"]["custody_directory"]) /
+                       (policy["workflow_id"] + ".inspect-install"))
+            raw = inputs["snapshots"].raw
+            evidence_hash = sha(raw[stem + ".evidence.json"])
+            check(completion["format"] == "i2-demo-publication-inspection-completion-v1"
+                  and completion["workflow_id"] == policy["workflow_id"]
+                  and completion["install_recovery"] == inputs["permit"]["install_recovery"]
+                  and completion["inspection_permit_id"] == permit["permit_id"] == attempt["permit_id"]
+                  and completion["inspection_run_id"] == permit["run_id"] ==
+                  attempt["run_id"] == evidence["run_id"]
+                  and completion["inspection_permit"]["sha256"] == attempt["permit_sha256"] ==
+                  evidence["permit_sha256"] ==
+                  sha(raw[completion["inspection_permit"]["path"]])
+                  and completion["inspection_attempt_sha256"] == sha(raw[stem + ".attempt"])
+                  and completion["inspection_evidence_sha256"] == evidence_hash
+                  and completion["attested_by"] == policy["owner_person_ref"]
+                  and completion["operator_oid"] == policy["operator_oid"], code)
+            for key in ("workflow_id", "config_sha256", "policy_sha256", "manifest_sha256",
+                        "source_set_sha256", "query_set_sha256", "expected_operator_oid",
+                        "install_recovery"):
+                check(permit[key] == inputs["permit"][key], code)
+            check(permit["format"] == "i2-demo-publication-permit-v1"
+                  and permit["mode"] == "inspect-install"
+                  and permit.get("inspection_completion") is None
+                  and permit["predecessor_evidence"] ==
+                  inputs["recovery"]["declaration"]["failed_install_evidence"]
+                  and type(permit["max_attempts"]) is int and permit["max_attempts"] == 1
+                  and type(permit["expected_event_count"]) is int and permit["expected_event_count"] == 0
+                  and all(permit[key] is None for key in (
+                      "expected_event_tip_sha256", "owner_approval", "technical_review",
+                      "original_publish_permit")), code)
+            check(evidence["outcome"] == "installed-verified" and evidence["code"] is None
+                  and evidence["cleanup_code"] is None
+                  and all(evidence[key] is True for key in (
+                      "rollback_confirmed", "idle_confirmed", "closed", "worker_dead"))
+                  and evidence["commit_attempted"] is False
+                  and evidence["commit_acknowledged"] is False
+                  and type(evidence["worker_exitcode"]) is int and evidence["worker_exitcode"] == 0
+                  and type(evidence["candidate"]) is dict, code)
+            candidate_hash = digest(evidence["candidate"])
+            candidate, _ = candidate_from_capture(
+                evidence["passes"][0], {**inputs, "mode": "inspect-install", "permit": permit})
+            check(canonical(candidate) == canonical(evidence["candidate"]), code)
+            check(result["mode"] == "i2-demo-publication" and result["phase"] == "inspect-install"
+                  and result["outcome"] == "installed-verified" and result["code"] is None
+                  and result["run_id"] == attempt["run_id"]
+                  and result["evidence_sha256"] == evidence_hash
+                  and result["candidate_sha256"] == candidate_hash
+                  and result["release_id"] is None and result["catalog_bytes_sha256"] is None
+                  and result["historical_write_hold"] is True
+                  and type(result["caveats"]) is list and result["caveats"] == list(CAVEATS)
+                  and completion["successful_result_sha256"] == digest(result), code)
+            transport, exit_code = completion["transport"], completion["cli_exit_code"]
+            check((transport == "cli" and type(exit_code) is int and exit_code == 0)
+                  or (transport == "library" and exit_code is None), code)
+            check(utc(evidence["completed_at_utc"]) <= utc(completion["received_at_utc"])
+                  <= utc(now()), code)
+            reserved = utc(attempt["started_at_utc"])
+            start, end = utc(permit["not_before_utc"]), utc(permit["expires_utc"])
+            check(timedelta(0) < end - start <= timedelta(minutes=30)
+                  and start <= reserved and reserved + timedelta(seconds=180) < end, code)
+            registry = inputs["manifest"]["registry"]
+            expected_operations = (
+                ["identity-cli", "connect"]
+                + [k for k in CONTROLS if k.startswith("setup:")]
+                + ["state", "begin", "state"] + registry["installed_pass"] * 2
+                + ["rollback", "state"])
+            check(type(evidence["dispatches"]) is list and len(evidence["dispatches"]) <= 640, code)
+            check([d["operation"] for d in evidence["dispatches"]] == expected_operations, code)
+            previous_end = reserved
+            for dispatch in evidence["dispatches"]:
+                exact(dispatch, "operation sql_sha256 started_at_utc completed_at_utc code", code)
+                check(dispatch["code"] is None, code)
+                statement = _statement(inputs, dispatch["operation"])
+                check(dispatch["sql_sha256"] == (sha(statement.encode("ascii")) if statement else None)
+                      and previous_end <= utc(dispatch["started_at_utc"])
+                      <= utc(dispatch["completed_at_utc"]) < end, code)
+                previous_end = utc(dispatch["completed_at_utc"])
+        except Exception as exc:  # noqa: BLE001 -- Every failed receipt binding keeps mutation latched.
+            raise PublicationError("bounds-exceeded" if getattr(exc, "code", None) ==
+                                   "bounds-exceeded" else code) from None
 
     def _validation_completion(self):
         """Check the outside human handoff, never manufacture receipt from evidence."""
@@ -877,7 +1229,7 @@ class PublicationCustody:
               and permit["run_id"] != inspection["run_id"],
               "custody-invalid")
         for key in ("manifest_sha256", "source_set_sha256", "query_set_sha256",
-                    "expected_operator_oid"):
+                    "expected_operator_oid", "install_recovery", "inspection_completion"):
             check(permit[key] == inspection[key], "approval-denied")
         owner, review = inputs["owner"], inputs["review"]
         check(permit["owner_approval"] == inspection["owner_approval"]

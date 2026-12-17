@@ -1,4 +1,143 @@
-# Current checkpoint — 2026-12-17: bounded synthetic Fabric publication (NEW approval)
+# Current checkpoint — 2026-12-17: publication parser recovery; architecture gate pending
+
+## Goal
+
+Establish an independently reviewed, bounded recovery contract before correcting
+the publication predicate parser. The eventual goal is actual validation followed
+by publication **only within the existing approved synthetic target**, not I2 or
+hosted activation. This checkpoint grants no live-operation permission.
+
+**Baseline supplied by the Git-only preparer:** fresh, clean worktree
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/publication-parser-recovery-20261217`,
+branch `fix/publication-parser-recovery-20261217`, exact `origin/main` base
+`8d9459b30fa702fe1b92f9adc3423876aaa74c19`. The preparer verified #101 merge
+`2c54b50` as an ancestor and #102 merge `8d9459b` as the base. Planner read this
+worktree's existing plan and instructions but did not independently execute Git.
+
+**Supplied evidence, not re-executed here:** exactly one install attempt failed
+after partial DDL. CLI exit was 1; all seven DDL statements were acknowledged
+autocommits. Two equal captures showed three tables, three triggers, and
+extension/events/releases counts **1/0/0**. Cleanup reported rollback, idle/closed
+connection, dead worker and exit 0; cleanup does not reverse acknowledged DDL.
+
+The install attempt remains permanently consumed. Preserve the original 33
+artifacts and ledger, the original **1/2/1/6** extension/receipts/DRAFT/records
+state, and the original 29 empty tables unchanged.
+
+Independent Unit Tester and Code Reviewer established the **first** failure:
+SQL Server normalizes `column NOT LIKE pattern` to `NOT column LIKE pattern`;
+the finite-expression parser rejects prefix `NOT`. Later predicates remain
+unproven. Earlier checkpoint statements that no live install occurred are
+historical, not the current state.
+
+## Scope / Out of scope
+
+This assignment changes only this existing `docs/plan.md`. No runtime/test
+edits, execution, installation, live operations, permits, retries, commits,
+pushes or PR merges. All prior checkpoints remain below once as dated history.
+
+Downstream source scope is the existing isolated publication implementation:
+`ontology/adapters/demo_publication_odbc.py`, `ontology/demo_publication.py`,
+`ontology/demo_publication_custody.py`, and `ontology/operator_demo_publication.py`,
+only where required by the independently reviewed contract. Use the existing
+`ontology/adapters/` and `ontology/contracts/` unittest suites.
+
+No frontend or HTTP work: preserve `ontology/web/src/` and `ontology/api/`.
+Hosted `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/` and
+`foundry/tools/` are excluded, as are `fabric/notebooks/` and `infra/bicep/`.
+No replacement frontend/backend tree or Playwright qualification.
+
+Preserve failed-attempt evidence, the old manifest/source-set, and **every value
+of the immutable extension row**. Corrected adapter bytes change source-set and
+manifest fingerprints; they do not authorize rewriting stored originals.
+Keep the fixed DDL SQL slices and query registry unchanged.
+
+Recovery must not fabricate install success or a nonnull `installed_capture`.
+No DDL retry/rewrite, grants, latch reset, attempt refund/reuse, HOLD clearance,
+ordinary I2 population or hosted activation is in scope. This recovery checkpoint
+supersedes historical progression assumptions where the failed install blocks
+them; existing bounded synthetic-target authorization is neither expanded nor
+treated as permission to bypass exact-operation gates.
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| R0 | Establish isolated baseline and preserve history. | Git-only preparer; Planner authors this checkpoint | Supplied preparation complete | **Given** the supplied exact `origin/main` worktree including #101/#102, **when** adding this checkpoint, **then** change only its existing `docs/plan.md`, retain previous checkpoints once as dated history, and attribute Git verification to the preparer rather than Planner. |
+| R1 | Independently review this plan and define recovery in existing `docs/api-contract.md` §19.9; amend existing ADR 0012 only if necessary. | Architect | R0 | **Given** failed install evidence and cross-fingerprint conflict, **when** specifying recovery, **then** issue a plan disposition and define a new bounded read-only inspection, not an install retry; specify explicit trusted old→new compatibility, exact bindings, immutable originals, unchanged SQL slices/query registry, cleanup and separate downstream admission rules. No code precedes approved contract review. |
+| R2 | Independently review Architect-authored contract/ADR changes. | Planner | R1 | **Given** exact Architect output, **when** reviewing it, **then** issue APPROVED or numbered CHANGES REQUESTED covering failed-install/null-capture admission, compatibility authority and validate-current/publish rules. This is not review of the Planner-authored plan; Architect does not approve its own contract amendment. |
+| R3 | Correct only the finite parser and explicitly approved recovery admission. | Original Backend `795963cf` — source only | Architect plan approval; R2 approval | **Given** reviewed grammar and compatibility rules, **when** implementing recovery, **then** accept only specified normalization-equivalent predicates; preserve unchanged SQL/query registry and all original evidence/state. Do not fabricate `SUCCESS` or `installed_capture` for the failed install, or weaken normal admission globally. |
+| R4 | Independently author focused regressions and execute complete corrected offline validation. | Unit Tester `4d0f903b` — independent of Backend | R3 | **Given** final corrected bytes and retained captures, **when** running existing network-blocked unittest validation, **then** validate every captured predicate, not merely the first, and retain actual results. Cover normalized prefix `NOT`, unsafe/unsupported NOT grammar and precedence, wrong target/object/manifest/source-set bindings, null installed capture, compatibility mismatch, unchanged SQL/registry enforcement, cleanup and attempt exhaustion. Any later predicate failure blocks progression. |
+| R5 | Independently review implementation, tests and retained offline results. | Code Reviewer `b98` | R3–R4 | **Given** final candidate fingerprints, **when** reviewing, **then** explicitly close or retain parser/admission findings; reject broad NOT support, arbitrary fingerprint equivalence, mutable-original evidence, hidden SQL drift and automatic downstream admission relaxation. Changes invalidate affected results/reviews. |
+| R6 | Specify, but do not execute here, the later fresh read-only inspection gate. | Architect specifies; authorized operator later executes; Unit Tester and Code Reviewer independently verify | R2, R4–R5 approvals; exact-operation gates | **Given** complete corrected offline validation of retained captures, **when** a separately gated recovery inspection is considered, **then** require one fresh non-replenishing read-only attempt, two bounded read-only capture passes, exact reviewed compatibility/bindings and retained cleanup evidence. Keep the failed install consumed; no DDL, grants, install retry, latch reset or HOLD clearance. Missing/mismatched captures or failed cleanup block progression. |
+| R7 | Define validation-before-publication handoff. | Architect specifies; Code Reviewer gates implementation; authorized human owns actual-validation receipt | R2; eventual R6 evidence | **Given** differing old/new fingerprints, **when** validate-current or publish admission is considered, **then** apply separately explicit reviewed rules and fail closed on missing rules/evidence. Retain the supervising human's actual post-return successful-validation receipt before publication; durable evidence alone cannot supply it. Preserve independent review/owner acceptance, exact-target publication/readback gates and HOLD; no automatic progression or I2/hosted activation. |
+
+### Offline validation handoff — future independent executor only
+
+No tests or commands are executed or authorized by this plan-writing assignment.
+After the preceding review gates, the independent executor uses the existing
+isolated uv-managed standard-library unittest suites, with existing dependencies
+and SQL/native/credential/network operations blocked; do not install or sync.
+
+1. **Purpose/prerequisites:** validate final corrected source and retained captures
+   after R2/R3, using existing dependencies and independent capture access.
+   Working directory for all commands below:
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/publication-parser-recovery-20261217`.
+   Stop if prerequisites are missing; do not substitute hosted environments.
+2. **Focused commands:** run
+   `uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_demo_publication*.py'`,
+   `uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_operator_demo_publication.py'`,
+   and
+   `uv run --offline --no-sync --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_demo_publication_odbc.py'`.
+   Separately run the contract-defined corrected offline validator over both
+   retained actual captures; Architect must specify that exact action and
+   acceptance evidence before execution, without inventing capture paths.
+3. **Regression commands:** run
+   `uv run --offline --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`,
+   `uv run --offline --no-sync --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_*.py'`,
+   and
+   `uv run --offline --no-sync --project ontology --locked python ontology/contracts/validate.py`.
+4. **Expected/reporting:** all selected checks pass with zero live access;
+   complete captured-predicate validation passes, unchanged-original and
+   unchanged-SQL/registry checks pass, and exact candidate fingerprints,
+   commands, actual counts, exits and sanitized failures are retained for R5.
+   Missing coverage, later predicate failures or dependency problems are
+   blockers, not skips or permission to repair live state. Offline PASS does
+   not authorize R6 or establish actual validation/publication.
+
+## Risks
+
+- Current inspect-install admission requires successful installation and
+  nonnull `installed_capture`; the failed attempt satisfies neither.
+- Parser correction changes fingerprints while the immutable extension retains
+  the original manifest. Compatibility must be explicit, trusted, narrowly
+  bound and fail closed, not hash substitution or manifest rewrite.
+- Only the first predicate defect is proven; later failures may block recovery.
+- Cleanup success and rollback do not establish reversal of autocommitted DDL.
+- Offline success is neither actual-target validation nor publication authority.
+  HOLD and consumed-attempt state remain unchanged; prior approval cannot
+  silently admit a new fingerprint or replace a human completion receipt.
+
+## Open questions
+
+1. What exact trusted declaration format and authority bind original and corrected
+   fingerprints without changing any extension-row value?
+2. What separate recovery admission and evidence linkage handles the failed
+   install's null `installed_capture`, while preserving normal admission?
+3. What explicit cross-fingerprint rules apply independently to inspect,
+   validate-current and publish, including drift invalidation?
+4. Which existing receipt format retains human actual-validation evidence, and
+   who verifies it before publication?
+
+**HANDOFF:** Architect reviews this plan and authors any necessary existing §19.9
+or ADR amendment; Planner reviews Architect output afterward. Original Backend
+`795963cf`, independent Unit Tester `4d0f903b` and Code Reviewer `b98` retain
+their separate downstream responsibilities. No implementation or operational
+gate is cleared by this checkpoint.
+
+---
+
+# Historical checkpoint — 2026-12-17: bounded synthetic Fabric publication (NEW approval)
 
 ## Goal
 

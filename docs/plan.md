@@ -204,7 +204,117 @@ supplied statuses only and does not review its own plan.
 
 ---
 
-# Current checkpoint — 2026-12-17: offline readiness reconciliation
+# Historical checkpoint — 2026-12-17: offline read preparation complete
+
+## Goal
+
+Record completed offline preparation at supplied base **33c2f30**, following
+**#97**, without new behavior or live authority. **Parent RP1 Architect
+APPROVED was independently evidenced before this amendment was authored.**
+The supplied completion handoff also records RP4 PASS, RP5 APPROVED and RP6
+APPROVED; these are reported independent results, not Planner-executed checks.
+They do not approve this new Planner amendment.
+
+**Publication is PENDING now. Independent Architect review of this amendment
+is PENDING; reviews will be recorded in the PR. WRITE HOLD persists.**
+The corrected **SQL_VARBINARY (-3)** reader has no observed live read.
+Synthetic **1/2/1/6**, snapshot **2026-12-01**, quantity **2** remain expected
+state only, not newly observed data.
+
+## Scope / Out of scope
+
+- Planner changes only the current top checkpoint of existing `docs/plan.md` in
+  `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-read-prep-20261217`,
+  supplied base `33c2f30`. Preserve every older checkpoint and private artifact.
+- Completed artifacts reside in the **enclosing** `ontology/.local/`, outside
+  this nested worktree: source and prep roots share suffix
+  `20261217T132137Z-3f5118b79acc9051` (`demo-read-source-…` and
+  `demo-read-prep-…`). Supplied verification records **45 committed source
+  files** at `33c2f30`, all **17 runtime** entries and full **137-edge closure**;
+  prep contains **14 files** and its bound evidence directory is **empty**.
+  Directories are **0700**, files **0600**, with owner/single-link/no-symlink
+  custody verified. Original ledger and historical custody remain unchanged.
+- RP2–RP3 were authored by a **general-purpose artifact author**. The Backend
+  custom role could not access private artifacts and created none. The earlier
+  limited permission for fresh offline extraction/preparation was exercised;
+  it is not renewed permission to create or alter artifacts.
+- The packet's **approval-PENDING snapshot is author-time immutable**, not
+  fresh authority. Do not edit the packet to reflect later reviews or invent
+  admission fields, identities, signatures or windows.
+- No application/test/spec changes. Frontend/API work in `ontology/web/src/`
+  and `ontology/api/` is **none**; supporting `ontology/` modules remain
+  unchanged. Hosted `foundry/service/web/src/`, `foundry/service/`,
+  `foundry/agents/`, `foundry/tools/`, data preparation `fabric/notebooks/`
+  and infrastructure `infra/bicep/` are out of scope.
+- No source/packet/private-file changes, tests, runtime/consumer invocation,
+  credentials, drivers, SQL/cloud/network calls, dependency operations,
+  admission creation/reservation, Git staging, commit, push or publication.
+
+Recorded SHA-256 values from the supplied completion handoff (not new
+Planner verification):
+
+| Artifact / fingerprint | SHA-256 |
+|---|---|
+| Packet | `bc0f6251439ae0c729a6a9af6b628927d99591b8287e66aecf88a6848e0852a6` |
+| Reader | `e2f9d439f79eb47c3faa5d6c4d838049bb873bc0e9ebf82a604d987d1ada537f` |
+| Config | `1b029484fc2e671ccd78a71dfe9c1371ef68d0f17a6ad5eb8e41c4d6c09d29d1` |
+| Baseline | `e714ac0d3928fce8c7fcf8e544fde024fda3ac997defa28ccddcb12475dbb249` |
+| Query | `2d547a633d429d38778cfc69118bfdef0e2447b557c3fc40239abda41204ad41` |
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| RP1 | Review parent plan and limited offline supersession. | Architect | Parent plan | **Given** the parent offline scope, **when** independently reviewed before this amendment, **then** extraction, closure, candidate-only binding and limits were approved. **APPROVED, independently evidenced**; not approval of this amendment. |
+| RP2 | Extract source and provenance inventory. | General-purpose artifact author; not Backend custom role | RP1 APPROVED | **Given** reviewed `33c2f30`, **when** extracted offline, **then** 45 committed files cover all 17 runtime entries and the 137-edge closure without source-byte edits. **COMPLETE** per supplied handoff. |
+| RP3 | Create private candidate packet and empty evidence directory. | General-purpose artifact author; not Backend custom role | RP2 | **Given** existing exact private bindings, **when** preparing candidates offline, **then** 14 prep files bind config/baseline, source/query provenance, original ledger and empty evidence directory with protected custody, unchanged originals and an approval-PENDING index, without admission creation. **COMPLETE** per supplied handoff; snapshot immutable. |
+| RP4 | Independently verify artifacts, hashes and custody. | Unit Tester; no artifact authorship | RP2–RP3 | **Given** final artifacts and originals, **when** statically verifying inventory/closure, bytes, schemas/bindings, fingerprints, ledger identity, permissions and evidence emptiness, **then** checks pass without runtime execution or mutation. **PASS** per supplied independent report. |
+| RP5 | Review final packet and validation. | Architect | RP4 PASS | **Given** stable final packet and verification, **when** independently reviewed, **then** offline completeness and candidate-only limits are approved without live authority. **APPROVED** per supplied report. |
+| RP6 | Review all artifacts and validation scope. | Code Reviewer | RP5 APPROVED | **Given** all artifacts and independent validation/reviews, **when** reviewing scope and custody, **then** no outstanding findings remain. **APPROVED, no findings**, covering all artifacts and validation scope per supplied report. |
+| RP7 | Record completion in current checkpoint only. | Planner | RP1–RP6 recorded | **Given** the supplied completed chain, **when** amending this checkpoint, **then** preserve history/private artifacts, correct authorship, retain immutable snapshot and pending publication/review, and confer no new behavior or authority. |
+| RP8 | Independently review this amendment. | Architect | RP7 | **Given** this Planner-authored amendment, **when** independently reviewed, **then** record APPROVED or numbered CHANGES REQUESTED in the PR without altering the packet. **PENDING**; no Planner self-review. |
+
+Validation selection: completed **static artifact/hash/custody verification
+only**; no runtime tests were run for preparation and none are requested here.
+Existing `unittest` validation
+in `ontology/contracts/test_demo_read.py` and
+`ontology/adapters/test_demo_read_odbc.py` is prior implementation evidence,
+not new packet verification. No Playwright/UI validation applies. No frontend,
+backend or test implementation task is introduced.
+
+## Risks
+
+- Offline approvals, merge/CI and immutable pending snapshots do not establish
+  current target/operator/configuration authority or a successful live read.
+- Runtime 17-file fingerprints and full extraction/closure are distinct.
+  Later byte, binding or custody drift blocks use pending affected independent
+  re-verification/review; never repair or refresh this immutable packet here.
+- Any future admission preparation and any one live read each require separate
+  explicit authorization: exact target/operator, current config/source hashes,
+  an exclusive operator and independent reviewer, and a fresh UTC window
+  **at most 30 minutes with more than 180 seconds remaining** at admission.
+  Existing single-use admission, evidence, transaction and cleanup gates still
+  apply. No identity, window or admission is supplied or invented here.
+- Preserve historical write-evidence/session-closure limitations, original
+  ledger and custody; never disclose raw private bindings. **WRITE HOLD**
+  is not lifted by read preparation or later read-only approval.
+
+## Open questions
+
+- Independent Architect review of this amendment and publication remain
+  **PENDING**; review dispositions will be recorded in the PR.
+- Future separately authorized admission preparation and one live read remain
+  unresolved. Exact current bindings, operator/reviewer and fresh UTC window
+  must be supplied and independently checked then, not inferred now.
+
+**HANDOFF — Architect:** independently review this amendment; review is
+**PENDING**, not inherited from parent RP1 or RP5/RP6. Record reviews in the PR.
+Publication remains pending. Preserve the immutable private packet, older
+history and WRITE HOLD; no runtime, staging, commit or cloud action is authorized.
+
+---
+
+# Historical checkpoint — 2026-12-17: offline readiness reconciliation
 
 ## Goal
 

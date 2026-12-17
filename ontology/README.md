@@ -118,6 +118,31 @@ No live command was run to author these docs. Architect accuracy review is pendi
 
 ## Isolated read-only Fabric demo consumer
 
+**Offline-preparation checkpoint — 2026-12-17 (supplied hand-off):**
+RP1 Architect approved the plan before artifact authoring; RP4 independent
+Unit Tester **PASS**, RP5 Architect **APPROVED**, and RP6 Code Reviewer
+**APPROVED, no findings**, cover offline preparation only. The private
+general-purpose source/preparation/evidence roots under the enclosing
+`ontology/.local/` use suffix `20261217T132137Z-3f5118b79acc9051`.
+The extraction contains **45 source files**, exact committed `33c2f30` bytes,
+including all **17 runtime files** and the complete transitive artifact closure;
+the preparation packet contains **14 files**, and the evidence directory is empty.
+Packet manifest SHA-256:
+`bc0f6251439ae0c729a6a9af6b628927d99591b8287e66aecf88a6848e0852a6`.
+
+Verification was offline hash/custody/strict-configuration checking; the original
+ledger is unchanged. No source behavior changes, new tests, native loading,
+consumer invocation, network/cloud access, admission or approval window followed.
+The candidate index remains **PENDING**; subsequent approvals are external records,
+not rewrites of that snapshot. This is ready for **separately approved admission
+preparation/live-read authorization**, not automatic execution.
+
+**WRITE HOLD remains.** The **SQL_VARBINARY (-3)** reader is still unexecuted live.
+Expected **1/2/1/6**, snapshot **2026-12-01**, quantity **2** are retained
+expectations, not new observations; **never reimport**.
+This documentation amendment awaits independent Architect review; the supplied
+offline approvals do not approve this writing.
+
 The approved isolated implementation follows
 [API contract §19.8](../docs/api-contract.md#198-proposed--isolated-current-state-read-only-demo-consumer)
 and [ADR 0012's read-consumer amendment](../docs/adr/0012-isolated-i2-demo-population.md#current-state-read-consumer-amendment--2026-12-16-planner-review-pending).

@@ -82,6 +82,268 @@ There is no publication, assignment, grants or hosted activation.
 Future governed production qualification and hosted OBO requirements remain
 unchanged. This exception grants no publication or production authority.
 
+## Bounded synthetic Fabric publication — operator runbook
+
+**2026-12-17; documentation-only checkpoint, Architect review pending.**
+The preceding import's no-publication authority remains historical. A **new
+user authorization** permits bounded deployment/publication of current synthetic
+`quartermaster-supply-chain@0.1.0` after the gates below; it does not clear
+historical HOLD or certify missing import proof/session closure. The supplied
+actual protected retained-artifact offline preflight **PASS** returned
+`outcome:"artifacts-valid"` / `code:null` in one guarded invocation, with no
+SQL, native calls, tokens, network or phase reservation. All **33 originals'
+bytes/inodes/custody remained unchanged** and **27 staged artifacts matched
+exactly**. Independent packet byte/custody review is **in progress, not final**.
+The expanded custody suite passed **58 tests in 461.427s**; its new exceptional-
+inspection matrix's final review remains pending. This is offline evidence,
+not live acceptance: no live install or publication has occurred, and no
+successful live validate-current invocation is established.
+See [current validation status](testing-and-validation.md#bounded-synthetic-fabric-publication--validation-status).
+
+The implemented boundary is [§19.9](api-contract.md#199-proposed--fresh-synthetic-publication-held-history-stays-held)
+and [ADR 0012](adr/0012-isolated-i2-demo-population.md#fresh-synthetic-publication-amendment--2026-12-17).
+Use those exact closed config/policy/permit, review/owner/completion and candidate
+schemas, not a new local template or guessed candidate keys. There is **no REST
+API** for this feature. The CLI has only the six modes below; no implicit loop,
+automatic retry, arbitrary SQL, output-path or cloud-setup option.
+
+### Prerequisites and authority
+
+1. **Prepare offline; stop if anything is missing.** Use the reviewed worktree
+   rooted at the following directory, supplied base `33c2f30`. Have existing
+   CPython 3.13, uv and the isolated `ontology` environment; do not migrate the
+   hosted root `.venv`. Dependency preparation, if needed and approved, is:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   uv sync --project ontology --locked --extra sql-preflight
+   ```
+
+   Expected: locked ontology dependencies, including the `sql-preflight`
+   `pyodbc` dependency. Live execution additionally requires the existing Linux
+   native ODBC manager/ABI, **Microsoft ODBC Driver 18 for SQL Server**, network
+   reachability and Azure CLI already signed in as the original approved
+   **AzureUSGovernment human**. This command installs neither the native driver
+   nor cloud resources. Missing prerequisites stop execution; this runbook
+   authorizes no driver/system installation, sign-in/switch, grants, consent,
+   identity creation or resource configuration.
+
+   The original human owner must supply the independently checked protected
+   handoff: existing population config/target, baseline, accepted read and
+   inert reader provenance; publication config/policy; actual approval basis;
+   pre-established policy-bound custody directory/device/inode; and the
+   applicable exact phase permit. Do not initialize missing custody or execute
+   retained reader source. PR #99/#100 are not runtime/merge prerequisites.
+   All private paths must be normalized absolute paths under ignored
+   `ontology/.local/` (including permitted original-repository private paths),
+   same OS owner, no symlinks; private directories/ancestors from `.local`
+   onward **0700**, regular single-link files **0600**. Do not commit these files
+   or repair protections/anchors silently to make admission pass.
+
+   Require independent exact-byte source/SQL/test approvals, completed affected
+   tests, Architect documentation approval and the reviewed implementation PR
+   checkpoint before live work. Gate A pins the fixed
+   `0004_i2_demo_publication.sql`/manifest, transitive source/query hashes,
+   seven submissions, physical target/operator and fresh exclusion/window.
+   Gate B separately pins current validation, independent technical review,
+   actual human completion/acceptance and publication INSERT/readback/COMMIT.
+   These internal gates implement the existing bounded user authorization,
+   not a renewed blanket grant or repeated general-consent request.
+
+   Resolve host/generated database/tenant/subscription/operator OID/SQL
+   principal from the **unchanged protected original config and anchor**, never
+   from display names. Display target is `ontology` / `ontology_catalog` /
+   `ontology_i2`; actual SQL host is the anchored
+   `*.high-database.fabric.microsoft.us`. Preserve Government Entra
+   `https://login.microsoftonline.us` and SQL scope
+   `https://database.usgovcloudapi.net/.default`, TLS and hostname validation.
+   No Warehouse/commercial target, MI/SP/OBO/credential-chain fallback.
+   Existing VIEW DEFINITION/SELECT permissions, installation CREATE TABLE/
+   ALTER-schema capability and mode-specific INSERT rights must already
+   suffice; denial means stop, not grant.
+
+   Owner must provide target-wide exclusion across hosts/processes. The tool's
+   read-only exclusive flock on the **original held ledger inode** is additional
+   local exclusion, not proof of cross-host isolation or historical closure.
+   Each phase permit is exact-mode/hash/operator bound, `max_attempts=1`,
+   positive window at most **30 minutes**, with **more than 180 seconds**
+   remaining at reservation; publish also needs the intersecting owner window.
+   The old anchor's window is historical, not current authorization.
+
+### Ordered execution — one invocation per live phase
+
+The shell variables below are **explicit operator-entered existing absolute
+paths**, not implicit application environment configuration. Keep them in the
+same operator shell; do not paste private values into public logs. Each command
+block is a separate manual gate: never paste all stages as a batch. For every
+invocation retain the sole safe JSON result and actual exit status through the
+approved protected handoff. Exit **0 with `code:null` and the stated outcome**
+is required; otherwise stop and use the failure guidance below.
+
+2. **Offline validate existing artifacts/custody.** After preparation, select the
+   existing config and a current **validate-artifacts** permit, not an install
+   permit:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   read -r -p 'Existing absolute publication config path: ' PUBLICATION_CONFIG
+   read -r -p 'Existing absolute validate-artifacts permit path: ' PUBLICATION_PERMIT
+   uv run --project ontology --locked --extra sql-preflight python ontology/operator_demo_publication.py --allow-demo-publication --mode validate-artifacts --config "$PUBLICATION_CONFIG" --permit "$PUBLICATION_PERMIT"
+   printf 'CLI exit status: %s\n' "$?"
+   ```
+
+   Expected: `outcome:"artifacts-valid"`, no live phase reservation, credentials
+   or SQL. This does read/check protected inputs and held-ledger exclusion.
+   It neither creates approvals nor establishes live compatibility.
+
+3. **Gate A: install once.** Only after approved exact-target operations and
+   successful offline preflight, enter the existing install permit:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   read -r -p 'Existing absolute install permit path: ' PUBLICATION_PERMIT
+   uv run --project ontology --locked --extra sql-preflight python ontology/operator_demo_publication.py --allow-demo-publication --mode install --config "$PUBLICATION_CONFIG" --permit "$PUBLICATION_PERMIT"
+   printf 'CLI exit status: %s\n' "$?"
+   ```
+
+   Expected: `installed-unverified`, seven acknowledged autocommit submissions:
+   three new tables, their three append-only triggers, one extension singleton
+   INSERT. Pre-DDL two-pass reads require the original 33-table inventory and
+   absent new objects; post-DDL self-readback is **not independent acceptance**.
+   This is additive SQL DDL in an existing database, **not Azure infrastructure
+   provisioning**. Any needed Azure change stops this scope and requires
+   separately reviewed IaC (repository Bicep default), never ad-hoc CLI/portal
+   setup or hidden `deploymentScripts`.
+
+4. **Independently inspect installation.** Independent verifier supervises a
+   fresh connection under a distinct inspect-install permit bound to the exact
+   successful install evidence:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   read -r -p 'Existing absolute inspect-install permit path: ' PUBLICATION_PERMIT
+   uv run --project ontology --locked --extra sql-preflight python ontology/operator_demo_publication.py --allow-demo-publication --mode inspect-install --config "$PUBLICATION_CONFIG" --permit "$PUBLICATION_PERMIT"
+   printf 'CLI exit status: %s\n' "$?"
+   ```
+
+   Expected: `installed-verified`; exact **36 tables**, three enabled protective
+   trigger definitions, extension/events/releases **1/0/0**, pinned installed
+   inventory and unchanged originals/held custody.
+
+5. **Validate current contents once.** Require accepted independent installation
+   inspection and its exact predecessor evidence:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   read -r -p 'Existing absolute validate-current permit path: ' PUBLICATION_PERMIT
+   uv run --project ontology --locked --extra sql-preflight python ontology/operator_demo_publication.py --allow-demo-publication --mode validate-current --config "$PUBLICATION_CONFIG" --permit "$PUBLICATION_PERMIT"
+   printf 'CLI exit status: %s\n' "$?"
+   ```
+
+   Expected: `validated-current`, one committed validation event, exact candidate
+   and durable two-pass evidence, **no release**. This is not publish approval.
+
+6. **Outside the invocation: human receipt, review and Gate B acceptance.**
+   The original supervising human must actually receive the complete successful
+   post-final-gate JSON result **and process exit 0**. Successful worker output,
+   COMMIT, evidence presence or even `validated-current` evidence persisted
+   before a late failure is insufficient. Missing/nonzero/unknown completion,
+   cancellation or process death means **no completion attestation and no
+   publish**, even if read-only inspection later sees event 1.
+
+   An independent technical reviewer examines actual candidate/content/event/
+   evidence and issues the exact TechnicalReview; honestly label human versus
+   agent and establish independence from its authors. Then the original human
+   owner endorses the exact report hash, accepts current contents **and**
+   unresolved history and issues OwnerApproval with the required nested
+   `validation_completion`. It binds the actual received result/canonical hash,
+   consumed attempt/permit and evidence hashes per §19.9, never a reconstructed
+   desired success. **An AI must not create/forge an assertion of human receipt
+   or acceptance.** No invocation auto-generates this attestation.
+   Owner conveys the approval hash independently to the executor; an approved
+   string/file or agent PASS alone is not authority. There is no invented
+   second-human OID, signed authority service or production isolation claim.
+   Operational review must bind the exact publication transaction, IDs, target,
+   original operator and fresh intersecting windows before step 7. Do not wait
+   for people while holding a SQL transaction.
+
+7. **Publish once, after Gate B.**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   read -r -p 'Existing absolute publish permit path: ' PUBLICATION_PERMIT
+   uv run --project ontology --locked --extra sql-preflight python ontology/operator_demo_publication.py --allow-demo-publication --mode publish --config "$PUBLICATION_CONFIG" --permit "$PUBLICATION_PERMIT"
+   printf 'CLI exit status: %s\n' "$?"
+   ```
+
+   Expected: `committed-unverified`, **not final publication acceptance**.
+   Fresh full revalidation must match event 1 exactly. Review-accepted event 2,
+   published event 3 and the immutable release commit atomically after readback.
+   Only four governance fields change in the separate released catalog bytes;
+   the original draft and all six documents remain untouched.
+
+8. **Independently inspect release.** Fresh connection, independent verifier,
+   distinct current inspect-release permit bound to the confirmed publish
+   evidence (or separately reviewed exceptional path below):
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   read -r -p 'Existing absolute inspect-release permit path: ' PUBLICATION_PERMIT
+   uv run --project ontology --locked --extra sql-preflight python ontology/operator_demo_publication.py --allow-demo-publication --mode inspect-release --config "$PUBLICATION_CONFIG" --permit "$PUBLICATION_PERMIT"
+   printf 'CLI exit status: %s\n' "$?"
+   ```
+
+   Expected: `published-current-contents-verified`, extension/events/releases
+   **1/3/1**, actual stored immutable release bytes/hashes and all three linked
+   events/review/owner bindings verified in two matching passes with durable
+   evidence. Only then report **bounded synthetic current-contents publication
+   with unresolved history**. Confirm unchanged original **1/2/1/6**, DRAFT,
+   six snapshot hashes, quantity **2**, date **2026-12-01**, original 29
+   empty/inactive tables and protected ledger/evidence hashes/HOLD.
+   No hosted activation, assignment, native Fabric IQ, source-history proof,
+   Gold readiness or general I2/production approval follows.
+
+### Stop conditions and forward recovery
+
+Live slots `<workflow_id>.<mode>.attempt` are consumed before identity; even
+failure/process death/partial evidence consumes the phase. Do not retry with
+new IDs, rewrite a consumed permit, rotate policy/custody, reset/replace the
+ledger, replenish windows or adopt existing objects. Evidence is retained as
+`<workflow_id>.<mode>.evidence.json` in the same bound directory; preserve
+missing/partial files as findings, never manufacture replacements.
+
+| Result/code | Operator action |
+|---|---|
+| `request-invalid`, `config-invalid`, `approval-denied`, `artifact-mismatch`, `custody-invalid` | Stop; report safe result and obtain independent comparison with the protected exact contract/hash/path/permission handoff. Do not auto-repair files or infer defaults. |
+| `identity-denied`, `target-mismatch`, `permission-denied` | Stop; original owner reviews the exact Government identity/target/existing rights. No login, switching, grants or setup through this workflow. |
+| `existing-target`, `schema-mismatch`, `partial-ddl`, unsupported native/transaction behavior | Stop at the first discrepancy; preserve dispatch/acknowledgement evidence. Autocommit DDL may be partial; no suffix rerun, adoption, fallback or destructive rollback. |
+| `review-invalid`, `review-stale`, `publication-latched`, `attempt-consumed`, event/release conflict | Stop; no refreshed candidate, synthetic completion or automatic second attempt. Review actual custody and stage; conflict is not idempotent success. |
+| `unknown`, `commit-outcome-unknown`, lost acknowledgement, timeout/cancellation/process death or evidence/cleanup failure after possible COMMIT | Stop **all writes**. Preserve original outcome, attempt, permit, owner/review and evidence, including absence. Arrange only separately approved read-only inspection. A later ROLLBACK or killed worker does not prove noncommit/server-session closure. |
+
+For exceptional `inspect-release` after uncertain publish, §19.9 requires the
+explicit **`original_publish_permit` Ref to the unchanged consumed publish
+permit** when evidence is absent or not fully successful; ordinary confirmed
+inspection requires that field null. Retain the original attempt plus exact
+owner/review/validation bindings. Do not discover another permit, renew the old
+one, rewrite its fields or replace malformed evidence with “absent.” Only the
+fresh inspection permit supplies current read authority. Event 1 only or an
+inconsistent release fails verification; absence never authorizes replay.
+Even complete release readback does not change the earlier unknown invocation.
+
+On any failure report the stage, exact command with **private paths redacted**,
+safe JSON, exit status, run ID and evidence hash or explicit absence to the
+independent reviewer; use protected channels for raw evidence, not tokens,
+identities, SQL diagnostics or private paths in public issues. Never advance on
+a failure. Bounds are one worker/connection, 180-second invocation, 60-second
+owned transaction, 15-second login/SQL/lock limits and bounded cleanup, with no
+automatic retries.
+
+Rollback means **disable further workflow/use, no consumer activation** and
+preserve committed immutable artifacts. No DROP/DELETE/TRUNCATE compensation,
+trigger disabling, old status update or historical HOLD clearance. Any repair
+requires separately reviewed exact-state **forward recovery**, outside these
+six closed modes.
+
 ## Separate ontology cloud pilot — operational hold
 
 **2026-12-15:** this is a separate, approved **offline implementation**, not

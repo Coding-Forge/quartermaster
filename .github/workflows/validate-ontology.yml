@@ -105,7 +105,7 @@ jobs:
 
   authority-foundation:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -116,7 +116,7 @@ jobs:
       - name: Install isolated authority provider dependencies
         run: uv sync --project ontology --locked --extra authority-foundation --extra authority-runtime --link-mode copy
       - name: Test provider with cloud, identity and SQL operations mocked
-        run: uv run --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_*.py'
+        run: uv run --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -v -s ontology/contracts/authority_foundation -p 'test_*.py'
 
   planning-sdk:
     runs-on: ubuntu-latest

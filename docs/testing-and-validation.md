@@ -33,6 +33,38 @@ suite exercises both renderers through the unified endpoint, without a picker.
 
 ## Isolated read-only demo consumer — offline validation
 
+### Latest supplied checkpoint — 2026-12-17 Q12b inventory correction
+
+Supplied Code Reviewer **FINAL APPROVED** Backend's `ontology/demo_read.py`
+and UnitTester's `ontology/contracts/test_demo_read.py`, with **no findings**.
+Focused **40 tests PASS in 25.444s**, **Ruff PASS** and **diff check PASS**.
+These are supplied **offline-only** source/test results, not
+documentation-author execution. **The new fix has not been executed live.**
+Current documentation amendment awaits independent **Architect review**.
+
+The single live attempt for the preceding source failed `schema-mismatch`
+with last marker `r:DemoRecord`; rollback and closure were confirmed, worker
+exit was **0**, no cleanup failure was reported, and the original ledger
+remained unchanged. Independent review established **failure evidence only**:
+admission was consumed, with **no accepted or qualified reader result**.
+
+Offline diagnosis identified the incorrect Q12b database-wide inventory
+assumption that parents must belong to the ontology. The retained **51-row**
+inventory exactly matched the approved reconciliation; that observed count
+is not a universal rule. The fix strictly extracts expected Q12b inventory
+from the approved reconciliation **before identity/network work**, requires
+each current pass to equal it exactly and retains exact A/B equality.
+Reconciliation rows remain comparison expectations, not runtime result rows.
+No SQL, adapter, helper, dependency or schema changes were made.
+
+All historical private packets and admissions remain immutable. Old source
+bindings are invalid for the new source; any new read needs **fresh staging,
+bindings and approval**. **WRITE HOLD persists: no replay or population
+writes.** Expected counts **1/2/1/6**, snapshot **2026-12-01** and quantity
+**2** are not newly accepted counts or results. The checkpoints below retain
+their historical scope; their “not executed live” statements describe those
+earlier checkpoints, not the later failed attempt above.
+
 ### Repository delivery reconciliation — 2026-12-17
 
 The supplied verified record confirms
@@ -56,7 +88,7 @@ unexecuted live binary correction below. Accepted synthetic **1/2/1/6**
 current state and **WRITE HOLD** remain. The next operation requires separate
 **exact-target/operator/current-byte READ approval**, not another import.
 
-### Latest supplied checkpoint — binary-descriptor correction
+### Retained checkpoint — binary-descriptor correction
 
 **2026-12-16; supplied results, not documentation-author execution.**
 Same Code Reviewer **193e3a57 APPROVED final source/tests**, including the

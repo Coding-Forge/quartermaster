@@ -6387,6 +6387,143 @@ learning from remote data. Admission binds both actual digests.
 | Read transaction | `BEGIN TRANSACTION;` and **only** `ROLLBACK TRANSACTION;` for completion; no COMMIT or write path. |
 | State probe | `DECLARE @entry_count int = @@TRANCOUNT; DECLARE @entry_state smallint = XACT_STATE(); SELECT @entry_count AS transaction_count, @entry_state AS transaction_state, @@LOCK_TIMEOUT AS lock_timeout_ms, CAST(CASE WHEN (@@OPTIONS & 2)=2 THEN 1 ELSE 0 END AS int) AS implicit_transactions, transaction_isolation_level AS isolation_level FROM sys.dm_exec_sessions WHERE session_id=@@SPID;` Exactly one row; expected idle 0/0, active 1/1, postrollback 0/0, timeout 15000, implicit=0, isolation=4. |
 
+**2026-12-17 Q12b clarification; independent Planner review required:**
+Q12b remains the unchanged database-wide `sys.internal_tables` query and typed
+projection, not an `ontology_i2`/Q5-parent-filtered inventory. Offline inspection
+of the retained originals referenced by the existing preparation packet and
+its protected review/provenance chain establishes the following **sole**
+extraction contract. No private target identifiers, hashes or rows are copied
+into this specification.
+
+**Existing trust basis, not a new endorsement mechanism.** The unchanged
+baseline identifies the accepted report through `reconciliation: Ref` and
+`reconciliation_review_reference`. Require the latter to equal exactly
+`"accepted-reconciliation-sha256:" + reconciliation.sha256`, not just any
+printable Id. This is content-addressed accepted-report attribution, **not**
+a path/URL to follow, reviewer identity, signature or proof of approval.
+The protected original owner handoff records approval of the unchanged
+baseline; the referenced independent operational verification records actual
+report/config/target hash checks and recomputation of schema, projection and
+full demo-row digests. It explicitly preserves report `outcome="not-applied"`
+and `code="readback-mismatch"` and does not fabricate a reviewer endorsement.
+Later preparation/provenance records retain those originals and explicitly
+disclaim fresh independent acceptance. Those are private human/operator
+approval and independent-review metadata, not cryptographic review.
+
+Accordingly, this clause **replaces** its earlier requirement for a separate
+Q12b-specific owner/reviewer endorsement tying a newly declared observation
+to target/query: no such additional endorsement field or service exists in
+the retained inputs. Retain the already accepted baseline's offline human
+trust basis and existing independent admission review; do not require or
+invent a signature, approval lookup, new reference/schema or freshly endorsed
+baseline. Runtime verifies the concrete consistency bindings below, not the
+truth of human approval. A self-created baseline/report/reference is not
+accepted merely because its hashes agree. No old admission, operational
+review disposition or preparation packet grants current execution authority.
+The review/provenance packets are offline review evidence, not additional
+runtime inputs to discover or execute.
+
+**Preidentity extraction and binding checks, in `demo_read.py` only:**
+
+1. Use the existing protected once-only snapshot/Ref chain:
+   admission→read config/baseline hashes; config→population config/baseline
+   Refs; baseline→population-config hash, target-anchor hash and reconciliation
+   Ref; population config→target-anchor path/hash. Retain all existing
+   protection, exact-schema, physical profile, identity, ledger, source/query
+   fingerprint and admission checks. Hash the report's exact raw snapshot,
+   bounded to 2 MiB, and decode that **same** snapshot with the existing
+   duplicate-key/nonfinite/depth-rejecting decoder, explicitly supplying the
+   2 MiB limit (its default is only 128 KiB). Do not reopen for extraction.
+2. Admit only the retained `i2-draft-demo-evidence-v1` report envelope, with
+   exactly these top-level fields: `format`, `started_at_utc`,
+   `completed_at_utc`, `identity_checked_at_utc`, `config`, `target`, `permit`,
+   `manifests`, `observations`, `sessions`, `outcome`, `code`,
+   `acknowledged_ddl`. Require the stated format, `outcome="not-applied"`,
+   `code="readback-mismatch"` and strict integer `acknowledged_ddl=0`;
+   validate the three UTC fields and
+   started≤identity_checked≤completed. `config` and `target` must be objects
+   exactly equal, without coercion, to the independently hash-checked
+   population config and immutable target anchor already loaded above.
+   `permit` and `manifests` must be objects; the historical permit must have
+   `mode="verify"`, `stage="instances"`, `config_sha256` equal to the raw
+   population-config hash, `target_evidence_sha256` equal to the anchor hash,
+   `expected_operator_oid`, `ledger_id`, `ledger_genesis_sha256` equal to the
+   population config, `expected_schema_sha256` equal to baseline
+   `schema_sha256`, and `expected_observed_projection_sha256` equal to baseline
+   `projection_sha256`. These are historical consistency checks, not renewal
+   of that permit or calls to population historical verification/write logic.
+3. `observations` must be a list of **exactly one** object with exactly
+   `identity`, `metadata`, `observed_at_utc`, `schema`, `tables`. Require
+   `metadata` to be an object with exactly the 13 Schema query IDs in the
+   table above, each a list, `schema` a list and `tables` an object.
+   Require `identity` to have exactly the retained fields `database_name`,
+   `principal_name`, `view_definition`, `database_collation`, `schema_owner`,
+   `create_table`, `alter_schema`. Database/principal/collation must equal
+   the anchored population config/target; owner must be `dbo` and
+   `view_definition` strict integer 1. The last two historical permission
+   fields are strict integer 0/1 observations, **not required write rights**.
+   Validate `observed_at_utc` within the report's start/completion bounds and
+   the canonical schema digest against baseline `schema_sha256`.
+   Extract **only** `observations[0].metadata.Q12b`
+   (JSON Pointer `/observations/0/metadata/Q12b`); never search recursively,
+   select a last/matching observation or use a query-trace rowset as fallback.
+   Other retained schema/business rows are provenance, not runtime acquisition
+   or dependency inputs; existing accepted projection/full-row expectations
+   and live payload validation remain unchanged.
+4. `sessions` must be a list of **exactly one** list of trace objects. In
+   `sessions[0]`, require **exactly one** `kind="query"` entry whose
+   `sql_sha256` equals SHA-256 of the UTF-8 bytes of unchanged
+   `operator_initialization_queries.QUERIES["Q12b"].sql`. That entry must have
+   exactly `kind`, `sql_sha256`, `columns`, `rows`, `started_at_utc`,
+   `completed_at_utc`; `columns` must equal
+   `["object_id","parent_id","internal_type"]` in that order and `rows` must
+   canonically equal the extracted Q12b list. Validate its UTC bounds within
+   report start/completion. This uses the existing historical SQL hash,
+   column-name projection and duplicate capture, not an invented historical
+   query-set/source-fingerprint field. The unchanged compiled typed projection
+   is `(("object_id",4),("parent_id",4),("internal_type",-6))`; validate row
+   values below. The historical trace does not independently attest native
+   type descriptors or cryptographic execution provenance. Current admission
+   still binds the actual complete reader-source/query fingerprints.
+
+Require the complete ordered Q12b list, **0..512** rows, each an object with
+exactly `object_id`, `parent_id`, `internal_type`: strict integers only, no
+booleans or coercion; `1 <= object_id <= 2147483647`,
+`0 <= parent_id <= 2147483647`, `0 <= internal_type <= 255`.
+JSON object-key order is immaterial; the SQL/trace column order above is not.
+Require unique `object_id` values and ascending
+`(parent_id, internal_type, object_id)` order without sorting to repair.
+The retained accepted list has **51** rows (48 parent 0 and three parents
+outside Q5); this is an observation about the already bound original, not a
+new universal row-count rule or a hardcoded inventory.
+Missing/wrong-path/wrong-cardinality/malformed or inconsistent envelope,
+target, review-reference or query/projection binding fails closed as
+`baseline-invalid` before custody reservation, identity or network; retain
+existing `artifact-mismatch`, `custody-invalid` and `bounds-exceeded` codes
+for their corresponding hash/protection/size failures. Do not filter,
+deduplicate, repair, fall back, self-learn expectations or retry; emit no raw
+report/rows/identity/diagnostics in errors.
+
+Each current pass must equal that complete approved Q12b rowset exactly, and
+passes A/B must also equal each other. Parent 0 or a parent outside Q5 is allowed
+**only as part of that exact approved inventory**, never by a blanket exemption;
+any current inventory change fails closed. Reconciliation rows are comparison
+expectations only, never acquired/result rows. This narrow comparison replaces
+only the reader's Q12b Q5-parent-membership guard: all other schema, payload,
+visibility, transaction, custody and evidence gates remain unchanged, as do
+SQL, adapter/helper contracts, historical limitations and **WRITE HOLD**.
+Use `schema-mismatch` for a current pass differing from the expectation;
+retain existing A/B `drift-detected` behavior. Trust is not weakened: the same
+accepted raw report and anchored target are retained, now with deterministic
+extraction, trace cross-checks and exact inventory equality instead of an
+incorrect Q5-parent assumption. Neither A/B agreement alone nor generic
+permission for parent 0/outside Q5 can admit changed inventory.
+Independent Planner review of this amendment must precede Backend reliance;
+the sole implementation scope is existing `ontology/demo_read.py`, with no
+SQL, adapter, helper, schema or private-artifact changes. No diagnostics, live
+actions, new admission, broader consumer/admission scope or live retry are
+authorized.
+
 **2026-12-16 state-probe correction; independent Planner review required:**
 the exact batch above precaptures count/state before the DMV SELECT, following
 the initializer/population typed-variable precedent without changing those

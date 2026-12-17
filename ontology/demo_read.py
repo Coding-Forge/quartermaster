@@ -240,6 +240,7 @@ class _Snapshots:
             fd = _protected(path)
             try:
                 before = os.fstat(fd)
+                check(before.st_size <= limit, "bounds-exceeded")
                 raw = _snapshot_fd(fd, limit)
                 # Check that the opened file is still the protected path.
                 other = _protected(path)
@@ -284,6 +285,114 @@ def reader_source_sha256():
     return digest(hashes)
 
 
+def _internal_inventory(rows, code):
+    """Validate the complete ordered inventory without repairing its contents."""
+    check(type(rows) is list and len(rows) <= 512, code)
+    seen, previous = set(), None
+    for row in rows:
+        exact(row, "object_id parent_id internal_type", code)
+        for name, lower, upper in (("object_id", 1, 2147483647),
+                                   ("parent_id", 0, 2147483647),
+                                   ("internal_type", 0, 255)):
+            check(type(row[name]) is int and lower <= row[name] <= upper, code)
+        key = (row["parent_id"], row["internal_type"], row["object_id"])
+        check(row["object_id"] not in seen and (previous is None or previous < key), code)
+        seen.add(row["object_id"])
+        previous = key
+    return rows
+
+
+def _expected_internal_inventory(snapshots, baseline, population, target):
+    """Extract only the accepted report's fixed Q12b expectation, preidentity."""
+    from adapters.demo_read_odbc import METADATA
+    from adapters.operator_initialization_queries import QUERIES
+
+    try:
+        reference = exact(baseline["reconciliation"], "path sha256", "baseline-invalid")
+        hash_value(reference["sha256"], "baseline-invalid")
+        check(baseline["reconciliation_review_reference"] ==
+              "accepted-reconciliation-sha256:" + reference["sha256"], "baseline-invalid")
+        try:
+            raw = snapshots.ref(reference, 2 * 1024 * 1024)
+        except OSError:
+            raise ReadError("baseline-invalid") from None
+        report = exact(decode(raw, 2 * 1024 * 1024),
+                       "format started_at_utc completed_at_utc identity_checked_at_utc "
+                       "config target permit manifests observations sessions outcome code "
+                       "acknowledged_ddl", "baseline-invalid")
+        check(report["format"] == "i2-draft-demo-evidence-v1"
+              and report["outcome"] == "not-applied"
+              and report["code"] == "readback-mismatch"
+              and type(report["acknowledged_ddl"]) is int
+              and report["acknowledged_ddl"] == 0, "baseline-invalid")
+        start, end = utc(report["started_at_utc"]), utc(report["completed_at_utc"])
+        check(start <= utc(report["identity_checked_at_utc"]) <= end, "baseline-invalid")
+        check(type(report["config"]) is dict and type(report["target"]) is dict
+              and canonical(report["config"]) == canonical(population)
+              and canonical(report["target"]) == canonical(target), "baseline-invalid")
+        permit = report["permit"]
+        check(type(permit) is dict and type(report["manifests"]) is dict, "baseline-invalid")
+        expected_permit = {
+            "mode": "verify", "stage": "instances",
+            "config_sha256": baseline["population_config_sha256"],
+            "target_evidence_sha256": baseline["target_evidence_sha256"],
+            "expected_schema_sha256": baseline["schema_sha256"],
+            "expected_observed_projection_sha256": baseline["projection_sha256"],
+            **{key: population[key] for key in
+               ("expected_operator_oid", "ledger_id", "ledger_genesis_sha256")},
+        }
+        check(all(key in permit and canonical(permit[key]) == canonical(value)
+                  for key, value in expected_permit.items()), "baseline-invalid")
+        observations = report["observations"]
+        check(type(observations) is list and len(observations) == 1, "baseline-invalid")
+        observation = exact(observations[0], "identity metadata observed_at_utc schema tables",
+                            "baseline-invalid")
+        metadata = exact(observation["metadata"], " ".join(METADATA), "baseline-invalid")
+        check(all(type(rows) is list for rows in metadata.values())
+              and type(observation["schema"]) is list
+              and type(observation["tables"]) is dict, "baseline-invalid")
+        identity = exact(observation["identity"],
+                         "database_name principal_name view_definition database_collation "
+                         "schema_owner create_table alter_schema", "baseline-invalid")
+        check(identity["database_name"] == population["profile"]["database"]
+              and identity["principal_name"] == population["expected_sql_principal"]
+              and identity["database_collation"] == target["database_collation"]
+              and identity["schema_owner"] == "dbo"
+              and type(identity["view_definition"]) is int
+              and identity["view_definition"] == 1, "baseline-invalid")
+        check(all(type(identity[key]) is int and identity[key] in (0, 1)
+                  for key in ("create_table", "alter_schema")), "baseline-invalid")
+        check(start <= utc(observation["observed_at_utc"]) <= end
+              and digest(observation["schema"]) == baseline["schema_sha256"],
+              "baseline-invalid")
+        rows = _internal_inventory(metadata["Q12b"], "baseline-invalid")
+        query = QUERIES["Q12b"]
+        check(query.columns == (("object_id", 4), ("parent_id", 4), ("internal_type", -6)),
+              "baseline-invalid")
+        sessions = report["sessions"]
+        check(type(sessions) is list and len(sessions) == 1
+              and type(sessions[0]) is list
+              and all(type(entry) is dict for entry in sessions[0]), "baseline-invalid")
+        query_hash = sha(query.sql.encode("utf-8"))
+        traces = [entry for entry in sessions[0]
+                  if entry.get("kind") == "query" and entry.get("sql_sha256") == query_hash]
+        check(len(traces) == 1, "baseline-invalid")
+        trace = exact(traces[0],
+                      "kind sql_sha256 columns rows started_at_utc completed_at_utc",
+                      "baseline-invalid")
+        check(trace["columns"] == ["object_id", "parent_id", "internal_type"]
+              and canonical(trace["rows"]) == canonical(rows)
+              and start <= utc(trace["started_at_utc"])
+              <= utc(trace["completed_at_utc"]) <= end, "baseline-invalid")
+        return rows
+    except DemoError as exc:
+        raise ReadError(exc.code if exc.code in
+                        ("artifact-mismatch", "custody-invalid", "bounds-exceeded")
+                        else "baseline-invalid") from None
+    except (AttributeError, LookupError, TypeError, ValueError):
+        raise ReadError("baseline-invalid") from None
+
+
 def _load_inputs(config_path, admission_path):
     from adapters.demo_read_odbc import query_set_sha256
     from adapters.sql_profile import GovernmentDatabaseProfile
@@ -301,8 +410,6 @@ def _load_inputs(config_path, admission_path):
     for key in ("population_config_sha256", "target_evidence_sha256", "schema_sha256",
                 "projection_sha256", "demo_rows_sha256"):
         hash_value(baseline[key], "baseline-invalid")
-    _id(baseline["reconciliation_review_reference"], "baseline-invalid")
-    snapshots.ref(baseline["reconciliation"], 2 * 1024 * 1024)
     raw_population = snapshots.ref(config["population_config"], 16384)
     population = exact(decode(raw_population), POPULATION_FIELDS, "config-invalid")
     check(sha(raw_population) == baseline["population_config_sha256"], "baseline-invalid")
@@ -339,6 +446,8 @@ def _load_inputs(config_path, admission_path):
                    "config-invalid")
     check(utc(window["not_before_utc"]) < utc(window["expires_utc"]), "config-invalid")
     _id(window["reference"])
+    expected_internal_inventory = _expected_internal_inventory(
+        snapshots, baseline, population, target)
     ledger = exact(baseline["historical_ledger"],
                    "path ledger_id genesis_sha256 size_bytes file_sha256", "baseline-invalid")
     check(type(ledger["size_bytes"]) is int and 1 <= ledger["size_bytes"] <= 8 * 1024 * 1024,
@@ -376,6 +485,7 @@ def _load_inputs(config_path, admission_path):
     return {
         "config": config, "baseline": baseline, "population": population,
         "target": target, "admission": admission, "bundle": bundle,
+        "expected_internal_inventory": expected_internal_inventory,
         "input_hashes": {path: sha(raw) for path, raw in snapshots.cache.items()},
     }
 
@@ -592,10 +702,8 @@ def _validate_capture(capture, inputs):
         check(capture["permission:" + table] == [{"can_select": 1}], "permission-denied")
     metadata = {k: capture[k] for k in METADATA}
     check(metadata["Q12a"] == [{"explicit_permission_count": 0}], "schema-mismatch")
-    table_ids = {row["object_id"] for row in metadata["Q5"] if row["type"].rstrip() == "U"}
-    internal_ids = [row["object_id"] for row in metadata["Q12b"]]
-    check(len(internal_ids) == len(set(internal_ids))
-          and all(row["parent_id"] in table_ids for row in metadata["Q12b"]),
+    internal_inventory = _internal_inventory(metadata["Q12b"], "schema-mismatch")
+    check(canonical(internal_inventory) == canonical(inputs["expected_internal_inventory"]),
           "schema-mismatch")
     schema = normalize_schema(metadata, target["database_collation"])
     check(schema == bundle["manifests"]["migration"]["after_inventory"]
@@ -985,6 +1093,15 @@ def consume(*, enabled=False, config_path=None, admission_path=None,
         if unreaped_process is not None:
             observation["lock_retained_until_worker_death"] = True
         evidence.update(observation)
+        from adapters.demo_read_odbc import PASS
+
+        if (observation["code"] == "schema-mismatch"
+                and all(set(capture) == set(PASS) for capture in observation["passes"])):
+            # The unchanged worker validates B before comparing it with A.
+            # Preserve A's approved checks, then classify exact A/B drift first.
+            validate_capture(observation["passes"][0], inputs)
+            check(canonical(observation["passes"][0]) == canonical(observation["passes"][1]),
+                  "drift-detected")
         if observation["code"] is not None:
             raise ReadError(observation["code"])
         check(observation["worker_dead"] and observation["closed"], "cleanup-failed")
@@ -992,6 +1109,7 @@ def consume(*, enabled=False, config_path=None, admission_path=None,
         check(canonical(observation["passes"][0]) == canonical(observation["passes"][1]),
               "drift-detected")
         validated = validate_capture(observation["passes"][0], inputs)
+        validate_capture(observation["passes"][1], inputs)
         dependency = project_dependency(validated)
         check_window(inputs["admission"])
         check(time.monotonic() < deadline, "timeout")

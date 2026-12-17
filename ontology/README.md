@@ -62,13 +62,13 @@ See the [execution and reconciliation evidence](../docs/testing-and-validation.m
 See the [progress and roadmap](../docs/ontology-roadmap.md) for completed
 milestones, remaining work and the proposed approval sequence.
 
-**2026-12-16 read-consumer update:** a separate, implemented default-off
+**Retained 2026-12-16 read-consumer update:** a separate, implemented default-off
 [current-state demo reader](#isolated-read-only-fabric-demo-consumer) now has a
 live-capable library/CLI. Its approval and tests are **offline only**;
 **no live reader result accepted or qualified**. Three older attempts were
 rejected; a later correctly staged precapture attempt passed transaction checks
 but failed receipt acquisition. The current binary-descriptor correction has
-not been run live. This does not change the default
+not been run live at that checkpoint; see the 2026-12-17 checkpoint below. This does not change the default
 fixture workspace or qualify the older delegated SQL adapter.
 
 ## Isolated read-only Fabric demo consumer
@@ -97,7 +97,35 @@ The next operation requires separate **exact-target/operator/current-byte
 READ approval**, not another import; accepted synthetic counts **1/2/1/6**
 and **WRITE HOLD** remain unchanged.
 
-**Latest supplied checkpoint — binary descriptors:** same Code Reviewer
+**Latest supplied checkpoint — 2026-12-17 Q12b inventory correction:**
+supplied Code Reviewer **FINAL APPROVED** Backend's `demo_read.py` and
+UnitTester's `contracts/test_demo_read.py`, with **no findings**.
+Focused **40 tests PASS in 25.444s**, **Ruff PASS** and **diff check PASS**
+are supplied offline results, not documentation-author execution or live
+qualification. **This new correction has not been executed live.**
+
+The single live attempt for the preceding source failed `schema-mismatch`,
+last marker `r:DemoRecord`. Rollback and closure were confirmed, worker exit
+was **0**, no cleanup failure was reported, and the original ledger was
+unchanged. Independent review accepted **failure evidence only**; admission
+was consumed and no reader result was qualified.
+
+Offline diagnosis identified the incorrect assumption that database-wide
+Q12b internal-table parents must belong to the ontology. The retained
+**51-row** inventory exactly matched the approved reconciliation; 51 is not
+a new fixed row-count rule. The correction strictly extracts the expected
+inventory from that reconciliation **before identity/network work**,
+requires each pass to match it exactly and requires A/B equality. There are
+no SQL, adapter, helper, dependency or schema changes.
+
+Historical private packets and admissions remain immutable; their old
+source bindings are invalid for the new source. Any new read requires fresh
+staging, bindings and approval. **WRITE HOLD persists; no replay or
+population writes are authorized.** Counts **1/2/1/6**, snapshot
+**2026-12-01** and quantity **2** remain expected data, not newly accepted
+read results. **Architect review of this documentation amendment is pending.**
+
+**Retained checkpoint — binary descriptors:** same Code Reviewer
 **193e3a57 APPROVED final source/tests**, including the contract-test follow-up,
 per the final hand-off (superseding the plan's pending-review status).
 The only three source changes are binary discriminators **-4 → -3**:

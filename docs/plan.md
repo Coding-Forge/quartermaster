@@ -1,3 +1,161 @@
+# Current checkpoint — 2026-12-17: bounded offline Q12b baseline correction
+
+## Goal
+
+Record the completed, independently reviewed offline replacement of the
+incorrect internal-table parent guard in `ontology/demo_read.py`, without
+weakening inventory validation.
+Worktree: `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-reader-internal-inventory-20261217`;
+supplied base **33c2f30**. This new top checkpoint supersedes earlier current
+status only; all prior history below is preserved.
+
+Supplied actual result: the one live read failed **`schema-mismatch` after
+`rows:DemoRecord`**. CodeReviewer independently approved its failed disposition:
+**rollback confirmed, closed, worker exit 0, admission consumed, not accepted,
+original ledger unchanged**. This is not a successful read or fresh acceptance
+of expected DemoExtension/DemoImportReceipt/DemoCatalog/DemoRecord **1/2/1/6**.
+
+Backend's supplied **offline** diagnosis: unchanged database-wide Q12b
+(`sys.internal_tables`) returned **51 rows**, exactly matching the approved
+baseline reconciliation: **48 parent_id=0 and 3 parents outside Q5**. The reader
+incorrectly requires all parents to belong to the 33 ontology table IDs.
+Architect **APPROVED the plan**. The precise §19.8 clarification was
+**Architect-authored and independently Planner-APPROVED**. Backend completed
+the source fix; UnitTester authored independent tests. CodeReviewer issued
+**FINAL APPROVED, no findings**, for the final source/tests and offline results.
+These are supplied handoff results, not Planner-executed checks or self-review.
+**Independent Architect review of this updated checkpoint remains pending.
+WRITE HOLD remains.**
+
+Final focused validation: **40 tests PASS (25.444s)**; **scoped Ruff PASS**;
+**diff check PASS**. Intermediate classification failures and an undefined-name
+error were corrected before the final passing run; they are retained here as
+corrected intermediate results, not concealed or represented as initial passes.
+The newer fix is **offline-only, not live-tested**.
+
+Supplied final SHA-256 bindings (not recomputed by Planner):
+
+| Artifact / binding | SHA-256 |
+|---|---|
+| `ontology/demo_read.py` | `dc8f54a8e241e5cbfa301069e1e9cb7b9070bec5145aa65648c9473e59d4c12e` |
+| `ontology/contracts/test_demo_read.py` | `93b06a683837b5a99b138b2380222374e4904f6664dc256272c31f26fe42b20e` |
+| Reader-source fingerprint | `3c86f1969de884da15abc82a23561764e49e322a948486f7b0a9cb5fee3777dc` |
+| Query fingerprint — unchanged | `2d547a633d429d38778cfc69118bfdef0e2447b557c3fc40239abda41204ad41` |
+
+## Scope / Out of scope
+
+- Planner now edits only this new checkpoint in existing `docs/plan.md`;
+  no tests, staging, commits, pushes or other Git publication.
+- Backend alone changes existing `ontology/demo_read.py`; UnitTester alone
+  changes adjacent existing contract coverage in
+  `ontology/contracts/test_demo_read.py`. No new modules or test suites.
+- Derive the complete expected Q12b inventory only from
+  **`observations[0].metadata.Q12b`**
+  (JSON Pointer `/observations/0/metadata/Q12b`) in the already hash-bound,
+  accepted reconciliation, per approved §19.8. Retain its exact envelope,
+  single-observation/session, historical config/target/permit, identity,
+  schema-digest, timestamp and unique SQL-hash/columns/trace-row bindings.
+  Require the exact content-addressed accepted-reconciliation review reference.
+  Hash consistency is not human approval; retain the existing protected
+  offline trust basis without inventing a signature, endorsement service or
+  new schema. Never recursively search or use trace rows as a fallback.
+- Validate the protected snapshot/hash, trusted provenance, target and query
+  binding, and strict inventory **before identity or network activity**.
+  Reconciliation stays ≤2 MiB; Q12b stays ≤512 rows. Each row has exactly
+  `object_id`, `parent_id`, `internal_type`: strict integers, never bool;
+  signed-32 object_id **1..2147483647**, signed-32 parent_id
+  **0..2147483647**, unsigned-8 internal_type **0..255**.
+  Require unique object_id and canonical ascending
+  **(parent_id, internal_type, object_id)** order.
+  Admit **0..512** rows; the retained 51-row inventory is not a universal
+  hardcoded row-count rule. Malformed baseline inputs use `baseline-invalid`;
+  preserve corresponding `artifact-mismatch`, `custody-invalid` and
+  `bounds-exceeded` classifications. Reject before custody reservation,
+  identity or network; a current inventory mismatch is `schema-mismatch`,
+  retaining existing A/B `drift-detected` behavior.
+- Replace, never merely remove, the invalid parent-membership guard with
+  **each pass's complete Q12b equality to the approved expectation**.
+  Preserve existing exact A/B equality and all other schema, data, identity,
+  admission, custody, transaction, cleanup and evidence guards. Reconciliation
+  supplies only an inventory expectation, never acquired business/result rows.
+  Missing, untrusted or malformed input fails closed; no fresh reads,
+  fallback, filtering, deduplication, sorting-to-repair or learning a baseline.
+- No SQL, adapter, query registry, shared helper, schema, dependency or UI
+  changes. No work in `ontology/web/src/`, `ontology/api/`, hosted
+  `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+  `foundry/tools/`, `fabric/notebooks/` or `infra/bicep/`.
+  No live retry, new admission, import/write operation, HOLD clearance or
+  acceptance promotion. Documentation is limited to Architect's existing
+  `docs/api-contract.md` §19.8 and later existing `ontology/README.md` /
+  `docs/testing-and-validation.md`; no new process documents.
+
+## Tasks
+
+Current status: **IQ1 approved; original IQ2 plan review APPROVED; IQ3–IQ5
+complete; IQ6 FINAL APPROVED with no findings**. IQ7 README/testing updates
+are being authored by DocsWriter in parallel; Architect documentation review
+and repository/PR delivery remain pending. The amended checkpoint is ready
+for fresh independent Architect review; no staging or Git publication is
+authorized by this task.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| IQ1 | Clarify only §19.8's reconciliation-expectation exception — approved. | Architect authors; Planner independently reviews Architect output | Source-fix scope approved | **Given** the accepted hash-bound reconciliation, **when** clarifying the contract, **then** pin `/observations/0/metadata/Q12b` and the precise existing trust/target/query checks, permit complete expectation extraction only, retain all bounds and no-business-row-input rules, and obtain independent Planner approval. |
+| IQ2 | Independently review the plan — original APPROVED; amended checkpoint pending. | Architect; not Planner self-review | Applicable checkpoint authored | **Given** the source-only scope and supplied completed results, **when** reviewing this update, **then** return APPROVED or numbered CHANGES REQUESTED without conflating prior approval with approval of changed text or granting live authority. |
+| IQ3 | Replace the incorrect guard with approved-baseline validation. | Backend; source only | IQ1 independently approved; IQ2 approved | **Given** valid protected input, **when** loading expectations, **then** validate the exact complete inventory and provenance before identity/network; **when** validating either captured pass, **then** require exact approved Q12b equality as well as existing A/B equality. **Given** missing, malformed, untrusted or changed inventory, **when** encountered, **then** fail closed without repair/fallback or weakening other guards. Diff is confined to `ontology/demo_read.py`; query bytes remain unchanged. |
+| IQ4 | Author independent synthetic offline regressions. | UnitTester exclusively | IQ1 approved; IQ3 available for final validation | **Given** independently authored complete 51-row synthetic expectations with 48 zero parents and 3 outside Q5, **when** both observed passes match, **then** the corrected validation succeeds without parent filtering. **Given** added/deleted/changed rows, matching A/B drift from approval, or a one-pass mismatch, **when** checked, **then** reject. **Given** missing/wrong structural location, hash/protection/provenance/target/query mismatch, duplicate IDs, wrong order/fields/types, bools, negative/overflow integers, >512 rows or >2 MiB reconciliation, **when** loading inputs, **then** reject before identity/network; cover valid numeric bounds and preserve existing regressions. Only existing `ontology/contracts/test_demo_read.py` changes. |
+| IQ5 | Run focused network-blocked unittest validation and report actual results. | UnitTester; Backend owns source corrections | IQ3–IQ4 ready | **Given** approved final source/tests and existing offline prerequisites, **when** executing the focused validation below, **then** report actual command/counts/outcome and any corrected failures, demonstrate preidentity rejection and unchanged A/B/schema/data/cleanup gates, and make no live-success claim. Planner executes no tests. |
+| IQ6 | Independently review source, tests and actual offline results. | CodeReviewer; separate from authors | IQ5 complete and passing | **Given** final source/test bytes and actual offline results, **when** reviewing, **then** approve or enumerate findings on exact extraction, trusted provenance, bounds, no guard removal without replacement, per-pass approved equality, unchanged queries and preserved safety gates. Approval is offline only; changed bytes need affected revalidation/review. |
+| IQ7 | Document the failed attempt and approved offline correction narrowly. | DocsWriter authors; Architect independently reviews | IQ6 approved; IQ1 approved | **Given** the supplied failed disposition and actual reviewed offline results, **when** updating existing README/testing notes, **then** distinguish observed failure, offline bug diagnosis and source correction; retain consumed admission, not-accepted result, unchanged original ledger, historical caveats and HOLD; claim neither fresh 1/2/1/6 acceptance nor retry authority, and obtain Architect documentation review. |
+
+### Retained offline validation reference — completed, not a new execution request
+
+1. Purpose: document the focused validation using existing unittest discovery,
+   not Playwright (no UI changes). Working directory:
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-reader-internal-inventory-20261217`.
+   Recorded prerequisites: IQ1/IQ2 approvals, IQ3/IQ4 ready, network/identity/native-driver
+   mocks and the existing locked shared ontology environment
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv`.
+   No installs/sync or live calls were authorized.
+2. Retained focused command:
+   `UV_PROJECT_ENVIRONMENT=/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_demo_read.py'`.
+3. Supplied final outcome: **40 tests PASS in 25.444s**, scoped Ruff PASS and
+   diff check PASS; final independent CodeReviewer APPROVED, no findings.
+   Corrected intermediate classification failures/undefined-name error do not
+   supersede this final outcome. No tests are run or requested by this update;
+   no raw private reconciliation, credentials or private artifacts are copied.
+
+## Risks
+
+- Hash binding alone does not establish trusted provenance or the correct
+  structural location; ambiguous or absent evidence must stop implementation,
+  not trigger discovery, new evidence collection or permissive parsing.
+- Independent synthetic test evidence must remain independent of observed
+  output and private/live rows; passing mocked tests do not establish live
+  qualification of the newer correction.
+- Removing the parent restriction without exact approved-inventory replacement
+  would admit unrelated drift. A/B agreement alone is insufficient.
+- Source hashes change even with identical queries. Prior admission remains
+  consumed; offline approval cannot refresh it, clear HOLD or authorize retry.
+
+## Open questions
+
+- Independent Architect review of this amended checkpoint remains pending;
+  original plan approval and approved §19.8 do not approve this new text.
+- DocsWriter's parallel README/testing updates, independent Architect review
+  of those current documents and repository/PR delivery remain pending.
+- No live retry, staging, new admission or HOLD clearance is authorized.
+  Preserve prior history, private originals and the consumed-admission failed
+  disposition; offline source/test approval cannot promote live acceptance.
+
+**HANDOFF — Architect:** updated top checkpoint ready for independent review.
+Original plan and precise Architect-authored §19.8 are approved; source fix,
+independent tests and final offline review are complete. Current documentation
+review and repository/PR delivery remain pending. No live execution, staging,
+new admission, HOLD clearance or Git publication authority is added.
+
+---
+
 # Current checkpoint — 2026-12-17: offline readiness reconciliation
 
 ## Goal

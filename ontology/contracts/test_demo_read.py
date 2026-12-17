@@ -46,6 +46,21 @@ LIMITATIONS = [
     "no-schedule-impact", "no-source-history", "instances-historical-proof-missing",
     "historical-session-closure-unproven", "write-hold-remains",
 ]
+SCHEMA_QUERIES = (
+    "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10",
+    "Q11a", "Q11b", "Q12a", "Q12b",
+)
+
+
+def internal_inventory():
+    """Synthetic database-wide inventory, unrelated to Q5's ontology objects."""
+    return [
+        {"object_id": 50000 + i, "parent_id": 0, "internal_type": 1}
+        for i in range(48)
+    ] + [
+        {"object_id": 60000 + i, "parent_id": 90000 + i, "internal_type": 255}
+        for i in range(3)
+    ]
 
 
 def raw(value):
@@ -231,6 +246,7 @@ class ReadCase(unittest.TestCase):
         self.collation = "SQL_Latin1_General_CP1_CI_AS"
         self.tables = sql_rows(self.bundle)
         self.capture = metadata_for(self.schema, self.collation)
+        self.capture["Q12b"] = internal_inventory()
         self.profile = {
             "host": "synthetic.high-database.fabric.microsoft.us", "database": "SyntheticDatabase",
             "authority": "https://login.microsoftonline.us",
@@ -277,12 +293,11 @@ class ReadCase(unittest.TestCase):
                                      "reference": "historical-not-renewed"},
             "approval_reference": "synthetic-original-target",
         }
-        reconciliation = self.root / "reconciliation.json"
-        self.write(reconciliation, raw({"synthetic": True, "not_runtime_rows": True}))
+        self.reconciliation_path = self.root / "reconciliation.json"
         self.baseline = {
             "format": "i2-demo-current-state-baseline-v1", "population_config_sha256": "",
-            "target_evidence_sha256": "", "reconciliation": self.ref(reconciliation),
-            "reconciliation_review_reference": "independent-synthetic-review",
+            "target_evidence_sha256": "", "reconciliation": {},
+            "reconciliation_review_reference": "",
             "historical_ledger": {"path": str(self.ledger), "ledger_id": genesis["ledger_id"],
                                  "genesis_sha256": hash_bytes(genesis_raw),
                                  "size_bytes": len(self.ledger_bytes),
@@ -329,9 +344,57 @@ class ReadCase(unittest.TestCase):
         self.write(population_path, raw(self.population))
         self.baseline["population_config_sha256"] = hash_bytes(raw(self.population))
         self.baseline["target_evidence_sha256"] = hash_bytes(raw(self.target))
+        # A complete synthetic historical report, never a production-generated
+        # expectation or a copy of private retained observations.
+        self.report = {
+            "format": "i2-draft-demo-evidence-v1",
+            "started_at_utc": START, "completed_at_utc": END,
+            "identity_checked_at_utc": STAMP,
+            "config": deepcopy(self.population), "target": deepcopy(self.target),
+            "permit": {
+                "mode": "verify", "stage": "instances",
+                "config_sha256": self.baseline["population_config_sha256"],
+                "target_evidence_sha256": self.baseline["target_evidence_sha256"],
+                "expected_schema_sha256": self.baseline["schema_sha256"],
+                "expected_observed_projection_sha256": self.baseline["projection_sha256"],
+                **{key: self.population[key] for key in
+                   ("expected_operator_oid", "ledger_id", "ledger_genesis_sha256")},
+            },
+            "manifests": deepcopy(self.bundle["manifests"]),
+            "observations": [{
+                "identity": {
+                    "database_name": "SyntheticDatabase", "principal_name": "synthetic-human",
+                    "view_definition": 1, "database_collation": self.collation,
+                    "schema_owner": "dbo", "create_table": 0, "alter_schema": 0,
+                },
+                "metadata": {key: deepcopy(self.capture[key]) for key in SCHEMA_QUERIES
+                             if key != "Q12b"} | {"Q12b": internal_inventory()},
+                "observed_at_utc": STAMP, "schema": deepcopy(self.schema),
+                "tables": deepcopy(self.tables),
+            }],
+            "sessions": [[{
+                "kind": "query", "sql_sha256": hash_bytes(INITIAL["Q12b"].sql.encode("utf-8")),
+                "columns": ["object_id", "parent_id", "internal_type"],
+                "rows": internal_inventory(), "started_at_utc": STAMP,
+                "completed_at_utc": STAMP,
+            }]],
+            "outcome": "not-applied", "code": "readback-mismatch", "acknowledged_ddl": 0,
+        }
+        self.bind_report()
+
+    def bind_report(self, report_bytes=None):
+        """Bind exact supplied bytes; do not normalize or repair report contents."""
+        self.write(self.reconciliation_path,
+                   raw(self.report) if report_bytes is None else report_bytes)
+        self.baseline["reconciliation"] = self.ref(self.reconciliation_path)
+        self.baseline["reconciliation_review_reference"] = (
+            "accepted-reconciliation-sha256:" + self.baseline["reconciliation"]["sha256"])
+        self.bind_baseline()
+
+    def bind_baseline(self):
         baseline_path = self.root / "baseline.json"
         self.write(baseline_path, raw(self.baseline))
-        self.config.update(population_config=self.ref(population_path),
+        self.config.update(population_config=self.ref(self.root / "population.json"),
                            baseline=self.ref(baseline_path))
         self.write(self.config_path, raw(self.config))
         self.admission.update(config_sha256=hash_bytes(raw(self.config)),
@@ -437,6 +500,243 @@ class ReadCase(unittest.TestCase):
         self.assertIsNone(result.dependency)
         self.assertIsNone(result.provenance)
         self.assertEqual(self.ledger.read_bytes(), self.ledger_bytes)
+
+
+class DemoReadInternalInventoryTests(ReadCase):
+    def assert_preidentity_rejection(self, code="baseline-invalid"):
+        with patch.object(read, "_ReadCustody") as custody, patch.object(
+                read, "_supervise") as acquisition:
+            result = self.consume()
+        self.assert_failure(result, code)
+        self.assertEqual(result.outcome, "rejected")
+        self.assertIsNone(result.run_id)
+        custody.assert_not_called()
+        acquisition.assert_not_called()
+        self.assertFalse(self.events.exists())
+        self.assertEqual(list(self.evidence_dir.iterdir()), [])
+        self.assertNotIn("SyntheticDatabase", raw(result.to_dict()).decode())
+
+    def set_report_inventory(self, rows):
+        self.report["observations"][0]["metadata"]["Q12b"] = deepcopy(rows)
+        self.report["sessions"][0][0]["rows"] = deepcopy(rows)
+        self.bind_report()
+
+    def test_complete_mixed_parent_inventory_and_numeric_boundaries_are_accepted(self):
+        rows = internal_inventory()
+        self.assertEqual(len(rows), 51)
+        self.assertEqual(sum(row["parent_id"] == 0 for row in rows), 48)
+        q5_ids = {row["object_id"] for row in self.capture["Q5"]}
+        self.assertTrue(all(row["parent_id"] not in q5_ids for row in rows))
+        variants = [
+            rows, [],
+            [{"object_id": 1, "parent_id": 0, "internal_type": 0},
+             {"object_id": 2147483647, "parent_id": 2147483647, "internal_type": 255}],
+            [{"object_id": i + 1, "parent_id": 0, "internal_type": 0} for i in range(512)],
+            # JSON field order is not SQL projection order.
+            [{"internal_type": 0, "parent_id": 0, "object_id": 1}],
+        ]
+        for rows in variants:
+            with self.subTest(count=len(rows)):
+                self.set_report_inventory(rows)
+                inputs = self.inputs()
+                self.assertEqual(inputs["expected_internal_inventory"], rows)
+                capture = deepcopy(self.capture)
+                capture["Q12b"] = deepcopy(rows)
+                self.assertEqual(read.project_dependency(
+                    read.validate_capture(capture, inputs)).bom_quantity, 2)
+
+    def test_malformed_inventory_is_rejected_before_custody_identity_or_acquisition(self):
+        rows = internal_inventory()
+        malformed = [
+            None, {}, [None], [rows[0], rows[0]], list(reversed(rows)),
+            [{**rows[0], "extra": 0}],
+            [{key: value for key, value in rows[0].items() if key != "parent_id"}],
+            [{"object_id": i + 1, "parent_id": 0, "internal_type": 0} for i in range(513)],
+            # Distinct ordering tuples do not make a duplicate object_id legal.
+            [rows[0], {**rows[0], "parent_id": 1}],
+            # Test all three lexicographic sort components independently.
+            [rows[1], rows[0]],
+            [{**rows[0], "internal_type": 2}, {**rows[1], "internal_type": 1}],
+        ]
+        for field in ("object_id", "parent_id", "internal_type"):
+            for value in (True, False, None, "1", 1.0, [], {}, -1):
+                malformed.append([{**rows[0], field: value}])
+        malformed.extend([
+            [{**rows[0], "object_id": 0}],
+            [{**rows[0], "object_id": 2147483648}],
+            [{**rows[0], "parent_id": 2147483648}],
+            [{**rows[0], "internal_type": 256}],
+        ])
+        for index, inventory in enumerate(malformed):
+            with self.subTest(case=index):
+                self.set_report_inventory(inventory)
+                self.assert_preidentity_rejection()
+
+    def test_report_envelope_bindings_and_exact_extraction_fail_closed(self):
+        missing = object()
+        cases = [
+            (("format",), "other"), (("extra",), 0),
+            (("outcome",), "applied"), (("code",), None),
+            (("acknowledged_ddl",), True), (("acknowledged_ddl",), 1),
+            (("identity_checked_at_utc",), "invalid"),
+            (("identity_checked_at_utc",), "2026-12-16T18:00:00.000000Z"),
+            (("completed_at_utc",), START),
+            (("config", "expected_operator_oid"), SUB),
+            (("target", "profile", "database"), "OtherSyntheticDatabase"),
+            (("target", "physical_mapping_verified"), 1),
+            (("manifests",), []),
+            (("permit",), []), (("permit", "mode"), "import"),
+            (("permit", "stage"), "definitions"),
+            (("observations",), []), (("observations",), [None, None]),
+            (("observations", 0, "extra"), 0),
+            (("observations", 0, "metadata", "Q12b"), missing),
+            (("observations", 0, "metadata", "Q2"), {}),
+            (("observations", 0, "metadata", "Q1"), []),
+            (("observations", 0, "schema"), []),
+            (("observations", 0, "tables"), []),
+            (("observations", 0, "observed_at_utc"), "2026-12-16T18:00:00.000000Z"),
+            (("sessions",), []), (("sessions",), [[], []]),
+            (("sessions", 0), []), (("sessions", 0, 0, "sql_sha256"), "0" * 64),
+            (("sessions", 0, 0, "columns"), ["parent_id", "object_id", "internal_type"]),
+            (("sessions", 0, 0, "rows"), []),
+            (("sessions", 0, 0, "extra"), 0),
+            (("sessions", 0, 0, "completed_at_utc"), START),
+            (("sessions", 0, 0, "started_at_utc"), "2026-12-16T16:00:00.000000Z"),
+        ]
+        for field in (
+            "config_sha256", "target_evidence_sha256", "expected_schema_sha256",
+            "expected_observed_projection_sha256", "expected_operator_oid",
+            "ledger_id", "ledger_genesis_sha256",
+        ):
+            cases.append((("permit", field), "unbound-synthetic-value"))
+        for field, value in (
+            ("database_name", "wrong"), ("principal_name", "wrong"),
+            ("database_collation", "wrong"), ("schema_owner", "other"),
+            ("view_definition", True), ("view_definition", 0),
+            ("create_table", True), ("alter_schema", -1), ("extra", 0),
+        ):
+            cases.append((("observations", 0, "identity", field), value))
+        original = deepcopy(self.report)
+        # A query trace alone must not supply a missing observation inventory.
+        for path, value in cases:
+            with self.subTest(path=path, value=value if value is not missing else "missing"):
+                self.report = deepcopy(original)
+                node = self.report
+                for key in path[:-1]:
+                    node = node[key]
+                if value is missing:
+                    del node[path[-1]]
+                else:
+                    node[path[-1]] = value
+                self.bind_report()
+                self.assert_preidentity_rejection()
+        for fault in ("duplicate-observation", "duplicate-trace", "wrong-path"):
+            with self.subTest(fault=fault):
+                self.report = deepcopy(original)
+                if fault == "duplicate-observation":
+                    self.report["observations"].append(deepcopy(original["observations"][0]))
+                elif fault == "duplicate-trace":
+                    self.report["sessions"][0].append(deepcopy(original["sessions"][0][0]))
+                else:
+                    metadata = self.report["observations"][0]["metadata"]
+                    metadata["elsewhere"] = metadata.pop("Q12b")
+                self.bind_report()
+                self.assert_preidentity_rejection()
+
+    def test_report_reference_hash_protection_and_decoder_bounds_are_preidentity(self):
+        original = raw(self.report)
+        # Larger than decode's default 128 KiB, through the exact 2 MiB bound.
+        for size in (128 * 1024 + len(original), 2 * 1024 * 1024):
+            with self.subTest(valid_bytes=size):
+                self.bind_report(original + b" " * (size - len(original)))
+                self.assertEqual(self.inputs()["expected_internal_inventory"], internal_inventory())
+        for payload, code in (
+            (original + b" " * (2 * 1024 * 1024 + 1 - len(original)), "bounds-exceeded"),
+            (original.replace(b'"acknowledged_ddl":0',
+                              b'"acknowledged_ddl":0,"acknowledged_ddl":0'),
+             "baseline-invalid"),
+            (original.replace(b'"manifests":{', b'"manifests":{"nonfinite":NaN,'),
+             "baseline-invalid"),
+            (original.replace(b'"manifests":{',
+                              b'"manifests":{"nested":' + b"[" * 100 + b"0"
+                              + b"]" * 100 + b","),
+             "bounds-exceeded"),
+        ):
+            with self.subTest(code=code, bytes=len(payload)):
+                self.bind_report(payload)
+                self.assert_preidentity_rejection(code)
+        self.bind_report(original)
+        self.baseline["reconciliation_review_reference"] = "untrusted-synthetic-reference"
+        self.bind_baseline()
+        self.assert_preidentity_rejection()
+        self.bind_report(original)
+        # Hash drift despite an unchanged content-addressed review reference.
+        self.write(self.reconciliation_path, original + b" ")
+        self.assert_preidentity_rejection("artifact-mismatch")
+        self.bind_report(original)
+        self.reconciliation_path.chmod(0o644)
+        self.assert_preidentity_rejection("custody-invalid")
+        self.reconciliation_path.chmod(0o600)
+        self.reconciliation_path.unlink()
+        self.assert_preidentity_rejection()
+
+    def test_current_inventory_requires_exact_approved_rows_without_repair(self):
+        inputs = self.inputs()
+        rows = internal_inventory()
+        for inventory in (
+            rows[:-1], list(reversed(rows)), rows + [deepcopy(rows[-1])],
+            [{**rows[0], "extra": 0}] + rows[1:],
+            [{**rows[0], "object_id": True}] + rows[1:],
+            [{**rows[0], "parent_id": -1}] + rows[1:],
+            [{**rows[0], "internal_type": 256}] + rows[1:],
+            [{"object_id": i + 1, "parent_id": 0, "internal_type": 1} for i in range(513)],
+        ):
+            with self.subTest(count=len(inventory), first=inventory[0]):
+                capture = deepcopy(self.capture)
+                capture["Q12b"] = inventory
+                with self.assertRaises(read.ReadError):
+                    read.validate_capture(capture, inputs)
+
+    def test_matching_unapproved_passes_and_one_pass_drift_never_produce_dependency(self):
+        approved = internal_inventory()
+        variants = {
+            "added": approved + [{"object_id": 70000, "parent_id": 99999, "internal_type": 1}],
+            "removed": approved[:-1],
+            "changed": [dict(row, internal_type=2) if i == 0 else row
+                        for i, row in enumerate(approved)],
+        }
+        for name, inventory in variants.items():
+            for pass_mode in ("both", "second"):
+                with self.subTest(change=name, passes=pass_mode):
+                    self.admission.update(admission_id=str(uuid4()), run_id=str(uuid4()))
+                    self.capture["Q12b"] = deepcopy(approved)
+                    self.refresh()
+                    self.second_capture = deepcopy(self.capture)
+                    self.second_capture["Q12b"] = deepcopy(inventory)
+                    if pass_mode == "both":
+                        self.capture["Q12b"] = deepcopy(inventory)
+                    result = self.consume()
+                    self.assert_failure(result, "schema-mismatch" if pass_mode == "both"
+                                        else "drift-detected")
+                    evidence = self.evidence()
+                    self.assertIsNone(evidence["dependency"])
+                    self.assertTrue(evidence["rollback_confirmed"] and evidence["closed"]
+                                    and evidence["worker_dead"])
+                    self.assertEqual(self.operations()[-3:], ["rollback", "state", "close"])
+
+    def test_approved_inventory_does_not_bypass_later_schema_or_payload_gates(self):
+        inputs = self.inputs()
+        for operation, column, value, code in (
+            ("Q6", "is_identity", True, "schema-mismatch"),
+            ("Q13:FormatRegistry", "has_rows", 1, "payload-invalid"),
+            ("count:DemoRecord", "row_count", 7, "payload-invalid"),
+        ):
+            with self.subTest(operation=operation):
+                capture = deepcopy(self.capture)
+                capture[operation][0][column] = value
+                with self.assertRaises(read.ReadError) as caught:
+                    read.validate_capture(capture, inputs)
+                self.assertEqual(caught.exception.code, code)
 
 
 class DemoReadFlowTests(ReadCase):

@@ -80,7 +80,22 @@ Their retained proposal/review headings are specification history, not live
 execution evidence. Supplied Code Reviewer **41cacfaf APPROVED** the
 Backend-authored source and independently UnitTester-authored tests, with no
 findings, offline only. See the [scoped validation record](../docs/testing-and-validation.md#isolated-read-only-demo-consumer--offline-validation).
-This documentation awaits independent Architect accuracy review.
+This documentation continuation awaits current independent Architect accuracy review.
+
+**Repository delivery — 2026-12-17:** the supplied verified record confirms
+[PR #96](https://github.com/Coding-Forge/quartermaster/pull/96) merged at
+**02:42:24 UTC**, head `713dcca7497cc23a7caa109fc7b38b94fbd44110`,
+merge `39018236c39ce1fa36c00ed0c6d48e4206a4186b`, preceded by
+[PR #95](https://github.com/Coding-Forge/quartermaster/pull/95), merged as
+`ea1d5ee`. This supersedes pending repository-publication status only.
+PR #96 had **9 successful checks**; `authority-foundation` was **CANCELLED**,
+not passed. GitHub recorded **no reviews**. The PR body reports independent
+source/test/docs approvals; that report is not a recorded GitHub review or
+evidence of any missing approval. Repository delivery is **not ontology
+publication or live qualification**, and does not approve this continuation.
+The next operation requires separate **exact-target/operator/current-byte
+READ approval**, not another import; accepted synthetic counts **1/2/1/6**
+and **WRITE HOLD** remain unchanged.
 
 **Latest supplied checkpoint — binary descriptors:** same Code Reviewer
 **193e3a57 APPROVED final source/tests**, including the contract-test follow-up,

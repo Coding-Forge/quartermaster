@@ -1,16 +1,26 @@
-# Current checkpoint — 2026-12-16: narrow demo-reader binary descriptor correction
+# Current checkpoint — 2026-12-17: offline readiness reconciliation
 
 ## Goal
 
 Record the approved, narrowly scoped offline binary SQL descriptor correction.
 **Plan and contract approved; Backend correction, independent final offline
-validation and final source/test review reported complete.** Docs Writer's two
-documentation updates are in progress in parallel, pending Architect review;
-Architect documentation/status approval and publication remain pending.
-No new scope is authorized.
+validation and final source/test review reported complete.** The documentation
+updates and BD8 repository delivery occurred. **Planner readiness review of
+the current Architect handoff: APPROVED** for offline closure and inventory/
+hash/approval preparation only, consistent with current BD7 documentation.
+This is not approval of this Planner-authored amendment: **current Architect
+review of this plan remains pending. WRITE HOLD persists.**
+No new feature, specification or live authority is authorized.
 Planner edits only this current checkpoint in the existing plan; performs no
 tests, source/other-file edits, live retry, publication or self-review.
 Earlier checkpoints below remain unchanged.
+
+Supplied repository facts: base **39018236**, PR **#96** merged
+**2026-12-17 02:42:24 UTC**, current head **713dcca**. Both **#95/#96**
+had **9 successful checks**, cancelled `authority-foundation` and no GitHub
+reviews. The #96 body reports prior independent approvals; prior Architect
+documentation approval is **not independently established**. Merge and CI
+do not establish that approval or live readiness.
 
 All implementation, validation and review statuses here are supplied handoff
 results, not Planner-executed checks or independent requalification:
@@ -59,11 +69,12 @@ this live failure's cause. Plan/contract approval does not establish either.
 
 ## Scope / Out of scope
 
-- Work only in
-  `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-read-binary-descriptors`,
-  branch `fix/demo-read-binary-descriptors`, supplied base `ea1d5ee5`,
-  including merged PR **#95**. Branch/base/staging are supplied context, not
-  Planner command verification. All paths below are relative to that worktree.
+- Current edit scope is only existing `docs/plan.md`'s top checkpoint in
+  `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-readiness-20261217`.
+  The correction scope below and retained validation commands describe the
+  earlier `fix/demo-read-binary-descriptors` worktree, supplied base `ea1d5ee5`
+  including #95; they are not new execution instructions. Repository facts
+  above are supplied context, not Planner command verification.
 - Backend source **only** `ontology/adapters/demo_read_odbc.py` and the directly
   dependent `ontology/demo_read.py::_typed_capture`: approved exact
   change is binary registry metadata **and** `_cell` discriminator from
@@ -93,15 +104,21 @@ this live failure's cause. Plan/contract approval does not establish either.
   No dependency, UI, schema, storage, diagnostics/raw-capture or privacy
   expansion; no helper/population changes, new docs/ADR, historical rewrite,
   permit refresh, HOLD clearance, cloud action, live retry or merge.
+  This reconciliation also authorizes no token acquisition, SQL, staging,
+  admission mutation, commit or push.
 
 ## Tasks
 
 Current task status: **BD1–BD2 approved; BD3 correction and BD4–BD5 independent
 validation reported complete; BD6 FINAL APPROVED** by Code Reviewer 193e3a57
 for all four source/test artifacts, with no outstanding findings.
-**BD7 in progress**: Docs Writer's two documentation updates are proceeding in
-parallel, pending Architect review; independent Architect documentation/status
-approval remains pending. **BD8 publication pending**. The retained task
+**BD7 documentation delivered**: current README/testing notes satisfy the
+documentation-content acceptance on this review of the Architect readiness
+handoff. Prior Architect documentation approval is not independently
+established, and current Architect review of this plan remains pending;
+BD7 is not unconditionally closed. **BD8 repository delivery occurred** via
+merged #96, not ontology publication or live authority; this does not prove
+the historical BD7 prerequisite or authorize further delivery. The retained task
 contracts below are unchanged; their
 earlier interim-failure references are historical, superseded for current
 validation and review by the final results and explicit approval above.
@@ -143,6 +160,9 @@ PR publication only, not ontology publication or live authority.
 
 ## Risks
 
+- Current offline approval is not live qualification: the exact -3 correction
+  has not run live. Repository delivery cannot substitute for missing review
+  evidence, fresh approval or target/operator binding.
 - Adapter-only success does not establish reader contract consistency:
   `_typed_capture` must use the exact same binary discriminator while retaining
   bounded canonical binary string/projection validation. The dependent correction
@@ -166,28 +186,40 @@ PR publication only, not ontology publication or live authority.
 - Code Reviewer 193e3a57's previously pending contract-test follow-up is
   resolved: FINAL APPROVED for all four source/test artifacts, no outstanding
   findings.
-- Docs Writer's two documentation updates are in progress in parallel, pending
-  Architect review. Their completion, independent Architect documentation/status
-  approval and repository publication remain pending; do not infer them from
-  source/test approval or test PASS.
+- Current Architect review of this Planner-authored status amendment remains
+  pending. Prior Architect documentation approval is not independently
+  established; current readiness approval does not retroactively establish it.
+- The exact reviewed archive, source/query/config/baseline hashes, operator,
+  physical target, protected evidence destination and fresh read approval
+  remain to be independently bound; none is invented or issued here.
 - Which live column/type caused `payload-invalid` remains unknown and is not a
   prerequisite to an honestly qualified offline correction. No new diagnostic
   capture or live investigation is authorized by this checkpoint.
 
-**HANDOFF — Architect:** independently review this current checkpoint status;
-Planner has not self-reviewed it. Plan/contract are approved; independent final
-offline results are 22 adapter PASS (0.510s), 33 contract PASS (15.216s),
-10 repeated cleanup PASS (14.849s), and four-file Ruff/diff PASS. Preserve the
-corrected intermediate issues and unchanged scope/history. Code Reviewer
-193e3a57 issued FINAL APPROVED for all four source/test artifacts, with no
-outstanding findings; exact source changes are the three -4 → -3 discriminator
-alignments and the test-only asynchronous cleanup instrumentation is correct.
-Docs Writer's two documentation updates are proceeding in parallel, pending
-your review alongside this status amendment. Architect documentation/status
-approval and scoped repository publication remain pending; no PR or publication
-completion is claimed. No observed current Driver 18
-type, proven live cause, successful live qualification, live retry, merge or
-HOLD clearance is claimed or authorized. This session changes only this plan.
+### Fresh next live-read approval gate — not execution authority
+
+Next safe work is offline inventory/hash/approval preparation only: no tokens,
+SQL, staging or admission mutation. A subsequent separately approved,
+single-use bounded current-state read requires an exact reviewed direct archive
+under the enclosing `ontology/.local/` (not this nested worktree), independently
+checked source/query/config/baseline hashes, named operator and physical target,
+and protected evidence. Require fresh admission with a positive **≤30-minute**
+window and **>180 seconds remaining**, two matching passes in one
+**SERIALIZABLE** read transaction, then ROLLBACK, idle confirmation and cleanup.
+Expected current state remains **1/2/1/6**, snapshot **2026-12-01**, quantity **2**.
+Failure consumes the admission with no retry; success neither clears
+**WRITE HOLD** nor publishes anything. These are retained approval gates,
+not a new specification, permit, target selection or instruction to execute.
+
+**HANDOFF — Architect:** independently review this Planner-authored current
+checkpoint; it is explicitly pending your review and has not been self-reviewed.
+Planner **APPROVED the supplied Architect readiness handoff** for offline
+closure/preparation only, assessing current BD7 documentation content without
+claiming prior Architect approval. BD8 repository delivery occurred; preserve
+the distinction from review acceptance and live authority. Supplied offline
+results remain 22 adapter/33 contract/10 cleanup PASS, not new execution.
+Preserve all history and **WRITE HOLD**. Only this plan's top checkpoint changed;
+no code/tests, cloud calls, tokens, SQL, staging, admissions, commit or push.
 
 ---
 

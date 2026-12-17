@@ -33,6 +33,29 @@ suite exercises both renderers through the unified endpoint, without a picker.
 
 ## Isolated read-only demo consumer — offline validation
 
+### Repository delivery reconciliation — 2026-12-17
+
+The supplied verified record confirms
+[PR #96](https://github.com/Coding-Forge/quartermaster/pull/96) merged
+**2026-12-17 02:42:24 UTC**, head
+`713dcca7497cc23a7caa109fc7b38b94fbd44110`, merge
+`39018236c39ce1fa36c00ed0c6d48e4206a4186b`, preceded by
+[PR #95](https://github.com/Coding-Forge/quartermaster/pull/95), merged as
+`ea1d5ee`. Pending repository-publication status is superseded; retained
+checkpoint histories below are unchanged. PR #96 had **9 successful checks**
+and `authority-foundation` **CANCELLED**, not passed. GitHub recorded
+**no reviews**. Its body reports independent source/test/docs approvals;
+this is reported approval evidence, not a GitHub-recorded review, and does
+not establish any missing approval. **Current independent Architect review
+of this documentation continuation is pending.**
+
+Repository delivery is **not ontology publication or live qualification**.
+It does not change the supplied **22 adapter / 33 contract / 10 cleanup**
+results, failed live receipt acquisition with unproven cause, or the
+unexecuted live binary correction below. Accepted synthetic **1/2/1/6**
+current state and **WRITE HOLD** remain. The next operation requires separate
+**exact-target/operator/current-byte READ approval**, not another import.
+
 ### Latest supplied checkpoint — binary-descriptor correction
 
 **2026-12-16; supplied results, not documentation-author execution.**

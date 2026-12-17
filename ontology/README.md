@@ -65,7 +65,8 @@ milestones, remaining work and the proposed approval sequence.
 **2026-12-16 read-consumer update:** a separate, implemented default-off
 [current-state demo reader](#isolated-read-only-fabric-demo-consumer) now has a
 live-capable library/CLI. Its approval and tests are **offline only**;
-**live SQL read not run or qualified**. This does not change the default
+**no live reader result accepted or qualified**. Three older attempts were
+rejected; the current precapture correction has not been run live. This does not change the default
 fixture workspace or qualify the older delegated SQL adapter.
 
 ## Isolated read-only Fabric demo consumer
@@ -78,6 +79,31 @@ execution evidence. Supplied Code Reviewer **41cacfaf APPROVED** the
 Backend-authored source and independently UnitTester-authored tests, with no
 findings, offline only. See the [scoped validation record](../docs/testing-and-validation.md#isolated-read-only-demo-consumer--offline-validation).
 This documentation awaits independent Architect **73954cfd** accuracy review.
+
+**Latest supplied checkpoint — typed state precapture:** the reader now captures
+`@@TRANCOUNT` into `@entry_count int` and `XACT_STATE()` into
+`@entry_state smallint` before the DMV SELECT, as pinned in §19.8. The same
+five columns/order and ODBC types remain: `transaction_count` INTEGER (4),
+`transaction_state` SMALLINT (5), `lock_timeout_ms` INTEGER (4),
+`implicit_transactions` INTEGER (4), `isolation_level` SMALLINT (5).
+Strict idle **0/0**, active **1/1** and postrollback **0/0** checks remain;
+idle **0/1** still refuses before BEGIN. Autocommit ON, timeout **15000**,
+implicit **0**, isolation **4**, BEGIN/ROLLBACK, decoding/extra-result guards
+and cleanup are unchanged.
+
+The three older rejected attempts retained the **count=0/state=1 row
+fingerprint**; no read was accepted. Observation timing remains a
+**hypothesis, not a proven engine cause**. Supplied latest offline results:
+**16 adapter tests PASS in 0.468s**, **30 contract tests PASS in 13.819s**,
+**Ruff on three Python files PASS**, **diff check PASS**. The first contract
+run had **three subcase test-assertion errors**, corrected by the original
+author before the final all-PASS run. Independent Code Reviewer **APPROVED
+the final source/tests**, bound to those final bytes, not future changes.
+The earlier review above is historical, not approval of this correction.
+Current source/query fingerprints have changed: old permits are **not reusable**;
+historical evidence and consumed admissions remain unchanged. No live retry,
+execution, dependency/UI/API/migration qualification or WRITE HOLD clearance
+follows. Architect reviews this documentation separately.
 
 | Implemented file | Responsibility |
 |---|---|
@@ -294,7 +320,7 @@ These instructions were not executed by the documentation author.
    ```
 
    Expect schema/reference validation and passing focused suites (supplied
-   independent checkpoint: **27 contracts + 11 adapters**). These are not
+   latest checkpoint: **30 contracts + 16 adapters**). These are not
    driver/SQL qualification. On failure report actual counts, safe failing
    test IDs and fixed codes; redact synthetic token strings and all private
    paths/identifiers. Do not substitute live clients to resolve a mock failure.
@@ -339,7 +365,8 @@ These instructions were not executed by the documentation author.
    exclusively created/fsynced read evidence. The reviewer checks SQL-derived
    provenance, both passes, unchanged historical ledger, rollback/cleanup,
    evidence hash and limitations; summary counts alone are insufficient.
-   No such live result is recorded at this checkpoint. On failure stop:
+   No accepted live reader result is recorded; the three older attempts were
+   rejected and the precapture correction is offline-only. On failure stop:
    report command with paths replaced by placeholders, UTC window, exit
    status, outcome/code and safe test IDs/counts only. Run/evidence IDs and
    hashes go only through the approved private evidence channel; never send

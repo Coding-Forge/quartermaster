@@ -33,6 +33,51 @@ suite exercises both renderers through the unified endpoint, without a picker.
 
 ## Isolated read-only demo consumer — offline validation
 
+### Latest supplied checkpoint — state precapture correction
+
+**2026-12-16; supplied results, not documentation-author execution.**
+The reader now precaptures `@@TRANCOUNT` as `int` and `XACT_STATE()` as
+`smallint` before the DMV SELECT, matching §19.8. It preserves all five
+columns/order/types: `transaction_count` INTEGER (4), `transaction_state`
+SMALLINT (5), `lock_timeout_ms` INTEGER (4), `implicit_transactions`
+INTEGER (4), `isolation_level` SMALLINT (5). Strict idle **0/0**, active
+**1/1**, postrollback **0/0**, timeout **15000**, implicit **0**, isolation
+**4**, autocommit ON, BEGIN/ROLLBACK/cleanup and fail-closed decoding and
+extra-result checks remain unchanged. Idle **0/1** is rejected before BEGIN.
+
+Three older attempts were rejected with retained row fingerprints matching
+**count=0/state=1**; **no live reader result was accepted**. Self-observing
+query timing is a **hypothesis, not a proven engine cause**. The earlier
+14-test fake-native reproduction supported comparator/native decoding only.
+Neither it nor the latest mocks establish that precapture fixes a live target.
+
+| Latest supplied offline check | Actual result |
+|---|---|
+| `ontology/adapters/test_demo_read_odbc.py` | **16 PASS in 0.468s** |
+| `ontology/contracts/test_demo_read.py` | **30 PASS in 13.819s** |
+| Ruff, three Python files | **PASS** |
+| Diff whitespace check | **PASS** |
+| Independent Code Reviewer | **APPROVED final source/tests**, bound to the final reviewed bytes |
+
+The first contract run had **three subcase test-assertion errors**. The original
+author corrected them; the final run passed all 30 tests. This is not a
+no-intermediate-failure claim. Regressions cover strict state rejection,
+native-shaped decoding and the exact fixed batch/registry, with current-byte
+source/query fingerprint expectations; counts are focused runs, not full-suite
+or live qualification. Later source/test edits require affected revalidation
+and independent review.
+
+Current source/query fingerprints differ from the older permits: **old permits
+are not reusable**. Preserve historical evidence and consumed admissions
+unchanged. **WRITE HOLD persists.** No new live retry/execution, dependency,
+UI/API or migration qualification is authorized or claimed. This correction
+has not been run live; independent Architect documentation review is pending.
+
+### Retained initial offline checkpoint
+
+The following supplied results and “not run” wording describe the earlier
+checkpoint, before the three rejected attempts and the correction above.
+
 **2026-12-16 supplied handoff; not documentation-author execution.**
 The isolated default-off `ontology/demo_read.py`,
 `ontology/adapters/demo_read_odbc.py` and `ontology/operator_demo_read.py`
@@ -92,12 +137,12 @@ Mock checks do not require native-driver/cloud access.
 2. **Require new exact read approval and immutable private inputs.** Target
    owner and independent reconciliation reviewer must endorse actual
    config/baseline hashes against already accepted reconciliation, final
-   source/helper and query fingerprints (including the import-only edit),
+   source/helper and query fingerprints (including the precapture correction),
    exact target/operator/principal, query scope, ≤30-minute window,
    exclusion and evidence destination. Require the full 180-second entry
    budget. Historical write permits/target dates are not read admission;
    no runnable admission, rights or private values are supplied in these
-   docs. Missing prerequisites means stop with **live SQL read not run**,
+   docs. Missing prerequisites means stop with **no new live SQL read**,
    not permission to probe/provision.
 3. **Only a separately authorized operator may perform the one read.** Use
    the README's exact command structure from its stated cwd, not the

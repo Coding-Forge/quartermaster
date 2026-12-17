@@ -1,4 +1,142 @@
-# Current checkpoint — 2026-12-16: read-only consumer offline complete; documentation review/publication pending
+# Current checkpoint — 2026-12-16: narrow demo-reader state precapture fix
+
+## Goal
+
+Record the user-approved typed-variable precapture correction to the demo
+reader's state probe as **authored, independently tested and code-reviewed
+offline**, without relaxing transaction checks. The original plan is
+**Architect APPROVED**; the Architect-authored contract amendment is
+**Planner APPROVED**. This status amendment and Docs Writer output await
+independent Architect review; final publication remains pending.
+
+All completion and validation results below are supplied handoff results, not
+Planner execution or independent requalification. This session changes only
+this current checkpoint in existing `docs/plan.md`; Planner performs no
+implementation, tests, commands, live actions, commit, push, PR or merge.
+
+Supplied independently reviewed finding: direct `@@TRANCOUNT` / `XACT_STATE()`
+evaluation inside the DMV SELECT yields a retained row digest matching
+**count=0/state=1**; strict idle **0/0** correctly refuses before BEGIN.
+Self-observing SQL timing is a **hypothesis, not a proven engine cause**.
+The supplied offline fake-native reproduction (**14 PASS**) supports the
+comparator/native decoding, not live qualification or acceptance of a fix.
+Existing initializer/population helpers' precapture pattern is supplied context;
+their pinned source is not to be changed.
+
+## Scope / Out of scope
+
+- Work only in `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-read-state-precapture`,
+  branch `fix/demo-read-state-precapture`, supplied base
+  `79f0026e0f9d0b15cfa64d3535259775b0f53c7a`. Paths below are relative to
+  that worktree. Planner edits only existing `docs/plan.md`, retaining history.
+- Backend source: **only `ontology/adapters/demo_read_odbc.py`**. Precapture
+  transaction count into an `int` variable and transaction state into a
+  `smallint` variable before the DMV SELECT; select those variables using the
+  existing aliases. Architect pinned the exact fixed batch in `docs/api-contract.md`
+  §19.8; Planner independently **APPROVED** that Architect-authored amendment.
+  Backend has authored only the `STATE_SQL` correction under this scope.
+- Preserve the five columns/order/ODBC types:
+  `transaction_count` INTEGER (4), `transaction_state` SMALLINT (5),
+  `lock_timeout_ms` INTEGER (4), `implicit_transactions` INTEGER (4),
+  `isolation_level` SMALLINT (5). Keep strict idle **0/0**, active **1/1**,
+  postrollback **0/0**, timeout **15000**, implicit **0**, isolation **4**,
+  autocommit **ON**, BEGIN/ROLLBACK/cleanup and every fail-closed gate unchanged.
+- Tests belong exclusively to Unit Tester in existing
+  `ontology/adapters/test_demo_read_odbc.py` and, as needed,
+  `ontology/contracts/test_demo_read.py`. Documentation is limited to existing
+  `docs/api-contract.md`, `docs/plan.md`, and relevant notes only in
+  `ontology/README.md` / `docs/testing-and-validation.md`.
+- Frontend/API tasks: **none**; no changes to `ontology/web/src/` or
+  `ontology/api/`. Hosted `foundry/service/web/src/`, `foundry/service/`,
+  `foundry/agents/`, `foundry/tools/`, plus `fabric/notebooks/` and
+  `infra/bicep/` are out of scope. No migrations, dependencies, new docs/ADR/UI
+  specifications, live retry, historical evidence/permit rewriting or HOLD clearance.
+  Prior approvals do not approve changed bytes or authorize live execution.
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| SP1 | Complete: original precapture plan independently **APPROVED**. This status amendment awaits independent review. | Architect | Original plan authored | **Given** the supplied original-plan approval, **when** recording status, **then** retain it without extending it to this subsequent status amendment or live execution. |
+| SP2 | Complete: exact state-batch contract amendment authored and independently **Planner APPROVED**. | Architect authors; Planner reviews Architect output only | SP1 approved | **Given** the amended §19.8, **when** recording acceptance, **then** retain exact typed-variable precapture before the DMV SELECT, the same five-column contract and strict gates, and independent Planner approval; no new ADR. |
+| SP3 | Complete offline: only the approved `STATE_SQL` typed-precapture correction authored in `ontology/adapters/demo_read_odbc.py`. | Backend | SP2 independently approved | **Given** the approved exact batch, **when** updating `STATE_SQL`, **then** only observation timing changes; registry shape, sequence, autocommit, isolation, state comparisons, BEGIN/ROLLBACK/cleanup and admission/custody bounds remain unchanged. |
+| SP4 | Complete offline: regressions authored in both existing reader test files; final independent execution passed after assertion corrections. | Unit Tester exclusively authors tests; independent executor runs final validation; Backend owns source corrections | SP3 | **Given** a fake-native five-column state rowset, **when** count=0/state=1 is returned, **then** it is rejected before any BEGIN dispatch; idle 0/0 control proceeds, active 1/1 and postrollback 0/0 retain their checks. **Given** malformed rows, wrong types or extra results, **when** decoded, **then** existing fail-closed rejection remains. **Given** the fixed batch, **when** testing the registry, **then** an independent exact-batch expectation replaces the state query's SELECT-only assumption without permitting arbitrary batches, and source/query fingerprint expectations are recomputed from current bytes. |
+| SP5 | Complete: final code/tests **Code Reviewer APPROVED, no findings**. | Code Reviewer, separate from authors/test executor | SP3–SP4 complete | **Given** final source/test bytes and supplied independent execution results, **when** recording approval, **then** preserve that final-byte review binding; later edits require affected revalidation/re-review, and historical permits/approvals are not rewritten to match new hashes. |
+| SP6 | In progress: Docs Writer README/testing alignment in parallel; independent Architect review of that output and this status amendment pending. | Docs Writer authors notes; Planner owns this status amendment; Architect independently reviews both | SP5 approved | **Given** actual offline results, **when** updating the allowed README/validation notes, **then** distinguish retained observation, timing hypothesis and offline fix evidence; record no new live qualification, retain history and WRITE HOLD, and obtain Architect approval without author self-review. Final publication remains pending. |
+
+### Supplied offline validation and correction record
+
+- Unit Tester authored changes in the two existing test files:
+  `ontology/adapters/test_demo_read_odbc.py` and
+  `ontology/contracts/test_demo_read.py`; Backend owns source, not test authorship.
+- The initial contract run failed **three postrollback subcase assertions**.
+  The test author corrected those assertions to the unchanged rollback, state,
+  cancel and close semantics; no production cleanup/state semantics were relaxed.
+- Final independent executor results: adapters **16 PASS in 0.468s**;
+  contracts **30 PASS in 13.819s**; Ruff **3 files PASS**; diff check **PASS**.
+  These are supplied final results, not Planner-run checks or full-suite claims.
+- Code Reviewer subsequently **APPROVED final code/tests with no findings**.
+  No digest literals or independently computed fingerprints are asserted here.
+- This is offline evidence only: no new live execution or live qualification,
+  HOLD clearance, commit, push, PR, merge or final publication is claimed.
+
+### Retained offline execution handoff — historical instructions, not a new run request
+
+The original Unit Tester handoff is retained below. Final execution was by the
+independent executor as recorded above; no rerun is requested by this amendment.
+
+1. Working directory:
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/demo-read-state-precapture`.
+   Prerequisites: SP2 approved, source available, network-blocked mocks and the
+   existing shared environment
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv`.
+   Use `UV_PROJECT_ENVIRONMENT=/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv`
+   as an environment prefix on each command below. No installs/sync; stop and
+   report a missing-dependency failure before any separately authorized remedy.
+2. Run focused native/registry regressions:
+   `uv run --offline --project ontology --locked --no-sync --extra sql-preflight python -B -m unittest discover -s ontology/adapters -p 'test_demo_read_odbc.py'`.
+3. Run reader contract/transaction checks:
+   `uv run --offline --project ontology --locked --no-sync python -B -m unittest discover -s ontology/contracts -p 'test_demo_read.py'`.
+4. Expected: both focused suites pass, including the SP4 matrix, with no network
+   calls or real identity/native-driver activity. Report exact commands, counts,
+   failures and final source/query fingerprints to Code Reviewer; any additional
+   affected offline validation is Unit Tester's responsibility. Do not report the
+   historical 14 PASS as a new run. No UI/Playwright validation is in scope.
+
+## Risks
+
+- A plausible observation-timing explanation is not proof of engine behavior;
+  passing mocks cannot qualify a live target or authorize a retry.
+- DECLARE/assignment must preserve native result metadata and introduce no
+  tolerated extra results. If the exact batch cannot meet existing decoding
+  guards, stop for Architect resolution rather than weakening them.
+- Changed source/query fingerprints invalidate reuse of old byte-bound
+  permissions. Recompute current expectations; preserve historical artifacts.
+  WRITE HOLD and unresolved historical proof/session closure remain unchanged.
+
+## Open questions
+
+- Exact batch text and §19.8 alignment are settled by the Architect-authored,
+  independently Planner-approved amendment. Remaining checkpoint gates are
+  Docs Writer alignment, independent Architect review of that output and this
+  status amendment, then final publication by the authorized owner.
+- Any real-server qualification remains separately approved future work.
+  This checkpoint grants no live retry, permit refresh or HOLD clearance.
+
+**HANDOFF — Architect:** independently review this Planner-authored status
+amendment together with Docs Writer's README/testing alignment. Original plan
+and contract approvals, Backend source ownership, Unit Tester test authorship,
+independent executor results and final Code Reviewer approval remain distinct.
+Final publication is pending; no live qualification or HOLD clearance follows.
+Planner stops after this plan edit: no implementation, tests, commands, live
+actions, self-review, commit, push, PR or merge.
+
+---
+
+# Historical checkpoint — 2026-12-16: read-only consumer offline complete; documentation review/publication pending
+
+Retained verbatim below apart from this heading. Its next-action and completion
+statements describe the earlier checkpoint, not approval of the precapture fix.
 
 ## Goal
 

@@ -6385,7 +6385,21 @@ learning from remote data. Admission binds both actual digests.
 | Four demo counts | `SELECT COUNT_BIG(*) AS row_count FROM ontology_i2.[<T>];` One strict integer per fixed demo table; require 1/2/1/6 respectively. |
 | Four demo rowsets | `SELECT TOP (<N+1>) <projection> FROM ontology_i2.[<T>] ORDER BY <PK>;` N=1/2/1/6 respectively. Projection is **every** column in `demo_population_odbc.COLUMNS[T]` order; PK is `PRIMARY[T]`. Quote all column names, including `[checkpoint]`. Cast UUIDs to `nvarchar(36)`, snapshot via `CONVERT(nvarchar(10),[as_of_date],23)`, and every other text column to `nvarchar(declared_length)` with its original alias. Leave int/binary unchanged. No WHERE: extra/out-of-scope rows must fail, not disappear behind selectors. Exact requested catalog/source/snapshot is enforced on returned rows. |
 | Read transaction | `BEGIN TRANSACTION;` and **only** `ROLLBACK TRANSACTION;` for completion; no COMMIT or write path. |
-| State probe | `SELECT @@TRANCOUNT AS transaction_count, XACT_STATE() AS transaction_state, @@LOCK_TIMEOUT AS lock_timeout_ms, CAST(CASE WHEN (@@OPTIONS & 2)=2 THEN 1 ELSE 0 END AS int) AS implicit_transactions, transaction_isolation_level AS isolation_level FROM sys.dm_exec_sessions WHERE session_id=@@SPID;` Exactly one row; expected idle 0/0, active 1/1, timeout 15000, implicit=0, isolation=4. |
+| State probe | `DECLARE @entry_count int = @@TRANCOUNT; DECLARE @entry_state smallint = XACT_STATE(); SELECT @entry_count AS transaction_count, @entry_state AS transaction_state, @@LOCK_TIMEOUT AS lock_timeout_ms, CAST(CASE WHEN (@@OPTIONS & 2)=2 THEN 1 ELSE 0 END AS int) AS implicit_transactions, transaction_isolation_level AS isolation_level FROM sys.dm_exec_sessions WHERE session_id=@@SPID;` Exactly one row; expected idle 0/0, active 1/1, postrollback 0/0, timeout 15000, implicit=0, isolation=4. |
+
+**2026-12-16 state-probe correction; independent Planner review required:**
+the exact batch above precaptures count/state before the DMV SELECT, following
+the initializer/population typed-variable precedent without changing those
+pinned helpers. Preserve column order and ODBC types exactly:
+`transaction_count` INTEGER (4), `transaction_state` SMALLINT (5),
+`lock_timeout_ms` INTEGER (4), `implicit_transactions` INTEGER (4),
+`isolation_level` SMALLINT (5). Idle 0/1 remains a failure before BEGIN; no
+state comparison, autocommit ON, isolation, BEGIN/ROLLBACK/cleanup, metadata,
+extra-result or failure semantics change. The supplied direct-evaluation
+observation is count=0/state=1; engine observation timing remains a hypothesis,
+not a proven cause. The earlier 14 synthetic tests support comparator/native
+decoding only, not live qualification of this correction. This amendment
+authorizes no live retry, historical evidence rewrite or WRITE HOLD clearance.
 
 All value/selector parameters are the empty tuple: finite literals and compiled
 table/projection expansions eliminate need for generic parameter handling.

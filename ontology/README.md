@@ -71,6 +71,51 @@ but failed receipt acquisition. The current binary-descriptor correction has
 not been run live. This does not change the default
 fixture workspace or qualify the older delegated SQL adapter.
 
+## Bounded synthetic Fabric publication
+
+**2026-12-17 — implemented, default off; live result not established here.**
+`operator_demo_publication.py` provides six closed modes:
+`validate-artifacts`, `install`, `inspect-install`, `validate-current`,
+`publish`, `inspect-release`. This is separate from the SQLite mock lifecycle,
+the held population workflow and every hosted/local API or UI. There is no new
+HTTP endpoint, consumer assignment or native Fabric IQ activation.
+
+The user authorized a fresh, bounded synthetic release of current
+`quartermaster-supply-chain@0.1.0`, despite historical HOLD. The extension adds
+only `DemoPublicationExtension`, `DemoPublicationEvent`, `DemoPublishedCatalog`
+and their three append-only triggers to the existing Fabric SQL database.
+Event 1 validates current contents; events 2/3 record accepted review and
+publication atomically with immutable release bytes. Six original records
+are hash-bound, not copied. The held draft, original **1/2/1/6**, original
+**29 empty/inactive tables**, ledger/evidence bytes and HOLD remain unchanged.
+This is SQL DDL/data publication, not Azure infrastructure provisioning or
+general I2 approval.
+
+Follow the numbered [operator runbook](../docs/customer-deployment.md#bounded-synthetic-fabric-publication--operator-runbook)
+for prerequisites, exact working directory, six mode commands, separate live
+gates and stop conditions. After validate-current, the original human must
+actually receive its successful **post-final-gate result and CLI exit 0**;
+durable evidence alone cannot authorize publication. Independent technical
+review and that human's explicit owner acceptance are separate requirements.
+An AI must not manufacture the human completion attestation.
+
+Exact input/candidate/hash contracts remain in
+[API contract §19.9](../docs/api-contract.md#199-proposed--fresh-synthetic-publication-held-history-stays-held)
+and [ADR 0012](../docs/adr/0012-isolated-i2-demo-population.md#fresh-synthetic-publication-amendment--2026-12-17);
+their proposal/review headings retain specification history. Current supplied
+source/test approval, the added exceptional-inspection regressions (final
+matrix review pending) and **PASS** retained-artifact offline preflight are recorded in
+[testing and validation](../docs/testing-and-validation.md#bounded-synthetic-fabric-publication--validation-status).
+The initial combined run passed **71 tests in 374.863s**; the expanded custody
+suite passed **58 tests in 461.427s**. Together with 21 other previously passed
+tests, these cover **79 distinct tests**, not a combined 79-test run.
+One guarded offline invocation returned `artifacts-valid` / `code:null`,
+without SQL, native calls, tokens, network or phase reservation. All **33
+originals** retained their bytes/inodes/custody; **27 staged artifacts** matched
+exactly. Independent packet byte/custody review remains in progress.
+No live installation or publication has occurred.
+No live command was run to author these docs. Architect accuracy review is pending.
+
 ## Isolated read-only Fabric demo consumer
 
 **Offline-preparation checkpoint — 2026-12-17 (supplied hand-off):**

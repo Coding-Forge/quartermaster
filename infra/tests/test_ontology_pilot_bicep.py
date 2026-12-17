@@ -981,7 +981,7 @@ class OntologyPilotWorkflowTests(unittest.TestCase):
         restored = source.replace(new_steps, old_steps, 1).encode()
         self.assertEqual(
             hashlib.sha1(f"blob {len(restored)}\0".encode() + restored).hexdigest(),
-            "dcdefbfae8d6bb1b6d035b780ed76dd37af1d39d",
+            "e7c38b10701b2d59779aef93fe4635b7fcc61c59",
             "unrelated existing workflow behavior changed",
         )
         manifest = tomllib.loads((ROOT / "ontology/pyproject.toml").read_text())

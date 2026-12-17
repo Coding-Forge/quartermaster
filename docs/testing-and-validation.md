@@ -31,6 +31,106 @@ context/literal preservation, query bounds, invalid plans, denial without
 fallback, legacy contracts and a no-tools structured model request. The browser
 suite exercises both renderers through the unified endpoint, without a picker.
 
+## Bounded synthetic Fabric publication — validation status
+
+**2026-12-17; supplied handoff, not documentation-author execution.**
+CodeReviewer reports **APPROVED** for all **six source/artifact files** and
+**three independent test files**, with no source findings. The initial combined
+run reported **71 PASS in 374.863 seconds**. Subsequently, **eight test-only
+exceptional-inspection regression tests covering 43 cases** were added; the
+expanded custody suite reports **58 PASS in 461.427 seconds**. With **21 other
+tests previously PASS**, this is **79 distinct tests**, **not a combined
+79-test run**. Scoped **Ruff/diff/hash checks PASS; source unchanged**.
+The new custody matrix's **final CodeReviewer review is still running**;
+do not infer final approval of those additions from the earlier approval.
+No coverage percentage, exhaustive coverage or final acceptance is claimed.
+
+The actual protected retained-artifact offline `validate-artifacts` preflight
+reports **PASS**, `outcome:"artifacts-valid"` / `code:null`, from **one guarded
+invocation** with **no SQL, native calls, tokens, network or phase reservation**.
+All **33 originals' bytes/inodes/custody remained unchanged**; **27 staged
+artifacts matched exactly**. Independent packet byte/custody review is
+**in progress, not final**. This preflight does not establish live acceptance.
+No live installation or publication has occurred. No deployed extension,
+successful live validate-current invocation,
+human completion receipt, release publication or independent live verification
+is established by this update. Architect documentation review is pending.
+No commands/tests/live operations were run to author these three docs.
+Record the remaining matrix and independent packet review outcomes before
+treating those review gates as complete.
+
+### Reproduce offline checks
+
+1. **Purpose/prerequisites:** independently rerun affected mock suites and
+   catalog/regression checks using existing CPython 3.13, uv and the isolated
+   ontology project, after approved source/contract handoff. Dependency
+   preparation may require approved package access; test identity/network/native
+   collaborators must remain mocked/blocked. Explicit working directory:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   uv sync --project ontology --locked --extra sql-preflight
+   ```
+
+2. **Focused checks:** from that same explicit root:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_demo_publication*.py'
+   uv run --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_demo_publication_odbc.py'
+   ```
+
+3. **Catalog and affected-layer regressions:** same root; these are instructions,
+   not a claim that the current final bytes passed these full suites:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217
+   uv run --project ontology --locked python ontology/contracts/validate.py
+   uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+   uv run --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_*.py'
+   git diff --check
+   ```
+
+4. **Expected/reporting:** all selected checks pass without live identity/SQL
+   access. Record exact commands, final artifact hashes, counts/durations and
+   sanitized failures for CodeReviewer; stop on failures/missing prerequisites.
+   No UI changed, so no publication-feature Playwright claim is made.
+
+Mocks test the finite publication/custody/native contracts, not actual Fabric
+trigger/DDL compatibility, real identity rights, production authorization,
+human receipt or cross-host exclusion. The added exceptional-inspection
+matrix covers binding absent/failed publish evidence to the exact consumed permit
+and rejecting mismatched custody/review/window/Ref inputs without re-execution.
+Its final review remains pending, distinct from the reported passing test run.
+
+The separate retained-artifact offline preflight checks real protected input
+bytes/custody without credentials, SQL or a live reservation; it is not live
+acceptance. Use the exact six-mode commands, prerequisites and approval sequence
+in the [operator runbook](customer-deployment.md#bounded-synthetic-fabric-publication--operator-runbook).
+Normative schemas remain [§19.9](api-contract.md#199-proposed--fresh-synthetic-publication-held-history-stays-held),
+including post-return human completion and consumed-permit inspection amendments.
+
+### Live acceptance is a separate record
+
+Record each actual safe result/exit status/run/evidence hash independently:
+Gate A `install` → `inspect-install`; current `validate-current` → **actual
+external human receipt of post-final-gate success** → independent technical
+review/owner acceptance and Gate B `publish` → fresh independent
+`inspect-release`. Successful-looking durable validation evidence alone
+cannot establish invocation completion or authorize owner attestation.
+Agents cannot substitute for that human observation.
+
+Only actual `published-current-contents-verified` readback with durable evidence
+establishes the bounded release: new extension/events/release **1/3/1**, exact
+stored immutable bytes and six-record snapshot hashes; unchanged original
+**1/2/1/6**, draft, quantity **2**, fixed **2026-12-01**, original **29 empty/
+inactive tables**, held ledger/evidence hashes and HOLD. Publication does not
+certify historical import/session closure or activate consumers/native Fabric
+IQ/general I2. Unknown commit/finalization remains unknown: consume the phase,
+stop writes and use only separately approved read-only inspection of the
+original permit/custody. Never rewrite evidence or claim a retry/rollback
+restored the historical workflow.
+
 ## Isolated read-only demo consumer — offline validation
 
 ### Repository delivery reconciliation — 2026-12-17

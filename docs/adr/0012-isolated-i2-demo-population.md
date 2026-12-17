@@ -301,6 +301,130 @@ history repair, hold release or governed activation.
 
 ## Consequences
 
+### Fresh synthetic publication amendment — 2026-12-17
+
+**Status:** Proposed; independent Planner review pending. Architect **APPROVED**
+only the new Planner-authored top checkpoint in `docs/plan.md`, supplied base
+`33c2f30`. No self-review, implementation, tests, SQL/cloud execution or
+publication is asserted. Historical decisions/results above remain dated
+history; this amendment adds a new narrowly authorized operation.
+
+#### Context
+
+User explicitly approved building and deploying a new Fabric-backed synthetic
+publication of corroborated current `quartermaster-supply-chain@0.1.0`,
+despite unresolved import history. Original 33-table contents, draft status,
+six record snapshots, protected ledger/evidence and HOLD must remain unchanged.
+Publication cannot manufacture a missing terminal or certify old session
+closure. Ordinary population admission remains blocked.
+
+Implemented I2 rejects publication and its mock release import is not an
+approval workflow. The SQLite prototype's actors are not authenticated.
+Protected accepted read references actual 305e701 provenance and unchanged
+read evidence format; PR #99/#100 are supplied OPEN/unmerged, not dependencies.
+Only one original approved human operator identity is established. An
+independent agent/source review cannot be passed off as a second human
+Government principal or as human acceptance of historical risk.
+
+#### Options
+
+1. Update held DemoCatalog status, reimport records, or seed original I2
+   Release/assignment tables: rejected; mutates held state or fabricates
+   governed activation and incompatible import authority.
+2. Require Witness, new service/OBO/UI, second-human identity provisioning or
+   broad I2 first: rejected; not necessary for this bounded owner-operated
+   synthetic decision, and outside approved setup scope.
+3. Reuse #99/#100 modules by stacking/importing private source: rejected;
+   unnecessary runtime/merge dependency. Their evidence/provenance may be
+   checked inertly without claiming the older base reader is corrected.
+4. Separate immutable publication extension with minimal operator library:
+   selected. Three new tables, three UPDATE/DELETE-blocking triggers, one
+   fixed migration, one candidate/event chain and one immutable release.
+   Original rows are referenced by complete content/snapshot hashes, not
+   duplicated or reclassified.
+5. Require two independently authenticated humans/signatures: stronger
+   separation, but no such second identity/custody is established and this
+   would require new setup. Instead explicitly distinguish independently
+   reviewed technical input from original-human owner acceptance. No claim
+   of production approval authority or non-importing-human review.
+6. API-only append protection: smaller DDL but weaker accidental-mutation
+   prevention. Select protective triggers on **new tables only**, plus closed
+   INSERT vocabulary and full readback. A privileged owner can bypass DDL
+   outside the tool; this is a disclosed custody limit, not new role grants.
+
+#### Decision
+
+Adopt proposed [API contract §19.9](../api-contract.md#199-proposed--fresh-synthetic-publication-held-history-stays-held)
+as the normative exact inputs, byte/hash domains, seven DDL submissions,
+object/constraint names, native acquisition/identity/transaction contract,
+bounds, errors, phase custody and live gates.
+
+Extension `i2-demo-publication-1` adds only DemoPublicationExtension,
+DemoPublicationEvent and DemoPublishedCatalog plus their three named protective
+triggers under existing ontology_i2. No schema/grants/cloud resources or
+alterations to old objects. Fixed autocommit DDL retains partial failures
+without replay/adoption/drop. Backend supplies reviewed concrete hashes and
+expanded DDL before execution; offline design is not live qualification.
+
+Two-pass fresh SERIALIZABLE acquisition validates complete SQL-returned
+catalog/six records/receipts and original emptiness, never populates missing
+rows from fixtures/reports. Event 1 records exact validated candidate. Independent
+technical review (honestly human or agent) binds that candidate/event/evidence.
+The original Government human owner then expressly accepts current contents
+and unresolved history in protected approval custody. Matching CLI/token/SQL
+identity is operator admission, not application authentication; report strings
+alone confer no authority. Do not invent a second human or service identity.
+
+Publish revalidates the full current contents in a new transaction under
+the immutable extension-row/range locks. Insert review-accepted event 2,
+publication event 3 and release atomically, read back before one COMMIT.
+Released catalog bytes change only four governance fields, are revalidated
+and frozen; original raw/canonical hashes, complete six-row snapshot hash
+manifest and permanent historical caveat bind the artifact. Original draft
+status never changes. Same-version future edits/republication are refused.
+Independent fresh-session readback is required before reporting completed
+publication. No assignment or consumer activation follows.
+
+Retain read-only exclusion on the original ledger inode/hash and its unresolved
+HOLD; new policy/custody explicitly authorizes only the new publication objects.
+It cannot clear/replenish ordinary population permits or historical latches.
+One owner-bound workflow/directory has non-replenishing phase attempts before
+identity. Unknown dispatch/commit/cleanup/evidence or process death stops all
+new writes; inspection is not replay permission. No ledger replacement,
+automatic recovery or retrospective proof. Disable-only rollback preserves
+committed immutable artifacts; repair requires an exact-state forward review.
+
+#### Consequences
+
+Meets the newly authorized build/deployment scope without pretending historical
+population succeeded. Three tables and external review input avoid a general
+governance subsystem, new dependencies or hosted/UI wiring. New triggers and
+typed native INSERTs require independent tests/source review and actual target
+acceptance; unsupported behavior fails closed, not fallback/provisioning.
+Old readers can continue refusing the additive schema. New acquisition handles
+only this extension's exact inventory and retained Q12b expectations.
+
+Owner-controlled files/identity/handoff are bounded synthetic trust, not
+cryptographic human signatures, two-human separation, cross-host locking or
+protection against the privileged owner rewriting all custody. Independent
+technical review and explicit human historical-risk acceptance must remain
+separate claims. Witness and production-grade authority remain deferred.
+
+Implementation/offline validation and independently reviewed implementation PR
+precede live activity, no merge by us. Gate A reviews exact DDL/target/operator;
+Gate B reviews fresh validation/technical input/human acceptance and exact
+publication transaction under the existing user authorization. No additional
+general user question is required absent a genuine scope/business change.
+
+**HANDOFF — Planner:** independently review this amendment and §19.9; neither
+has been reviewed by its author. Backend owns the exact six source/artifact
+paths, UnitTester the three independent test paths, CodeReviewer source/SQL/
+tests, DocsWriter subsequent existing-doc updates and Architect their review.
+Authorized original operator and independent verifier own bounded live gates.
+No code/tests/private artifacts/SQL/cloud/Git publication changed by this task.
+
+### Historical consequences of the earlier population/read decisions
+
 - Meets the requested real Fabric destination without manufacturing lifecycle
   authority or changing fail-closed governed runtime semantics.
 - Definitions-only success remains partial; the bounded dataset is populated

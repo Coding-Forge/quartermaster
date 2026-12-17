@@ -15,9 +15,9 @@ supplied base **33c2f30**, supplied fresh/clean worktree. These are supplied
 facts, not Planner-executed Git verification. Architect has resolved that
 **PR #99 is not a dependency or merge prerequisite**.
 Architect **APPROVED** the original assessment plan. Architect authored
-§19.9 and ADR 0012; Planner independently **APPROVED** that output with the
+§19.10 and ADR 0012; Planner independently **APPROVED** that output with the
 ten-config-key and author-time-inspection clarifications. Architect's subsequent
-§19.9 actual-format amendment is also supplied as Planner **APPROVED**:
+§19.10 actual-format amendment is also supplied as Planner **APPROVED**:
 whole-inventory Q12b, retained identity comparisons, 183-entry trace,
 all four counts followed by all four rowsets, and exact error precedence.
 These are supplied
@@ -103,7 +103,7 @@ Retain the distinction between historical and current observations:
   duplicate-key rejection, exact types and finite limits. Structurally inspect
   the historical ledger without operational replay. Do not follow embedded
   paths or discover inputs through directories, latest/default selection,
-  environment or implicit traversal. Approved §19.9 fixes precise rules and bounds.
+  environment or implicit traversal. Approved §19.10 fixes precise rules and bounds.
 - Small read-only safety helpers are intentionally duplicated inside the new
   module because operational custody imports are forbidden. The approved
   contract documents that boundary; no shared-helper extraction or changes.
@@ -140,13 +140,13 @@ Recorded approvals apply to their reviewed artifacts, not to this status edit.
 | ID | Task | Owner agent | Depends on | Acceptance criteria |
 |---|---|---|---|---|
 | IA1 | Independently review the original top checkpoint and isolated boundary — **APPROVED**. | Architect | Original checkpoint authored | **Given** the approved offline-only request and existing §19/ADR 0012, **when** reviewing this plan, **then** issue APPROVED or numbered CHANGES REQUESTED, confirm PR #99 is not a prerequisite, intentional local safety-helper duplication and no operational imports, and retain unresolved HOLD without expanding scope. |
-| IA2 | Author the minimal exact assessment contract amendment — **complete: §19.9 and ADR 0012**. | Architect | IA1 approved | **Given** the approved scope and historical/current evidence distinction, **when** authoring the amendment, **then** define the exact library API, eight explicit reference/hash inputs, ledger structural checks without replay, provenance correlation, file safety/stability rules, JSON/type/size limits, deterministic allowlisted in-memory outputs and fixed redacted errors; resolve local helper duplication and retain non-authoritative unresolved HOLD on every favorable assessment. Include no persistence, discovery, import execution or live authority. |
-| IA3 | Independently review Architect's contract output only — **APPROVED with ten-config-key/author-time-inspection clarifications; amended actual formats APPROVED**. | Planner | IA2 authored | **Given** Architect's actual §19.9/ADR amendment, **when** reviewing, **then** confirm the exact ten retained config keys and author-time inspection boundary, full independent hashes and metadata-only 305e701 correlation, whole-inventory Q12b equality without Q5-parent filtering, retained identity comparisons, exact 183-entry trace, four counts before four rowsets and unchanged first-failure precedence. Do not review or approve this Planner-authored plan. |
+| IA2 | Author the minimal exact assessment contract amendment — **complete: §19.10 and ADR 0012**. | Architect | IA1 approved | **Given** the approved scope and historical/current evidence distinction, **when** authoring the amendment, **then** define the exact library API, eight explicit reference/hash inputs, ledger structural checks without replay, provenance correlation, file safety/stability rules, JSON/type/size limits, deterministic allowlisted in-memory outputs and fixed redacted errors; resolve local helper duplication and retain non-authoritative unresolved HOLD on every favorable assessment. Include no persistence, discovery, import execution or live authority. |
+| IA3 | Independently review Architect's contract output only — **APPROVED with ten-config-key/author-time-inspection clarifications; amended actual formats APPROVED**. | Planner | IA2 authored | **Given** Architect's actual §19.10/ADR amendment, **when** reviewing, **then** confirm the exact ten retained config keys and author-time inspection boundary, full independent hashes and metadata-only 305e701 correlation, whole-inventory Q12b equality without Q5-parent filtering, retained identity comparisons, exact 183-entry trace, four counts before four rowsets and unchanged first-failure precedence. Do not review or approve this Planner-authored plan. |
 | IA4 | Implement only the isolated assessment module — **complete; FINAL Code Reviewer APPROVED**. | Backend; no test authorship | IA1 approved; IA3 approved | **Given** explicit protected references/full expected hashes and the approved contract, **when** assessing, **then** perform only bounded stable read-only validation and structural correlation, return deterministic redacted allowlisted data in memory, preserve sequence 55/zero-byte proof/absent terminal/unproven closure and unresolved non-authoritative HOLD, and neither import operational modules nor traverse embedded references, write, lock, mutate, replay or perform external work. Only the new module changes. |
 | IA5 | Independently author synthetic adversarial tests and execute focused validation — **complete after actual-format fixes; 19 PASS (3.779s), scoped Ruff/diff check PASS**. | Unit Tester exclusively owns the new test file | IA3 approved; IA4 available for final execution | **Given** independently constructed synthetic actual-format fixtures and blocked network/write operations, **when** exercising favorable, hostile and combined-invalid inputs, **then** verify exact amended contract/error precedence, whole Q12b inventory, identity comparisons, 183-entry trace and four-counts-then-four-rowsets ordering, independent hash/provenance correlation, immutable originals, file safety/stability checks, duplicate keys/type/limit rejection, no embedded-path following/import replay/side effects, deterministic redaction and persistent unresolved HOLD. Favorable current counts/quantity/snapshot/cleanup cannot manufacture historical proof or closure. Preserve the insufficient initial 14-test result and first actual acceptance failure; report actual final results without weakened assertions. |
 | IA6 | Independently review final source/tests and validation — **same Code Reviewer FINAL APPROVED both new files after actual-format fixes**. | Code Reviewer, separate from Backend and Unit Tester | IA4–IA5 complete and validation passes | **Given** final module/test bytes identified by the current hashes above, amended approved contract and actual 19-test results, **when** reviewing, **then** approve or enumerate findings, explicitly check actual-format/error-precedence coverage, import/side-effect isolation, local helper safety, historical/current separation and no PR #99 dependency or durable output. Require affected revalidation/re-review after fixes; do not broaden existing source changes. |
 | IA7 | Align existing README and runbook/validation notes. | Docs Writer | IA6 approved; IA3 approved | **Given** approved final behavior and actual test results, **when** updating the two existing documents, **then** describe a library-only in-memory assessment, explicit inputs/independent hashes and fixed redacted failures, distinguish current accepted state from missing historical proof/closure, retain originals and WRITE HOLD, and add no executable CLI, persistence, live instructions or clearance claim. |
-| IA8 | Independently review documentation and final scoped handoff — **pending**, including this status amendment. | Architect | IA7 authored; IA9 result available for final disposition | **Given** final documentation, this status amendment, approved source/test results and actual acceptance outcome, **when** reviewing, **then** issue APPROVED or numbered CHANGES REQUESTED, verify consistency with §19.9/ADR and unresolved non-authoritative HOLD, and report readiness without commit, publish, merge or live action. The current status amendment may be reviewed now, but final documentation/acceptance disposition must not be presumed. |
+| IA8 | Independently review documentation and final scoped handoff — **pending**, including this status amendment. | Architect | IA7 authored; IA9 result available for final disposition | **Given** final documentation, this status amendment, approved source/test results and actual acceptance outcome, **when** reviewing, **then** issue APPROVED or numbered CHANGES REQUESTED, verify consistency with §19.10/ADR and unresolved non-authoritative HOLD, and report readiness without commit, publish, merge or live action. The current status amendment may be reviewed now, but final documentation/acceptance disposition must not be presumed. |
 | IA9 | Complete independent actual offline acceptance of retained synthetic evidence — **complete: same independent operator's exact-eight-artifact rerun succeeded; `current-state-corroborated-hold-unresolved`, code `hold-unresolved`, no findings**. | Independent acceptance validator | IA6 approved; explicit reviewed inputs available | **Given** the same eight explicit retained synthetic inputs and independently supplied expectations, **when** performing authorized read-only offline acceptance after actual-format fixes, **then** report the actual redacted outcome, exact reference/hash/expectation/source/test matches, unchanged before/after original hashes and custody, no writes or operational calls, and corroborated counts 1/2/1/6, draft status, quantity 2, snapshot 2026-12-01, confirmed cleanup and worker exit 0. Retain the first `reconciliation-invalid` result as history and sequence 55 acknowledgement/zero-byte proof/absent terminal/unproven historical closure. Preserve originals/private artifacts and unresolved non-authoritative HOLD; success is offline acceptance only, not clearance, publication or live authority. Do not infer success from the 19 unit tests or persist an assessment. |
 | IA10 | Prepare one scoped implementation PR — **pending; not authorized for execution by this status-only task**. | Repository delivery owner | IA8 approved; IA9 outcome reviewed | **Given** independent final review and the actual acceptance disposition, **when** separately handing off repository delivery, **then** identify one scoped implementation PR without private artifacts, secrets, unrelated changes, merge or live authority. Planner performs no Git publication. |
 
@@ -198,7 +198,7 @@ Recorded approvals apply to their reviewed artifacts, not to this status edit.
   Missing, mismatched or self-derived expected hashes must not become admission.
 - Read-only filesystem operations still face substitution/race, symlink,
   hard-link, ownership and permission hazards. Precise stable-read checks and
-  finite bounds are fixed by approved §19.9; do not fix inputs.
+  finite bounds are fixed by approved §19.10; do not fix inputs.
 - Operational helper reuse would cross forbidden imports and can create
   custody mutations. Intentional small local duplication needs independent
   safety review, reported complete for the final source, not a shared-helper refactor.
@@ -217,7 +217,7 @@ Recorded approvals apply to their reviewed artifacts, not to this status edit.
   findings. The first attempt's `reconciliation-invalid` failure remains
   recorded; no historical closure or clearance is inferred.
 - Are Docs Writer's README/testing updates complete and consistent with
-  §19.9/ADR 0012 and the final reported results? Architect review is pending.
+  §19.10/ADR 0012 and the final reported results? Architect review is pending.
 - Will Architect approve this current status amendment and final documentation/
   acceptance handoff? Original plan approval does not approve later edits.
 - Who will own the one implementation PR after final review? No Git publication
@@ -229,7 +229,7 @@ Recorded approvals apply to their reviewed artifacts, not to this status edit.
   PR #99 is not required, persistence is excluded, and HOLD stays unresolved.
 
 **HANDOFF — Architect:** current status amendment ready for independent review.
-Original plan APPROVED; Architect-authored §19.9/ADR 0012 Planner APPROVED with
+Original plan APPROVED; Architect-authored §19.10/ADR 0012 Planner APPROVED with
 clarifications and amended exact actual formats Planner APPROVED; the same
 Code Reviewer FINAL APPROVED corrected source/tests at the current hashes
 above; **19 tests PASS (3.779s), scoped Ruff/diff check PASS**. Initial 14-test
@@ -251,7 +251,323 @@ operational/live calls, Git changes or self-review performed.
 
 ---
 
-# Current checkpoint — 2026-12-17: offline readiness reconciliation
+# Current checkpoint — 2026-12-17: bounded synthetic Fabric publication (NEW approval)
+
+## Goal
+
+Implement and, after independent review/testing and exact-operation gates,
+deploy a **default-off Fabric-backed synthetic publication** of
+`quartermaster-supply-chain@0.1.0`. This is a fresh decision about verified
+current contents, with an explicit unresolved-history caveat; it does not
+certify the old import, prove historical session closure or clear HOLD.
+**Plan Architect APPROVED; §19.9 / ADR 0012 Planner APPROVED, including
+the `original_publish_permit` and `OwnerApproval.validation_completion`
+fixes. Backend's six source artifacts and three test files are CodeReviewer
+APPROVED with no source findings; final re-review of the expanded custody
+test matrix is running. Final whole-gate approval is NOT yet granted.** Earlier checkpoints
+below remain unchanged as dated history; their no-new-feature language is not
+this new authorization. The statuses below are supplied handoff results, not
+Planner-executed validation or review of this Planner-authored plan.
+
+### Supplied progress checkpoint — 2026-12-17
+
+- Independent combined offline validation: **71 tests PASS in 374.863s**.
+  UnitTester subsequently added **8 test-only cases**, bringing exceptional
+  inspection coverage to **43 cases** and closing the requested coverage gap.
+  The focused custody run reports **58 tests PASS in 461.427s**; the other
+  **21 previously passing tests** have unchanged source. This is **79 distinct
+  tests, not a combined 79-test run**. Scoped **Ruff / diff / artifact-hash
+  checks PASS**; these results do not establish live acceptance.
+- CodeReviewer approved **all 6 source and 3 test files**; final re-review of
+  the remaining expanded custody test matrix is running, with no source
+  findings. Coverage completion does not substitute for that review or the
+  final whole gate.
+- The approved `original_publish_permit` fix explicitly binds exceptional
+  read-only inspection to the original consumed publish permit and attempt;
+  it supplies no replay authority. The approved
+  `OwnerApproval.validation_completion` fix requires the supervising human's
+  post-return attestation of successful validate-current completion; durable
+  validation evidence alone cannot authorize publication.
+- Reviewed fingerprints remain unchanged:
+  - Source: `f3e824f032916e95d9b9bd586ee42dcfdef822f1fbf010ae2849cce677b01565`
+  - Manifest: `c52a42241a8a026e8e7f98e6f864edc5bbe76be4b799c89f6753b158669f7eec`
+  - Query: `84f54c3236c7cecacf7a929df83b61130e8051f1a6d6bf9bc3e17e19fcdeb02a`
+- Actual-original-artifact offline `validate-artifacts` reports **PASS**,
+  code **NULL**, with **0 SQL/native/credential/network/reservation guard
+  calls**, **33 originals unchanged** and **27 staged reviewed artifacts
+  matching exactly**. Independent packet-byte/custody review is running;
+  offline PASS is not acceptance of that packet or permission for live work.
+- DocsWriter is updating `ontology/README.md`,
+  `docs/customer-deployment.md` and `docs/testing-and-validation.md`.
+  Documentation completion, independent final Architect review and the PR
+  remain pending. The handoff is ready for final Architect review with these
+  outstanding gates explicit. **No live DDL or publication has occurred.**
+- After the gates, the existing user authorization covers **this scope only**:
+  DDL install/inspection, then live `validate-current`, then the human's actual
+  post-return completion attestation plus technical review/owner acceptance,
+  then publication/readback. Never fabricate a human receipt or infer one
+  from durable validation evidence.
+- This update changes only the new top checkpoint of `docs/plan.md`; it
+  authorizes no source/test/private-artifact edits, live actions or Git
+  publication. Preserve HOLD, the distinct new-release boundary and the
+  existing bounded user deployment approval with its exact-operation gates.
+
+## Scope / Out of scope
+
+- Work only in this independent worktree:
+  `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217`,
+  supplied base `33c2f30`. Backend implementation belongs in supporting
+  `ontology/` modules, fixed SQL artifacts in `ontology/migrations/`, and
+  native adapters in `ontology/adapters/`; Architect selects exact paths.
+  Prefer a core library and explicit operator workflow, not a new service.
+- Add append-only validation/review/publication events and an immutable
+  published catalog release bound to exact catalog bytes and the hashes of
+  the six existing record snapshots. Do not copy/reimport those six records.
+  New publication state must remain distinct from the held original draft.
+- Preserve the original extension/receipts/catalog/records **1/2/1/6**:
+  one extension, two receipts, one DRAFT, six records; BOM quantity **2**,
+  snapshot **2026-12-01**, original 29 tables empty/inactive, original bytes
+  and hashes, historical ledger, evidence, missing-history findings and HOLD.
+  No update to any held table/status and no historical permit reuse.
+- User's explicit YES and bounded deployment permission authorize this feature
+  and its reviewed deployment, not merely a docs-only proposal. Exact new
+  objects/DDL and the later publication transaction require separate internal
+  review/execution gates under that authorization, **not repeated user consent
+  for each internal step**. Bind the existing Government physical target and
+  operator from protected prior config before any live operation; no target,
+  principal or full hash is invented in this plan. Planner performs no live work.
+- PRs **#99/#100 are supplied OPEN/unmerged**: available protected, reviewed
+  source/evidence, not runtime dependencies or merge prerequisites. Start from
+  the independent base; any essential reuse/stacking requires an explicit
+  Architect decision and review of the exact selected bytes. The accepted read
+  reference starts `4129f52b…`; its corrected evidence reference ends in
+  `1316697b…/evidence.json`. Resolve full references from protected handoff,
+  never from these abbreviations. #100's independent offline assessment
+  `current-state-corroborated-hold-unresolved` is corroboration, not authority.
+- Frontend task disposition: **none** in `ontology/web/src/`; no new UI unless
+  Architect demonstrates necessity within scope. No new HTTP route is assumed
+  in `ontology/api/`; specify the library/operator API instead. Preserve the
+  loopback mock workspace; never deploy it or treat actor strings as approval.
+- Hosted scope is excluded: `foundry/service/web/src/`, `foundry/service/`,
+  `foundry/agents/`, `foundry/tools/`. Also exclude `fabric/notebooks/` loader
+  reruns, ordinary I2 table population, use-case assignments, hosted consumers,
+  native Fabric IQ, broad I2, Witness/authority setup, identity/grant/consent
+  setup, other cloud targets, merges and unrelated cleanup. No replacement
+  `frontend/` or `backend/` tree.
+- Documentation uses this existing plan, `docs/api-contract.md` and
+  `docs/adr/0012-isolated-i2-demo-population.md` for minimal specification
+  amendments, plus existing README/runbook files; no new plan/API/UI docs files.
+  Any actual Azure resource configuration, if found necessary, must use reviewed
+  `infra/bicep/` IaC and fit the authorization; this plan grants no new resources.
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| FP1 | Independently review this new scope/plan. | Architect | New checkpoint authored | **Given** the new authorization, independent base and retained history, **when** reviewing, **then** issue APPROVED or numbered CHANGES REQUESTED without treating old HOLD as clearance or inventing a new blanket deployment grant. Planner does not review this plan. |
+| FP2 | Specify exact additive storage, API and operational contract in existing API contract/ADR 0012. | Architect; Planner reviews Architect output only | FP1 | **Given** existing schema, operator custody and protected evidence, **when** designing, **then** enumerate exact new object names/DDL, columns/keys/constraints, byte encoding/hash domains, six-record identities/hash ordering, immutable release identity, event linkage and append-only enforcement, role separation and verified operator/reviewer identity custody. Specify exact library/operator calls, default-off guards, transaction/isolation/concurrency rules, safe errors, finite limits, one-shot attempts and crash/uncertain-commit handling; unauthenticated review strings cannot authorize publication. Explicitly document bounded synthetic review trust, not production authority. Define exact Government target/operator binding and staged live sequence, including conflicts, partial DDL, independent readback and separate publication gate. Resolve any #99/#100 reuse explicitly. |
+| FP3 | Implement the isolated publication library, operator boundary, adapter and fixed additive migration. | Backend — source only | FP2 independently approved | **Given** the approved exact contract, **when** implementing, **then** only allowlisted new objects/events and the immutable catalog release can be written; existing catalog/record hashes are revalidated and bound without six-record copying or old status changes. Release plus publication audit events commit atomically; validation/review events bind the exact candidate and become stale on drift. Identity/roles/target/permit/revision checks precede writes, default is disabled, no MI/credential-chain fallback, arbitrary SQL, upsert, automatic replay or hosted wiring exists. Preserve all original guards and fingerprints; new inventories do not weaken historical readers to accept arbitrary schemas. |
+| FP4 | Independently author and run standalone success/failure tests. | UnitTester — tests, separate from Backend | FP2; FP3 for final run | **Given** independently authored synthetic SQL/identity/custody mocks, **when** testing the new feature directly from the independent base, **then** cover disabled mode, wrong target/cloud/principal/role, forged review text, same-author review restrictions, stale/tampered catalog or any record hash, missing caveat/history, duplicate/conflicting objects/releases, races, limits, partial DDL, precommit failure, atomic rollback, uncertain commit/process death, consumed attempts, evidence/readback failure and no fallback. Assert no original table/status/ledger/evidence mutation and no record duplication; report actual commands/counts/results, not historical PASS counts. |
+| FP5 | Review final source, fixed SQL, independently authored tests and validation evidence. | CodeReviewer — separate from Backend and UnitTester | FP3–FP4 pass | **Given** exact final bytes, **when** independently reviewing, **then** approve or enumerate findings, verify transactional release/audit integrity and preservation invariants, review all live DDL/transaction statements and target guards, and require affected retesting/re-review after changes. |
+| FP6 | Update existing README and operational runbook; independently review documentation. | DocsWriter authors; Architect reviews | FP2, FP5 | **Given** reviewed implementation and actual offline results, **when** documenting in existing `ontology/README.md`, `docs/customer-deployment.md` and `docs/testing-and-validation.md` as needed, **then** provide exact working directories, prerequisites, commands, expected results, failure reporting, bounded authorization, two live gates and stop/reconciliation instructions. Distinguish current-state review from historical proof, mock tests from live acceptance, and publication from consumer activation; obtain independent Architect approval. |
+| FP7 | Deliver a scoped implementation PR checkpoint before live deployment. | Backend / authorized repository delivery owner | FP5–FP6 approved | **Given** independently reviewed/tested source, tests and docs, **when** committing/pushing/opening the feature PR, **then** include implementation rather than a docs-only PR, preserve unrelated work, notify user for progress review, record actual CI and exact deployment artifact hashes, and neither merge nor depend silently on #99/#100. Subsequent execution must use the reviewed bytes. |
+| FP8 | Gate and execute exact additive DDL; independently verify installed objects. | Authorized operator executes; CodeReviewer reviews exact operations; UnitTester independently verifies | FP7; protected target/operator/artifact binding complete | **Given** the existing operator-anchor config and authorized exact new-object list, **when** fresh read-only inspection matches the expected original state and absent new objects, **then** execute only the separately reviewed fixed DDL, capture every submission and independently read back exact schema plus unchanged originals. Refuse existing/conflicting objects, no adoption/drop/retry; partial/uncertain DDL stops publication and retains evidence. No grants, sign-in or resource setup is substituted. |
+| FP9 | Make the fresh current-content decision and execute the separately gated publication transaction. | Verified independent reviewer and authorized publisher/operator, per FP2 role contract | FP8 independently verified; fresh content validation/review bound to exact bytes | **Given** current catalog/six-record hashes, unresolved-history caveat and verified review custody, **when** rechecking target/roles/content inside the reviewed publication protocol, **then** insert only the immutable release and linked new events, with release/publication audit writes atomic. Preserve HOLD and all original bytes/status/history; reject stale review, conflict or drift. Unknown outcome stops further writes and triggers read-only reconciliation, never blind retry or retrospective session certification. |
+| FP10 | Verify the actual end-to-end live result and record bounded completion. | UnitTester independently verifies; DocsWriter records; Architect reviews final docs | FP9 outcome captured | **Given** a fresh independent connection and reviewed library/operator read path, **when** reading the exact new release and linked events, **then** verify exact published catalog bytes/hash, all six snapshot hashes against unchanged originals, event/reviewer linkage and caveat, original 1/2/1/6 with DRAFT and 29 empty tables, and unchanged protected ledger/evidence hashes/HOLD. Report “published” only after actual end-to-end verification and durable evidence; otherwise report the precise failed/uncertain stage. Confirm no assignment/hosted activation; deliver scoped evidence/docs follow-up without merging. |
+
+### Current gate follow-up
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| FP4a | Complete final re-review of the expanded exceptional-inspection custody matrix. | UnitTester authors; CodeReviewer independently reviews | Reported 8 added test-only cases; focused 58 PASS | **Given** 43 exceptional-inspection cases and 79 distinct tests across the reported runs, **when** reviewing final custody test bytes, **then** record the independent decision and any required affected retesting; preserve the distinction between the earlier combined 71 PASS and later focused 58 PASS, never claim a combined 79-test run. |
+| FP4b | Finish independent actual-input packet-byte/custody review. | Independent packet/custody reviewer | Actual-original-artifact offline validation PASS | **Given** code NULL, zero guarded calls, 33 unchanged originals and 27 exact staged reviewed artifacts, **when** independently checking packet bytes and custody, **then** record the actual acceptance decision without exposing private contents; do not treat the reported offline PASS as packet acceptance or live permission. |
+| FP6a | Finish documentation and submit complete final gate to Architect. | DocsWriter authors; Architect independently reviews | FP4a, FP4b; existing source approval; final docs | **Given** completed results, independently approved final tests/source and accurate README/deployment/testing docs, **when** Architect reviews the complete handoff, **then** record an explicit final decision before advancing any downstream gate; preserve HOLD and the bounded user authorization, and claim no live install/publication. |
+
+### Offline validation handoff (not Planner execution)
+
+1. **Purpose/prerequisites:** UnitTester validates FP3/FP4 using synthetic
+   mocks with network/token/native operations blocked. Working directory for
+   every command below is the worktree root printed under Scope. Use Python
+   3.13 and the isolated ontology environment, not the hosted root `.venv`.
+   After FP2 approval, prepare it with
+   `uv sync --project ontology --locked --extra sql-preflight`.
+2. **Commands:** run
+   `uv run --project ontology --locked python ontology/contracts/validate.py`,
+   `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`
+   and
+   `uv run --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_*.py'`.
+   FP2 must assign any additional standalone test root/pattern and its exact
+   discovery command; the new failure suite must not require #99/#100.
+   Run `git diff --check`. No Playwright is needed without UI changes.
+3. **Expected/reporting:** all selected checks pass with zero live access.
+   Report exact commands, counts and sanitized failures to CodeReviewer;
+   stop on missing prerequisites or failures. These commands do not execute
+   DDL, approve identities, qualify live behavior or establish publication.
+   Architect/DocsWriter must specify the exact live commands and expected
+   outputs after defining the reviewed objects/operations, not guess them here.
+
+## Risks
+
+- Passing offline runs, approval of all source artifacts and three test files,
+  or exact staged-artifact matches can be mistaken for whole-gate approval.
+  Final custody-test re-review, independent packet-byte/custody review and
+  documentation/Architect review remain blocking; changed bytes require
+  affected retesting and review. Distinct test totals are not a combined run.
+- Matching current contents cannot recover missing historical import/session
+  evidence. The new release must carry that limitation durably, not only in a
+  console message; no “session-proof” or production-authority claim follows.
+- Existing inventories/readers pin 33 tables and DRAFT semantics. New-object
+  compatibility must be explicit and narrowly allowlisted, not relaxed globally.
+- Additive DDL may be partially applied; DML commit acknowledgement may be lost.
+  Treat these as distinct failure states, retain custody and refuse automatic
+  adoption, cleanup or replay. Preserve historical ledger latches; any new
+  publication custody must not reset or bypass them.
+- Hash-binding and role labels alone do not authenticate review. Exact verified
+  identity, protected policy/custody and independent decision are required;
+  this remains a bounded synthetic demonstration, not production authority.
+- Unmerged evidence/code and abbreviated references can cause false authority
+  or dependency claims. Bind full protected references and reviewed deployment
+  artifacts without copying private target values or credentials into the PR.
+
+## Open questions
+
+- What is the final independent re-review decision for the expanded custody
+  test matrix? Its reported focused results are complete, not its approval.
+- What is the independent packet-byte/custody review decision for the actual
+  inputs? Offline validation PASS and the confirmed artifact counts above
+  do not establish that acceptance.
+- When documentation and remaining results are complete, what is Architect's
+  final whole-gate decision? The plan and §19.9/ADR approvals already reported
+  above do not answer that separate question.
+- Resolve full accepted-read/evidence hashes and the existing physical-target/
+  operator binding from protected handoff at the operational gate. Private
+  values remain private; no unavailable value or new identity is fabricated.
+- Determine whether any #99/#100 source is essential; default is independent
+  implementation using available evidence only, not stacking or merging.
+
+**HANDOFF:** Ready for final Architect review with pending gates explicit:
+CodeReviewer finishes custody-matrix re-review; independent packet-byte/custody
+review finishes; DocsWriter completes the runbook. Final Architect approval and
+PR remain pending. After gates, follow only the authorized sequence: DDL
+install/inspect → live `validate-current` → actual human post-return completion
+attestation and technical review/owner acceptance → publication/readback.
+No fabricated human receipt, live DDL/publication, tests or Git actions by this
+update. Preserve HOLD and the separate immutable new release. Planner records
+supplied statuses only and does not review its own plan.
+
+---
+
+# Historical checkpoint — 2026-12-17: offline read preparation complete
+
+## Goal
+
+Record completed offline preparation at supplied base **33c2f30**, following
+**#97**, without new behavior or live authority. **Parent RP1 Architect
+APPROVED was independently evidenced before this amendment was authored.**
+The supplied completion handoff also records RP4 PASS, RP5 APPROVED and RP6
+APPROVED; these are reported independent results, not Planner-executed checks.
+They do not approve this new Planner amendment.
+
+**Publication is PENDING now. Independent Architect review of this amendment
+is PENDING; reviews will be recorded in the PR. WRITE HOLD persists.**
+The corrected **SQL_VARBINARY (-3)** reader has no observed live read.
+Synthetic **1/2/1/6**, snapshot **2026-12-01**, quantity **2** remain expected
+state only, not newly observed data.
+
+## Scope / Out of scope
+
+- Planner changes only the current top checkpoint of existing `docs/plan.md` in
+  `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-read-prep-20261217`,
+  supplied base `33c2f30`. Preserve every older checkpoint and private artifact.
+- Completed artifacts reside in the **enclosing** `ontology/.local/`, outside
+  this nested worktree: source and prep roots share suffix
+  `20261217T132137Z-3f5118b79acc9051` (`demo-read-source-…` and
+  `demo-read-prep-…`). Supplied verification records **45 committed source
+  files** at `33c2f30`, all **17 runtime** entries and full **137-edge closure**;
+  prep contains **14 files** and its bound evidence directory is **empty**.
+  Directories are **0700**, files **0600**, with owner/single-link/no-symlink
+  custody verified. Original ledger and historical custody remain unchanged.
+- RP2–RP3 were authored by a **general-purpose artifact author**. The Backend
+  custom role could not access private artifacts and created none. The earlier
+  limited permission for fresh offline extraction/preparation was exercised;
+  it is not renewed permission to create or alter artifacts.
+- The packet's **approval-PENDING snapshot is author-time immutable**, not
+  fresh authority. Do not edit the packet to reflect later reviews or invent
+  admission fields, identities, signatures or windows.
+- No application/test/spec changes. Frontend/API work in `ontology/web/src/`
+  and `ontology/api/` is **none**; supporting `ontology/` modules remain
+  unchanged. Hosted `foundry/service/web/src/`, `foundry/service/`,
+  `foundry/agents/`, `foundry/tools/`, data preparation `fabric/notebooks/`
+  and infrastructure `infra/bicep/` are out of scope.
+- No source/packet/private-file changes, tests, runtime/consumer invocation,
+  credentials, drivers, SQL/cloud/network calls, dependency operations,
+  admission creation/reservation, Git staging, commit, push or publication.
+
+Recorded SHA-256 values from the supplied completion handoff (not new
+Planner verification):
+
+| Artifact / fingerprint | SHA-256 |
+|---|---|
+| Packet | `bc0f6251439ae0c729a6a9af6b628927d99591b8287e66aecf88a6848e0852a6` |
+| Reader | `e2f9d439f79eb47c3faa5d6c4d838049bb873bc0e9ebf82a604d987d1ada537f` |
+| Config | `1b029484fc2e671ccd78a71dfe9c1371ef68d0f17a6ad5eb8e41c4d6c09d29d1` |
+| Baseline | `e714ac0d3928fce8c7fcf8e544fde024fda3ac997defa28ccddcb12475dbb249` |
+| Query | `2d547a633d429d38778cfc69118bfdef0e2447b557c3fc40239abda41204ad41` |
+
+## Tasks
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| RP1 | Review parent plan and limited offline supersession. | Architect | Parent plan | **Given** the parent offline scope, **when** independently reviewed before this amendment, **then** extraction, closure, candidate-only binding and limits were approved. **APPROVED, independently evidenced**; not approval of this amendment. |
+| RP2 | Extract source and provenance inventory. | General-purpose artifact author; not Backend custom role | RP1 APPROVED | **Given** reviewed `33c2f30`, **when** extracted offline, **then** 45 committed files cover all 17 runtime entries and the 137-edge closure without source-byte edits. **COMPLETE** per supplied handoff. |
+| RP3 | Create private candidate packet and empty evidence directory. | General-purpose artifact author; not Backend custom role | RP2 | **Given** existing exact private bindings, **when** preparing candidates offline, **then** 14 prep files bind config/baseline, source/query provenance, original ledger and empty evidence directory with protected custody, unchanged originals and an approval-PENDING index, without admission creation. **COMPLETE** per supplied handoff; snapshot immutable. |
+| RP4 | Independently verify artifacts, hashes and custody. | Unit Tester; no artifact authorship | RP2–RP3 | **Given** final artifacts and originals, **when** statically verifying inventory/closure, bytes, schemas/bindings, fingerprints, ledger identity, permissions and evidence emptiness, **then** checks pass without runtime execution or mutation. **PASS** per supplied independent report. |
+| RP5 | Review final packet and validation. | Architect | RP4 PASS | **Given** stable final packet and verification, **when** independently reviewed, **then** offline completeness and candidate-only limits are approved without live authority. **APPROVED** per supplied report. |
+| RP6 | Review all artifacts and validation scope. | Code Reviewer | RP5 APPROVED | **Given** all artifacts and independent validation/reviews, **when** reviewing scope and custody, **then** no outstanding findings remain. **APPROVED, no findings**, covering all artifacts and validation scope per supplied report. |
+| RP7 | Record completion in current checkpoint only. | Planner | RP1–RP6 recorded | **Given** the supplied completed chain, **when** amending this checkpoint, **then** preserve history/private artifacts, correct authorship, retain immutable snapshot and pending publication/review, and confer no new behavior or authority. |
+| RP8 | Independently review this amendment. | Architect | RP7 | **Given** this Planner-authored amendment, **when** independently reviewed, **then** record APPROVED or numbered CHANGES REQUESTED in the PR without altering the packet. **PENDING**; no Planner self-review. |
+
+Validation selection: completed **static artifact/hash/custody verification
+only**; no runtime tests were run for preparation and none are requested here.
+Existing `unittest` validation
+in `ontology/contracts/test_demo_read.py` and
+`ontology/adapters/test_demo_read_odbc.py` is prior implementation evidence,
+not new packet verification. No Playwright/UI validation applies. No frontend,
+backend or test implementation task is introduced.
+
+## Risks
+
+- Offline approvals, merge/CI and immutable pending snapshots do not establish
+  current target/operator/configuration authority or a successful live read.
+- Runtime 17-file fingerprints and full extraction/closure are distinct.
+  Later byte, binding or custody drift blocks use pending affected independent
+  re-verification/review; never repair or refresh this immutable packet here.
+- Any future admission preparation and any one live read each require separate
+  explicit authorization: exact target/operator, current config/source hashes,
+  an exclusive operator and independent reviewer, and a fresh UTC window
+  **at most 30 minutes with more than 180 seconds remaining** at admission.
+  Existing single-use admission, evidence, transaction and cleanup gates still
+  apply. No identity, window or admission is supplied or invented here.
+- Preserve historical write-evidence/session-closure limitations, original
+  ledger and custody; never disclose raw private bindings. **WRITE HOLD**
+  is not lifted by read preparation or later read-only approval.
+
+## Open questions
+
+- Independent Architect review of this amendment and publication remain
+  **PENDING**; review dispositions will be recorded in the PR.
+- Future separately authorized admission preparation and one live read remain
+  unresolved. Exact current bindings, operator/reviewer and fresh UTC window
+  must be supplied and independently checked then, not inferred now.
+
+**HANDOFF — Architect:** independently review this amendment; review is
+**PENDING**, not inherited from parent RP1 or RP5/RP6. Record reviews in the PR.
+Publication remains pending. Preserve the immutable private packet, older
+history and WRITE HOLD; no runtime, staging, commit or cloud action is authorized.
+
+---
+
+# Historical checkpoint — 2026-12-17: offline readiness reconciliation
 
 ## Goal
 

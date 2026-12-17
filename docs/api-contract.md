@@ -6644,3 +6644,887 @@ performed to author this amendment.
 amendment; the author has reviewed only your plan. On approval, Backend owns
 the three isolated files, UnitTester owns independent tests and CodeReviewer
 owns source/test acceptance. Later operator live-read approval remains separate.
+
+### 19.9 PROPOSED — fresh synthetic publication; held history stays held
+
+**2026-12-17; Architect-authored; Planner independent review pending.**
+**Plan review: APPROVED**, limited to the new top “bounded synthetic Fabric
+publication” checkpoint in `docs/plan.md`, supplied base `33c2f30`. No blocking
+plan findings. This is not approval of this authored contract/ADR, implemented
+behavior, execution, or historical clearance. User authorization covers build
+and bounded deployment after the stated independent gates; it need not be
+requested again for each internal gate.
+
+#### Boundary, inspected formats and compatibility decision
+
+This is a **new current-contents publication decision**, not continuation of
+the failed import. HOLD, missing instances proof/terminal, unproven historical
+session closure, old ledger/evidence bytes, original 29 empty/inactive tables
+and original demo **1/2/1/6**, including `DemoCatalog.status='draft'`, remain.
+Only the three new tables and three protective triggers below may be created.
+Only those new tables may receive INSERTs. No reimport, six-record copy,
+original UPDATE/DELETE, source resolution, assignment, hosted activation,
+native Fabric IQ, Witness, broad I2, identity/grant/consent setup or new target.
+“Published” here always means **bounded synthetic publication with unresolved
+history**, never certification of that history or production authority.
+
+Static inspection basis: implemented `publication.py`, `sql_contract.py`,
+`sql_repository.py`, population/schema/custody/recovery/DML and native operator
+modules, catalog schema/validator, local API and component READMEs. The local
+SQLite lifecycle uses mock actors; it supplies neither identity nor SQL storage.
+`sql_contract.require_operation` explicitly refuses publication; its
+`Selection.import_release` is a **mock baseline import**, not an approval
+mechanism. Its original Release/record/assignment formats require governed
+state absent here. **Use a separate extension**, not that repository/import
+format or any widening of its allowlist/fences.
+
+Protected inputs inspected include original config/target/baseline/provenance
+and corrected read approval/execution envelopes. The retained execution record
+identifies accepted read evidence
+`1316697b-3dc6-48bb-a116-76c869badf10.evidence.json` with raw SHA-256
+`4129f52b39af4ba88e59391b3bbe1dc959c489c325b31c61e24ab0253abf107e`;
+accepted reader provenance pins commit
+`305e70102633c8b045f2bb93a9cedc1d597a9557`. These are **read provenance**, not
+new write authority. The large single-line retained observations are not
+reprinted or treated as fixtures. Runtime must decode/hash their actual bytes
+and independently check the bounded structures before any expected-value pin
+is used. No new six-record digest literals are asserted by this amendment.
+
+Actual retained formats, not a proposed replacement:
+
+* `i2-draft-demo-evidence-v1`: `observations[0]` has `identity`, `metadata`,
+  `observed_at_utc`, `schema`, `tables`; binary cells are lowercase hex.
+  The accepted reconciliation honestly has `outcome=not-applied`,
+  `code=readback-mismatch`, `acknowledged_ddl=0`, not successful ordinary verify.
+* `i2-demo-read-evidence-v1`: two complete `passes` keyed by query ID;
+  SQL documents are under `passes[n]["rows:DemoCatalog"]` and
+  `passes[n]["rows:DemoRecord"]`, not the derived `dependency` or a new
+  “snapshot” field. `provenance.records` contains only
+  `record_id,key_sha256,record_sha256`; receipt provenance is not full receipt
+  storage. Validate the full retained rows/manifests, not these summaries alone.
+* The baseline is the unchanged `i2-demo-current-state-baseline-v1` of §19.8.
+  Reconciliation `metadata.Q12b` is an ordered inventory of
+  `{object_id,parent_id,internal_type}`; parent zero is possible. The accepted
+  correction checks exact retained inventory, rather than assuming every
+  internal parent belongs to the target schema. Compare original inventory
+  exactly; do not silently accept arbitrary internal objects.
+* Actual `DemoRecord` columns/order and its canonical document/typed-key
+  triples remain §§19.2–19.3 and `demo_population_odbc.COLUMNS/PRIMARY`.
+  Receipt PK ordering is SQL uniqueidentifier ordering, not lexical UUID order.
+  The publication's **semantic six-record order** below is deliberately separate.
+
+PR #99/#100 are supplied OPEN/unmerged. Neither their source nor modules are
+dependencies, imports, merges or prerequisites. In particular do not import
+`demo_read`/`demo_read_odbc` and thereby require #99's corrected reader.
+Independently implement this extension's finite acquisition/validation boundary
+from the inspected contracts, including exact retained Q12b comparison. Do not
+import #100's assessment evaluator; its supplied
+`current-state-corroborated-hold-unresolved` is corroboration only. Retained
+305e701 source is inert provenance, never executed/imported from private paths.
+
+#### Components and closed operator API
+
+Backend authors only these new source/artifact paths:
+
+| Path | Responsibility |
+|---|---|
+| `ontology/demo_publication.py` | Pure strict envelopes, candidate/release construction and current-content validation; default-off orchestration |
+| `ontology/demo_publication_custody.py` | Explicit protected inputs, held-ledger read-only exclusion, non-replenishing phase reservations and durable evidence |
+| `ontology/adapters/demo_publication_odbc.py` | Closed native Driver 18 registry, bounded acquisition/typed value binding, owned transactions and cleanup |
+| `ontology/operator_demo_publication.py` | Explicit CLI, parent-owned custody and supervised worker; no alternative live library path |
+| `ontology/migrations/0004_i2_demo_publication.sql` | Exactly the seven ordered submissions below |
+| `ontology/migrations/0004_i2_demo_publication.manifest.json` | Exact raw SQL/slice hashes, inventory, trigger definitions, fixed DML/query/control registry and explicit transitive source-path/hash map |
+
+No changes to recovery-pinned helpers, manifests, registry, old readers,
+launcher, Docker/upload allowlists, UI/API or hosted code. Pure canonical/
+catalog validation, Government profile/CLI identity and low-level native ABI/
+driver/handle primitives at the supplied base may be reused explicitly.
+Do not instantiate population `Ledger`, call `validate_dynamic`,
+`completed_write`, ordinary `verify`, population adapters' import entry points
+or mock published-document constructors. No new dependency/SDK/model.
+
+Library (immutable plain Python DTOs suffice; no Pydantic dependency):
+`run(*, enabled=False, mode=None, config_path=None, permit_path=None,
+cli_runner=None, session_factory=None) -> PublicationOutcome`.
+Test collaborators are Python-only injection seams; production always uses the
+same parent/worker supervision. CLI:
+
+```text
+ontology/operator_demo_publication.py --allow-demo-publication
+  --mode validate-artifacts|install|inspect-install|validate-current|publish|inspect-release
+  --config ABSOLUTE_FILE --permit ABSOLUTE_FILE
+```
+
+No SQL/target/identity/source/role/body/limit/output switches. No implicit env,
+files, current catalog, “latest”, credential discovery or fallback. Disabled
+returns before file/credential/driver access; imports do no I/O. Strict argument
+parsing rejects unknown/duplicate/abbreviated/partial switches without echo.
+`validate-artifacts` is entirely offline, including its permit/input checks;
+it never reserves a live attempt. All other modes require fresh phase permits.
+
+**REST disposition: none.** No new paths, methods, HTTP schemas/status codes,
+listener, CORS or browser authentication. Existing loopback mock and hosted OBO
+contracts remain unchanged. An operator token never becomes application auth.
+
+#### Exact inputs and bounded approval trust
+
+Use §19.8 `Hash`, `UUID`, `UTC` (six fractional UTC digits), `Ref`,
+protected 0600 files/0700 directories, no-symlink/single-link/same-owner/race
+checks; all private inputs/evidence stay ignored. JSON is strict
+`extra=forbid`, duplicate keys/floats/coercion rejected. `Id` here is 1–128
+printable ASCII; `PersonRef` additionally matches catalog `$defs.id`.
+`Mode` is the closed CLI enum. All fields below are required; null only where
+shown. A `Ref` always hashes exact raw file bytes, never a path string.
+
+```text
+PublicationConfig = {
+  format: "i2-demo-publication-config-v1",
+  population_config: Ref, baseline: Ref, accepted_read: Ref,
+  reader_provenance: Ref, policy: Ref,
+  custody_directory: AbsoluteProtectedDirectory
+}
+PublicationPolicy = {
+  format: "i2-demo-publication-policy-v1", workflow_id: UUID,
+  population_config_sha256: Hash, target_evidence_sha256: Hash,
+  baseline_sha256: Hash, accepted_read_sha256: Hash,
+  historical_ledger_sha256: Hash,
+  custody_directory: AbsoluteProtectedDirectory,
+  custody_device: StrictInt[0..2^63-1], custody_inode: StrictInt[1..2^63-1],
+  operator_oid: UUID, owner_person_ref: PersonRef,
+  approval_basis: Ref,
+  scope: "new-synthetic-current-contents-publication-only",
+  historical_write_hold: true, historical_session_closure: "unproven",
+  ordinary_population_admission: "blocked",
+  technical_review_required: true,
+  human_owner_acceptance_required: true
+}
+PublicationPermit = {
+  format: "i2-demo-publication-permit-v1",
+  mode: Mode, workflow_id: UUID, permit_id: UUID, run_id: UUID,
+  config_sha256: Hash, policy_sha256: Hash, manifest_sha256: Hash,
+  source_set_sha256: Hash, query_set_sha256: Hash,
+  expected_operator_oid: UUID,
+  expected_event_count: StrictInt[0..3],
+  expected_event_tip_sha256: Hash|null,
+  predecessor_evidence: Ref|null,
+  original_publish_permit: Ref|null,
+  owner_approval: Ref|null, technical_review: Ref|null,
+  not_before_utc: UTC, expires_utc: UTC, max_attempts: 1,
+  approval_reference: Id
+}
+TechnicalReview = {
+  format: "i2-demo-publication-technical-review-v1",
+  reviewer_kind: "human"|"agent", reviewer_ref: Id,
+  author_refs: list[Id,1..8], independent_of_authors: true,
+  candidate_sha256: Hash, validation_event_sha256: Hash,
+  validation_evidence: Ref, policy_sha256: Hash,
+  source_set_sha256: Hash, query_set_sha256: Hash,
+  decision: "approve-current-contents", findings: [],
+  reviewed_at_utc: UTC
+}
+OwnerApproval = {
+  format: "i2-demo-publication-owner-approval-v1",
+  workflow_id: UUID, operator_oid: UUID, owner_person_ref: PersonRef,
+  policy_sha256: Hash, target_evidence_sha256: Hash,
+  candidate_sha256: Hash, validation_event_sha256: Hash,
+  validation_evidence: Ref, technical_review: Ref,
+  validation_completion: ValidationCompletion,
+  release_id: UUID, review_event_id: UUID, publication_event_id: UUID,
+  decision: "publish-current-synthetic-contents",
+  accepts_unresolved_import_history: true,
+  accepts_unproven_historical_session_closure: true,
+  preserves_population_hold: true, permits_hosted_activation: false,
+  reviewed_at_utc: UTC, not_before_utc: UTC, expires_utc: UTC,
+  approval_basis: Ref
+}
+ValidationCompletion = {
+  format: "i2-demo-publication-validation-completion-v1",
+  workflow_id: UUID, validation_permit_id: UUID, validation_run_id: UUID,
+  validation_attempt_sha256: Hash, validation_permit_sha256: Hash,
+  validation_evidence_sha256: Hash,
+  attested_by: PersonRef, operator_oid: UUID,
+  transport: "cli"|"library", cli_exit_code: Literal[0]|null,
+  received_at_utc: UTC,
+  successful_result: PublicationOutcome,
+  successful_result_sha256: Hash
+}
+```
+
+**Post-return validation-completion amendment — 2026-12-17; Planner
+independent review pending.** The required `validation_completion` above is
+part of the existing protected OwnerApproval, not a new file, marker, policy,
+SQL object or authority service. It closes the validation-to-publication
+admission gap: **successful durable validation evidence alone is
+nonauthorizing**, even when its outcome is `validated-current` and code null.
+That evidence may have been persisted before a later expiry, cancellation,
+deadline or cleanup failure. Never rewrite it to conceal that ordering.
+
+The original supervising human operator/owner creates this attestation
+**outside and after** the validate-current invocation, only after actually
+receiving its successful post-final-gate result. For CLI transport the
+supervisor must receive the complete result and process exit 0; for library
+transport it must observe normal return of the exact result, with
+cli_exit_code=null. CLI exit code must be 0, not null. A successful worker
+message, SQL commit, persisted evidence, file presence or prospective approval
+is not receipt of invocation completion. Exception/cancellation, failure/
+unknown return, nonzero/missing CLI exit, missing result or process death
+before observed successful completion prohibits issuing the attestation.
+TechnicalReview may review bytes but does not attest human receipt; an agent
+claim or a marker written inside the invocation cannot substitute.
+
+`successful_result` is exactly the public PublicationOutcome object actually
+received (`PublicationOutcome.to_dict()` for the library; decoded sole JSON
+result for CLI), with no private catalog bytes or additional keys. Require
+mode=`i2-demo-publication`, phase=`validate-current`,
+outcome=`validated-current`, code=null, the consumed validation run ID,
+matching nonnull evidence/candidate hashes, release_id=null,
+catalog_bytes_sha256=null, historical_write_hold=true and the exact caveats.
+`successful_result_sha256` is SHA-256 of canonical(successful_result), not
+stdout whitespace/newline bytes and not a reconstructed desired success.
+The embedded result is ≤4 KiB canonical; the unchanged whole OwnerApproval
+limit remains 16 KiB. No new Ref or secret/completion token is introduced.
+
+Before **publish reservation or any credentials/SQL**, under original
+held-ledger exclusion and the same policy-bound custody directory, validate
+the completion against the actual consumed
+`<workflow_id>.validate-current.attempt` and retained validation evidence.
+Require its workflow/permit/run IDs, attempt raw SHA-256 and permit raw
+SHA-256 equal that canonical attempt header/file and evidence; require
+validation_evidence_sha256 equal both actual evidence bytes and the existing
+OwnerApproval/TechnicalReview validation_evidence Ref hash. Require the embedded
+result's candidate hash equal the actual validated candidate and both review/
+owner decisions, and its evidence hash equal those same evidence bytes.
+Attested person/OID must equal the policy's original human owner/operator;
+received_at_utc must be canonical, no earlier than evidence.completed_at_utc
+and no later than OwnerApproval.reviewed_at_utc. Apply existing protected
+snapshot/hash/path-identity and pre-dispatch rechecks; no field is learned from
+SQL or auto-filled from a successful-looking evidence row. Missing, partial,
+ill-formed or mismatched completion is `publication-latched`, with no publish
+reservation/credential access. Other existing failures/bounds remain.
+
+This is the existing **human-owner handoff trust**, not cryptographic proof
+that a return reached a person. The owner must convey and endorse the actual
+received result when issuing the existing publish approval/permit; runtime
+checks those explicit bindings but cannot independently prove human observation
+against an owner rewriting all protected inputs. No attestation may be issued
+retrospectively from evidence or an uncertain finalization marker. If actual
+successful completion was not observed, publication remains latched even if
+later read-only inspection observes committed validation. Such inspection
+does not manufacture completion, clear HOLD or authorize replay.
+
+Implement a finite boundary: persist immutable evidence and finish fallible
+cleanup/result construction, then actually check the current invocation
+window/deadline/cancellation before returning success. If those checks fail,
+return failed/unknown as already specified and issue no completion attestation.
+Do **not** solve this by repeatedly writing success/failure markers followed
+by another time check. An in-invocation durable success marker cannot prove
+its own successful return; none is added or accepted for admission here.
+The outside supervisor's observed result is the separate handoff. This changes
+neither evidence bytes/schema nor phase attempts, SQL transactions, limits or
+ordinary population HOLD; it only adds the required nested owner assertion.
+Original publish permits still hash their exact OwnerApproval, so the existing
+consumed-publish-permit inspection binding includes this assertion unchanged.
+
+Independent acceptance must cover validation commit plus success evidence
+persisted before late expiry/cleanup failure, cancellation/process death before
+observed completion, absent/partial/mismatched completion and nonzero CLI exit:
+all block publish before reservation/credentials. Also cover actual successful
+post-final-gate result plus matching separately issued owner attestation, and
+prove no invocation auto-creates the attestation or rewrites evidence. No
+tests/source/live operations are claimed by this amendment.
+
+Policy preparation is an **explicit offline human-owner handoff**, not a
+first-run initializer. Owner pins one workflow, original target/operator,
+original held ledger, one pre-established directory/inode, accepted baseline/
+read/provenance, reviewed deployment artifacts and the actual new user approval
+record in `approval_basis`. Config/policy snapshots are independently checked
+before execution. Runtime cannot learn expected hashes from live SQL, generate
+policy/approval, rotate custody, renew permits or accept arbitrary role strings.
+All Ref files must be present and checked before credentials; accepted-read
+and reconciliation bytes supply expectations only, never fresh result rows.
+
+**New approval policy (not inherited mock editor/reviewer roles):** original
+human Government operator is the sole SQL executor, publisher and human owner
+acceptor, exactly the operator in protected original config/target. This person
+may have initiated the old import; publication does not imply a non-importing
+human reviewed its history. Independent technical review must be by a different
+author/reviewer identity from all implementation/candidate-review authors,
+recorded and checked by the owner at handoff. It may be an explicitly labelled
+agent review. It does **not** substitute for the original human's affirmative
+acceptance of current contents and historical risk. The owner verifies report
+origin/independence and endorses its exact hash through OwnerApproval.
+Do not manufacture a second human OID, signed authority, SQL reviewer role or
+Entra registration. `reviewer_kind=agent`, a PASS label or a reference string
+alone never authorizes publish.
+
+Trust is the existing human-owner protected-file/handoff boundary, with actual
+human approval conveyed to the executor and matched by the already signed-in
+human CLI/SQL session. File permissions/hashes cannot prove human authorship
+against that same OS owner or an agent able to rewrite all owner files. The
+executor must have the owner's independently conveyed exact approval hash;
+absent that custody handoff it stops, even if a file says approved. No
+cryptographic approval service or two-human separation claim is made. Neither
+the human identity nor this policy grants application users any rights.
+
+Permit matrix: install/inspect-install/validate-current expect 0 events and
+null tip; publish expects exactly event 1 and its hash; inspect-release expects
+3 and event 3 hash on the ordinary confirmed path. `owner_approval`/
+`technical_review` are nonnull only for
+publish/inspect-release. `predecessor_evidence` is null for install and offline
+validation; otherwise respectively install, inspect-install, validate-current,
+publish evidence, all exact durable successful predecessor bytes. No cyclic
+future evidence hash. Inspect-release may inspect an uncertain publish using
+its retained failed/unknown evidence; its expected tip may then be null. If
+process death left no evidence, predecessor_evidence may be null for this
+read-only mode alone, provided the exact consumed publish attempt, original
+publish permit/owner approval/technical review and validation evidence are
+retained and independently bound by the inspection handoff. Never synthesize
+the missing evidence. Inspect all three possible states (event 1 only, complete
+release/events, inconsistent); only a complete internally checked release can
+produce verified inspection. An absent/inconsistent release fails inspection,
+never supplies replay authority. Inspection cannot change the prior unknown
+invocation's outcome. Policy and historical anchors never change.
+
+**Explicit consumed-permit binding amendment — 2026-12-17; Planner review
+pending.** `original_publish_permit` is a required nullable field in the closed
+PublicationPermit schema. It must be nonnull **only** for inspect-release when
+publish evidence is absent or does not establish complete successful
+`committed-unverified` completion with null code and confirmed idle/closure/
+worker death. It is required on that exceptional path, and must be null in
+every other mode and on ordinary successful-predecessor inspection. Missing
+is not implicit null; do not rewrite any consumed permit or synthesize fields.
+A present but malformed/partial evidence file is not silently treated as
+absent; existing evidence-validation refusals remain.
+
+The Ref names the **original consumed publish permit**, not new execution
+authority. Snapshot its protected raw bytes once, at most 16 KiB, before
+credentials and inspection reservation; hash them against the explicit Ref,
+retain that snapshot and include its path/raw hash in inspection evidence's
+existing `input_hashes`. Apply existing no-symlink/owner/mode/link/race checks
+and snapshot/path-identity rechecks before dispatch and disclosure. No directory
+search, environment discovery, approval_basis extension or new storage object.
+On the ordinary path the existing successful publish evidence's `input_hashes`
+must identify exactly one original-permit path by its consumed attempt's
+`permit_sha256`; read/check that explicit binding, never discover another file.
+If exceptional publish evidence exists, its original-permit binding must agree
+with the supplied Ref; conflicting or duplicate bindings fail closed.
+
+Before reserving inspection, under the **original held-ledger exclusion and
+same policy-bound custody directory/inode**, require the already consumed
+`<workflow_id>.publish.attempt`. Check the original permit's raw SHA-256 equals
+both Ref.sha256 and that header's `permit_sha256`; its workflow/permit/run IDs,
+mode=publish, config/policy hashes and original reservation start must match
+the canonical attempt header. Inspection's permit/run IDs must remain fresh
+and distinct. Strictly validate the original closed permit: max_attempts=1,
+original_publish_permit=null, expected_event_count=1 and expected tip equal
+the retained validation event hash; manifest/source/query/config/policy hashes,
+workflow and expected operator must equal the inspection's reviewed bindings.
+Original predecessor_evidence must be the exact retained validate-current
+evidence Ref bound by OwnerApproval and TechnicalReview. Original owner/
+technical-review Refs must exactly equal inspection's Refs, including raw
+hashes; their candidate/validation-event/evidence/policy/source/query bindings,
+owner identity, target and release/event IDs must match the validated retained
+candidate/event and the unchanged original-human approval. Do not accept a
+replacement approval, refreshed candidate or supplied attempt as custody.
+
+Validate the original permit/owner window syntax, positive duration≤30 minutes
+and original reservation start within their intersection with >180 seconds
+remaining then. These are **historical reservation checks**, not proof of
+dispatch/commit timing or session closure. They need not be current at
+inspection. Only the fresh inspection permit supplies current inspection
+authority/window; do not renew or execute the expired/consumed publish permit.
+All existing original-ledger hash/HOLD, predecessor custody, single inspection
+attempt, fresh SQL identity, two-pass inspection and uncertain-outcome rules
+still apply. Never reserve publish again, write/replay, clear HOLD or convert
+the original unknown invocation into success.
+
+Safe refusals use existing codes: missing/ill-formed Ref or wrong nullability/
+permit shape/window is `approval-denied`; raw Ref hash mismatch is
+`artifact-mismatch`; missing/changed protected file, consumed-header/hash/ID
+or custody mismatch is `custody-invalid`; owner/review/candidate/validation
+binding mismatch is `review-invalid`; size overflow is `bounds-exceeded`.
+No submitted paths/values escape. This specified exceptional path is not
+`artifact-format-unsupported` once implemented. Independently test absent and
+failed evidence, matching consumed permit, every binding/window/race mismatch,
+wrong-mode/ordinary-path nonnull field and zero publish re-execution. No new
+limits, retry mechanism, dependencies (including #99/#100) or ADR decision.
+
+#### Candidate, snapshots, release bytes and event envelopes
+
+Use existing `demo_population.canonical` semantics, including bounded tuples
+converted to JSON arrays, sorted keys/ASCII escaping/compact encoding, preserved
+arrays and no Unicode normalization. Raw blob SHA-256 is over exact octets.
+New envelope hash is SHA-256 of those canonical bytes **including** its fixed
+`format`; no self-hash field. This distinguishes the new domains from I1/I2.
+
+`HistoryCaveat` is exactly this ordered list, persisted in candidate, all events
+and release manifest (not injected into the catalog schema):
+
+```text
+["synthetic-current-contents-publication-only","one-synthetic-group-only",
+ "instances-historical-proof-missing","historical-terminal-absent",
+ "historical-session-closure-unproven","historical-import-not-certified",
+ "population-write-hold-remains","no-hosted-activation","no-source-history",
+ "not-gold-readiness","no-schedule-impact"]
+```
+
+Every hash below is recomputed from **fresh SQL-returned bytes**, then compared
+to the accepted retained baseline, not trusted from a row's advertised digest.
+Six semantic identities in this exact order:
+`supplier,part,program,supplies,requires,direct-dependency`. Full storage
+identity is `(catalog_id,catalog_version,record_id)` with source
+`quartermaster-gold`, date `2026-12-01`, actual instances import UUID; retain
+all of them. `row_sha256` hashes the complete stored row object using every
+existing COLUMNS field, binary as lowercase hex. This binds selectors, IDs and
+bytes in addition to key/document digests. No six operational documents are
+stored in the new SQL tables.
+
+```text
+RecordSnapshot = {
+  format: "i2-demo-publication-record-snapshot-v1",
+  catalog_id: "quartermaster-supply-chain", catalog_version: "0.1.0",
+  source_id: "quartermaster-gold", as_of_date: "2026-12-01",
+  instances_import_id: UUID,
+  records: list[{record_id: Role, key_sha256: Hash,
+                 record_sha256: Hash, row_sha256: Hash}, exactly 6 in order]
+}
+Candidate = {
+  format: "i2-demo-publication-candidate-v1", workflow_id: UUID,
+  catalog_id: "quartermaster-supply-chain", catalog_version: "0.1.0",
+  original_status: "draft", original_raw_sha256: Hash,
+  original_canonical_sha256: Hash, schema_sha256: Hash, validator_sha256: Hash,
+  record_snapshot: RecordSnapshot, record_snapshot_sha256: Hash,
+  demo_rows_sha256: Hash, baseline_sha256: Hash, accepted_read_sha256: Hash,
+  historical_ledger_sha256: Hash, target_evidence_sha256: Hash,
+  policy_sha256: Hash, source_set_sha256: Hash, query_set_sha256: Hash,
+  caveats: HistoryCaveat
+}
+ReleaseManifest = {
+  format: "i2-demo-publication-release-v1", workflow_id: UUID, release_id: UUID,
+  state: "published-synthetic-current-contents",
+  candidate: Candidate, candidate_sha256: Hash,
+  catalog_bytes_sha256: Hash, catalog_encoding: "canonical-ascii-json-v1",
+  owner_person_ref: PersonRef, owner_approval_sha256: Hash,
+  technical_review_sha256: Hash,
+  reviewed_at_utc: UTC, published_at_utc: UTC,
+  validation_event_id: UUID, review_event_id: UUID, publication_event_id: UUID,
+  caveats: HistoryCaveat
+}
+PublicationEvent = {
+  format: "i2-demo-publication-event-v1", workflow_id: UUID,
+  event_id: UUID, sequence: StrictInt[1..3],
+  kind: "validated"|"review-accepted"|"published",
+  run_id: UUID, occurred_at_utc: UTC, previous_event_sha256: Hash|null,
+  candidate_sha256: Hash, actor_oid: UUID, owner_person_ref: PersonRef,
+  policy_sha256: Hash, target_evidence_sha256: Hash,
+  details: ValidationDetails|DecisionDetails, caveats: HistoryCaveat
+}
+ValidationDetails = {
+  candidate: Candidate, acquisition_sha256: Hash,
+  original_raw_length: StrictInt[1..65536],
+  record_snapshot_sha256: Hash
+}
+DecisionDetails = {
+  validation_event_sha256: Hash, validation_evidence_sha256: Hash,
+  owner_approval_sha256: Hash, technical_review_sha256: Hash,
+  release_id: UUID, release_manifest_sha256: Hash, catalog_bytes_sha256: Hash
+}
+```
+
+Event sequences/kinds are fixed 1/validated, 2/review-accepted, 3/published.
+1 uses ValidationDetails and null predecessor; 2/3 use DecisionDetails and
+exact prior event hash. Event actors always identify the actual SQL executor;
+event 2 records **acceptance of external review**, not reviewer SQL login or
+agent-as-human authentication. `acquisition_sha256` hashes canonical
+`{format:"i2-demo-publication-acquisition-v1",passes:[A,B]}` of the pre-DML
+capture. Final evidence is external, avoiding evidence/event self-hash cycles.
+Event IDs and release ID are fixed in the reviewed publish permit's referenced
+OwnerApproval before dispatch; all three IDs must be distinct and different
+from the validation event ID. No runtime-selected replacement IDs. Validation
+event ID is its validate-current `run_id`; publish run ID is shared by 2/3.
+
+Construct published catalog from the freshly decoded original raw document.
+Change **only** `governance.status="published"`, `reviewed_by=owner_person_ref`,
+`reviewed_at=OwnerApproval.reviewed_at_utc`, `published_at=published_at_utc`.
+The latter is captured once by the supervised operator UTC clock before DML,
+inside the current window; it is not the 2026-12-01 business snapshot. Revalidate
+with unchanged catalog JSON Schema/reference validator, canonicalize once,
+persist those exact bytes and hash. Reverse just those four fields and require
+canonical equality with original canonical document; all mappings/owners/
+policies/change_summary/definitions remain. Original raw bytes/hash remain
+bound independently, not reconstructed from canonical JSON.
+
+Release identity is `(catalog_id,catalog_version,release_id,manifest_sha256,
+catalog_bytes_sha256)`. This **separate immutable publication artifact** is
+not I2 Release or a usable assignment pin. Held catalog stays DRAFT forever in
+this scope. No save/review-again/retire/replace path; even identical republish
+is a conflict. Any future contents/version policy needs a new reviewed scope;
+same-version changed bytes are always refused.
+
+#### Exact additive SQL storage and append-only enforcement
+
+New extension ID `i2-demo-publication-1`; 36 tables after install. The following
+is normative DDL specification, **not an execution instruction**. All text
+columns explicitly use `Latin1_General_100_BIN2`; `H` below means
+`char(64) COLLATE Latin1_General_100_BIN2 NOT NULL`, `U` means
+`uniqueidentifier NOT NULL`, `T` means
+`varchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL`.
+Backend expands these aliases in the fixed artifact; no runtime DDL generation.
+For every H, a named `CK_<table>_<column>_Hash` requires
+`DATALENGTH(column)=64 AND column NOT LIKE '%[^0-9a-f]%'`.
+All FKs are NO ACTION; no defaults, identity, computed columns, cascades or
+secondary indexes beyond PK/UQ backing indexes.
+
+| Table | Exact ordered columns and constraints |
+|---|---|
+| `ontology_i2.DemoPublicationExtension` | `singleton tinyint NOT NULL`; `extension_id varchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL`; `workflow_id U`; `install_run_id U`; `installed_at_utc T`; `migration_sha256 H`; `manifest_sha256 H`; `policy_sha256 H`; `target_evidence_sha256 H`; `historical_ledger_sha256 H`; `baseline_sha256 H`. `PK_DemoPublicationExtension(singleton)`; `UQ_DemoPublicationExtension_Workflow(workflow_id)`; `UQ_DemoPublicationExtension_Run(install_run_id)`; `CK_DemoPublicationExtension_Id(singleton=1 AND extension_id='i2-demo-publication-1')`. |
+| `ontology_i2.DemoPublicationEvent` | `event_sequence tinyint NOT NULL`; `event_id U`; `singleton tinyint NOT NULL`; `run_id U`; `event_kind varchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL`; `candidate_sha256 H`; `previous_event_sha256 char(64) COLLATE Latin1_General_100_BIN2 NULL`; `event_bytes varbinary(max) NOT NULL`; `event_sha256 H`. `PK_DemoPublicationEvent(event_sequence)`; `UQ_DemoPublicationEvent_Id(event_id)`; `UQ_DemoPublicationEvent_RunKind(run_id,event_kind)`; `FK_DemoPublicationEvent_Extension(singleton) REFERENCES DemoPublicationExtension(singleton)`; `CK_DemoPublicationEvent_Kind` enforces `(1,'validated',NULL)` or `(2,'review-accepted',nonnull)` or `(3,'published',nonnull)` for sequence/kind/previous hash; nullable predecessor gets the same hash CHECK when nonnull; `CK_DemoPublicationEvent_Bytes` requires length 1..32768. |
+| `ontology_i2.DemoPublishedCatalog` | `catalog_id nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL`; `catalog_version nvarchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL`; `release_id U`; `singleton tinyint NOT NULL`; `candidate_sha256 H`; `original_raw_sha256 H`; `original_canonical_sha256 H`; `record_snapshot_bytes varbinary(max) NOT NULL`; `record_snapshot_sha256 H`; `catalog_bytes varbinary(max) NOT NULL`; `catalog_bytes_sha256 H`; `manifest_bytes varbinary(max) NOT NULL`; `manifest_sha256 H`; `validation_event_id U`; `review_event_id U`; `publication_event_id U`. `PK_DemoPublishedCatalog(catalog_id,catalog_version)`; `UQ_DemoPublishedCatalog_Id(release_id)`; FK named `FK_DemoPublishedCatalog_Extension` on singleton; FKs `FK_DemoPublishedCatalog_Validation`, `_Review`, `_Publication` on the respective event IDs to DemoPublicationEvent(event_id); `CK_DemoPublishedCatalog_Id` fixes catalog ID/version as above; `CK_DemoPublishedCatalog_Bytes` requires snapshot 1..8192, catalog 1..65536, manifest 1..32768. |
+
+Each PK/UQ/FK/CHECK name above is prefixed exactly as shown; the three release
+event FKs use the complete `FK_DemoPublishedCatalog_...` prefix. CHECK grammar
+for event kinds is the explicit OR of the three allowed cases; singleton=1 is
+also enforced by its FK. Hash/JSON/UTC/cross-row semantics are checked in code
+and readback; CHECKs do not authenticate reviewers or replace validation.
+No FK, trigger, index or constraint is added to any of the original 33 tables.
+
+Submission order is exactly:
+
+1. CREATE DemoPublicationExtension.
+2. CREATE DemoPublicationEvent.
+3. CREATE DemoPublishedCatalog.
+4–6. CREATE respectively `TR_DemoPublicationExtension_AppendOnly`,
+   `TR_DemoPublicationEvent_AppendOnly`, `TR_DemoPublishedCatalog_AppendOnly`.
+   Each exact template is
+   `CREATE TRIGGER ontology_i2.<name> ON ontology_i2.<table> AFTER UPDATE, DELETE AS BEGIN SET NOCOUNT ON; THROW 51019, 'demo-publication-append-only', 1; END;`
+   and is a separate submission, with no GO or dynamic SQL.
+7. Parameter-bound INSERT of exactly one DemoPublicationExtension row in the
+   declared column order. No other seed rows.
+
+New-table DML vocabulary is only `INSERT INTO ontology_i2.[<T>]
+(<all declared columns, quoted, in order>) VALUES (<one ? per column>)`,
+expanded at build time for these three names. No UPDATE/DELETE/TRUNCATE/MERGE,
+IF NOT EXISTS/upsert, grant, trigger-disable, ALTER/DROP or arbitrary exec.
+SQL hashes/slices, concrete constraints, trigger module definitions and complete
+before/after inventories must be independently reviewed/pinned before install.
+DDL is seven sequential **autocommit** submissions, no transactional-DDL claim.
+Unsupported triggers/constraints/visibility stop; do not remove protections or
+provision a different target to make it work.
+
+Append-only is enforced by this closed API and enabled SQL triggers against
+ordinary UPDATE/DELETE. PK/UQ prevent overwrite/republication. TRUNCATE/DDL
+are absent from the tool, not made impossible for a privileged database owner.
+Exact module/constraint/permission/inventory checks plus retained hashes detect
+drift on each use. Existing privileged operator could bypass DDL protections
+outside the tool: that remains an explicit human custody trust limit, not a
+tamper-proof ledger or justification for new grants/authority infrastructure.
+
+#### Acquisition, identity and transaction protocol
+
+Private physical binding is the **unchanged** original population config SHA
+`6c9e8ba0161ad4ef112fc93f6957c0f7ae46c0749e8474fe4d6360fe5e7ec10b`
+and target anchor SHA
+`1c86eaedb94512a0e0bdfe5923d7b60243e1e7eba0ac091284ea273b6d0e6d09`.
+Resolve exact existing host/generated database/tenant/subscription/operator OID/
+SQL principal from those protected files, never public defaults or these
+documents. Display workspace/database/schema: `ontology`/`ontology_catalog`/
+`ontology_i2`. Exact profile equality and single anchored pair admission,
+Government authority `https://login.microsoftonline.us`, SQL scope
+`https://database.usgovcloudapi.net/.default`, anchored
+`*.high-database.fabric.microsoft.us`, TLS/hostname validation, no certificate
+trust bypass. Never substitute Warehouse, commercial Azure or a new database.
+
+After durable reservation, reuse bounded original human CLI identity checks:
+already signed-in AzureUSGovernment human account, exact tenant/subscription/
+OID, consistent issuer/audience/lifetime with sufficient remaining duration,
+then actual token-authenticated SQL principal/database/collation/schema owner
+`dbo`. Local token decoding is consistency checking, not signature validation
+or proof of an authenticated application caller. No sign-in/switch, MI/SP,
+OBO, credential chain, cached cross-user connection or SQL fallback.
+Install requires existing CREATE TABLE/ALTER schema capability; DML modes
+require existing INSERT on their specific new tables; all modes require VIEW
+DEFINITION and SELECT on all expected tables. Insufficient rights stop without
+grants. Existing explicit-permission inventory stays unchanged; no “zero
+permissions” relaxation to accommodate a new grant.
+
+Registry uses §19.8 session setup/state precapture/metadata SQL and original
+EXISTS checks, independently compiled here. Add `SET XACT_ABORT ON;`; state
+probe additionally captures its bit as int and requires 1. Native autocommit
+stays ON throughout. Explicit SERIALIZABLE BEGIN/COMMIT/ROLLBACK only; idle
+0/0, active 1/1, implicit=0, isolation=4, lock timeout 15000. No manual-mode
+toggle, `SQLEndTran` completion substitution, NOLOCK or isolation fallback.
+Driver 18/installed-manager/ABI/checked-call/diagnostic/handle supervision is
+reused, but its initializer dispatcher is **not** a generic custom-row/DML
+client. New adapter owns finite SQLDescribeCol/SQLGetData and binding logic.
+
+Closed acquire pass order: identity and permissions; schema/modules/permissions
+inventory; all 29 original EXISTS=0; four old counts=1/2/1/6; all four complete
+old rowsets; new extension/event/release counts and complete rows. Use §19.8's
+TOP(N+1), complete COLUMNS/PK order, Unicode text projections, UUID/date
+conversions and exact binary descriptor **SQL_VARBINARY (-3)**, retrieval
+SQL_C_BINARY (-2), one bounded GetData, no warnings/truncation/extra results.
+New counts caps 1/3/1; byte caps are the DDL limits above. Scalar count SQL is
+COUNT_BIG; metadata cap 512+overflow per rowset. Extend inventory explicitly
+for only the three named tables/three exact enabled trigger modules; do not
+change old normalizers/readers. Original Q12b inventory is preserved exactly
+as a subset identified by retained object IDs. New internal inventory entries
+must have known new-table parent IDs, allowed documented internal types
+enumerated in the reviewed migration manifest and no unknown children; exact
+installed full Q12b is pinned by independent inspect-install evidence thereafter.
+No runtime-learned general allowlist.
+
+Validate old raw/canonical catalog and every six record/key/document/link/
+selector/hash/receipt byte, manifests and composite migration provenance as in
+§19.8, against actual retained baseline; quantity=2, fixed snapshot, four
+endpoints/five evidence links. Never obtain a missing SQL row from expected
+manifests, fixture generators or the accepted read. Validate all stored new
+envelopes/hashes/chain/foreign references too, not only new row counts.
+
+Transactions:
+
+* **install:** require all six new object names absent, exact original 33-table
+  schema/inventory and matching held 1/2/1/6. Before DDL use a separate
+  read-only BEGIN/two-pass/ROLLBACK capture with only the original 33-table
+  vocabulary (never query not-yet-created tables). Confirm idle before
+  proceeding on the same connection in autocommit mode. Submit the seven
+  fixed slices once in order, recording each possible dispatch and
+  acknowledgement; no user wait/review while connected. Stop at first
+  failure. After seven acknowledgements use a fresh explicit read transaction
+  on that connection for two-pass full installed capture, ROLLBACK and idle/
+  closure proof. The 60s bound applies separately to each owned read
+  transaction; overall invocation remains 180s. This self-readback is not
+  independent inspect-install verification.
+* **inspect-install / inspect-release:** BEGIN, two identical full acquire
+  passes, validate expected stage, ROLLBACK, idle/close/worker-death proof.
+  Install inspection requires extension=1/events=0/release=0. Release inspection
+  requires 1/3/1, reads and hashes actual stored release bytes, compares both
+  old contents and predecessor events, never reconstructs its returned bytes.
+* **validate-current:** BEGIN; first lock
+  `SELECT [singleton] FROM ontology_i2.[DemoPublicationExtension] WITH (UPDLOCK,HOLDLOCK) WHERE [singleton]=1;`;
+  then lock full DemoPublicationEvent and DemoPublishedCatalog key ranges in
+  that order using `SELECT TOP (4) [event_sequence] ... WITH (UPDLOCK,HOLDLOCK) ORDER BY [event_sequence];`
+  and `SELECT TOP (2) [catalog_id],[catalog_version] ... WITH (UPDLOCK,HOLDLOCK) ORDER BY [catalog_id],[catalog_version];`.
+  Require both empty. Two identical full acquire passes under those locks;
+  validate/recompute candidate. INSERT event 1 only, read it back exactly,
+  recheck policy/window/custody, COMMIT once, idle/close/worker-death proof.
+  Persist full validation evidence before normal return. No release yet.
+* **publish:** no human waiting while a SQL transaction is held. First verify
+  external independent TechnicalReview and original-human OwnerApproval bind
+  exact event 1/candidate/validation evidence/artifacts/policy/target and current
+  finite window. BEGIN and same locks/order. Require event 1 only, exact
+  expected hash/bytes, no release. Two fresh identical acquire passes and
+  **full content revalidation**; recomputed Candidate must byte-equal event 1.
+  Any content/schema/receipt/identity/history/custody drift makes review stale,
+  not auto-refreshed. Construct/check final published bytes/manifest/events.
+  INSERT event 2, event 3, then release (event FKs now satisfied).
+  Read back all three rows and old data before commit; compare unchanged
+  originals to pre-DML capture, event 1 unchanged, exact new rows/chain/IDs/
+  bytes/hashes. Recheck all admission/window/custody immediately before one
+  COMMIT. **Release + review acceptance + publication audit are atomic.**
+  Confirm idle/cleanup and durable evidence; return committed-unverified,
+  never final published completion.
+
+Acquire old tables with shared SERIALIZABLE locks throughout DML; no old-table
+write hints/DML. Extension lock serializes even an empty new event/release
+range; concurrent operations fail/timeout or conflict without retry. A second
+validation/publish never appends another revision or returns idempotent success.
+After final COMMIT dispatch, any lost acknowledgement/state/cleanup/evidence
+failure is unknown; a subsequent rollback cannot establish noncommit.
+
+Typed parameter binding is local to the fixed new INSERT registry:
+binary SQL_VARBINARY with explicit length, integer tinyint values only 1..3,
+UUID canonical text bound as SQL_GUID, exact bounded Unicode/ASCII text to its
+declared SQL type, and explicit SQL_NULL_DATA only for event 1 predecessor.
+No hex/SQL literal concatenation, data-at-execution streaming, user identifiers
+or generic caller-selected SQL. Bind failure stops before dispatch.
+
+#### Custody, bounds, failures and exact-once attempts
+
+Retain nonblocking exclusive flock on the **original anchored historical
+ledger inode**, opened read-only, before any reservation/identity and until
+worker death/evidence finalization. Check protection, full bytes/genesis/chain/
+size/hash before and after against baseline. Do not append a publication event
+to the old ledger, repair its terminal, clear its latch or call its admission
+machine. The only exception to historical population HOLD is **these exact
+new publication objects and decisions**, explicitly owner-accepted above.
+All ordinary population admission remains blocked, even if publication succeeds.
+New custody never resets or supersedes original custody; changed/missing old
+ledger/evidence or additional unexplained old latches stop the new workflow.
+
+One pre-established policy-bound custody directory/inode/workflow, not an
+arbitrary output path, owns five fixed phase slots. Reserve
+`<workflow_id>.<mode>.attempt` with O_EXCL/O_NOFOLLOW, 0600 and file+directory
+fsync **before identity**, containing exactly
+`{format:"i2-demo-publication-attempt-v1",workflow_id,mode,permit_id,run_id,
+config_sha256,policy_sha256,permit_sha256,started_at_utc}`.
+Never initialize/replace missing custody. Scan at most 16 entries/64 KiB of
+headers; accept only this workflow's five attempt/evidence pairs. Permit/run
+IDs are unique across phases. An existing attempt, failed/partial evidence or
+process death consumes that phase forever. New run/permit IDs, paths, policy
+files or windows cannot replenish it. Mutating phases must have every
+required predecessor's complete evidence; publish additionally requires the
+separately issued post-return `OwnerApproval.validation_completion` above.
+Any unresolved new mutation fences all later mutations. Read-only inspection
+is separately permitted, not retry.
+Original owner supplies target-wide exclusion across hosts/processes; flock
+alone does not establish that fact. No background restart/recovery.
+
+Evidence file `<workflow_id>.<mode>.evidence.json`, exclusive 0600, format
+`i2-demo-publication-evidence-v1`, is strict:
+`{format,workflow_id,mode,run_id,permit_sha256,input_hashes,started_at_utc,
+completed_at_utc,identity_comparisons,dispatches,passes,candidate,
+new_rows,commit_attempted,commit_acknowledged,rollback_confirmed,idle_confirmed,
+closed,worker_dead,worker_exitcode,code,cleanup_code,outcome,
+historical_ledger_before_sha256,historical_ledger_after_sha256,caveats}`.
+`input_hashes` is the complete explicit path/raw-hash map of snapshotted private
+inputs; no tokens. `passes` is zero, one or two actual bounded captures
+(failures may be incomplete, success exactly two); `new_rows` contains actual
+post-DML readback, not desired writes; candidate nullable on failure.
+Identity comparisons use §19.8 safe private Government/oid/SQL comparisons.
+Dispatch entries contain only registry operation ID/hash, start/end UTC and
+returned/raised fixed code; no arbitrary SQL/errors. No raw driver diagnostics.
+Install evidence additionally retains the acknowledged submission count and
+its separate pre-DDL capture in `new_rows` as
+`{acknowledged_ddl:0..7,pre_install_passes:list[Capture,0..2],
+installed_capture:Capture|null}`; the top-level `passes` are its two
+post-install passes on success (incomplete observations on failure).
+other modes use `{events:list[StoredEvent,0..3],release:StoredRelease|null}`.
+Capture is exactly the ordered registry query-ID to typed row-array mapping;
+StoredEvent/StoredRelease use every DDL column, binary as lowercase hex.
+Full envelopes/caveats and all links are retained privately. File+directory
+fsync and original-ledger recheck precede normal result. Evidence hash is
+external, not inside its own bytes.
+
+Bounds: config/permit/policy/each approval/review ≤16 KiB; baseline/provenance
+≤32 KiB each; accepted read/reconciliation ≤2 MiB each; original ledger ≤8 MiB;
+new manifest ≤256 KiB; explicit source map ≤64 paths, each file ≤512 KiB.
+Fresh decoded capture ≤768 KiB per pass, final evidence ≤4 MiB, new SQL event/
+release/snapshot individual bounds as DDL, JSON depth≤16, arrays≤2048,
+strings≤262144 only for bounded hex, other strings constrained by schemas.
+Count bytes before accumulation; no fetch-all/truncate. Five phase attempts
+maximum; one connection/worker/in-flight operation; no queue/retries.
+Login≤15s, each SQL/lock≤15s, owned transaction≤60s, invocation≤180s including
+identity/evidence/cleanup, cleanup≤5s then terminate process group and confirm
+death. A killed worker is not proof of server-side session closure.
+Current phase and owner-approval windows positive≤30 minutes, intersecting
+for publish, >180 seconds remain at reservation. Check monotonic budgets and
+UTC window before every dispatch/commit and disclosure; after expiry only
+owned rollback/cancel/close is allowed. Old anchor window is historical only.
+
+```text
+PublicationOutcome = {
+  mode: "i2-demo-publication", phase: Mode|null,
+  outcome: "disabled"|"rejected"|"failed"|"unknown"|"artifacts-valid"|
+           "installed-unverified"|"installed-verified"|"validated-current"|
+           "committed-unverified"|"published-current-contents-verified",
+  run_id: UUID|null, code: PublicationCode|null,
+  evidence_sha256: Hash|null, candidate_sha256: Hash|null,
+  release_id: UUID|null, catalog_bytes_sha256: Hash|null,
+  historical_write_hold: true, caveats: HistoryCaveat
+}
+```
+
+Code is null only on complete phase success. Reuse fixed §19.8 failures plus
+`existing-target`, `event-conflict`, `release-conflict`, `review-stale`,
+`review-invalid`, `owner-approval-missing`, `publication-latched`,
+`partial-ddl`, `commit-outcome-unknown`, `artifact-format-unsupported`.
+No submitted values/exceptions in messages. Conflict ≠ success. Disabled and
+pre-reservation rejection have null run ID; all failures have null candidate/
+release/catalog result fields (private evidence may retain observations).
+CLI prints only this ≤4 KiB safe envelope, never release bytes, identities,
+target/path, raw rows or SQL. Exit 0 for complete phase success only, otherwise
+1; offline success is not live approval. Library `inspect-release` may return
+a separate private immutable byte value only after all checks/evidence; no
+generic export-path option or consumer admission is created.
+
+Before commit dispatch, failure requires owned ROLLBACK, idle/closure checks
+and unchanged-state evidence. After any possible commit dispatch, ambiguity,
+process death, evidence failure or unconfirmed cleanup yields unknown and
+stops writes. Read-only exact release/event inspection can record observed
+committed/not-observed/inconsistent state; absence is not permission to replay.
+DDL partial/uncertain results retain acknowledged objects and evidence; no
+automatic adoption, DROP, compensation, rollback claim or suffix recovery.
+Rollback is disable workflow/no consumer activation; committed releases remain
+immutable. Any repair/removal/new attempt requires a separately reviewed
+exact-state forward decision, never ordinary population unlock.
+
+#### Delivery gates, author paths and acceptance
+
+1. **Offline first.** Planner independently reviews this §19.9 and ADR
+   amendment. Backend implements the six paths above; UnitTester independently
+   authors `ontology/contracts/test_demo_publication.py`,
+   `ontology/contracts/test_demo_publication_custody.py`,
+   `ontology/adapters/test_demo_publication_odbc.py`. No UI tests required.
+   In worktree root
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/fabric-demo-publication-20261217`,
+   prerequisites Python 3.13/uv and FP2 approval, use the existing plan's
+   `uv sync --project ontology --locked --extra sql-preflight`, catalog validator
+   and both full contracts/adapters discovery commands. Targeted commands:
+   `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_demo_publication*.py'`
+   and
+   `uv run --project ontology --locked --extra sql-preflight python -m unittest discover -s ontology/adapters -p 'test_demo_publication_odbc.py'`.
+   Mock/block all network/token/native operations. Run `git diff --check`.
+   Expected: all pass; report exact commands/counts/sanitized failures to
+   CodeReviewer and stop on failure. No tests were run to author this design.
+2. **Independent exact-byte review and PR first.** CodeReviewer reviews final
+   source, test independence, expanded DDL/constraints/trigger bodies, registry/
+   typed bindings/transaction statements and preservation tests. DocsWriter
+   updates existing README/runbook/testing docs; Architect independently reviews
+   those, not this contract. Backend/delivery owner opens the implementation
+   PR after approvals/offline tests and reports actual CI/artifact hashes.
+   No merge by us, no hidden #99/#100 stack. PR review does not itself execute
+   SQL. This architect task performs no Git publication.
+3. **Live gate A — exact additive installation.** Under the already authorized
+   scope, independent operation review pins actual private config/policy/
+   manifest/query/source hashes, target/operator/exclusion/window and seven
+   submissions. Offline `validate-artifacts` must pass. From that same worktree
+   root, approved operator runs the reviewed CLI invocation once with
+   `--mode install` and its actual absolute config/permit paths. Expected
+   installed-unverified, exactly seven acknowledgements; otherwise stop with
+   safe outcome/evidence hash. Independent UnitTester/operator fresh-session
+   `--mode inspect-install` with its distinct permit must show exact three
+   tables/three enabled trigger definitions/singleton, events=0/releases=0,
+   unchanged original schema/objects/bytes/1/2/1/6 and held custody hashes.
+   Pin actual installed inventory in that evidence; partial/conflict stops.
+4. **Live gate B — exact current-content decision/publication.** Same directory/
+   reviewed CLI, `--mode validate-current` once with its permit; expected durable
+   event 1 + candidate and two matching fresh passes, no release. Independent
+   technical reviewer examines actual evidence/content/envelopes and returns
+   TechnicalReview. Original human owner explicitly accepts unresolved history
+   in OwnerApproval after that review; operational reviewer checks exact
+   publisher target/identity and INSERT/readback/COMMIT scope. Then operator
+   runs `--mode publish` once with the approved paths. Expected
+   committed-unverified only; no repeated user-consent ceremony is required for
+   these internal gates, but no missing approval/custody may be invented.
+5. **Independent live completion.** Fresh connection, distinct inspect-release
+   permit, reviewed `--mode inspect-release`: expected
+   published-current-contents-verified only after two-pass stored-byte/hash/
+   three-event/owner-review linkage verification and durable evidence. Confirm
+   original 29 empty/inactive, 1/2/1/6 still DRAFT, quantity 2/date unchanged,
+   old ledger/evidence hashes unchanged, HOLD and normal admission refusal
+   remain, no assignments/hosted activation. Report failed/uncertain phase and
+   evidence hash instead of “published” on any failure. No cleanup/retry.
+
+Exact CLI commands for steps 3–5 substitute **existing protected absolute
+paths** into the closed syntax above; DocsWriter must record those actual
+private handoff commands, prerequisite approvals and expected output without
+putting private values into public docs or inventing files here. No cloud
+resource/config change is needed: only the reviewed additive DDL in the
+existing Fabric SQL target. If implementation discovers required Azure
+configuration/provisioning, stop that part; Bicep-only independent scope review,
+not ad-hoc commands or hidden deploymentScripts.
+
+Acceptance requires success and every failure class in FP4, independently
+observed transaction/call traces, actual bytes rather than expected-result
+fixtures, all old source/artifact fingerprints unchanged and ordinary held
+population still refusing. Include trigger UPDATE/DELETE rollback behavior,
+PK/range-lock races, malicious owner/review files without handoff, same-author
+technical review, agent/human distinction, same-version repeated publication,
+commit lost both persisted/nonpersisted, process death and missing evidence.
+Mocks establish contract behavior, not Fabric compatibility or human authority.
+
+**HANDOFF — Planner:** independently review §19.9 and the matching ADR 0012
+amendment. Plan disposition above reviews only your plan. Backend owns source,
+UnitTester independently owns tests, CodeReviewer owns source/SQL/test review;
+later DocsWriter/Architect and authorized operator/independent verifier own
+their distinct gates. HOLD remains permanently explicit in this scope.

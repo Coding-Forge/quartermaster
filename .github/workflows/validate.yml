@@ -47,6 +47,10 @@ jobs:
       - name: Compile infrastructure and check whitespace
         run: |
           az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+          mkdir -p ontology/.local
+          az bicep build --file infra/bicep/existing-app-update.bicep --outfile ontology/.local/existing-app-update.arm.json
           git diff --check
       - name: Validate authority infrastructure without cloud credentials
+        env:
+          EXISTING_APP_UPDATE_ARM_PATH: ontology/.local/existing-app-update.arm.json
         run: python3 -m unittest discover -s infra/tests -p 'test_*.py'

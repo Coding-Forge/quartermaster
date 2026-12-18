@@ -1,5 +1,44 @@
 # Testing and validation record and customer test guide
 
+## Existing-app update — independent round-2 regression results
+
+**2026-12-18 supplied round-2 handoff, 16:15:29Z:** independent executor `7668`
+reports focused **8 passed, 0 skipped** and full infra **49 passed, 0 skipped**,
+including workflow guards; these selections are not additive. Executor
+`git diff --check` exited **0**. Evidence is retained in this worktree at
+`ontology/.local/validation-app-update-executor-20261218/round2-*.json`,
+with actual commands, timestamps, hashes and logs.
+`existing-app-update.bicep` and `main.bicep` compiles remain previously reported
+**PASS**, unchanged and not repeated. CodeReviewer `f8` previously approved
+source pending tests. Architect `4cef`
+approved both documents round 1 and re-reviews this status-only update next.
+These results are offline only: no live ARM what-if/preservation, image build,
+deployment, activation or inference proof follows.
+The documentation author ran no validation, commands, installs or captures.
+See the [bounded update runbook](customer-deployment.md#existing-validation-app-update--prepared-not-authorized-to-execute).
+
+1. **Purpose:** prepare local compile/infra regression checks for the independent
+   executor, not a cloud deployment. **Prerequisites/approval:** accepted source
+   and corrected tests, approved offline execution, existing Azure CLI/Bicep and
+   Python dependencies; no installs, cloud credentials or live calls. Ensure
+   ignored `ontology/.local/` exists and the compiled-output path below is
+   approved for use. **Absolute cwd and exact commands:**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/validation-app-update-20261218
+   az bicep build --file infra/bicep/existing-app-update.bicep --outfile ontology/.local/existing-app-update.arm.json
+   env EXISTING_APP_UPDATE_ARM_PATH=ontology/.local/existing-app-update.arm.json /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/.venv/bin/python -m unittest discover -s infra/tests -p 'test_*.py'
+   ```
+
+   These commands follow `.github/workflows/validate.yml`. **Expected:** local
+   compile and tests exit 0; actual round-2 counts are recorded above.
+   This remains a prepared procedure, not authorization to repeat execution.
+   **Failure report:**
+   command, exit, test names/counts/skips and sanitized assertion/fixed codes;
+   no protected snapshots/configuration or raw CLI/what-if output. Stop for
+   independent correction/review. Offline success cannot prove live ARM
+   preservation, hosted per-user OBO or signed-in UI behavior.
+
 ## Source-catalog integration — validation record
 
 **2026-12-18 handoff:** CodeReviewer `aae0e4bd` approved code only. Independent

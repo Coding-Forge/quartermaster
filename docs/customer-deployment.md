@@ -1,5 +1,113 @@
 # Customer MVP deployment and operations
 
+## Existing validation app update — prepared, NOT authorized to execute
+
+**2026-12-18 round-2 handoff, 16:15:29Z:** independent executor `7668`
+reports focused **8 passed, 0 skipped**, full infra **49 passed, 0 skipped**
+(including workflow guards), and `git diff --check` **exit 0**; focused and full
+counts are not additive. New/main template compiles remain previously reported
+**PASS**, unchanged and not repeated. CodeReviewer `f8` previously approved source
+pending tests. Architect `4cef` approved
+both documents round 1 and re-reviews this status-only update next. Evidence:
+worktree `ontology/.local/validation-app-update-executor-20261218/round2-*.json`
+(actual commands, timestamps, hashes and logs). Offline results establish no live
+ARM what-if/preservation, image build, deployment, activation or inference proof.
+This author ran no commands, tests, captures, installs or cloud operations.
+
+Goal: original source → `ontology_i2` catalog → hosted UI. The catalog is
+already imported/verified per supplied handoff; do not rerun database work,
+import fixtures or replace source-derived evidence. Earlier read-only/import
+gates below are historical, not instructions to repeat completed work.
+`infra/bicep/existing-app-update.bicep` targets only existing
+`quartermaster-validation-c1cf2c` configuration children: **appsettings before
+web**, each a complete secure-parameter replacement (web uses the reviewed
+writable projection). It does not redeploy the site, use `main.bicep`, create
+an environment or manage unknown children. Classic mode is determined by the
+`DOCKER|` selector, consistent with
+[Microsoft's container configuration documentation](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container);
+`sitecontainers: "unknown"` is not a claim that sidecars/children are absent.
+
+1. **Purpose: establish protected inputs, not capture or deploy.**
+   **Absolute cwd for all steps:**
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/validation-app-update-20261218`.
+   **Prerequisites/approvals:** independent source/test/documentation acceptance,
+   separately approved operator capture, and one operator's exclusive change
+   window. **Action:** obtain already reviewed, complete protected baseline and
+   fresh current snapshots for API **2023-12-01**, plus an approved request.
+   The offline helper performs **no Azure, network or subprocess operations**;
+   no capture helper/command is supplied here.
+   Snapshots contain `format: quartermaster-existing-app-snapshot-v1`,
+   `resource_id`, `api_version`, `captured_at_utc`, `complete: true`, full
+   `site`, `web`, `appsettings` ARM envelopes and `container_model`.
+   Never blindly copy raw GET output, drop unsupported fields to pass validation,
+   or reconstruct a baseline from a redacted record. Review completeness and
+   the helper's explicit writable projection; unsupported configuration means stop.
+   **Inspection incident:** CLI output bypassed Python `StringIO` capture.
+   Future separately approved capture must use **process-level stdout PIPE or
+   a protected file descriptor**, never StringIO alone. Never print secret-bearing
+   configuration or what-if output. No additional capture is authorized now.
+   **Expected:** protected reviewed inputs; **failure report:** fixed code and
+   redacted disposition only, never raw responses.
+
+2. **Purpose: prepare exactly one approved transition offline.**
+   **Prerequisites:** step 1 inputs and an existing Python environment; no install.
+   Set `APP_UPDATE_BASELINE`, `APP_UPDATE_CURRENT`, `APP_UPDATE_REQUEST` and
+   `APP_UPDATE_OUTPUT` to approved **relative** paths under ignored
+   `ontology/.local/`, not configuration values. Input paths must contain no
+   `..` or symlink ancestors; final files must be operator-owned regular files
+   with mode **0400 or 0600**. Output parent must be operator-owned **0700**;
+   output is an exclusively created **0600**, unused `*.local.json` file.
+   Keep artifacts, current/protected configuration, subject object IDs, secrets
+   and connection strings out of the repository and reports.
+   **Action:** independently review the request before invoking the command:
+   common fields are `format: quartermaster-existing-app-update-v1`, `operation`,
+   `baseline_sha256`, `expected_current_sha256`, `expires_at_utc`. Hashes use
+   `snapshot_sha256()` over complete canonical snapshots, not projections.
+   Current capture must be at most **10 minutes** old; expiry must be future
+   and no later than **15 minutes after capture**.
+
+   | Operation | Additional request fields and exact allowed state |
+   |---|---|
+   | `stage` | `desired_image`: approved Government ACR digest, same registry/repository as baseline, different digest, no `DOCKER|` prefix. Current must match baseline; output stages image with `QUARTERMASTER_SOURCE_CATALOG_ENABLED=false` and `QUARTERMASTER_SOURCE_CATALOG_CONFIG` absent. |
+   | `activate` | Separately approved `activation` object: `config`, `approved_subject_oid`, `expected_pin`, `approved_bindings`. One exact protected registration/admission for one approved existing Program001 (`DEMO-PRG-001`) subject, already in baseline program policy; exact imported pin, approved source/target and observed source slice. No invented IDs, suppliers or grants. Current must be the exact staged disabled state; output enables only this configuration. |
+   | `rollback` | **Mandatory** `expected_stage_image` plus separately reviewed `expected_activation`: **null** for staged/partial-stage recovery, the **full reviewed activation object** for active rollback. Exact image/configuration comparison precedes restoration of baseline settings and original image. Never derive expectations blindly from current state. |
+
+   The only admitted partial-stage recovery is **original baseline image +
+   newly added false flag**, baseline flag originally absent, CONFIG absent,
+   with everything else unchanged; rollback only, not activation or stage retry.
+   Existing delegated-chat/model/certificate prerequisites are checked, not created.
+
+   **Exact command (same absolute cwd):**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/validation-app-update-20261218
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/.venv/bin/python infra/prepare_existing_app_update.py \
+     --baseline "${APP_UPDATE_BASELINE}" --current "${APP_UPDATE_CURRENT}" \
+     --request "${APP_UPDATE_REQUEST}" --output "${APP_UPDATE_OUTPUT}"
+   ```
+
+   **Expected:** exit 0, `parameters_written`, protected complete parameter file;
+   no cloud write. **Failure:** CLI emits `parameter_preparation_failed`, exit 1;
+   report only exit/fixed code. Stop on drift, expiry, unsafe files or existing
+   output. No blind retry, expectation relaxation or automatic apply.
+
+3. **Purpose: approval gate for later cloud execution/recovery.**
+   **Prerequisites:** same cwd/window, completed independent tests and explicit
+   named-resource approval for each build, preview, apply and activation.
+   **Action:** the existing `foundry/service/build_image.py` runtime-only ACR
+   build and App Service apply stage are **NOT authorized now**. For a future
+   approved update, compare fresh complete protected state immediately before
+   each operation, rebind hashes/expiry, privately inspect the exact template/
+   parameter what-if, and obtain explicit approval before invoking reviewed IaC.
+   No cloud execution command is authorized by this section. Writes are
+   **nontransactional**; ordered children are not an atomic rollback guarantee.
+   On partial/unknown outcome, stop for approved fresh inspection and exact-state
+   rollback review, never autoapply/retry or silently accept unrelated drift.
+   **Expected:** separately approved staged/active/restored state, not inferred
+   success. **Failure report:** fixed status/redacted disposition only.
+   This grants no inference, consent, grants or activation and establishes no
+   live ARM preservation, hosted OBO or signed-in UI acceptance.
+
 ## Source-catalog operations — approval gated
 
 **2026-12-18:** code-only approval `aae0e4bd`; scoped offline checks **PASS** per independent executor `6e624c98`, not live qualification.

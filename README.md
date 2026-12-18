@@ -17,6 +17,17 @@ before enabling Pages; creating the site does not publish it.
 
 ## Separate ontology cloud-pilot checkpoint
 
+**Separate managed-record implementation — 2026-12-18:** draft PR #107 adds an
+explicit, default-off `source-backed-managed` API/UI factory for source-derived
+business records, catalog drafts and history. Code Reviewer `c7` approved
+source/tests after all six ontology CI jobs passed; this is **offline evidence,
+not deployment or authority qualification**. Preparation covers 123 existing
+synthetic source rows, not an executed business import. Existing local, pilot
+and hosted paths are unchanged and are not automatically connected to this
+factory. Chat/MCP remain future work. See the [implemented boundary](ontology/README.md#source-backed-managed-records--default-off),
+[operational gates](docs/customer-deployment.md#managed-business-records--operational-hold)
+and [validation limits](docs/testing-and-validation.md#managed-business-records--supplied-validation).
+
 The functional synthetic catalog-management **backend and independent tests are
 APPROVED by reviewer `761ec48b`**, with exact source hash verified per the supplied
 handoff. UI/shared-component/browser-test gates are **APPROVED by `162`**;

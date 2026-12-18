@@ -1,5 +1,209 @@
 # Ontology catalog contracts
 
+## Source-backed managed records — default off
+
+**2026-12-18, draft PR #107:** Code Reviewer `c7` explicitly approved source/tests
+and released documentation after all six ontology CI jobs passed. Architect2c
+independently reviews these docs next. These are authored and mock-tested
+capabilities, **not an executed migration, business import, deployment, live UI
+connection or qualified authority**. No SQL, migration, import, drop or deployment
+ran for this feature. Existing fixture/local, cloud-pilot and hosted paths remain
+unchanged; none automatically selects this factory. Historical checkpoints
+below do not qualify it.
+
+### Source coverage and authored preparation
+
+The supplied source verification covers **123 existing synthetic rows across
+16 configured SQL objects: 71 Silver and 52 Gold**, with fixed source snapshot
+**2026-12-01**. Authored preparation yields **59 entities, 12 relationships and
+52 evidence records**; this is not a target readback or a completed import.
+Gold values are retained, not recalculated, and no downstream business rows or
+joins are invented. The four Supplier `RiskScore` values preserve independently
+captured native binary64 fidelity as typed `float64` bits, not decimal
+reconstruction or a newly calculated score.
+
+SQL object verification does **not** establish physical Fabric item kind:
+Warehouse versus Lakehouse remains **`UNKNOWN`, verified false**
+(`physical_item_type_verified: false`). Complete dual-item coverage is not
+claimed. The one-row Explore view is excluded: classification, lineage and keys
+remain unresolved. There is no inferred `PartId = PartNumber`. Eight scalar-array
+references in `qm_gold_exposure_evidence.OpenPOEvidenceIds` remain unresolved as
+managed links; retaining their source values does not resolve them.
+
+`SourceCatalogArtifact` / `SourceCatalogImportReceipt` already existed and are
+protected. Their metadata is not proof of this business-record import.
+Initial managed history is **baseline-only**, not reconstructed earlier history;
+sequential captures are not an atomic source snapshot. Source dates, capture
+times and recorded/import times remain distinct.
+
+### Implemented factory, native composition and packaging
+
+| Surface | Actual contract |
+|---|---|
+| `api.managed.create_managed_router()` | Empty without explicit dependencies; separate `/ontology/v1` router, mode `source-backed-managed`, wire contract `ontology-managed-records-v1`. |
+| `api.managed_app.create_app()` | Requires `ManagedComposition` and `ManagedHttpDependencies`; no-argument construction fails `managed-composition-disabled`. Serves only pinned managed assets at one explicit HTTPS origin. No launcher or deployment runner is supplied. |
+| `managed_composition.NativeManagedRequests` | Reuses Government JWT verification, ignores pilot workflow roles, requires independently qualified current data admission and constructs request-local native stores. |
+| `managed_composition.native_operator_store()` | Separate explicitly supplied human/certificate operator binding, import only; no HTTP initialization/import, CLI-token fallback or management-caller reuse. |
+| `managed_composition.native_witness_coordinator()` | Explicit extension of an existing compatible independently qualified AF2 established provider. Does not create genesis, start the provider, install schema or adopt a generation. The AF2 app must explicitly receive the coordinator and `enabled=True`. |
+| `managed_composition.native_operator_worker_app()` | Private operator-worker status composition over the same live worker registry; not an import/bootstrap HTTP service or listener launcher. |
+| `managed_packaging.measure_packaged_artifacts()` / `require_packaged_artifacts()` | Fixed source/dependency inventory and four independently retained group pins: extension reader, coordinator, target verifier and native transport. Measurements do not approve themselves. |
+
+**Implementation gap:** a supported managed startup/dependency-composition entry
+and executable image/deployment integration remain **UNIMPLEMENTED**.
+Existing hosted/pilot launchers cannot serve this factory through configuration
+alone. `managed_packaging` measures artifacts; it is not an executable launcher.
+This missing code is distinct from identity/target, AF2 custody/recovery
+qualification and operational approvals; satisfying those gates alone does not
+make the factory deployable. Missing startup/image implementation is being
+planned within the existing UI-connection request, not claimed as delivered.
+Documentation will change only after that implementation is independently
+reviewed and tested.
+
+Packaging declares management extra `cloud-pilot` and witness extras
+`authority-foundation` / `authority-runtime`. Native Driver 18, trusted Government
+TLS roots, protected profiles, per-operation/principal qualification, bounded
+clock, worker registry, cursor protection, custody and approvals are additional
+prerequisites. There is no reuse or modification of the pilot runtime image.
+Management receives its delegation certificate, **not witness custody**.
+Hosted SQL uses the validated caller's certificate-backed Government OBO;
+operator import also has its own explicit certificate-backed binding. Neither
+has managed-identity, service-principal or Azure CLI SQL fallback.
+
+The store checks current data admission and authority before and after reads.
+Program/shared-object rules, historical revisions, endpoints and evidence inputs
+belong to the disclosure closure; missing rules fail closed, not field-redacted
+partial records. Pagination is bounded (default 50, maximum 100), with opaque
+subject/admission/selection/checkpoint-bound cursors; use `limit` or `cursor`,
+never both. Browsing does not grant data access.
+
+### Managed HTTP surface and synthetic examples
+
+This implemented subset is narrower than the proposed broader
+[SQL API contract](../docs/api-contract.md); its distinct mode/envelope is not
+that proposal's marker, the local API or `/ontology-pilot/v1`.
+
+| Method and path under `/ontology/v1` | Purpose |
+|---|---|
+| `GET /web-config` | Protected-transport Government sign-in configuration; no bearer required by this route. |
+| `GET /capabilities`, `GET /catalog-schema` | Authenticated current capabilities and catalog JSON Schema/hash. |
+| `GET /catalogs/{id}/versions` | Bounded admitted versions. |
+| `GET /catalogs/{id}/versions/{version}` | Current catalog, or explicit `revision`. |
+| `GET /catalogs/{id}/versions/{version}/records` | Explicit `dataset_id`; optional `kind`, `definition_id`, paging. |
+| `GET /records/{uid}` | Explicit `dataset_id`; optional exact `revision`. |
+| `GET /catalogs/{id}/versions/{version}/history`, `GET /records/{uid}/history` | Bounded history; record history also requires `dataset_id`. |
+| `PUT /catalogs/{id}/versions/{version}` | Save draft with expected revision/source-manifest hash and full catalog. |
+| `POST /catalogs/{id}/versions` | Copy an admitted source version to an unused version, with expected source revision/manifest hash. |
+| `GET /requests/{uuid}` | Current scoped mutation status; not a replay command. |
+
+All routes enforce the injected protected transport policy. Except `web-config`,
+they require one bearer header; asserted identity/mock headers are rejected.
+PUT/POST require JSON and one UUID `Idempotency-Key`. Responses carry
+`Cache-Control: no-store`, `X-Ontology-Contract`, `X-Ontology-Mode` and
+`X-Request-ID`. The body contains `mode`, `contract`, `request_id` and either
+`data` or `error`.
+
+Illustrative messages only, **not commands or a live address**. IDs, version and
+hash below are synthetic placeholders; actual pins must come from admitted
+read results. For an otherwise authenticated/admitted request missing a dataset:
+
+```http
+GET /ontology/v1/catalogs/synthetic-catalog/versions/0.1.0/records
+Authorization: Bearer <synthetic-placeholder>
+```
+
+```json
+{
+  "mode": "source-backed-managed",
+  "contract": "ontology-managed-records-v1",
+  "request_id": "00000000-0000-4000-8000-000000000001",
+  "error": {"code": "dataset-selection-required", "outcome": "read", "issues": [], "conflict": null}
+}
+```
+
+That selector failure is HTTP **422**. A copy request has this separate strict
+shape (success is HTTP **201**, with a `CatalogRecord` in `data`):
+
+```http
+POST /ontology/v1/catalogs/synthetic-catalog/versions
+Authorization: Bearer <synthetic-placeholder>
+Content-Type: application/json
+Idempotency-Key: 00000000-0000-4000-8000-000000000002
+
+{
+  "source_catalog_id": "synthetic-catalog",
+  "source_version": "0.1.0",
+  "expected_source_revision": 1,
+  "expected_source_manifest_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+  "catalog_version": "0.2.0",
+  "name": "Synthetic draft copy",
+  "description": "Synthetic metadata-only example",
+  "change_summary": "Copy admitted definitions"
+}
+```
+
+If acknowledgment is uncertain, freeze mutations and inspect that exact UUID:
+
+```http
+GET /ontology/v1/requests/00000000-0000-4000-8000-000000000002
+Authorization: Bearer <synthetic-placeholder>
+```
+
+Synthetic HTTP **200** example:
+
+```json
+{
+  "mode": "source-backed-managed",
+  "contract": "ontology-managed-records-v1",
+  "request_id": "00000000-0000-4000-8000-000000000003",
+  "data": {
+    "request_uuid": "00000000-0000-4000-8000-000000000002",
+    "status": "committed",
+    "operation": "ontology.copy-catalog-version",
+    "result": {"catalog_id": "synthetic-catalog", "catalog_version": "0.2.0", "revision": 1},
+    "authority_reference": "synthetic-authority-reference"
+  }
+}
+```
+
+`pending`/`unknown` retain the fence; only an authoritative committed result or
+confirmed abort resolves it. Missing receipt, connection closure or sign-out is
+not proof of abort. No automatic retry follows an uncertain mutation.
+
+### Managed UI and schema boundary
+
+The separate `web/src/managed/` workspace implements explicit catalog/version,
+source and dataset selection; Definitions, Records, Evidence and History;
+read-only diagrams; typed keys/properties; exact-revision endpoints/evidence;
+coverage, reconciliation and provenance; and form-based draft edit/copy.
+Historical inspection is not editable. Conflicts preserve local inputs until
+explicit discard/reload; uncertain writes freeze mutations and expose scoped
+status checking. Session/access changes clear stale content and inputs.
+Saving definitions does not import or repopulate records. Publication,
+assignments, consumer execution, chat and MCP are not enabled capabilities.
+
+`npm --prefix ontology/web run build:managed` is the package build surface, not
+a server. It requires a fresh operator-selected `ONTOLOGY_MANAGED_BUILD_ID`
+and the reviewed backend's `ONTOLOGY_MANAGED_CONTRACT_FINGERPRINT`; it writes
+ignored `web/dist-managed/managed-build.json` with asset hashes. The factory
+requires the exact manifest SHA-256, build ID and wire fingerprint plus
+`factory_id: ontology.api.managed_app.create_app`. It checks bytes, not just
+filenames; no hardcoded historical build/hash is a current pin. See the numbered
+[offline validation procedure](../docs/testing-and-validation.md#managed-business-records--supplied-validation).
+There is no managed `serve` script or supported live runner.
+
+Physical schema version **`ontology-managed-records-3`** retains **23 managed
+tables plus 2 protected SourceCatalog tables = 25** after separately approved
+Demo cleanup. `0006_managed_*.sql` precedes guarded empty-v2 retirement `0007`;
+the eight retired tables are `GroupHistory`, `BindingRevision`,
+`ExecutionBinding`, `AssignmentRevision`, `UseCase`, `ReleaseSource`, `Release`
+and `CalculationRun`. Retained release/calculation references are NULL-only;
+unsupported publication/consumer capabilities fail closed.
+`0008` is a separate exact-seven Demo archive/approval/recovery-qualified cleanup,
+never a startup drop. Retirement and cleanup precede first initialization/import.
+Fresh post-cleanup baselines and separate initialization/import approvals are
+required; the first initialization and import share one guarded transaction,
+not a standalone bootstrap. See the [ordered operational hold](../docs/customer-deployment.md#managed-business-records--operational-hold).
+
 ## Source-derived catalog slice — 2026-12-18
 
 **Code-only approval:** supplied CodeReviewer `aae0e4bd` approval; independent

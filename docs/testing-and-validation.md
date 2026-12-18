@@ -1,5 +1,137 @@
 # Testing and validation record and customer test guide
 
+## Managed business records — supplied validation
+
+**2026-12-18, draft PR #107, supplied handoff:** Code Reviewer `c7` explicitly
+**APPROVED source/tests** and released docs after **all six ontology CI jobs
+passed**. Architect2c independently reviews documentation next. A coupled
+infra-test workflow-pin correction remains pending separately; this is not a
+claim that every repository workflow passed.
+The documentation author ran **no tests, builds, installs, SQL or deployment**
+and performed no documentation self-review.
+
+| Supplied execution selection | Reported result |
+|---|---|
+| Managed Python | **105 passed** |
+| Managed authority | **12 passed** |
+| Managed HTTP | **27 passed** |
+| Base contracts | **500 OK, 1 skipped** (runner summary, not 501 passes) |
+| Managed browser | **22 passed** |
+| Legacy authority-foundation selection | **281 passed** |
+| Authoritative authority CI selection | **145 passed**, copy-mode setup |
+| Ontology workflow | **6 jobs passed**: contracts, api, web, delegated-sql, authority-foundation, planning-sdk |
+
+These are named selections/checkpoints, **not additive unique-test totals**.
+The authoritative authority CI result is 145, not the legacy 281 selection.
+Optional managed tests now live under `ontology/contracts/managed/` **without
+`__init__.py`**, keeping base discovery isolated from optional dependencies.
+Three managed authority test files remain in
+`ontology/contracts/authority_foundation/`. CI's optional managed selector uses
+`--extra api --extra cloud-pilot --group api-test`. The managed build/browser
+run sequentially **after legacy browser checks**, not concurrently.
+
+Runtime custody rejects hardlinked CA bundles. Authority CI installs with
+`--link-mode copy` and passed without bypassing that guard. This is a dependency
+materialization correction, not looser custody acceptance.
+
+### What the source-derived fixtures establish
+
+The portable source recipe is now
+`ontology/contracts/managed/test_managed_portable_support.py`; the approved
+fixture bytes are unchanged. It derives portable test projections from the two
+approved fixtures, preserving **123 original typed synthetic rows across 16
+configured SQL objects (71 Silver, 52 Gold)** and the four native Supplier
+`RiskScore` binary64 values. New projection hashes identify projections, not
+original private captures or fresh SQL observations.
+Private captures and duplicate hash inventories are not reproduced here.
+
+Supplied verification and authored preparation are separate: preparation yields
+**59 entities, 12 relationships, 52 evidence**, fixed **2026-12-01**, without Gold
+recalculation or invented downstream rows. This is **not an executed target
+import/readback**. Fabric item kind is still **UNKNOWN**, verification false;
+no complete Warehouse/Lakehouse dual-item claim follows. The one-row Explore
+view remains excluded for unresolved classification/lineage/keys, no
+`PartId = PartNumber` is inferred, and eight scalar-array evidence references
+remain unresolved as managed links. Existing protected SourceCatalog metadata
+does not prove a business import.
+
+Mocks/CI establish contract, failure-path, packaging and browser behavior against
+injected collaborators. They do **not** qualify native SQL/Driver 18,
+transactional DDL, real locking/cancellation/cleanup, identity/OBO, current
+program/shared-object admission, witness/genesis/custody, archive restoration,
+actual live UI target/configuration or per-operation approvals.
+No SQL/migration/import/drop/deployment ran for this feature; no live URL or
+signed-in managed UI acceptance is claimed. Old/pilot app deployment and
+historical SQL evidence do not transfer. Chat/MCP remain future only.
+
+### Prepared offline checks — not run by the documentation author
+
+These numbered steps are for an independently authorized executor only, **not
+authorization to rerun now**. Explicit working directory for each step is
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-business-management-20261218`.
+Prerequisites: accepted source/tests, separate offline-execution approval,
+existing Python 3.13/uv and Node.js 24 environments, locked optional dependencies
+and installed Chromium; no install/sync is requested here. Use mocked/network-
+blocked collaborators only. Preserve local/pilot paths and do not start a live
+runner.
+
+1. **Purpose: isolated Python/API/authority regressions.**
+   **Prerequisites/approval:** the above, including both authority extras already
+   materialized in approved copy mode. **Exact commands:**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-business-management-20261218
+   uv run --no-sync --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'
+   uv run --no-sync --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/contracts/managed -p 'test_*.py'
+   uv run --no-sync --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
+   uv run --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -v -s ontology/contracts/authority_foundation -p 'test_*.py'
+   ```
+
+   Selectors/extras follow `.github/workflows/validate-ontology.yml`; `--no-sync`
+   requires the pre-existing qualified test environment and prevents dependency
+   installation in this prepared procedure.
+   **Expected:** each command exits 0 with its own reported counts/skips;
+   broader API/authority discovery is not identical to the focused handoff
+   counts. **Safe failure output:** command, exit, test IDs/counts/skips and fixed
+   sanitized assertion codes only. Stop for independent correction; do not
+   bypass custody or add private captures to make tests pass.
+
+2. **Purpose: legacy regression followed by the separate pinned managed build
+   and mocked browser suite.**
+   **Prerequisites/approval:** the above, exclusive loopback port 8772, existing
+   optional API/cloud-pilot dependencies and an independently selected fresh
+   `APPROVED_MANAGED_BUILD_ID` (1–128 letters/digits/period/underscore/hyphen).
+   No existing server may be reused. **Exact commands:**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-business-management-20261218
+   npm --prefix ontology/web test
+   export ONTOLOGY_MANAGED_BUILD_ID="${APPROVED_MANAGED_BUILD_ID:?supply a fresh reviewed build ID}"
+   ONTOLOGY_MANAGED_CONTRACT_FINGERPRINT=$(PYTHONPATH=ontology uv run --no-sync --project ontology --locked --extra api --extra cloud-pilot python -B -c 'from api.managed_app import wire_fingerprint; print(wire_fingerprint())')
+   export ONTOLOGY_MANAGED_CONTRACT_FINGERPRINT
+   npm --prefix ontology/web run build:managed
+   (cd ontology/web && npx playwright test --config tests/managed/playwright.config.ts)
+   uv run --no-sync --project ontology --locked python -B -c 'import hashlib; from pathlib import Path; print(hashlib.sha256(Path("ontology/web/dist-managed/managed-build.json").read_bytes()).hexdigest())'
+   ```
+
+   Run sequentially, stopping at the first failed command; managed Playwright
+   owns its mock HTTPS server on 8772 after legacy releases that port.
+   **Expected:** legacy tests, managed typecheck/build and managed browser tests
+   exit 0; `web/dist-managed/managed-build.json` binds that build ID, fresh backend
+   wire fingerprint and asset hashes. Last command prints the current manifest
+   SHA-256 for **independent** custody review, not self-approval. Factory
+   configuration must bind these exact values; never reuse a stale published
+   hash. The build is not deployment.
+   **Safe failure output:** failing command/exit, redacted build code or test IDs/
+   counts; never tokens, private source bytes or configuration. Stop on pin
+   mismatch, occupied port or missing dependencies; no fallback to pilot assets.
+
+Operational sequencing remains **0006 → exact empty-v2 0007 → separately
+approved/archive/recovery-qualified seven-Demo cleanup → fresh initialization
+baseline → separately approved first import**. Initialization and that first
+import share one guarded transaction; tests execute none of these live stages.
+See the [operational hold and stop conditions](customer-deployment.md#managed-business-records--operational-hold).
+
 ## Existing-app update — independent round-2 regression results
 
 **2026-12-18 supplied round-2 handoff, 16:15:29Z:** independent executor `7668`

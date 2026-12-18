@@ -13,9 +13,11 @@ from types import MappingProxyType
 from uuid import UUID, uuid4
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 import jwt
 import pyodbc
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
@@ -103,8 +105,11 @@ class Settings:
     exploration: ExplorationSettings | None = None
     exploration_check_enabled: bool = False
     exploration_model_deployment: str | None = None
+    source_catalog_enabled: bool = False
 
     def __post_init__(self):
+        if type(self.source_catalog_enabled) is not bool:
+            raise ValueError("Source catalog must be explicitly enabled or disabled.")
         if type(self.material_readiness_enabled) is not bool:
             raise ValueError("Material readiness must be explicitly enabled or disabled.")
         if type(self.exploration_check_enabled) is not bool:
@@ -174,6 +179,9 @@ class Settings:
         exploration_check_enabled = os.environ.get("QUARTERMASTER_EXPLORATION_CHECK_ENABLED", "false")
         if exploration_check_enabled not in ("true", "false"):
             raise ValueError("QUARTERMASTER_EXPLORATION_CHECK_ENABLED must be true or false.")
+        source_catalog_enabled = os.environ.get("QUARTERMASTER_SOURCE_CATALOG_ENABLED", "false")
+        if source_catalog_enabled not in ("true", "false"):
+            raise ValueError("QUARTERMASTER_SOURCE_CATALOG_ENABLED must be true or false.")
         return cls(
             tenant_id=os.environ["AZURE_GOV_TENANT_ID"],
             audience=os.environ["QUARTERMASTER_API_CLIENT_ID"],
@@ -196,6 +204,7 @@ class Settings:
             ),
             exploration_check_enabled=exploration_check_enabled == "true",
             exploration_model_deployment=os.environ.get("QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT"),
+            source_catalog_enabled=source_catalog_enabled == "true",
         )
 
 
@@ -370,7 +379,16 @@ def create_web_app():
     return app
 
 
-def create_app(settings, *, signing_keys=None, answer_question=None, delegated_runner=None):
+def create_app(
+    settings, *, signing_keys=None, answer_question=None, delegated_runner=None,
+    source_catalog_factory=None, source_model=None, question_router=None,
+):
+    if settings.source_catalog_enabled and source_catalog_factory is None:
+        from source_catalog import configuration_from_environment, create_source_catalog_session
+        configuration_from_environment()
+        if settings.delegated_chat is None or settings.exploration_model_deployment is None:
+            raise ValueError("Source catalog requires existing delegated identity and an explicit model deployment.")
+        source_catalog_factory = create_source_catalog_session
     app = create_web_app()
 
     @app.get("/web-config")
@@ -389,6 +407,8 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
             config["exploration_check"] = True
         if settings.exploration is not None and settings.exploration_model_deployment is not None:
             config["exploration_questions"] = True
+            config["question_routing"] = True
+        if settings.source_catalog_enabled:
             config["question_routing"] = True
         return config
 
@@ -550,7 +570,108 @@ def create_app(settings, *, signing_keys=None, answer_question=None, delegated_r
         finally:
             capacity.release()
 
-    if settings.exploration is not None and settings.exploration_model_deployment is not None:
+    if settings.source_catalog_enabled:
+        from source_catalog import SourceCatalogQuestionResponse, SourceRequestError, run_catalog_question
+        from source_dependencies import SourceAdmissionError, SourceStaleError
+
+        source_capacity = BoundedSemaphore(2)
+
+        def source_detail(code, request_id):
+            return {"code": code, "request_id": request_id}
+
+        async def source_caller(request: Request, authorization: str | None = Header(default=None)):
+            request.state.source_request_id = str(uuid4())
+            try:
+                return await run_in_threadpool(authenticate, authorization, settings, signing_keys)
+            except HTTPException as error:
+                raise HTTPException(
+                    error.status_code, source_detail("authentication_required", request.state.source_request_id),
+                ) from None
+
+        app.state.source_catalog_caller_dependency = source_caller
+
+        @app.exception_handler(RequestValidationError)
+        async def source_validation_error(request: Request, error: RequestValidationError):
+            if request.url.path == "/questions":
+                return JSONResponse(status_code=422, content={"detail": source_detail(
+                    "invalid_request", getattr(request.state, "source_request_id", str(uuid4())),
+                )})
+            from fastapi.exception_handlers import request_validation_exception_handler
+            return await request_validation_exception_handler(request, error)
+
+        @app.post("/questions")
+        async def catalog_question(
+            body: Question, request: Request, caller: Caller = Depends(source_caller),
+        ):
+            request_id = getattr(request.state, "source_request_id", str(uuid4()))
+            if not body.question.strip():
+                raise HTTPException(422, source_detail("invalid_request", request_id))
+            if not source_capacity.acquire(blocking=False):
+                raise HTTPException(429, source_detail("source_catalog_busy", request_id))
+            try:
+                authorization = "Bearer " + caller.assertion
+                context = [turn.model_dump() for turn in body.clarification_context]
+                user_question = "\n".join(
+                    [turn["content"] for turn in context if turn["role"] == "user"] + [body.question],
+                )
+
+                def supply_chain():
+                    supply_body = body
+                    if settings.assisted_agent_version is None:
+                        if len(user_question) > 4000:
+                            raise HTTPException(422, source_detail("invalid_request", request_id))
+                        supply_body = body.model_copy(update={
+                            "question": user_question, "clarification_context": [],
+                        })
+                    return ask(supply_body, authorization)
+
+                def exploration():
+                    if len(user_question) > 1000:
+                        raise HTTPException(422, source_detail("invalid_request", request_id))
+                    return {
+                        **run_exploration(authorization, question=user_question),
+                        "tool_result": None,
+                    }
+
+                result = await run_in_threadpool(
+                    run_catalog_question, settings, caller, body,
+                    session_factory=source_catalog_factory, model_call=source_model,
+                    router=question_router, supply_chain=supply_chain,
+                    exploration=exploration,
+                )
+                result = {**result, "request_id": request_id}
+                if (
+                    result.get("routing", {}).get("workflow") == "source_catalog"
+                    and result.get("status") in ("answered", "no_matching_authorized_evidence")
+                ):
+                    return SourceCatalogQuestionResponse.model_validate(result).model_dump(mode="json")
+                return result
+            except SourceStaleError:
+                raise HTTPException(409, source_detail("source_catalog_stale", request_id)) from None
+            except SourceAdmissionError:
+                raise HTTPException(403, source_detail("source_not_admitted", request_id)) from None
+            except SourceRequestError:
+                raise HTTPException(422, source_detail("invalid_request", request_id)) from None
+            except ReauthenticationRequired:
+                raise HTTPException(401, source_detail("reauthentication_required", request_id)) from None
+            except pyodbc.Error as error:
+                state, codes = sql_error_codes(error)
+                denied = (
+                    (state == "28000" and "18456" in codes)
+                    or (state == "42000" and bool({"229", "373"}.intersection(codes)))
+                )
+                raise HTTPException(
+                    403 if denied else 503,
+                    source_detail("source_access_denied" if denied else "source_backend_unavailable", request_id),
+                ) from None
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(503, source_detail("source_backend_unavailable", request_id)) from None
+            finally:
+                source_capacity.release()
+
+    elif settings.exploration is not None and settings.exploration_model_deployment is not None:
         routing_capacity = BoundedSemaphore(2)
 
         @app.post("/questions")

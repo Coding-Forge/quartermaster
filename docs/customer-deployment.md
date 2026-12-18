@@ -1,5 +1,122 @@
 # Customer MVP deployment and operations
 
+## Source-catalog operations — approval gated
+
+**2026-12-18:** code-only approval `aae0e4bd`; scoped offline checks **PASS** per independent executor `6e624c98`, not live qualification.
+The user has so far permitted **source/target reads only**. No migration,
+import/write, grants, consent, inference, deployment or activation is authorized
+by that permission or this runbook; each requires separate scoped approval.
+No source-catalog native SQL/Driver 18, hosted OBO or UI acceptance is claimed.
+Existing demo/publication holds and historical evidence below are unchanged.
+
+This slice retains only source-derived DRAFT definitions/mappings and immutable
+receipt metadata in `ontology_i2.SourceCatalogArtifact` /
+`SourceCatalogImportReceipt`. Business rows remain in the original source.
+Do not initialize core mock six-record data, overwrite the existing `Demo*`
+extension, copy rows downstream or manufacture publication/approval state.
+Hosted use is a separate operator-admitted exact-pin capability, not a
+published-catalog approval service.
+
+### Protected target configuration and migration boundary
+
+The importer's existing preflight JSON parser requires exactly the following
+shape. Environment placeholders are documentation substitutions, not automatic
+parser expansion; keep the rendered owner-only file under this worktree's
+ignored `ontology/.local/`. It must be a regular, single-link file owned by the
+operator, with no group/other permissions, no symlink path components and at
+most 16 KiB.
+
+```json
+{
+  "profile": {
+    "host": "${CATALOG_TARGET_HOST}",
+    "database": "${CATALOG_TARGET_DATABASE}",
+    "authority": "https://login.microsoftonline.us",
+    "scope": "https://database.usgovcloudapi.net/.default",
+    "encrypt": true,
+    "trust_server_certificate": false,
+    "hostname_validation": true
+  },
+  "allowlist": [{"host": "${CATALOG_TARGET_HOST}", "database": "${CATALOG_TARGET_DATABASE}"}],
+  "expected_tenant_id": "${TENANT_ID}",
+  "expected_subscription_id": "${SUBSCRIPTION_ID}"
+}
+```
+
+The target is an exact allowlisted lowercase
+`*.high-database.fabric.microsoft.us` host/database pair, never the existing
+Warehouse profile. Database names accept only letters, digits, `_` and `-`;
+tenant/subscription IDs must be canonical lowercase UUIDs. The CLI checks the
+existing AzureUSGovernment **human user** account and SQL token context; it
+does not sign in, change identity or prove hosted-user OBO access.
+Hosted source/target configuration is
+[separate](../foundry/service/README.md#source-derived-catalog-runtime--default-off).
+
+Migration `ontology/migrations/0005_source_catalog.sql` assumes `ontology_i2`
+exists. Separately approved DDL tooling must submit **four batches in order**:
+two CREATE TABLEs, then one CREATE TRIGGER per batch. `GO` is a client separator,
+not an ODBC SQL statement. `source_catalog_migration_batches()` returns the fixed
+four batches only; no migration installer CLI is provided by this slice.
+The import command never creates schema or grants. Do not execute migration
+through startup or reuse an unrelated initialization/population installer.
+
+### Conditional import procedure — NOT currently authorized
+
+1. **Purpose/prerequisites/approval:** only after separate exact-target migration,
+   import and permission approvals, use the preinstalled ontology environment
+   with `sql-preflight`/pyodbc and native Driver 18, an already approved Government
+   human CLI session, installed two-table migration and a reviewed canonical
+   artifact derived from the exact three captures. No dependency installation
+   or migration is part of this step. Set the placeholder environment variables
+   below from protected approved inputs; retain one canonical request UUID and
+   its operator reference. **Working directory and exact command:**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/source-catalog-integration-20261218
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv/bin/python ontology/operator_source_catalog_import.py \
+     --allow-source-catalog-import \
+     --artifact "${SOURCE_CATALOG_ARTIFACT_PATH}" \
+     --target-config "${SOURCE_CATALOG_TARGET_CONFIG_PATH}" \
+     --expected-artifact-sha256 "${SOURCE_CATALOG_ARTIFACT_SHA256}" \
+     --request-id "${SOURCE_CATALOG_REQUEST_ID}" \
+     --operator-approval-ref "${SOURCE_CATALOG_OPERATOR_APPROVAL_REF}" \
+     --confirm-target-host "${CATALOG_TARGET_HOST}" \
+     --confirm-target-database "${CATALOG_TARGET_DATABASE}"
+   ```
+
+   **Expected:** exit 0 and one canonical
+   `quartermaster-source-catalog-import-receipt-v1` JSON receipt, only after
+   confirmed retention (or return of the original immutable receipt).
+   No row replication, publication, grants or activation. **Failure report:**
+   exit status and fixed `{"code":"…"}` only; retain protected inputs privately,
+   not credentials, CLI account/token output or connection diagnostics.
+
+2. **Purpose: stop/reconcile failures, not retry.** Working directory remains
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/source-catalog-integration-20261218`.
+   **Action:** stop on any failure. Missing opt-in returns `disabled`; argument
+   parser failures return `invalid_artifact`. Artifact validation preserves
+   specific codes, including `invalid_json`, `duplicate_json_key`, `size_limit`
+   and `invalid_artifact`; request UUID/operator-reference validation returns
+   `invalid_receipt`. Report the actual fixed code; do not retry.
+   `integrity_mismatch` requires
+   exact canonical bytes/hash/target review; `import_conflict` requires retained
+   identity/request/reference inspection; `storage_unavailable` requires
+   protected dependency, identity, target, schema/rights and timeout inspection.
+   Never broaden allowlists or change a UUID/reference to evade a conflict.
+   For **`commit_outcome_unknown`, NEVER retry**: obtain separate reconciliation
+   approval and inspect the exact receipt using the library
+   `read_source_import_receipt(target_store=…, request_id=…)` (or exactly one
+   artifact-SHA selector), plus the bound artifact. There is no receipt-read CLI
+   or HTTP route. Expected result is the original validated receipt or an
+   explicit absent/error outcome; absence/cleanup rollback does not authorize
+   another write or prove the prior commit rolled back. Report only code,
+   request UUID/hash and redacted reconciliation disposition to the approver.
+
+Rollback of a later approved activation means reverting the reviewed runtime
+flag/configuration through approved IaC, not deleting append-only artifacts,
+disabling triggers or modifying the existing demo. This is not a live action
+authorized here.
+
 ## Scope and acceptance boundary
 
 Quartermaster is a **single-tenant, synthetic-data Azure Government reference

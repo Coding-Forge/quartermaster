@@ -1,5 +1,68 @@
 # Ontology catalog contracts
 
+## Source-derived catalog slice — 2026-12-18
+
+**Code-only approval:** supplied CodeReviewer `aae0e4bd` approval; independent
+executor `6e624c98` reports scoped offline checks **PASS**, not live qualification. This separate,
+default-off capability does not replace the isolated fixture workspace below.
+The path is **actual source → definitions/mappings in `ontology_i2` → hosted
+question/UI**, with business rows read from the source, not replicated.
+It does not initialize core mock six-record data, overwrite `Demo*` content,
+publish a catalog or implement an approval service.
+
+`source_catalog_import.build_source_artifact()` accepts only three exact
+SHA-256-bound observed capture byte streams and explicit `SourceCatalogBuildConfig`
+metadata. There is no artifact-builder CLI, capture discovery or latest-file
+fallback. The portable curated observation is
+[`contracts/fixtures/source-derived-observation.json`](contracts/fixtures/source-derived-observation.json);
+its observed timestamps and original capture hashes are provenance, not hosted
+authorization evidence. Private capture contents are not documented here.
+
+The first slice maps Supplier, Part and Program, with `supplies`/`requires`
+relationships, from the **same recorded Supplier–Part–Program row** in
+`dbo.qm_gold_exposure_evidence`: fixed snapshot `2026-12-01`, dataset
+`quartermaster-starter-v1`, calculation `direct-dependency-v1`. These are scoped
+projection identities, not global SQL keys. There is no Warehouse join, broad
+discovery, inferred unit, alternate availability, readiness or schedule-slip
+calculation. Identical projections collapse; conflicts reject the batch.
+
+The embedded catalog stays **DRAFT**, with review/publication fields unset.
+The separate hosted reader requires operator admission and an exact artifact/
+registry/admission pin; it cannot bypass the existing published-document reader.
+See the [hosted configuration and API](../foundry/service/README.md#source-derived-catalog-runtime--default-off).
+
+### Artifact retention and operator import
+
+`migrations/0005_source_catalog.sql` adds only
+`ontology_i2.SourceCatalogArtifact` and `ontology_i2.SourceCatalogImportReceipt`,
+plus their append-only UPDATE/DELETE triggers. It assumes the schema exists.
+There are **four `GO`-separated batches**, each CREATE TRIGGER in its own batch.
+`adapters.source_catalog_odbc.source_catalog_migration_batches()` only returns
+these four strings; it does not execute them. Neither the importer nor startup
+installs schema, grants permissions or activates anything.
+
+Artifacts use sorted-key compact UTF-8 JSON, literal Unicode, retained array
+order and **no trailing newline**, capped at 65,536 bytes; SHA-256 binds these
+canonical bytes. Artifact ID/version is immutable. A confirmed import retains
+artifact and canonical receipt atomically; the receipt records request UUID,
+artifact identity/hash, UTC import time and the operator approval reference
+(a recorded reference, not authenticated approval).
+
+Exact repeated imports return the original receipt, not a second receipt.
+Reusing a request UUID with changed bytes **or changed operator reference**
+conflicts; changed content at an existing ID/version conflicts. A new UUID for
+already-retained identical content returns the original receipt. No automatic
+retry follows conflict, deadlock or failure.
+
+`operator_source_catalog_import.py` is an explicit import-only CLI, using the
+existing checked **AzureUSGovernment human CLI identity**, not hosted OBO or an
+authentication proof for hosted users. The optional `sql-preflight` dependencies
+and native Driver 18 must already be installed before an approved live attempt.
+For protected config, exact flags, approval gates and unknown-commit handling,
+see the [operational runbook](../docs/customer-deployment.md#source-catalog-operations--approval-gated).
+Validation status and prepared offline commands are recorded
+[separately](../docs/testing-and-validation.md#source-catalog-integration--validation-record).
+
 The default isolated local workspace starts with a JSON contract and a synthetic draft
 catalog, plus a deterministic offline dependency proof. It does not change the
 hosted Quartermaster API, create a Fabric database or call a model.

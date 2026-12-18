@@ -1,0 +1,59 @@
+{
+  "format": "quartermaster-curated-source-test-observation-v1",
+  "curation_note": "Selected actual eleven-column raw row and observed SQL metadata only. Connection identifiers, credentials, SQL and errors omitted. Capture hashes identify the original files, not these curated bytes. No hosted OBO, global-key or live-integration qualification is claimed.",
+  "captures": {
+    "raw": {
+      "filename": "source-raw-eleven-columns-20261218T113903Z-c4072a7b.json",
+      "sha256": "1c0648dced6315ef69a4aabe90d21007698c8d1799bc2b336d06c42c0507aede",
+      "observed_at": "2026-12-18T11:39:03.444194+00:00"
+    },
+    "metadata": {
+      "filename": "source-metadata-20261218T112000Z-611c65dd.json",
+      "sha256": "d0a87c1da40cf75cce35464b3f4228a43c1c62c4676aba28365b1d269159e643",
+      "observed_at": "2026-12-18T11:20:00.171557+00:00"
+    },
+    "inspection": {
+      "filename": "source-only-inspection-20261218T111655Z-aee8ac3d.json",
+      "sha256": "c6edd843c9f2fb57de9eebb4bf9d2166c080fa8057906b4f91d816a4e4842ed3",
+      "observed_at": "2026-12-18T11:16:55.330834+00:00"
+    }
+  },
+  "column_order": [
+    "SupplierId", "ProgramId", "PartNumber", "BOMId", "BOMQuantity",
+    "SoleSource", "AsOfDate", "DatasetVersion", "CalculationVersion",
+    "IsSynthetic", "ScheduleImpactCalculated"
+  ],
+  "raw_rows": [
+    {
+      "SupplierId": {"python_type": "builtins.str", "value": "DEMO-SUP-001"},
+      "ProgramId": {"python_type": "builtins.str", "value": "DEMO-PROG-001"},
+      "PartNumber": {"python_type": "builtins.str", "value": "DEMO-PART-001"},
+      "BOMId": {"python_type": "builtins.str", "value": "DEMO-BOM-001"},
+      "BOMQuantity": {"python_type": "builtins.int", "value": 2},
+      "SoleSource": {"python_type": "builtins.bool", "value": true},
+      "AsOfDate": {"python_type": "datetime.date", "value": "2026-12-01", "encoding": "iso8601-date"},
+      "DatasetVersion": {"python_type": "builtins.str", "value": "quartermaster-starter-v1"},
+      "CalculationVersion": {"python_type": "builtins.str", "value": "direct-dependency-v1"},
+      "IsSynthetic": {"python_type": "builtins.bool", "value": true},
+      "ScheduleImpactCalculated": {"python_type": "builtins.bool", "value": false}
+    }
+  ],
+  "metadata": {
+    "objects": [
+      {"object_name": "qm_gold_exposure_evidence", "schema_name": "dbo", "type": "U "}
+    ],
+    "columns": [
+      {"column_id": 1, "column_name": "SupplierId", "is_nullable": true, "max_length": 8000, "object_name": "qm_gold_exposure_evidence", "precision": 0, "scale": 0, "type_name": "varchar"},
+      {"column_id": 2, "column_name": "ProgramId", "is_nullable": true, "max_length": 8000, "object_name": "qm_gold_exposure_evidence", "precision": 0, "scale": 0, "type_name": "varchar"},
+      {"column_id": 3, "column_name": "PartNumber", "is_nullable": true, "max_length": 8000, "object_name": "qm_gold_exposure_evidence", "precision": 0, "scale": 0, "type_name": "varchar"},
+      {"column_id": 4, "column_name": "BOMId", "is_nullable": true, "max_length": 8000, "object_name": "qm_gold_exposure_evidence", "precision": 0, "scale": 0, "type_name": "varchar"},
+      {"column_id": 5, "column_name": "BOMQuantity", "is_nullable": true, "max_length": 4, "object_name": "qm_gold_exposure_evidence", "precision": 10, "scale": 0, "type_name": "int"},
+      {"column_id": 7, "column_name": "SoleSource", "is_nullable": true, "max_length": 1, "object_name": "qm_gold_exposure_evidence", "precision": 1, "scale": 0, "type_name": "bit"},
+      {"column_id": 19, "column_name": "AsOfDate", "is_nullable": true, "max_length": 3, "object_name": "qm_gold_exposure_evidence", "precision": 10, "scale": 0, "type_name": "date"},
+      {"column_id": 18, "column_name": "DatasetVersion", "is_nullable": true, "max_length": 8000, "object_name": "qm_gold_exposure_evidence", "precision": 0, "scale": 0, "type_name": "varchar"},
+      {"column_id": 16, "column_name": "CalculationVersion", "is_nullable": true, "max_length": 8000, "object_name": "qm_gold_exposure_evidence", "precision": 0, "scale": 0, "type_name": "varchar"},
+      {"column_id": 20, "column_name": "IsSynthetic", "is_nullable": true, "max_length": 1, "object_name": "qm_gold_exposure_evidence", "precision": 1, "scale": 0, "type_name": "bit"},
+      {"column_id": 17, "column_name": "ScheduleImpactCalculated", "is_nullable": true, "max_length": 1, "object_name": "qm_gold_exposure_evidence", "precision": 1, "scale": 0, "type_name": "bit"}
+    ]
+  }
+}

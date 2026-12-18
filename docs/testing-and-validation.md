@@ -1,5 +1,112 @@
 # Testing and validation record and customer test guide
 
+## Source-catalog integration — validation record
+
+**2026-12-18 handoff:** CodeReviewer `aae0e4bd` approved code only. Independent
+executor `6e624c98` subsequently reported **offline validation complete** after
+the original test author's API fixture correction. Architect `bb4a431c`
+re-reviews this documentation update next. The documentation author ran no tests,
+builds, installs or live operations and performed no documentation self-review.
+
+| Independent execution | Reported result |
+|---|---|
+| Importer `test_source_catalog_import.py`, capture opt-in unset | **5 portable PASS, 1 optional replay SKIP** |
+| Explicit local capture replay, `-k exact_capture_builder` | **1 PASS**, separate from portable coverage |
+| Bridge `test_source_catalog_odbc.py` | **8 PASS** |
+| Tools `test_source_*.py` | **8 PASS** |
+| Agent `test_source_questions.py` | **4 PASS** |
+| API `test_source_catalog.py`, final corrected-fixture run | **7 PASS** |
+| Existing Python regressions: `test_question_routing.py`, `test_hosted*.py`, `test_build_image.py` in one combined runner | **56 PASS** |
+| UI build and new `tests/source-catalog.spec.js` | **Build PASS; 5 browser PASS** |
+| Existing `tests/ui.spec.js` loading, hidden Explore controls, automatic routing and invalid-route evidence-clearing selection | **4 browser PASS** |
+| Executor's `git diff --check`, including post-symlink-cleanup repeat | **PASS** |
+
+These disjoint selections total **88 portable Python passes and 9 browser
+passes**, plus **1 separately opted-in local replay pass**. The portable
+importer run skips that replay. Earlier importer runs, the initial API run
+(5 pass/2 fixture errors), the corrected API rerun and repeated whitespace
+checks are not additive coverage. The original author corrected test settings;
+runtime policy validation was preserved.
+
+Evidence: executor session file
+`52ad2b7a-a94e-4c83-a859-87e692b1bf13/files/source-catalog-validation-results.txt`
+records exact commands, environment, timings, initial failures and final results.
+Its companion sanitized logs are `source-catalog-validation-ontology.log`,
+`source-catalog-validation-hosted-focused.log`,
+`source-catalog-validation-playwright-focused.log`,
+`source-catalog-validation-api-regressions.log` and
+`source-catalog-validation-playwright-regressions.log`. These are retained
+executor evidence, not repository CI or deployment logs. Ontology execution
+used `uv run --offline --no-sync --project ontology --locked` with the original
+ontology environment; hosted execution used the original root `.venv`.
+The executor reported restoring the shared hosted `jsonschema` dependency
+before execution and removing only executor-created dependency symlinks after
+testing. This documentation update performs no environment changes.
+
+The new portable fixture
+`ontology/contracts/fixtures/source-derived-observation.json` curates actual
+observed eleven-column field/type values and original capture timestamps/hashes.
+It does not turn a mock registry/pin into deployed metadata or prove global keys.
+The exact three-capture builder replay is separately opted in; private capture
+contents must not be copied into docs or replaced with generated business rows.
+Core CI does not require the private files.
+
+### Prepared offline checks — for the independent executor
+
+1. **Purpose:** check the import contract/operator bridge separately from hosted
+   tools, planning and HTTP integration. **Prerequisites/approval:** approved
+   source checkpoint, existing Python 3.13 environments and dependencies; mock/
+   network-blocked collaborators only. No installs, sync, builds or live calls.
+   Use the original repository's **ontology** venv for isolated suites and its
+   **root** venv for hosted suites; do not merge environments. **Absolute cwd
+   and exact commands:**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/source-catalog-integration-20261218
+   env -u QUARTERMASTER_TEST_SOURCE_CAPTURES /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv/bin/python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import.py'
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv/bin/python -m unittest discover -s ontology/adapters -p 'test_source_catalog_odbc.py'
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/.venv/bin/python -m unittest discover -s foundry/tools -p 'test_source_catalog_contract.py'
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/.venv/bin/python -m unittest discover -s foundry/tools -p 'test_source_dependencies.py'
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/.venv/bin/python -m unittest discover -s foundry/agents -p 'test_source_questions.py'
+   /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/.venv/bin/python -m unittest discover -s foundry/service -p 'test_source_catalog.py'
+   ```
+
+   **Expected:** each suite exits 0; the first explicitly skips private-capture
+   replay, while portable cases use the checked-in observation. **Failure
+   report:** command, exit status, test names/counts/skips and redacted assertion
+   output; do not report private captures, rows, credentials or native errors.
+
+2. **Purpose:** optionally replay only the three original SHA-bound captures
+   offline. **Prerequisites/approval:** step 1 environment plus permission to
+   read the retained capture directory; set `SOURCE_CAPTURE_DIRECTORY` to its
+   approved absolute path. No source/target SQL or inference is involved.
+   **Absolute cwd and exact command:**
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/source-catalog-integration-20261218
+   QUARTERMASTER_TEST_SOURCE_CAPTURES="${SOURCE_CAPTURE_DIRECTORY}" /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.venv/bin/python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import.py' -k test_exact_capture_builder_derives_definitions_and_rejects_replaced_capture_bytes
+   ```
+
+   **Expected:** the replay executes, not skips, and exits 0 only for the exact
+   retained filenames/bytes. **Failure report:** exit status and redacted test/
+   mismatch code; missing or changed captures mean stop, never generate a
+   replacement, reserialize captures or choose another directory automatically.
+
+The authored `foundry/service/web/tests/source-catalog.spec.js` exercises the
+hosted renderer using mocked authentication/HTTP and the curated observation.
+The independent executor reports its build and five browser cases passed,
+plus four selected existing browser regressions. Neither mocked Python nor
+browser success proves native Driver 18
+cancellation/deadlines, transactions/locking/commit cleanup, actual DDL/grants,
+hosted per-user OBO to both stores, model quality or signed-in UI acceptance.
+Those source-catalog qualifications remain **UNQUALIFIED**. The runtime remains
+default off; no live deployment or signed-in live UI acceptance follows.
+Historical native
+transaction/deployment results elsewhere in this document do not transfer to
+this new bridge. All migration/import/grants/consent/inference/deployment/
+activation require separate approval; current permission is source/target
+reads only.
+
 **Recorded:** December 11, 2026, US Eastern time. Some linked CI logs are dated
 December 12 in UTC.
 

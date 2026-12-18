@@ -1,0 +1,21 @@
+.managed-workspace { color: #203748; background: #f1f5f8; min-width: 0; }
+.managed-panel, .managed-context { background: white; border: 1px solid #c5d3dd; border-radius: 8px; padding: 24px; margin-block: 16px; min-width: 0; }
+.managed-workspace :is(code, dd, p, button, li, dt) { overflow-wrap: anywhere; white-space: normal; }
+.managed-workspace dd { margin-inline-start: 16px; }
+.managed-workspace :focus-visible { outline: 3px solid #164f70; outline-offset: 3px; }
+.managed-records { list-style: none; padding: 0; }
+.managed-records > li { border-bottom: 1px solid #c5d3dd; padding-block: 16px; }
+.managed-fields { padding-inline-start: 24px; }
+.managed-fields li { margin-block: 8px; }
+.managed-fields code { display: block; white-space: pre-wrap; }
+.managed-workspace .actions { flex-wrap: wrap; }
+.managed-workspace button { max-width: 100%; }
+.managed-workspace .workspace { grid-template-columns: 220px minmax(0, 1fr) minmax(240px, 320px); }
+@media (max-width: 1150px) {
+  .managed-workspace .workspace { display: flex; flex-direction: column; }
+}
+@media (max-width: 700px) {
+  .managed-workspace .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .managed-panel, .managed-context { padding: 12px; }
+  .managed-workspace :is(input, select, textarea) { min-width: 0; width: 100%; max-width: 100%; }
+}

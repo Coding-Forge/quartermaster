@@ -1,5 +1,163 @@
 # Customer MVP deployment and operations
 
+## Managed business records — operational hold
+
+**2026-12-18, draft PR #107:** supplied Code Reviewer `c7` source/test approval
+and six passing ontology CI jobs release docs for independent Architect2c review.
+They authorize **no live operation**. No SQL, migration, business import, drop
+or deployment ran for this feature. Earlier source-catalog metadata and
+old/pilot applications are not evidence of this managed import or UI connection.
+The separate existing-app-update procedure below does not deploy this factory.
+
+Implemented surfaces and synthetic HTTP messages are in
+[`ontology/README.md`](../ontology/README.md#source-backed-managed-records--default-off);
+mock/CI evidence is [separate](testing-and-validation.md#managed-business-records--supplied-validation).
+There is **no managed deployment CLI, launcher flag or supported live runner**.
+Do not pass managed options to `local_api.py`, `cloud_pilot.py`, the pilot image
+or the existing hosted service.
+
+### Approval-gated sequence — not execution authorization
+
+For all numbered steps, the **explicit working directory** is
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-business-management-20261218`.
+These are exact artifact/composition review actions, not shell deployment
+instructions. No live command is supplied because operator wiring, actual
+target/configuration and native qualification remain gates. Keep protected
+inputs, approvals and archives outside tracked files. Report only fixed codes,
+safe IDs/hashes and redacted disposition; never tokens, identities, rows, raw SQL
+errors or private configuration.
+
+1. **Purpose: establish real target and qualification, before any DDL.**
+   **Prerequisites/approval:** independent source/test/docs acceptance and
+   separately scoped named-resource read/qualification approvals.
+   **Action:** obtain fresh trusted source/target identity, full metadata,
+   dependency and byte observations; qualify the exact SQL engine's DDL,
+   transaction/locking, routine/direct-DML boundary, cleanup and native Driver 18
+   behavior. Resolve current program/shared-object policies, identity/OBO,
+   witness custody, clock, worker-status transport and retention. Bind the four
+   `managed_packaging` fingerprints from an independent measurement to protected
+   installation records, never copy proposed pins into their own approval.
+   **Expected:** independently qualified exact operation/principal/target bindings,
+   not a declaration-only flag. **Safe failure:** unqualified/unknown disposition;
+   stop. SQL object evidence still leaves Fabric item kind `UNKNOWN`, verified
+   false; do not claim Lakehouse/Warehouse dual-item completeness or infer keys.
+
+2. **Purpose: install only the separately approved `0006` artifacts.**
+   **Prerequisites/approval:** step 1 qualification, exact current-state
+   preservation/recovery review and separate DDL approval.
+   **Action:** have approved external DDL tooling submit the reviewed
+   `0006_managed_records.sql`, `0006_managed_catalog_routines.sql`,
+   `0006_managed_import_routines.sql`, then
+   `0006_managed_initial_import.sql` artifacts under the independently reviewed
+   batch/session plan. This repository provides no managed installer command.
+   Do not rerun earlier `0001`/`0005` over existing objects or grant permissions
+   from artifact content.
+   **Expected:** independently observed exact empty v2 core/routines with protected
+   SourceCatalog and Demo bytes unchanged. **Safe failure:** redacted stage/code;
+   stop for fresh inspection of partial/unknown outcome, never blind retry.
+
+3. **Purpose: retire eight empty dormant v2 tables before first managed use.**
+   **Prerequisites/approval:** exact empty v2 state after step 2; separately
+   approved maintenance, recovery, external-consumer retirement and protected-byte
+   evidence. All 31 v2 core tables must be empty, not merely the eight candidates.
+   **Action:** supply `RetirementDescriptor` and an independently retained
+   approved descriptor SHA to `managed_retirement.render_retirement()`;
+   independently validate/approve the returned SQL/hash/parameters before any
+   qualified external execution of `0007_managed_retire_unused.sql`.
+   Preserve the two SourceCatalog tables and seven Demo tables.
+   **Expected:** 23 empty v3 managed tables; no `GroupHistory`, `BindingRevision`,
+   `ExecutionBinding`, `AssignmentRevision`, `UseCase`, `ReleaseSource`, `Release`
+   or `CalculationRun`; retained release/calculation references NULL-only.
+   **Safe failure:** `retirement-approval-mismatch` or fixed
+   `managed-retirement-*` code; stop on schema/module/dependency/content drift.
+   No startup upgrade, generation adoption or automatic maintenance retry.
+
+4. **Purpose: separately archive and remove exactly seven Demo tables.**
+   **Prerequisites/approval:** qualified/completed `0007`, all 23 core tables
+   still empty, exclusive maintenance, retired external/dynamic consumers and
+   independently retained, restore-checked definitions **and lossless rows**.
+   Cleanup approval does not approve step 3.
+   **Action:** use `managed_demo_cleanup.plan_demo_cleanup()`,
+   `preflight_demo_cleanup()` and `render_demo_cleanup()` with a separately
+   qualified external authenticated approval verifier/envelope, independently
+   approved plan hash and fresh trusted observation. The plan/observation window
+   is bounded to five minutes. Review the rendered `0008_managed_remove_demo.sql`
+   hash and parameters; only a separately approved operator may execute the
+   unchanged artifact in one batch/session with no ambient transaction.
+   No archive writer, approval verifier or execution runner is supplied.
+   **Expected:** remove only `DemoRecord`, `DemoCatalog`, `DemoImportReceipt`,
+   `DemoExtension`, `DemoPublishedCatalog`, `DemoPublicationEvent`,
+   `DemoPublicationExtension` and their explicitly guarded dependencies;
+   preserve SourceCatalog bytes and retained core definitions. Final table
+   inventory is **23 + 2 = 25**.
+   **Safe failure:** fixed `demo-cleanup-*` code; stale observations, changed
+   counts/bytes/dependencies or partial cleanup require a **new plan and approval**,
+   never adjusted expectations, startup drops or retry. Historical counts are
+   not current approved baselines.
+
+5. **Purpose: establish a fresh initialization baseline, then separately approve
+   the first business import.**
+   **Prerequisites/approval:** completed step 4, new schema/dependency/preserved-byte
+   observations, generation custody, independent initialization approval **and
+   separate import approval**, exact source mappings/captures and qualified
+   operator/witness bindings.
+   **Action:** prepare a fresh `InitializationDescriptor` using
+   `managed-schema-inventory-v3-utf8-sql-json`, absent `StoreState`, the approved
+   generation and explicit absent-Demo baselines. Do not relabel old v1/v2
+   fingerprints. Supply protected `NativeMaterials`; retained capture references
+   bind name, exact version, length and SHA through `managed_capture_inputs`,
+   without discovery/latest-file fallback. Only after both approvals may the
+   qualified `native_operator_store()` caller invoke
+   `ManagedStore.import_dataset(..., initialization=descriptor)` at checkpoint 0.
+   Baseline preparation is not bootstrap: initialization and first import commit
+   in **one transaction**, locking all 23 core tables.
+   **Expected:** independently reconciled approved dataset and baseline-only
+   history, not manufactured earlier history. Prepared counts are 59 entities,
+   12 relationships and 52 evidence from 123 existing synthetic rows; actual
+   committed counts require readback. **Safe failure:** `initial-*`,
+   `preserved-baseline-*`, capture/mapping failure or `outcome-unknown`; freeze and
+   reconcile the exact request. Never treat missing receipt/closed connection
+   as confirmed rollback or resubmit automatically.
+
+6. **Purpose: separately qualify application composition and signed-in UI.**
+   **Implementation blocker:** a supported managed startup/dependency-composition
+   entry and executable image/deployment integration remain **UNIMPLEMENTED**.
+   Existing hosted/pilot launchers cannot serve the factory through configuration
+   alone. `managed_packaging` measures artifacts, not an executable launcher.
+   This code gap is separate from identity/target, AF2 custody/recovery
+   qualification and approvals; completing those gates cannot substitute for
+   implementation. Startup/image work is being planned within the existing
+   UI-connection request; later documentation follows independent code review
+   and testing, not planning alone.
+   **Prerequisites/approval:** independently reviewed/tested startup and image/
+   deployment implementation, steps 1–5 acceptance, identity/target and AF2
+   custody/recovery qualification, and separate reviewed packaging/deployment/
+   configuration/activation and per-operation approvals.
+   **Action (blocked pending implementation):** independently pin the fresh managed build ID, wire fingerprint,
+   manifest SHA and asset bytes; provide `ManagedComposition`, transport policy,
+   authenticated/current-admission dependencies and request-local store factory
+   explicitly to `api.managed_app.create_app()`. Separately compose the existing
+   qualified AF2 witness and live worker registry; management must not receive
+   witness custody. A real HTTPS origin/target/configuration is still unresolved;
+   this section supplies none and permits no ad-hoc deployment wiring.
+   **Expected:** later separately witnessed actual UI/source/target/identity
+   acceptance. **Safe failure:** `managed-composition-*`, `managed-assets-*`,
+   `native-composition-unqualified`, `ontology-extension-unqualified` or transport/
+   delegation failure; remain disabled, never fall back to local/pilot/fixtures.
+   Publication, consumer assignment/execution, chat and MCP stay unavailable.
+
+### Troubleshooting and recovery limits
+
+| Symptom | Safe operator response |
+|---|---|
+| Missing composition or mismatched asset/packaging pin | Stop activation; independently measure/reapprove exact bytes/configuration. Do not weaken pins or select old assets. |
+| 401/403 or missing current shared-object/program rule | Re-establish approved identity/admission; never substitute workflow roles, request grants or service-identity SQL. |
+| `dataset-selection-required`, `selector-invalid`, `invalid-cursor` | Use an explicit admitted selection. Do not combine `limit` with `cursor`, edit a cursor or silently choose another dataset. |
+| `selection-stale` / draft 409 | Explicitly reselect; preserve draft edits until confirmed discard/reload. Never rebase/retry automatically. |
+| `outcome-unknown`, pending/unknown request status | Freeze writes; inspect the same UUID's scoped status. Only authoritative commit/abort resolves the fence. Sign-out does not roll back SQL. |
+| Custody rejects a hardlinked CA bundle | Retain the single-link guard; use approved independently protected custody material. CI's copy-mode dependency setup is not a runtime bypass. |
+| Maintenance/import/deployment partial or unknown | Stop for separately approved fresh observation and exact-state recovery review. No automatic drop, restore, rerun or migration rollback command is supplied. |
+
 ## Existing validation app update — prepared, NOT authorized to execute
 
 **2026-12-18 round-2 handoff, 16:15:29Z:** independent executor `7668`

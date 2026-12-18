@@ -8,7 +8,10 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, field_validator, model_validator
+from pydantic import (
+    BaseModel, ConfigDict, Discriminator, Field, StrictInt, StringConstraints, Tag,
+    field_validator, model_validator,
+)
 
 Hash = Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9a-f]{64}$")]
 Id = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=128,
@@ -313,9 +316,40 @@ class Event(Model):
     event_hash: Hash
 
 
+class OntologyEvent(Event):
+    """Explicit extension variant; legacy Event serialization is unchanged."""
+
+    format: Literal["af2-ontology-operations-1"] = "af2-ontology-operations-1"
+    phase: Literal["prepare", "commit", "abort"]
+
+
+def _journal_event_format(value):
+    """Select an explicit raw tag without running/coercing field validators.
+
+    Pydantic forbids before validators on a field-name discriminator. Preserve
+    the inherited strict primitive guard instead of removing it or defaulting
+    missing/unknown formats to an administrative event. Model instances are
+    also accepted here because serialization invokes callable discriminators.
+    """
+    if isinstance(value, dict):
+        tag = value.get("format")
+    elif isinstance(value, Event):
+        tag = value.format
+    else:
+        return None
+    return tag if type(tag) is str else None
+
+
+JournalEvent = Annotated[
+    Annotated[Event, Tag("authority-foundation-json-1")]
+    | Annotated[OntologyEvent, Tag("af2-ontology-operations-1")],
+    Discriminator(_journal_event_format),
+]
+
+
 class Checkpoint(Model):
     format: Literal["authority-foundation-json-1"] = FORMAT
-    event: Event
+    event: JournalEvent
     previous_checkpoint_hash: Hash | None
     pending_operation_id: UUID | None
     acknowledged_terminal_sequence: Counter
@@ -342,7 +376,7 @@ class Head(Model):
 
 class Snapshot(Model):
     state: State | None
-    events: Annotated[list[Event], Field(max_length=128)]
+    events: Annotated[list[JournalEvent], Field(max_length=128)]
     policies: Annotated[list[Policy], Field(max_length=16)]
     receipts: Annotated[list[Receipt], Field(max_length=32)]
 
@@ -364,7 +398,13 @@ def event_hash(event):
     value["after"] = {**value["after"], "frontier": {
         **value["after"]["frontier"], "event_hash": None,
     }}
-    return digest("event", value)
+    return digest("ontology-event" if isinstance(event, OntologyEvent) else "event", value)
+
+
+def checkpoint_domain(value):
+    value = document(value)
+    return ("ontology-checkpoint" if value["event"]["format"] == "af2-ontology-operations-1"
+            else "checkpoint")
 
 
 def checkpoint_unsigned(checkpoint):

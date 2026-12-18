@@ -1,0 +1,21 @@
+{
+  "format": "managed-portable-projection-trusted-test-pins-v1",
+  "scope": "SOURCE-DERIVED portable test projections only; not original private envelopes, fresh SQL captures, physical Fabric item qualification, hosted authorization or import approval.",
+  "manifest_sha256": "3ed4a5a537a306a83cee045d0551df41dfe4a1be62580671c56b31c66f512466",
+  "float64_fidelity_sha256": "cf5c123908462a2864234acdb6c93b999ecafc9d87b4393af0681ecf4b05a611",
+  "supplier_projection_sha256": "cc0407926ce82001a249c93a764c485db3a2804cc9ad54125bfb82ae088ea42d",
+  "recipe_sha256": "9831151f9ca91cd25564ac7054c5269a7c9bf1bf7d41f83a55af1f8b434218d5",
+  "actual_rows_fixture_sha256": "05f25869c4bacaac85ed701ef4824f027e5aebe2dde295f19dbc00e211e3979d",
+  "float_provenance_fixture_sha256": "1a291f7bf8ccd58bbb95fb49502e9fde77063721287546c104b8af6e25ca2f31",
+  "independent_verification": {
+    "verifier": "065",
+    "verified_at_utc": "2026-12-18T18:35:17Z",
+    "result": "PASS",
+    "rows": 123,
+    "objects": 16,
+    "bit_identical_float_values": 4,
+    "unresolved_scalar_array_references": 8,
+    "fabric_item_kind": "UNKNOWN",
+    "physical_item_type_verified": false
+  }
+}

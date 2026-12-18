@@ -8,7 +8,7 @@ from .config import Budget
 from .contracts import (
     CheckBody, Checkpoint, Event, Failure, Frontier, GenesisBody, Head, PolicyBody,
     ProviderResult, Receipt, ReceiptView, State, canonical, checkpoint_unsigned,
-    digest, document, event_hash, parse, require,
+    checkpoint_domain, digest, document, event_hash, parse, require,
 )
 from .transports import Session, authenticate
 from .verification import admitted, approvals, intent_for, receipt_result, verify
@@ -100,7 +100,7 @@ async def checkpoint_event(root, session, event, prior):
     # Enforce the full signed checkpoint bound BEFORE invoking a signing effect.
     placeholder = {**unsigned, "checkpoint_hash": "0" * 64, "signature": "A" * 512}
     canonical(placeholder, 65536)
-    value = {**unsigned, "checkpoint_hash": digest("checkpoint", unsigned)}
+    value = {**unsigned, "checkpoint_hash": digest(checkpoint_domain(unsigned), unsigned)}
     signature = await session.signer.sign(value)
     checkpoint = parse(Checkpoint, {**value, "signature": signature})
     await session.blobs.create(checkpoint)
@@ -120,7 +120,7 @@ def head_for(root, checkpoint, operation_id, *, mutation_count=None):
 
 class Provider:
     def __init__(self, *, root, clock, startup_gate, audit, mode="established",
-                 session_factory=Session, authenticator=authenticate):
+                 session_factory=Session, authenticator=authenticate, ontology=None):
         require(mode in ("genesis", "established"), 422, "invalid-deployment-mode")
         self.root, self.clock, self.gate, self.mode = root, clock, startup_gate, mode
         self.audit = audit
@@ -129,6 +129,7 @@ class Provider:
         self.inflight = False
         self.active = False
         self.genesis_pin = root.retained_genesis_checkpoint_hash
+        self.ontology = ontology
 
     def start(self):
         require(not self.active, 503, "operational-quarantine")
@@ -146,8 +147,11 @@ class Provider:
         budget.scan()
         checkpoints = await session.blobs.inventory()
         snapshot = await session.sql.snapshot()
+        ontology = None
+        if self.ontology is not None:
+            ontology = await self.ontology.verify_inventory(session, budget, checkpoints, snapshot)
         proof = verify(self.root, head, checkpoints, snapshot, owner=owner,
-                       genesis_pin=self.genesis_pin, allow_empty=empty)
+                       genesis_pin=self.genesis_pin, allow_empty=empty, ontology=ontology)
         again, etag = await session.head_blobs.head()
         require(again == head, 502, "head-changed-during-proof")
         return proof, etag

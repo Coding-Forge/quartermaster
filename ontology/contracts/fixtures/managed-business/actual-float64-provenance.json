@@ -1,0 +1,20 @@
+{
+  "format": "managed-actual-float64-test-provenance-v1",
+  "purpose": "Portable expectations from the independently accepted retained-native-value fidelity proof. Not current SQL, hosted authorization or import-admission proof.",
+  "proof_sha256": "5973f9fd44dc8411a41aa19fa20464015e9905c572c2ebad91039f884db8f3c0",
+  "capture_manifest_sha256": "2e655716e90a1dffbb3f2f230c7ed7b4f5d7bca4bd5155f0ad82888f2ff913f7",
+  "capture_sha256": "722131d7707525a4a4cbac096275183f3c0fbca0ea9ba2d426f5b4ad39ee2698",
+  "schema": "dbo",
+  "object": "qm_silver_supplier",
+  "column": "RiskScore",
+  "descriptor": {"type_name":"float","precision":53,"max_length":8,"scale":0},
+  "snapshot": "2026-12-01",
+  "dataset_version": "quartermaster-starter-v1",
+  "encoding": "Native Python float.hex(); integer-only reconstruction independently matched network-order IEEE-754 binary64 packing and exact hexadecimal readback.",
+  "values": [
+    {"SupplierId":"DEMO-SUP-001","captured_hex":"0x1.2c00000000000p+6","bits":"4052c00000000000"},
+    {"SupplierId":"DEMO-SUP-002","captured_hex":"0x1.9000000000000p+4","bits":"4039000000000000"},
+    {"SupplierId":"DEMO-SUP-003","captured_hex":"0x1.b800000000000p+5","bits":"404b800000000000"},
+    {"SupplierId":"DEMO-SUP-004","captured_hex":"0x1.4000000000000p+3","bits":"4024000000000000"}
+  ]
+}

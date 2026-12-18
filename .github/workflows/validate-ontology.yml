@@ -62,6 +62,8 @@ jobs:
         run: uv run --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'
       - name: Test pilot packaging, operator and SQL contracts with no cloud access
         run: uv run --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/contracts/cloud_pilot -p 'test_*.py'
+      - name: Test managed contracts with no cloud access
+        run: uv run --project ontology --locked --extra api --extra cloud-pilot --group api-test python -m unittest discover -s ontology/contracts/managed -p 'test_*.py'
 
   web:
     runs-on: ubuntu-latest
@@ -87,6 +89,15 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Typecheck, build and test the same-origin local UI
         run: npm --prefix ontology/web test
+      - name: Install optional managed browser API dependencies
+        run: uv sync --project ontology --locked --extra api --extra cloud-pilot
+      - name: Build and test the managed UI after legacy browser checks
+        run: |
+          export ONTOLOGY_MANAGED_BUILD_ID="ci-${GITHUB_SHA}"
+          ONTOLOGY_MANAGED_CONTRACT_FINGERPRINT=$(PYTHONPATH=ontology uv run --project ontology --locked --extra api --extra cloud-pilot python -B -c 'from api.managed_app import wire_fingerprint; print(wire_fingerprint())')
+          export ONTOLOGY_MANAGED_CONTRACT_FINGERPRINT
+          npm --prefix ontology/web run build:managed
+          (cd ontology/web && npx playwright test --config tests/managed/playwright.config.ts)
 
   delegated-sql:
     runs-on: ubuntu-latest

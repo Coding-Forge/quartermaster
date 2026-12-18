@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "build:pilot": "tsc --noEmit && vite build --config vite.pilot.config.ts",
+    "build:managed": "tsc --noEmit && vite build --config vite.managed.config.ts",
     "test:pilot": "playwright test --config tests/pilot/playwright.config.ts",
     "serve": "uv run --project .. --locked --extra api python ../local_api.py --allow-test-identities --seed-fixture --web",
     "test": "npm run build && playwright test"

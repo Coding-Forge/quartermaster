@@ -8,6 +8,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import math
+import re
 import struct
 from threading import Lock
 import time
@@ -19,7 +20,7 @@ from uuid import UUID, uuid4
 
 from .contracts import (
     Checkpoint, Failure, Head, Snapshot, b64, canonical, decode, document, parse,
-    require, signing_bytes, unb64,
+    checkpoint_domain, require, signing_bytes, unb64,
 )
 
 
@@ -72,7 +73,7 @@ class Tokens:
     def __init__(self, root, budget, http):
         self.root, self.budget, self.http = root, budget, http
 
-    async def token(self, client, scope, *, assertion=None):
+    async def token(self, client, scope, *, assertion=None, approved_ontology_scope=None):
         import jwt
         from cryptography.hazmat.primitives import hashes
 
@@ -99,7 +100,10 @@ class Tokens:
                     403, "delegation-denied")
             fields["grant_type"] = "client_credentials"
         else:
-            require(client is self.root.obo_client and scope == self.root.sql_scope,
+            require(client is self.root.obo_client and (
+                scope == self.root.sql_scope or (
+                    approved_ontology_scope == scope
+                    and re.fullmatch(r"api://[0-9a-f-]{36}/\.default", scope) is not None)),
                     403, "delegation-denied")
             fields.update(grant_type="urn:ietf:params:oauth:grant-type:jwt-bearer",
                           requested_token_use="on_behalf_of", assertion=assertion)
@@ -134,7 +138,7 @@ class Human:
                 401, "human-assertion-invalid")
 
 
-def authenticate(root, budget, assertion):
+def authenticate(root, budget, assertion, *, approved_oids=None):
     """Pinned Government issuer/JWT keys; never performs OIDC discovery."""
     import jwt
 
@@ -160,7 +164,7 @@ def authenticate(root, budget, assertion):
         oid = UUID(claims["oid"])
         require(str(oid) == claims["oid"], 401, "human-assertion-invalid")
         # Protected role bindings permit verification only, never head reservation.
-        require(oid in root.preliminary_operator_oids,
+        require(oid in (root.preliminary_operator_oids if approved_oids is None else approved_oids),
                 403, "preliminary-admission-denied")
         require(all(type(claims[k]) is int for k in ("exp", "nbf", "iat")),
                 401, "human-assertion-invalid")
@@ -174,8 +178,10 @@ def authenticate(root, budget, assertion):
 
 
 class Blobs:
-    def __init__(self, root, budget, http, token):
+    def __init__(self, root, budget, http, token, *, ontology=None):
         self.root, self.budget, self.http, self.token = root, budget, http, token
+        self.ontology = ontology
+        self.ontology_objects = {}
 
     def headers(self):
         return {
@@ -270,14 +276,61 @@ class Blobs:
                 break
         else:
             raise Failure(502, "inventory-incomplete")
-        require(sorted(names) == [self.slot(i) for i in range(1, len(names) + 1)])
+        slots = [name for name in names if re.fullmatch(
+            re.escape(self.root.namespace) + r"[0-9]{3}\.json", name)]
+        extras = set(names) - set(slots)
+        require(not extras or self.ontology is not None, 502, "unexpected-immutable-object")
+        require(sorted(slots) == [self.slot(i) for i in range(1, len(slots) + 1)])
         checkpoints, total = [], 0
-        for name in sorted(names):
+        for name in sorted(slots):
             checkpoint, size = await self.read_slot(name)
             total += size
             require(total <= 8 * 1024 * 1024, 502, "inventory-capacity")
             checkpoints.append(checkpoint)
+        self.ontology_objects = {}
+        for name in sorted(extras):
+            require(self.ontology.accepts_name(self.root, name), 502, "unexpected-immutable-object")
+            version = self.ontology.expected_version(self.root, name, checkpoints)
+            raw, version = await self.read_ontology_object(name, version=version)
+            self.ontology_objects[name] = (raw, version)
         return checkpoints
+
+    async def read_ontology_object(self, name, *, version=None):
+        require(self.ontology is not None and self.ontology.accepts_name(self.root, name),
+                503, "ontology-extension-unqualified")
+        suffix = "?" + urlencode({"versionid": version}) if version is not None else ""
+        _, headers, raw = await self.http.request(
+            "GET", self.ledger_url(name) + suffix, headers=self.headers(),
+            limit=self.ontology.maximum_object_bytes,
+        )
+        try:
+            until = parsedate_to_datetime(headers["x-ms-immutability-policy-until-date"])
+        except (KeyError, ValueError):
+            raise Failure(502, "immutable-protection-mismatch") from None
+        actual_version = headers.get("x-ms-version-id")
+        require(headers.get("x-ms-immutability-policy-mode", "").lower() == "locked"
+                and until.tzinfo is not None and until >= self.ontology.retained_until
+                and type(actual_version) is str and 0 < len(actual_version) <= 1024
+                and (version is None or actual_version == version),
+                502, "immutable-protection-mismatch")
+        self.budget.inventory(len(raw))
+        return raw, actual_version
+
+    async def create_ontology_object(self, name, raw):
+        require(self.ontology is not None and self.ontology.accepts_name(self.root, name)
+                and type(raw) is bytes and 0 < len(raw) <= self.ontology.maximum_object_bytes,
+                503, "ontology-extension-unqualified")
+        headers = self.headers()
+        headers.update({"If-None-Match": "*", "x-ms-blob-type": "BlockBlob",
+                        "Content-Type": "application/octet-stream"})
+        _, response, _ = await self.http.request(
+            "PUT", self.ledger_url(name), headers=headers, content=raw, accepted=(201,),
+        )
+        version = response.get("x-ms-version-id")
+        require(type(version) is str and bool(version), 502, "immutable-protection-mismatch")
+        actual, retained_version = await self.read_ontology_object(name, version=version)
+        require(actual == raw and retained_version == version)
+        return version
 
     async def read_slot(self, name):
         _, headers, raw = await self.http.request(
@@ -287,8 +340,9 @@ class Blobs:
             until = parsedate_to_datetime(headers["x-ms-immutability-policy-until-date"])
         except (KeyError, ValueError):
             raise Failure(502, "immutable-protection-mismatch") from None
+        required_until = self.ontology.retained_until if self.ontology is not None else self.root.end
         require(headers.get("x-ms-immutability-policy-mode", "").lower() == "locked"
-                and until.tzinfo is not None and until >= self.root.end,
+                and until.tzinfo is not None and until >= required_until,
                 502, "immutable-protection-mismatch")
         try:
             checkpoint = parse(Checkpoint, decode(raw))
@@ -319,7 +373,7 @@ class VaultSigner:
 
     async def sign(self, value):
         self.budget.check()
-        data = hashlib.sha256(signing_bytes("checkpoint", value)).digest()
+        data = hashlib.sha256(signing_bytes(checkpoint_domain(value), value)).digest()
         _, _, raw = await self.http.request(
             "POST", self.root.signing_key_uri + "/sign?api-version=7.4",
             headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"},
@@ -330,7 +384,7 @@ class VaultSigner:
                 and isinstance(result.get("value"), str))
         signature = result["value"]
         require(len(unb64(signature)) == 384)
-        self.root.signing_key.verify(signature, signing_bytes("checkpoint", value))
+        self.root.signing_key.verify(signature, signing_bytes(checkpoint_domain(value), value))
         return signature
 
 
@@ -551,6 +605,87 @@ class SqlJournal:
     async def append(self, event):
         return await self._call(event.phase, event)
 
+    async def ontology_intents(self, extension_schema_fingerprint):
+        """Bounded additional projection from the SAME delegated journal."""
+        self.human.recheck(self.budget)
+
+        def native():
+            self.connection.timeout = max(1, math.floor(self.budget.remaining()))
+            cursor = self.connection.cursor()
+            try:
+                cursor.execute(
+                    "EXEC authority_foundation.ReadOntologyIntents ?,?,?,?,?",
+                    str(self.root.tenant_id), str(self.human.oid),
+                    str(self.root.epoch), self.root.manifest_hash, extension_schema_fingerprint,
+                )
+                expected = ["operation_id", "prepare_sequence", "tenant_id", "oid", "operation",
+                            "binding_hash", "request_hash", "intent_hash", "sha256", "length",
+                            "intent_bytes"]
+                require(cursor.description is not None
+                        and [column[0] for column in cursor.description] == expected)
+                result, total = [], 0
+                while True:
+                    row = cursor.fetchone()
+                    if row is None:
+                        break
+                    require(len(result) < 32)
+                    value = dict(zip(expected, row))
+                    raw = value["intent_bytes"]
+                    require(type(raw) is bytes and 0 < len(raw) <= 1048576
+                            and type(value["length"]) is int and value["length"] == len(raw))
+                    total += len(raw)
+                    require(total <= 8 * 1024 * 1024, 502, "inventory-capacity")
+                    result.append(value)
+                require(not cursor.nextset())
+                return result
+            finally:
+                cursor.close()
+
+        async with asyncio.timeout(self.budget.remaining()):
+            result = await asyncio.to_thread(native)
+        self.budget.check()
+        return result
+
+    async def append_ontology(self, event, *, intent_bytes=None, closure_bytes=None):
+        """Closed extension routines, not arbitrary SQL or admin-op aliases."""
+        from .contracts import OntologyEvent
+
+        self.human.recheck(self.budget)
+        require(isinstance(event, OntologyEvent))
+        statements = {
+            "prepare": "EXEC authority_foundation.PrepareOntology ?,?,?,?,?,?",
+            "commit": "EXEC authority_foundation.CommitOntology ?,?,?,?,?",
+            "abort": "EXEC authority_foundation.AbortOntology ?,?,?,?,?,?",
+        }
+        parameters = [str(self.root.tenant_id), str(self.human.oid), str(self.root.epoch),
+                      self.root.manifest_hash, canonical(event, 49152).decode("ascii")]
+        if event.phase == "prepare":
+            require(type(intent_bytes) is bytes and 0 < len(intent_bytes) <= 1048576
+                    and closure_bytes is None)
+            parameters.append(intent_bytes)
+        elif event.phase == "abort":
+            require(type(closure_bytes) is bytes and 0 < len(closure_bytes) <= 1048576
+                    and intent_bytes is None)
+            parameters.append(closure_bytes)
+        else:
+            require(intent_bytes is None and closure_bytes is None)
+
+        def native():
+            self.connection.timeout = max(1, math.floor(self.budget.remaining()))
+            cursor = self.connection.cursor()
+            try:
+                cursor.execute(statements[event.phase], *parameters)
+                while True:
+                    require(cursor.description is None)
+                    if not cursor.nextset():
+                        break
+            finally:
+                cursor.close()
+
+        async with asyncio.timeout(self.budget.remaining()):
+            await asyncio.to_thread(native)
+        self.budget.check()
+
     async def close(self):
         if not self.closed:
             async with asyncio.timeout(self.budget.remaining()):
@@ -561,13 +696,14 @@ class SqlJournal:
 class Session:
     """Request-owned clients. Head channel survives pre-release cleanup only."""
 
-    def __init__(self, root, budget, human):
+    def __init__(self, root, budget, human, *, ontology=None):
         self.root, self.budget, self.human = root, budget, human
         self.work_http = Http(budget)
         self.head_http = Http(budget)
         self.sql = None
         self._connect_owner = None
         self.blobs = self.head_blobs = self.signer = None
+        self.ontology = ontology
 
     @property
     def native_closure_uncertain(self):
@@ -582,8 +718,8 @@ class Session:
                                             owner=self._connect_owner)
         storage = await tokens.token(self.root.witness_client, self.root.storage_scope)
         vault = await tokens.token(self.root.witness_client, self.root.vault_scope)
-        self.blobs = Blobs(self.root, self.budget, self.work_http, storage)
-        self.head_blobs = Blobs(self.root, self.budget, self.head_http, storage)
+        self.blobs = Blobs(self.root, self.budget, self.work_http, storage, ontology=self.ontology)
+        self.head_blobs = Blobs(self.root, self.budget, self.head_http, storage, ontology=self.ontology)
         self.signer = VaultSigner(self.root, self.budget, self.work_http, vault)
         return self
 

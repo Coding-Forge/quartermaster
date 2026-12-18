@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from .contracts import (
-    ACTIONS, PREFIX, Checkpoint, Event, Failure, Policy, Snapshot, canonical,
+    ACTIONS, PREFIX, Checkpoint, Event, Failure, OntologyEvent, Policy, Snapshot, canonical,
+    checkpoint_domain,
     checkpoint_unsigned, digest, document, event_hash, parse, require, signing_bytes,
 )
 
@@ -72,7 +73,8 @@ class Proof:
         return self.checkpoints[-1]
 
 
-def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, allow_empty=False):
+def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, allow_empty=False,
+            ontology=None):
     """Compare every byte, event, receipt, policy and projected frontier.
 
     No SQL-ahead/head-ahead/immutable-ahead discrepancy is repaired here. A
@@ -111,8 +113,9 @@ def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, 
         require(checkpoint.root_hash == root.manifest_hash
                 and checkpoint.target_root_hash == root.target_root_hash
                 and checkpoint.signing_key_version_ref == root.signing_key.reference
-                and checkpoint.checkpoint_hash == digest("checkpoint", checkpoint_unsigned(checkpoint)))
-        root.signing_key.verify(checkpoint.signature, signing_bytes("checkpoint", {
+                and checkpoint.checkpoint_hash == digest(checkpoint_domain(checkpoint),
+                                                        checkpoint_unsigned(checkpoint)))
+        root.signing_key.verify(checkpoint.signature, signing_bytes(checkpoint_domain(checkpoint), {
             **checkpoint_unsigned(checkpoint), "checkpoint_hash": checkpoint.checkpoint_hash,
         }))
         require(checkpoint.previous_checkpoint_hash == (prior.checkpoint_hash if prior else None)
@@ -143,7 +146,30 @@ def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, 
         require(event.actor_tenant_id == root.tenant_id
                 and event.recorded_utc.tzinfo is not None
                 and root.start <= event.recorded_utc < root.end)
-        if event.phase in ("genesis", "prepare"):
+        if isinstance(event, OntologyEvent):
+            require(ontology is not None, 503, "ontology-extension-unqualified")
+            ontology.verify_event(event, checkpoint, pending)
+            require(prior is not None and event.after_policy == event.before_policy)
+            if event.phase == "prepare":
+                require(pending is None and event.operation_id not in operations
+                        and event.prepare_sequence is None and event.prepare_checkpoint_hash is None
+                        and event.closure_evidence is None and event.receipt is None
+                        and after.mutation_count == event.before.mutation_count + 1 <= 32)
+                operations[event.operation_id] = checkpoint
+                pending = checkpoint
+            else:
+                require(pending is not None and isinstance(pending.event, OntologyEvent)
+                        and pending.event.operation_id == event.operation_id
+                        and event.actor_tenant_id == pending.event.actor_tenant_id
+                        and event.actor_oid == pending.event.actor_oid
+                        and event.request_hash == pending.event.request_hash
+                        and event.intent_hash == pending.event.intent_hash
+                        and event.prepare_sequence == pending.event.sequence
+                        and event.prepare_checkpoint_hash == pending.checkpoint_hash
+                        and event.intent is None
+                        and after.mutation_count == event.before.mutation_count)
+                pending = None
+        elif event.phase in ("genesis", "prepare"):
             require(pending is None and event.operation_id not in operations
                     and event.intent is not None and event.prepare_sequence is None
                     and event.prepare_checkpoint_hash is None and event.closure_evidence is None)
@@ -195,6 +221,7 @@ def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, 
                     and event.prepare_sequence == pending.event.sequence
                     and event.prepare_checkpoint_hash == pending.checkpoint_hash
                     and after.mutation_count == event.before.mutation_count)
+            require(not isinstance(pending.event, OntologyEvent))
             proposed = parse(Policy, pending.event.intent["request"]["policy"])
             if event.phase == "commit":
                 require(event.after_policy == proposed and event.closure_evidence is None)
@@ -217,7 +244,9 @@ def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, 
             terminal_sequence = index
             outcome = "aborted" if event.phase == "abort" else "committed"
             receipt = event.receipt
-            result = receipt_result(event.operation_id, event.request_hash, after, outcome)
+            result = (ontology.receipt_result(event, after, outcome)
+                      if isinstance(event, OntologyEvent)
+                      else receipt_result(event.operation_id, event.request_hash, after, outcome))
             # Result frontier excludes event_hash for the receipt/event self-hash.
             result["frontier"]["event_hash"] = None
             require(receipt is not None and receipt.request_id == event.operation_id
@@ -231,7 +260,10 @@ def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, 
                 and checkpoint.pending_operation_id == after.pending_operation_id
                 and checkpoint.acknowledged_terminal_sequence == terminal_sequence)
         prior = checkpoint
-    require(pending is None, 503, "provider-fenced")
+    require(pending is None or (
+        ontology is not None and owner == pending.event.operation_id
+        and isinstance(pending.event, OntologyEvent)
+    ), 503, "provider-fenced")
     require(snapshot.policies == expected_policies and snapshot.receipts == expected_receipts
             and snapshot.state == checkpoints[-1].event.after)
     last = checkpoints[-1]
@@ -247,11 +279,12 @@ def _verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, 
     return Proof(snapshot, checkpoints)
 
 
-def verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, allow_empty=False):
+def verify(root, head, checkpoints, snapshot, *, owner=None, genesis_pin=None, allow_empty=False,
+           ontology=None):
     """Stored invalid formats/signatures are integrity failures, not client errors."""
     try:
         return _verify(root, head, checkpoints, snapshot, owner=owner, genesis_pin=genesis_pin,
-                       allow_empty=allow_empty)
+                       allow_empty=allow_empty, ontology=ontology)
     except Failure as error:
         if error.status in (400, 401, 403, 404, 413, 422):
             raise Failure(502, "integrity-mismatch") from None

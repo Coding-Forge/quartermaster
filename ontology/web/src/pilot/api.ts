@@ -124,6 +124,10 @@ function schemaMatch(value: unknown, ruleValue: unknown): boolean {
   }
   return true;
 }
+/** Pure packaged-schema wire admission, shared without pilot requests/storage. */
+export function matchesCatalogSchema(value: unknown): value is CatalogDocument {
+  return schemaMatch(value, packagedSchema);
+}
 function record(value: unknown): VersionRecord {
   const base = summary(value, true);
   const v = object(value);

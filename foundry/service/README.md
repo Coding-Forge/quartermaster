@@ -1,5 +1,128 @@
 # Authenticated hosted Quartermaster API and browser UI
 
+## Source-derived catalog runtime — default off
+
+**2026-12-18: code-only approved (`aae0e4bd`); scoped offline checks PASS per independent executor `6e624c98`, not live qualification.**
+No source-catalog native Driver 18/live SQL, hosted OBO or signed-in UI acceptance
+has been established. Historical deployment results below do not qualify this
+slice. Business evidence remains in the source; only source-derived definitions/
+mappings and an import receipt belong in the two new `ontology_i2` tables.
+
+`QUARTERMASTER_SOURCE_CATALOG_ENABLED` defaults to `false` and accepts only literal
+`true`/`false`. Enabling requires existing delegated-chat/certificate settings,
+an explicit `QUARTERMASTER_EXPLORATION_MODEL_DEPLOYMENT`, and protected
+`QUARTERMASTER_SOURCE_CATALOG_CONFIG` JSON. Startup validates configuration but
+does not install, import, grant or publish. Activation requires separate approval.
+
+The following is the **exact configuration shape**, a template, not deployable
+values. Substitute approved environment-placeholder values before serialization;
+revision placeholders must become positive JSON integers, not strings. The
+application parses JSON; it does **not** expand `${...}` itself.
+
+```text
+{
+  "registrations": [{
+    "registration_id": "${REGISTRATION_ID}",
+    "target": {
+      "server": "${CATALOG_TARGET_HOST}",
+      "database": "${CATALOG_TARGET_DATABASE}",
+      "endpoint_kind": "catalog_target"
+    },
+    "source": {
+      "server": "${SOURCE_WAREHOUSE_HOST}",
+      "database": "${SOURCE_WAREHOUSE_DATABASE}",
+      "endpoint_kind": "source_warehouse"
+    },
+    "pin": {
+      "artifact_id": "${ARTIFACT_ID}",
+      "artifact_version": "${ARTIFACT_VERSION}",
+      "artifact_sha256": "${ARTIFACT_SHA256}",
+      "source_registry_id": "${SOURCE_REGISTRY_ID}",
+      "source_registry_revision": ${SOURCE_REGISTRY_REVISION},
+      "admission_revision": ${ADMISSION_REVISION}
+    },
+    "source_id": "${SOURCE_ID}",
+    "source_slice": {
+      "object_schema": "dbo",
+      "object_name": "qm_gold_exposure_evidence",
+      "supplier_ids": ["${APPROVED_OBSERVED_SUPPLIER_ID}"],
+      "program_ids": ["${APPROVED_OBSERVED_PROGRAM_ID}"],
+      "snapshot": "2026-12-01"
+    }
+  }],
+  "admissions": {"${CALLER_OBJECT_ID}": ["${REGISTRATION_ID}"]}
+}
+```
+
+Registrations are the protected exact host/database allowlist, not request
+parameters: target requires `*.high-database.fabric.microsoft.us`, source
+requires `*.high-datawarehouse.fabric.microsoft.us`. Suffix validation is not
+permission to substitute a host. Existing Warehouse validation is not broadened.
+Both connections enforce Driver 18, encryption and certificate validation.
+Every metadata and evidence read uses the validated user's Government
+certificate-backed OBO; **no CLI, managed-identity or other SQL fallback**.
+Admission is keyed by tenant-local `oid`; source program scope also intersects
+the existing per-user `QUARTERMASTER_PROGRAM_POLICIES`. Source IDs, registry
+revision and artifact identity/hash must match the stored canonical DRAFT.
+No latest/default pin or published-approval claim is inferred.
+
+### Question/API and UI behavior
+
+When enabled, the existing same-origin `POST /questions` discovers only protected,
+caller-admitted registrations, routes among admitted capabilities, inspects the
+chosen metadata and plans only `supplier_dependencies` for an explicit supplier
+ID present in user text. Discovery is not workspace inventory. At most two
+model requests (routing/planning) precede deterministic evidence rendering;
+metadata, not returned business rows, goes to the source planner. No fallback
+to another workflow follows source failure or denial.
+
+Illustrative request using an identifier present in the curated observation
+(not an instruction or approval to call a live endpoint):
+
+```http
+POST /questions
+Authorization: Bearer ${DELEGATED_API_ACCESS_TOKEN}
+Content-Type: application/json
+
+{"question":"Show recorded dependencies for DEMO-SUP-001.","snapshot_date":"2026-12-01","clarification_context":[]}
+```
+
+The body admits only `question` (1–4,000 characters), optional ISO
+`snapshot_date` and up to six `{role,content}` clarification turns. A different
+source snapshot is rejected. Requests cannot supply registration/pin, SQL,
+connection settings, caller identity or grants. Example source-planner
+clarification response, not a recorded execution:
+
+```json
+{"request_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","status":"clarification","answer":"Please specify the supplier ID and intended source for the dependency question.","routing":{"workflow":"source_catalog","source_scope":"Admitted source ${SOURCE_ID}: dbo.qm_gold_exposure_evidence"},"tool_result":null}
+```
+
+Evidence-bearing responses use `answered` or `no_matching_authorized_evidence`
+and `tool_result.format=source-dependency-answer-v1`: authorized program scope,
+program/part lists, checked supplier/program/part/BOM/quantity/sole-source facts,
+`schedule_impact_calculated:false`, limitations and exact DRAFT provenance/pin.
+Only the fixed `2026-12-01` / `quartermaster-starter-v1` /
+`direct-dependency-v1` same-row Gold projection is supported, capped at 200
+returned rows. Null/type/version/scope/grain conflicts and overflow fail closed.
+No match is not proof of no dependency or impact; quantities have no inferred unit.
+No joins, global-key guarantees, delay/readiness or schedule-slip calculation.
+
+The existing one-question-box UI validates this distinct response, renders
+source facts and **SOURCE-DERIVED DRAFT METADATA** provenance as text, and clears
+stale results on failure/context changes. Operator admission is not publication.
+There is no source-catalog management/import/publication HTTP endpoint.
+
+Errors use `{"detail":{"code":"source_catalog_stale","request_id":"…"}}`.
+`401 authentication_required/reauthentication_required`: restore approved user
+sign-in/delegation; `403 source_not_admitted/source_access_denied`: inspect exact
+admission, program scope and user SQL rights without broadening them;
+`409 source_catalog_stale`: inspect the protected pin/content, never retry with
+a replacement; `422 invalid_request`: correct body/snapshot;
+`429 source_catalog_busy`: two requests are already active in this app instance;
+`503 source_backend_unavailable`: investigate protected config, OBO, Driver 18
+and exact objects. Report only fixed code/request ID, never tokens, rows,
+connection strings or native exception text.
+
 **Current identity contract - December 11, 2026:** all hosted Fabric reads,
 including supply-chain tools, material enrichment and Explore, require the
 signed-in user's certificate-backed OBO identity. Managed identity is retained

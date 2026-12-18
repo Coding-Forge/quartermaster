@@ -4,6 +4,7 @@ import { presentMaterial } from "./material.js";
 import { checkExploration, ExplorationCheckError } from "./exploration-check.js";
 import { ExplorationQuestionError, renderExplorationTable, validateExplorationResult } from "./exploration-questions.js";
 import { getExplorationSchema, ExplorationSchemaError, renderExplorationSchema } from "./exploration-schema.js";
+import { presentSourceCatalog, SourceCatalogError, validateSourceCatalogGuidance, validateSourceCatalogResult } from "./source-catalog.js";
 
 const examples = {
   overview: "What can you tell me about our supplies?",
@@ -12,6 +13,8 @@ const examples = {
   "supplier-risk": "What drives DEMO-SUP-001's risk as of 2026-12-01?",
 };
 const element = (id) => document.getElementById(id);
+const validRequestId = (value) => typeof value === "string" && value.length === 36
+  && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 let auth;
 let signedIn = false;
 let busy = false;
@@ -276,6 +279,7 @@ element("question-form").addEventListener("submit", async (event) => {
       const messages = {
         401: "Your session was rejected. Sign in again.",
         403: "Your account cannot access the requested program or its Fabric data.",
+        409: "The source-catalog pin is stale. No answer was retained. Start a new question; the request was not retried.",
         422: "The question was rejected. Use a complete question of at most 4,000 characters.",
         429: "The pilot is busy. Wait before submitting again.",
         502: "The service could not verify an answer. No unverified data was returned.",
@@ -283,30 +287,46 @@ element("question-form").addEventListener("submit", async (event) => {
       };
       if (response.status === 401) await clearSession();
       let correlation = "";
-      if ([502, 503].includes(response.status)) {
-        const body = await response.json().catch(() => ({}));
-        const match = typeof body.detail === "string"
-          && body.detail.match(/Request ID: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-        if (match) correlation = ` Request ID: ${match[1]}`;
+      const body = await response.json().catch(() => null);
+      const detail = body?.detail;
+      if (detail && typeof detail === "object" && !Array.isArray(detail)
+          && Object.keys(detail).length === 2 && Object.hasOwn(detail, "code")
+          && Object.hasOwn(detail, "request_id") && typeof detail.code === "string"
+          && detail.code.match(/^[a-z][a-z0-9_]{0,63}$/)?.[0] === detail.code
+          && validRequestId(detail.request_id)) {
+        correlation = ` Request ID: ${detail.request_id}`;
+      } else if ([409, 502, 503].includes(response.status) && typeof detail === "string") {
+        const match = detail.match(/Request ID: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+        if (match && validRequestId(match[1])) correlation = ` Request ID: ${match[1]}`;
       }
       throw new DisplayError((messages[response.status] || "The request failed. Try again later.") + correlation);
     }
     const result = await response.json();
-    if (typeof result.answer !== "string" || !result.answer.trim()
+    if (!result || typeof result.answer !== "string" || !result.answer.trim()
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.request_id)) {
       throw new DisplayError("The service returned an unexpected response.");
     }
+    const sourceCatalog = routing && result.routing?.workflow === "source_catalog";
+    if (sourceCatalog) {
+      if (["clarification", "unsupported"].includes(result.status)) validateSourceCatalogGuidance(result);
+      else validateSourceCatalogResult(result);
+    }
+    else if (result.tool_result?.format === "source-dependency-answer-v1") {
+      throw new DisplayError("The service returned an unexpected source-catalog route.");
+    }
     if (routing) {
       const selected = result.routing;
-      if (!selected || !["supply_chain", "exploration", "clarify_source", "clarify_question", "unsupported"].includes(selected.workflow)
-        || (["supply_chain", "exploration"].includes(selected.workflow)
+      if (!selected || !["supply_chain", "exploration", "source_catalog", "clarify_source", "clarify_question", "unsupported"].includes(selected.workflow)
+        || (["supply_chain", "exploration", "source_catalog"].includes(selected.workflow)
           ? typeof selected.source_scope !== "string" || !selected.source_scope.trim() || selected.source_scope.length > 256
           : selected.source_scope !== null || !["clarification", "unsupported"].includes(result.status))) {
         throw new DisplayError("The service returned an unexpected route.");
       }
       if (selected.workflow === "exploration") validateExplorationResult(result);
       if (selected.source_scope) {
-        element("routing-context").textContent = `Selected workflow: ${selected.workflow === "supply_chain" ? "Supply-chain analysis" : "Recorded-data exploration"}. Source scope: ${selected.source_scope}.`;
+        const workflow = sourceCatalog ? "Source-catalog dependencies"
+          : selected.workflow === "supply_chain" ? "Supply-chain analysis" : "Recorded-data exploration";
+        element("routing-context").textContent = `Selected workflow: ${workflow}. Source scope: ${selected.source_scope}.`;
         element("routing-context").hidden = false;
       }
     }
@@ -350,11 +370,11 @@ element("question-form").addEventListener("submit", async (event) => {
       return;
     }
     if (!result.tool_result || typeof result.tool_result !== "object"
-        || (result.status !== undefined && result.status !== "answered")) {
+        || (!sourceCatalog && result.status !== undefined && result.status !== "answered")) {
       throw new DisplayError("The service returned an unexpected response.");
     }
-    const presentation = presentAnswer(result);
-    const material = presentMaterial(result);
+    const presentation = sourceCatalog ? presentSourceCatalog(result) : presentAnswer(result);
+    const material = sourceCatalog ? null : presentMaterial(result);
     element("answer").textContent = presentation.conclusion;
     element("answer-facts").replaceChildren(...presentation.facts.map((fact) => {
       const item = document.createElement("li");
@@ -369,7 +389,7 @@ element("question-form").addEventListener("submit", async (event) => {
     element("answer-caveat").hidden = !presentation.limitation;
     element("technical-answer").textContent = result.answer;
     element("technical-summary").hidden = presentation.conclusion === result.answer;
-    element("material-notice").hidden = Boolean(material) || !Array.isArray(result.tool_result.programs);
+    element("material-notice").hidden = sourceCatalog || Boolean(material) || !Array.isArray(result.tool_result.programs);
     if (material) {
       element("material-summary").textContent = material.summary;
       element("material-limitations").textContent = material.limitation;
@@ -404,12 +424,12 @@ element("question-form").addEventListener("submit", async (event) => {
     if (assisted && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(result.snapshot_date)) element("snapshot").value = result.snapshot_date;
     element("status").textContent = "Answer ready. A new question will not use this question as context.";
   } catch (failure) {
-    element("routing-context").hidden = true;
-    element("routing-context").textContent = "";
+    clearResult();
     element("status").textContent = "No answer returned.";
     error(failure instanceof TypeError || failure.name === "TimeoutError"
       ? "The request could not complete. Check connectivity before submitting again; it may still be running on the server."
-      : failure instanceof DisplayError || failure instanceof ExplorationQuestionError ? failure.message : "The service returned an unexpected response.");
+      : failure instanceof DisplayError || failure instanceof ExplorationQuestionError
+        || failure instanceof SourceCatalogError ? failure.message : "The service returned an unexpected response.");
   } finally {
     busy = false;
     controls();

@@ -33,8 +33,13 @@ COPY foundry/tools/obsolescence.py foundry/tools/obsolescence.py
 COPY foundry/tools/supplier_risk.py foundry/tools/supplier_risk.py
 COPY foundry/tools/material_readiness.py foundry/tools/material_readiness.py
 COPY foundry/tools/supply_overview.py foundry/tools/supply_overview.py
+COPY foundry/tools/source_dependencies.py foundry/tools/source_dependencies.py
+COPY foundry/tools/source_catalog_contract.py foundry/tools/source_catalog_contract.py
+COPY ontology/contracts/validate.py ontology/contracts/validate.py
+COPY ontology/contracts/catalog.schema.json ontology/contracts/catalog.schema.json
 COPY foundry/agents/program_exposure.py foundry/agents/program_exposure.py
 COPY foundry/agents/assisted_questions.py foundry/agents/assisted_questions.py
+COPY foundry/agents/source_questions.py foundry/agents/source_questions.py
 COPY foundry/prompts/program-exposure-agent.system.md foundry/prompts/program-exposure-agent.system.md
 COPY foundry/prompts/program-exposure-obsolescence-agent.system.md foundry/prompts/program-exposure-obsolescence-agent.system.md
 COPY foundry/prompts/program-exposure-risk-agent.system.md foundry/prompts/program-exposure-risk-agent.system.md
@@ -46,6 +51,7 @@ COPY foundry/service/delegated_chat.py foundry/service/delegated_chat.py
 COPY foundry/service/exploration.py foundry/service/exploration.py
 COPY foundry/service/exploration_questions.py foundry/service/exploration_questions.py
 COPY foundry/service/question_routing.py foundry/service/question_routing.py
+COPY foundry/service/source_catalog.py foundry/service/source_catalog.py
 COPY --from=web-build /web/dist foundry/service/web/dist
 
 USER appuser

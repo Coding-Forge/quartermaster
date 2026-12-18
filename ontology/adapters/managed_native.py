@@ -104,8 +104,9 @@ class NativeOperatorBinding(NativeBinding):
 class ExistingCertificateObo:
     """Reuse the existing explicit Government certificate/OBO implementation."""
 
-    def __init__(self, *, validated_caller, settings):
+    def __init__(self, *, validated_caller, settings, certificate_materials=None):
         self.caller, self.settings = validated_caller, settings
+        self.certificate_materials = certificate_materials
 
     async def certificate_obo(self, subject: Subject, scope: str) -> str:
         require(scope == "https://database.usgovcloudapi.net/.default"
@@ -122,7 +123,9 @@ class ExistingCertificateObo:
             from delegated_identity import exchange_token
             from delegated_probe import vault_certificate_credential
 
-            credential = vault_certificate_credential(self.settings)
+            credential = (self.certificate_materials.certificate_credential()
+                          if self.certificate_materials is not None
+                          else vault_certificate_credential(self.settings))
             require(type(credential) is dict and "private_key" in credential
                     and "thumbprint" in credential, "certificate-unavailable", 503)
             try:
@@ -416,9 +419,19 @@ class NativeWorkerRegistry:
                 "native-worker-binding-unqualified", 503)
         self.fingerprint = native_fingerprint
         self._workers = {}
+        self._accepting = True
+
+    def stop_accepting(self):
+        self._accepting = False
+
+    def drained(self):
+        return all(session._closed and not session._failed
+                   and session._connection is None
+                   and all(future.done() for future in session._futures)
+                   for session, _, _ in self._workers.values())
 
     def register(self, session, intent, prepared):
-        require(intent.request_uuid not in self._workers and len(self._workers) < 32,
+        require(self._accepting and intent.request_uuid not in self._workers and len(self._workers) < 32,
                 "native-worker-binding-unqualified", 503)
         self._workers[intent.request_uuid] = (session, intent, prepared)
 
@@ -649,7 +662,8 @@ class WorkerQuery(Strict):
 
 
 def create_worker_status_app(*, registry: NativeWorkerRegistry, identity,
-                             expected_witness_client_id: str, public_host: str):
+                             expected_witness_client_id: str, public_host: str,
+                             transport_inspector=None):
     """Explicit internal composition, no startup work or browser capability.
 
     Reuses the existing Government JWT verifier. Its protected admission settings
@@ -671,16 +685,22 @@ def create_worker_status_app(*, registry: NativeWorkerRegistry, identity,
         try:
             async with asyncio.timeout(15):
                 headers = request.scope.get("headers", [])
-                require(len({k.lower() for k, _ in headers}) == len(headers)
-                        and sum(len(k) + len(v) for k, v in headers) <= 32768
-                        and request.url.scheme == "https"
-                        and request.headers.get("host") == public_host
-                        and not request.url.query, "transport-denied", 403)
-                require(not any(k in request.headers for k in (
-                    "origin", "cookie", "forwarded", "x-demo-actor", "x-ms-client-principal"))
-                    and not any(k.lower().startswith(("x-forwarded-", "x-actor", "x-user",
-                        "x-identity", "x-role", "x-tenant", "x-oid")) for k in request.headers),
-                    "transport-denied", 403)
+                if transport_inspector is None:
+                    require(len({k.lower() for k, _ in headers}) == len(headers)
+                            and sum(len(k) + len(v) for k, v in headers) <= 32768
+                            and request.url.scheme == "https"
+                            and request.headers.get("host") == public_host
+                            and not request.url.query, "transport-denied", 403)
+                    require(not any(k in request.headers for k in (
+                        "origin", "cookie", "forwarded", "x-demo-actor", "x-ms-client-principal"))
+                        and not any(k.lower().startswith(("x-forwarded-", "x-actor", "x-user",
+                            "x-identity", "x-role", "x-tenant", "x-oid")) for k in request.headers),
+                        "transport-denied", 403)
+                else:
+                    from managed_runtime import ValidatedTransport
+                    inspected = await transport_inspector(request)
+                    require(type(inspected) is ValidatedTransport and inspected.worker
+                            and inspected.host == public_host, "transport-denied", 403)
                 require("content-encoding" not in request.headers
                         and request.headers.get("content-type") == "application/json",
                         "media-type-unsupported", 415)

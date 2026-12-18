@@ -1,0 +1,15 @@
+{
+  "format": "ontology-managed-test-runtime-pins-v1",
+  "fingerprints": {
+    "extension_reader_fingerprint": "f30bcc5b3d25a4167290a1c1f9228563c74756ef10a9642cfaf7463574a5e614",
+    "coordinator_fingerprint": "f88aafbfd5cdd88314ba766ebdfe65c8e70d173fef93ac92d007b90c72844e35",
+    "target_verifier_fingerprint": "a1c090cda6b0aee8325add314d8a6922f98aff7bf758b2d745f68fa414aeb72c",
+    "native_transport_fingerprint": "c80c548e2c8326e1d5463f8288e367518404dca1dbc52b0c5a218453686d20af"
+  },
+  "image_release": {
+    "format": "ontology-managed-image-v1",
+    "build_id": "ci-2b7b1639b5e488ae23e6715af3a49caa322ff861",
+    "contract_fingerprint": "7f6419ea96f2ac6860b309638e8a3dbc346af63a8fbac2f5cd4dcc3d98059141",
+    "asset_manifest_sha256": "cf0163b8ec7ab4d1c4fb75181cceeb53cf88f3d2b47be3a4259a398cb2702eee"
+  }
+}

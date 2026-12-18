@@ -2,27 +2,51 @@
 
 ## Managed business records — operational hold
 
-**2026-12-18, draft PR #107:** supplied Code Reviewer `c7` source/test approval
-and six passing ontology CI jobs release docs for independent Architect2c review.
-They authorize **no live operation**. No SQL, migration, business import, drop
-or deployment ran for this feature. Earlier source-catalog metadata and
-old/pilot applications are not evidence of this managed import or UI connection.
-The separate existing-app-update procedure below does not deploy this factory.
+**2026-12-18 runtime checkpoint:** Code Reviewer `c7` approved the supported
+default-off startup/dependency composition and dedicated image/context source.
+Focused runtime/infra/Bicep checks and final workflow guard passed. Actual
+Docker build/execution remains **PENDING** (local Docker unavailable), not a new
+image-CI pass. Independent Architect2c documentation review precedes commit.
+This authorizes **no live operation**: no managed migration, business import,
+grants, drop, deployment or connected live UI. The supplied target remains
+**38 tables / 13 existing rows**, protected SourceCatalog **1 + 1**, with all
+seven Demo tables present. Earlier metadata and old/pilot applications are not
+evidence of this business import or UI connection.
 
 Implemented surfaces and synthetic HTTP messages are in
 [`ontology/README.md`](../ontology/README.md#source-backed-managed-records--default-off);
 mock/CI evidence is [separate](testing-and-validation.md#managed-business-records--supplied-validation).
-There is **no managed deployment CLI, launcher flag or supported live runner**.
-Do not pass managed options to `local_api.py`, `cloud_pilot.py`, the pilot image
-or the existing hosted service.
+The dedicated entry/image now exists; hosted/pilot launchers cannot select it
+through configuration alone. Its command is `python ontology/managed_startup.py`
+inside the dedicated image, not flags for `local_api.py`, `cloud_pilot.py` or the
+existing hosted service. Default `ONTOLOGY_MANAGED_ENABLED=false` exits without
+credentials or a listener; enabled startup requires the closed
+`ONTOLOGY_MANAGED_BOOTSTRAP` and independently approved protected materials.
+This is an implemented startup contract, **not permission to run it live**.
+
+`infra/prepare_managed_app_update.py` and
+`infra/bicep/managed-existing-app-update.bicep` provide a separate existing-App-
+Service **disabled staging** path. Preparation requires the exact existing site
+already **Stopped**, complete fresh protected snapshots, exclusive maintenance,
+an already-attached approved identity and reviewed image/bootstrap/deployment
+pins. It preserves unrelated writable settings/configuration and TLS bindings;
+the template writes appsettings before web, keeps managed mode false and does
+not stop/start the site or activate the service. It does not create identity,
+grants or resources. Writes are nontransactional; declaration references and
+offline preservation tests are not live ARM preservation proof. No live update
+has run. The older source-catalog existing-app-update procedure below is not
+this managed staging path.
 
 ### Approval-gated sequence — not execution authorization
 
 For all numbered steps, the **explicit working directory** is
 `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/worktrees/ontology-business-management-20261218`.
 These are exact artifact/composition review actions, not shell deployment
-instructions. No live command is supplied because operator wiring, actual
-target/configuration and native qualification remain gates. Keep protected
+instructions. No live command is supplied because image execution/acceptance,
+actual target/configuration and native qualification remain gates. Runnable
+maintenance tooling is still under development, unreviewed and **excluded**
+from this checkpoint; the following DDL/rendering boundaries do not make that
+tool available. Keep protected
 inputs, approvals and archives outside tracked files. Report only fixed codes,
 safe IDs/hashes and redacted disposition; never tokens, identities, rows, raw SQL
 errors or private configuration.
@@ -65,6 +89,10 @@ errors or private configuration.
    independently validate/approve the returned SQL/hash/parameters before any
    qualified external execution of `0007_managed_retire_unused.sql`.
    Preserve the two SourceCatalog tables and seven Demo tables.
+   The reviewed owned-CHECK guard correction admits only the retiring table's
+   legitimate enabled/trusted CHECK-column dependencies; retained-table,
+   cross-table, module and unresolved dependencies still deny. Its eight
+   existing passing tests do not qualify or execute native DDL.
    **Expected:** 23 empty v3 managed tables; no `GroupHistory`, `BindingRevision`,
    `ExecutionBinding`, `AssignmentRevision`, `UseCase`, `ReleaseSource`, `Release`
    or `CalculationRun`; retained release/calculation references NULL-only.
@@ -120,28 +148,36 @@ errors or private configuration.
    as confirmed rollback or resubmit automatically.
 
 6. **Purpose: separately qualify application composition and signed-in UI.**
-   **Implementation blocker:** a supported managed startup/dependency-composition
-   entry and executable image/deployment integration remain **UNIMPLEMENTED**.
-   Existing hosted/pilot launchers cannot serve the factory through configuration
-   alone. `managed_packaging` measures artifacts, not an executable launcher.
-   This code gap is separate from identity/target, AF2 custody/recovery
-   qualification and approvals; completing those gates cannot substitute for
-   implementation. Startup/image work is being planned within the existing
-   UI-connection request; later documentation follows independent code review
-   and testing, not planning alone.
-   **Prerequisites/approval:** independently reviewed/tested startup and image/
-   deployment implementation, steps 1–5 acceptance, identity/target and AF2
-   custody/recovery qualification, and separate reviewed packaging/deployment/
-   configuration/activation and per-operation approvals.
-   **Action (blocked pending implementation):** independently pin the fresh managed build ID, wire fingerprint,
-   manifest SHA and asset bytes; provide `ManagedComposition`, transport policy,
-   authenticated/current-admission dependencies and request-local store factory
-   explicitly to `api.managed_app.create_app()`. Separately compose the existing
-   qualified AF2 witness and live worker registry; management must not receive
-   witness custody. A real HTTPS origin/target/configuration is still unresolved;
-   this section supplies none and permits no ad-hoc deployment wiring.
+   **Implemented boundary:** `managed_startup.py` now acquires sealed Government
+   materials and composes settings, current policy, request-local native stores,
+   worker registry/status app and verified preloaded assets before listening.
+   `managed/Dockerfile` / `context.py` supply the dedicated nonroot image/context.
+   **Prerequisites/approval:** actual image build/start and four-selector
+   acceptance (still pending), steps 1–5 acceptance, identity/target and AF2
+   custody/recovery qualification, and separate reviewed release/staging/
+   configuration/activation and per-operation approvals. Development image
+   inputs are not a qualified release.
+   **Action (held for those prerequisites):** independently review the exact
+   image digest, build/wire/asset/packaging pins and exact-version bundle pins
+   in `managed_bootstrap.DeploymentPins` / `Bootstrap`; verify existing Blob/
+   Key Vault/image-pull access and the actual origin's qualified `direct-https`
+   or `appservice-proxy` transport. Inspect the complete stopped-site staging
+   proposal from `prepare_managed_app_update.py` and the exact reviewed
+   `managed-existing-app-update.bicep` parameters before separately approving
+   preview/apply. Reobserve stopped state and TLS/configuration preservation
+   before and after any later authorized update; never infer atomic ARM
+   preconditions or auto-retry a partial write. Staging remains disabled;
+   activation/start and signed-in acceptance require separate approval.
+   Separately qualify the AF2 witness, identity and recovery path; management
+   must not receive witness custody. No real HTTPS origin/target/configuration
+   is supplied here and no ad-hoc deployment wiring is authorized.
    **Expected:** later separately witnessed actual UI/source/target/identity
-   acceptance. **Safe failure:** `managed-composition-*`, `managed-assets-*`,
+   acceptance, including separately demonstrated mutations and AF2-confirmed
+   abort acknowledgment, not inferred from startup/native version reads or
+   worker fencing. Full browser acceptance is still pending; customer concurrency
+   remains outside this checkpoint on operator backlog.
+   **Safe failure:** startup emits `managed-startup-failed`, exit 1; retain only
+   the fixed code/redacted disposition. `managed-composition-*`, `managed-assets-*`,
    `native-composition-unqualified`, `ontology-extension-unqualified` or transport/
    delegation failure; remain disabled, never fall back to local/pilot/fixtures.
    Publication, consumer assignment/execution, chat and MCP stay unavailable.
@@ -151,6 +187,8 @@ errors or private configuration.
 | Symptom | Safe operator response |
 |---|---|
 | Missing composition or mismatched asset/packaging pin | Stop activation; independently measure/reapprove exact bytes/configuration. Do not weaken pins or select old assets. |
+| Disabled image exits without listening | Expected with `ONTOLOGY_MANAGED_ENABLED=false`; staging is intentionally disabled, not an active web service. Do not enable it without separate acceptance/approval. |
+| `managed-startup-failed` | Stop; privately reconcile exact-version bundle, image/settings/policy/transport and qualification pins. Do not print protected diagnostics or fall back to pilot/fixtures. |
 | 401/403 or missing current shared-object/program rule | Re-establish approved identity/admission; never substitute workflow roles, request grants or service-identity SQL. |
 | `dataset-selection-required`, `selector-invalid`, `invalid-cursor` | Use an explicit admitted selection. Do not combine `limit` with `cursor`, edit a cursor or silently choose another dataset. |
 | `selection-stale` / draft 409 | Explicitly reselect; preserve draft edits until confirmed discard/reload. Never rebase/retry automatically. |

@@ -99,6 +99,111 @@ jobs:
           npm --prefix ontology/web run build:managed
           (cd ontology/web && npx playwright test --config tests/managed/playwright.config.ts)
 
+  managed-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: ontology/uv.lock
+      # Development-only reviewed inputs, not live qualification or deployment.
+      # Direct package pins do not freeze rolling APT indexes/transitive packages.
+      - name: Materialize independently reviewed development image inputs
+        run: |
+          mkdir -p ontology/.local/managed-image-ci
+          cat > ontology/.local/managed-image-ci/image-inputs.json <<'JSON'
+          {
+            "asset_manifest_sha256": "cf0163b8ec7ab4d1c4fb75181cceeb53cf88f3d2b47be3a4259a398cb2702eee",
+            "build_id": "ci-2b7b1639b5e488ae23e6715af3a49caa322ff861",
+            "ca_certificates_version": "20250419~deb12u2",
+            "contract_fingerprint": "7f6419ea96f2ac6860b309638e8a3dbc346af63a8fbac2f5cd4dcc3d98059141",
+            "driver_sha256": "c739ba71614ca757ff8946d1c5723725c326720906b410daee155ce79fa816fa",
+            "driver_url": "https://packages.microsoft.com/debian/12/prod/pool/main/m/msodbcsql18/msodbcsql18_18.7.2.1-1_amd64.deb",
+            "format": "ontology-managed-image-inputs-v1",
+            "krb5_version": "1.20.1-2+deb12u5",
+            "node_image": "node:24.13.1-bookworm-slim@sha256:85a395c77b811fa7f5b5e4aa69cd6eb4c3b80c7f1a8e34704dc0ce061e5b404e",
+            "python_image": "python:3.13.11-slim-bookworm@sha256:ac76900038d8606cc99b413d4ede77bc7152f1e42b94cf5d50d4b80a999652fe",
+            "unixodbc_version": "2.3.11-2+deb12u1",
+            "uv_image": "ghcr.io/astral-sh/uv:0.10.3@sha256:d90246e619dffbae7d22cd3f180cdd160bd66af65ed470fe9a7ae2350b826ab3"
+          }
+          JSON
+          printf '%s  %s\n' \
+            b5f7046bcdf20f7d349cec9c85c19b1fbc86f5a327f81afa59f6083d52fbf5ff \
+            ontology/.local/managed-image-ci/image-inputs.json | sha256sum --check --strict
+      - name: Create only the allowlisted managed image context
+        run: |
+          uv run --project ontology --locked --extra api --extra cloud-pilot python -B ontology/managed/context.py \
+            --repository-root "$GITHUB_WORKSPACE" \
+            --image-inputs "$GITHUB_WORKSPACE/ontology/.local/managed-image-ci/image-inputs.json" \
+            --approved-image-inputs-sha256 b5f7046bcdf20f7d349cec9c85c19b1fbc86f5a327f81afa59f6083d52fbf5ff \
+            --output "$GITHUB_WORKSPACE/ontology/.local/managed-image-ci/context.tar"
+      - name: Build the Linux amd64 managed image locally without publishing
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import subprocess
+
+          directory = Path("ontology/.local/managed-image-ci")
+          inputs = json.loads((directory / "image-inputs.json").read_text())
+          arguments = [
+              "docker", "build", "--platform", "linux/amd64",
+              "--file", "ontology/managed/Dockerfile", "--tag", "ontology-managed:ci",
+          ]
+          for field, argument in (
+              ("node_image", "NODE_IMAGE"), ("python_image", "PYTHON_IMAGE"),
+              ("uv_image", "UV_IMAGE"), ("driver_url", "DRIVER_URL"),
+              ("driver_sha256", "DRIVER_SHA256"), ("unixodbc_version", "UNIXODBC_VERSION"),
+              ("ca_certificates_version", "CA_CERTIFICATES_VERSION"),
+              ("krb5_version", "KRB5_VERSION"), ("build_id", "ONTOLOGY_MANAGED_BUILD_ID"),
+              ("contract_fingerprint", "ONTOLOGY_MANAGED_CONTRACT_FINGERPRINT"),
+          ):
+              arguments.extend(["--build-arg", argument + "=" + inputs[field]])
+          with (directory / "context.tar").open("rb") as context:
+              subprocess.run(arguments + ["-"], stdin=context, check=True)
+          PY
+      - name: Run the production image command with managed mode disabled by default
+        run: |
+          docker run --rm --platform linux/amd64 --network none --read-only \
+            --cap-drop ALL --security-opt no-new-privileges ontology-managed:ci
+      - name: Test production-image nonroot sealed materials and disabled startup
+        run: |
+          docker run --rm --platform linux/amd64 --network none --read-only \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/ontology/contracts,target=/test-contracts,readonly" \
+            ontology-managed:ci python -B -m unittest discover -v \
+            -s /test-contracts/managed/image -p 'test_managed_materials_image.py'
+      # Bounded core only: no browser/record-edit/registered-worker-positive proof.
+      - name: Test enabled image TLS, JWT, native version read, assets and worker guards
+        env:
+          INDEPENDENT_RUNTIME_TEST_PINS_SHA256: 90542b10142aa19f60762135814e8f553fd535cf0a2bb63b84605aa9313ff73d
+          ONTOLOGY_MANAGED_TEST_IMAGE: ontology-managed:ci
+        run: |
+          docker run --rm --platform linux/amd64 --network none --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/ontology/contracts,dst=/test-contracts,readonly" \
+            --env ONTOLOGY_TEST_RUNTIME_PINS=/test-contracts/managed/fixtures/supported-runtime-measured-pins.json \
+            --env "ONTOLOGY_TEST_RUNTIME_PINS_SHA256=$INDEPENDENT_RUNTIME_TEST_PINS_SHA256" \
+            --entrypoint python "$ONTOLOGY_MANAGED_TEST_IMAGE" -m unittest discover \
+            -s /test-contracts/managed/image -p 'test_managed_supported_startup_image.py'
+      - name: Test production-image startup rejection and registered worker termination
+        env:
+          INDEPENDENT_RUNTIME_TEST_PINS_SHA256: 90542b10142aa19f60762135814e8f553fd535cf0a2bb63b84605aa9313ff73d
+          ONTOLOGY_MANAGED_TEST_IMAGE: ontology-managed:ci
+        run: |
+          for selector in test_managed_startup_rejection_image.py test_managed_registered_worker_image.py; do
+            docker run --rm --platform linux/amd64 --network none --read-only \
+              --tmpfs /tmp:rw,noexec,nosuid \
+              --mount "type=bind,src=$GITHUB_WORKSPACE/ontology/contracts,dst=/test-contracts,readonly" \
+              --env ONTOLOGY_TEST_RUNTIME_PINS=/test-contracts/managed/fixtures/supported-runtime-measured-pins.json \
+              --env "ONTOLOGY_TEST_RUNTIME_PINS_SHA256=$INDEPENDENT_RUNTIME_TEST_PINS_SHA256" \
+              --entrypoint python "$ONTOLOGY_MANAGED_TEST_IMAGE" -m unittest discover \
+              -s /test-contracts/managed/image -p "$selector"
+          done
+
   delegated-sql:
     runs-on: ubuntu-latest
     timeout-minutes: 5

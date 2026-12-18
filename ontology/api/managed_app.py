@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
-from starlette.responses import FileResponse
+from starlette.responses import Response
 
 from api.managed import (
     Capabilities, ManagedHttpDependencies, SchemaView, VersionItem, WebConfiguration,
@@ -51,7 +51,7 @@ class ManagedComposition:
     contract_fingerprint: str
 
 
-def _assets(settings: ManagedComposition) -> dict[str, Path]:
+def _verified_assets(settings: ManagedComposition) -> dict[str, tuple[Path, bytes]]:
     require(settings.factory_id == FACTORY_ID
             and settings.contract_fingerprint == wire_fingerprint(),
             "managed-composition-incompatible")
@@ -75,7 +75,7 @@ def _assets(settings: ManagedComposition) -> dict[str, Path]:
     require(type(manifest["assets"]) is dict and "index.html" in manifest["assets"]
             and "auth/redirect.html" in manifest["assets"] and len(manifest["assets"]) <= 256,
             "managed-assets-incompatible")
-    files = {}
+    files, total_bytes = {}, 0
     for relative, expected_hash in manifest["assets"].items():
         path = PurePosixPath(relative)
         require(type(relative) is str and not path.is_absolute()
@@ -87,10 +87,19 @@ def _assets(settings: ManagedComposition) -> dict[str, Path]:
         require(filename.is_file() and not any(p.is_symlink() for p in
                 (filename, *filename.parents)) and filename.stat().st_size <= 8388608,
                 "managed-assets-unavailable")
-        require(hashlib.sha256(filename.read_bytes()).hexdigest() == expected_hash,
+        with filename.open("rb") as source:
+            raw_asset = source.read(8388609)
+        total_bytes += len(raw_asset)
+        require(len(raw_asset) <= 8388608 and total_bytes <= 33554432
+                and hashlib.sha256(raw_asset).hexdigest() == expected_hash,
                 "managed-assets-incompatible")
-        files[relative] = filename
+        files[relative] = filename, raw_asset
     return files
+
+
+def _assets(settings: ManagedComposition) -> dict[str, Path]:
+    """Preserve the startup validation interface used by native composition."""
+    return {relative: path for relative, (path, _) in _verified_assets(settings).items()}
 
 
 def create_app(settings: ManagedComposition | None = None,
@@ -102,7 +111,19 @@ def create_app(settings: ManagedComposition | None = None,
             and origin.path == "" and not origin.query and not origin.fragment
             and dependencies.web_configuration.redirect_uri == settings.public_origin + "/auth/redirect",
             "managed-origin-incompatible")
-    assets = _assets(settings)
+    # Preload the exact bytes that passed the manifest hashes BEFORE listening.
+    # Requests never stat/read/hash the filesystem, nor adopt later file edits.
+    verified = _verified_assets(settings)
+    media_types = {
+        ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+        ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/vnd.microsoft.icon",
+    }
+    assets = {relative: (raw, media_types[path.suffix])
+              for relative, (path, raw) in verified.items()}
+
+    def current_asset(asset):
+        content, media_type = asset
+        return Response(content=content, media_type=media_type)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(create_managed_router(dependencies))
     if worker_status_app is not None:
@@ -126,7 +147,16 @@ def create_app(settings: ManagedComposition | None = None,
             return _failure(str(uuid4()), error, request.method)
         except Exception:
             return _failure(str(uuid4()), ManagedError("transport-unavailable", 503), request.method)
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+            if request.method in ("GET", "HEAD"):
+                await dependencies.inspect_transport(request)
+        except ManagedError as error:
+            response = _failure(str(uuid4()), error, request.method)
+        except Exception:
+            response = _failure(str(uuid4()), ManagedError(
+                "outcome-unknown" if request.method in ("PUT", "POST") else "store-unavailable",
+                503), request.method)
         response.headers.update({
             "Cache-Control": "no-store", "X-Ontology-Contract": CONTRACT,
             "X-Ontology-Mode": MODE, "X-Content-Type-Options": "nosniff",
@@ -142,16 +172,16 @@ def create_app(settings: ManagedComposition | None = None,
 
     @app.get("/", include_in_schema=False)
     async def index():
-        return FileResponse(assets["index.html"])
+        return current_asset(assets["index.html"])
 
     @app.get("/auth/redirect", include_in_schema=False)
     async def redirect_document():
-        return FileResponse(assets["auth/redirect.html"])
+        return current_asset(assets["auth/redirect.html"])
 
     # Register only pinned generated assets, never a repository/static directory.
     def asset_endpoint(filename):
         async def serve():
-            return FileResponse(filename)
+            return current_asset(filename)
         return serve
 
     for relative, filename in assets.items():

@@ -2940,6 +2940,59 @@ and explicit authorization; this module has no execution port.
 
 See the [final independent results and candidate hashes](../docs/testing-and-validation.md#inert-sql-integration-preparation-checkpoint).
 
+## Offline candidate reconciliation
+
+[`offline_import_candidates.py`](offline_import_candidates.py) is a deterministic
+offline candidate/reconciliation utility over the tracked two-row synthetic Gold
+evidence fixture [`examples/supply-chain.evidence.json`](examples/supply-chain.evidence.json),
+mapped by [`contracts/fixtures/supply-chain.catalog.json`](contracts/fixtures/supply-chain.catalog.json).
+It is not a population manifest, live importer, authenticated runtime, target
+writer or UI integration. The caller supplies the two in-memory JSON objects;
+the module discovers no source, reads no target and performs no live operation.
+
+The supported API is:
+
+```python
+from offline_import_candidates import reconcile
+
+report = reconcile(catalog, evidence)
+```
+
+`catalog` and `evidence` must be the approved synthetic objects in the catalog
+and evidence formats shown by the tracked fixtures. `reconcile()` returns a
+detached JSON-shaped report containing the fixture source/provenance, entities,
+relationships and bounded duplicate/conflict/orphan/issue diagnostics. It derives
+only mappings declared by the fixture catalog. It does not infer joins across
+rows, infer unmapped fields or history, qualify population completeness or
+write operational records. The report explicitly retains
+`history = "unknown; no history was supplied or examined"` and a completeness
+statement that the two fixture rows are not a population.
+
+At most two evidence rows are accepted; more than two evidence rows raises
+`ValueError`. Each row accepts at most 64 keys and each field name is limited
+to 64 characters; total diagnostics are capped at 64 entries. Invalid or missing
+mapped values are reported without caller values, candidates from invalid
+provenance or conflicting identities are withheld, and limit failures use generic
+codes and withhold candidates across the report. Key, field-name or diagnostic
+limit failures report `completeness` as `unknown; reconciliation incomplete`
+with the applicable limit cause. Duplicate identities with identical properties
+collapse with row provenance. Conflicting identities are withheld as diagnostics;
+a reused BOM identifier conflicts only when it is used across different
+`requires` dependencies. Orphan relationships whose required endpoints are missing,
+invalid or not admitted are withheld.
+
+Run the isolated focused tests from the repository root:
+
+```bash
+uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_offline_import_candidates.py'
+```
+
+Supplied independent validation reported 16 focused offline candidate tests
+passing; those tests cover the synthetic fixture and this module's rejection
+bounds. A separate supplied full contracts-suite validation reported 516 passing
+and 1 skipped and covers broader contracts beyond those focused fixture/rejection
+tests. Neither result is live import, target or authentication evidence.
+
 ## Offline dependency proof
 
 ```bash

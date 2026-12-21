@@ -1628,10 +1628,132 @@ uv run --project ontology --locked --no-sync python -m unittest discover -s onto
 Expected: `OK` from the offline source-catalog suite. No live credentials,
 server configuration or optional driver setup are required.
 
-As of this documentation checkpoint, `ontology_i2` is not populated and no
-target writes occurred. No named Demo tables were dropped. The local UI remains
-disconnected from this capture contract and has no live source-capture or
-catalog-authoritative read path.
+According to the execution records for this implementation, as of this
+documentation checkpoint, `ontology_i2` was not populated and no target writes
+were performed. No named Demo tables were dropped according to those records.
+The offline code/tests do not establish any external target state. The local UI
+remains disconnected from this capture contract and has no live source-capture
+or catalog-authoritative read path.
+
+## Reviewed offline metadata import intent
+
+`ontology/source_catalog_import_intent.py` implements a pure offline metadata
+candidate/import-intent validator. It accepts caller-supplied
+`source-capture-1.0.0` or `source-capture-2.0.0` captures plus supplied
+lineage evidence, validates the closed source/object allowlist and mapping
+manifest, and returns a deterministic transient intent document. It does not
+read a source, write a target or perform SQL, network, persistence or identity
+operations.
+
+The implementation preserves legacy v1 capture bytes and compatibility while
+adapting v1 facts to the bounded result: v1 has no unique-key or
+constraint-state facts, so those remain `not-captured` and legacy objects
+requiring that evidence are unresolved. The additive v2 capture contract
+supports ordered primary and unique keys, ordered source/target foreign-key
+endpoints, referenced-key identity and constraint/declaration states. A v2
+foreign key is eligible only when its exact same-source target object, key
+identity, ordered columns, endpoint completeness and states can all be
+resolved. PK/unique/FK facts and lineage do not infer ontology relationships,
+joins or business entities.
+
+Lineage remains restricted to the pinned direct-table notebook links already
+reviewed in this component. Supplied lineage is emitted as provenance only;
+missing or unresolved lineage creates gaps and does not become an inferred
+edge. In particular, only tracked/pinned direct Silver inputs to named Gold
+outputs are accepted. The affected Silver candidates remain unresolved when
+they have no pinned direct link, leaving completeness partial and recording a
+provenance gap. This does not by itself make the Gold exposure or
+program-exposure objects unresolved: their admission is governed by captured
+object metadata and required key/FK evidence. Missing pinned Silver lineage by
+itself does not force `outcome: "blocked"`; the intent may be
+`candidate-prepared` with explicit gaps. Missing required SalesLT or Gold
+objects, incomplete required key metadata or unresolved required FK targets
+still block complete preparation. Partial, unknown, excluded and unavailable
+metadata remains explicit rather than being promoted to complete.
+
+This intent validator remains a pure offline component: by itself it has no
+source reader, target writer, HTTP endpoint or UI integration, and it creates
+no business rows or edges. Its intent envelope is not a persistence receipt or
+evidence of a catalog revision or reload. The reviewed importer below composes
+this validator with separate, default-off metadata read and write components;
+their presence does not change the intent validator's contract.
+
+### Offline validation
+
+Use the repository root. These commands do not connect to a source or target,
+create or read business rows, enable a reader/writer, write SQL or start the UI:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import_intent.py'
+uv run --project ontology --locked --no-sync python ontology/contracts/validate.py
+```
+
+Expected: `OK` for the import-intent suite and successful draft-catalog
+validation. Neither command claims live metadata or target state.
+
+## Reviewed end-to-end source-catalog metadata importer
+
+The approved extension is implemented in
+[`source_catalog_import_readiness.py`](source_catalog_import_readiness.py),
+[`source_catalog_importer.py`](source_catalog_importer.py) and
+[`source_catalog_import_sql.py`](source_catalog_import_sql.py). The readiness
+validator composes the existing import-intent validator and requires complete
+admitted inventory/key evidence plus exactly the 14 code-pinned direct Gold
+lineage links listed above. It adds no lineage edges: unlinked candidate
+objects remain unresolved. A separate canonical semantic manifest must supply
+the catalog IDs, descriptions, grain and complete source-column-to-property
+mappings; these are validated, not inferred or invented by the importer.
+
+The only concrete source reader is fixed to SQL Server system-catalog metadata
+for the nine replicated `SalesLT` tables. It reads no business rows or values
+and has no driver, profile discovery, credential lookup, connection factory
+or startup wiring. It requires an explicitly injected source provider whose
+Government profile, delegated OBO identity, ODBC driver and read-only bounded
+scope are independently qualified. Lakehouse captures and lineage evidence
+remain supplied inputs to the offline preparation path; this code does not
+crawl or read Lakehouse metadata.
+
+The dedicated target path is an injected metadata-only repository/transaction
+implementation. Its intended commit binds a canonical import document and
+semantic-manifest hash to an exact existing target, catalog, catalog version,
+store generation and current head, then performs guarded append/readback with
+receipt and unknown-outcome fencing. It has no default target profile,
+connection or enabled authority provider. No `CatalogVersion`, store
+generation or metadata head is seeded or bootstrapped; a supplied
+`CatalogVersion=0` count is not an identity or binding. The prepared import
+document is metadata and provenance only: no business data, row values or
+business-record/entity/relationship writes are imported.
+
+[`0003_source_catalog_import.sql`](migrations/0003_source_catalog_import.sql)
+and its [manifest](migrations/0003_source_catalog_import.manifest.json) define a
+separate additive metadata-catalog schema. They do not alter I2 tables or
+`SourceCatalogArtifact` / `SourceCatalogImportReceipt`, target either protected
+table as a sink, or include Demo drops/cleanup. The manifest has
+`execution_permitted: false` and `activation_permitted: false`; the migration
+runner enforces the execution denial even if a caller supplies its opt-in and
+an operator capability. Artifact checks are offline checks only, not a DDL
+runner.
+
+Nothing in this implementation authorizes a live operation. The missing
+preconditions include qualified Government source and target profiles,
+source and target OBO/ODBC, an independently verified exact existing target/
+catalog/version/generation/head binding, complete inventory and protected-byte
+preflight, semantic manifest, qualified authority genesis/provider, and
+qualified transaction and recovery behavior. Expected inventory counts and
+protected-byte snapshots remain **UNVERIFIED**. According to the execution
+records for this implementation, no live source or target reads, DDL or writes
+were performed. The code/tests do not establish external target state; no target
+population or catalog revision is claimed. There is no API endpoint or UI
+behavior for this importer.
+
+The offline tests use synthetic captures and injected fakes/mocks. They cover
+readiness and exact lineage, the fixed SalesLT reader's bounded metadata
+contract, semantic-manifest and binding validation, default-off authority and
+target gates, mocked transaction/readback/replay/unknown-outcome handling, and
+migration checksum/DDL-denial behavior. These tests do not qualify a live SQL
+provider or demonstrate target population. See the [validation record](../docs/testing-and-validation.md#source-catalog-importer-offline-validation)
+for the supplied test results and exact commands.
 
 ## Independent authority foundation
 

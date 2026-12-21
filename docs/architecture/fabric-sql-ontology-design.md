@@ -1387,3 +1387,229 @@ is claimed. S4 to Backend/Frontend and S6 to Test owner. Human
 domain, governance/security/privacy/records and operations owners retain the
 decisions in §12. No self-review, test execution, DDL, credential/token operation,
 cloud call, migration, deployment or application/runtime change was performed.
+
+## 13. Bounded metadata-only `ontology_i2` catalog delta
+
+**Date:** 2026-12-21. **Status:** proposed architecture/API delta for the
+approved offline documentation scope. It is not a deployed catalog, live
+source capture, target write, UI/API implementation, or live-operation
+authorization. The plan's source-read, target-write and destructive-cleanup
+gates remain independent and closed until separately approved.
+
+### 13.1 Scope and evidence boundary
+
+This checkpoint admits metadata and verified provenance only. It never copies
+business rows into `ontology_i2`, imports sample values/counts, creates
+relationship instances, or treats a successful metadata read as authority to
+read business data. The fixed candidate boundary is:
+
+* **Nine mirrored SalesLT objects:** `SalesLT.Address`,
+  `SalesLT.Customer`, `SalesLT.CustomerAddress`, `SalesLT.Product`,
+  `SalesLT.ProductCategory`, `SalesLT.ProductDescription`,
+  `SalesLT.ProductModelProductDescription`,
+  `SalesLT.SalesOrderDetail`, and `SalesLT.SalesOrderHeader`. Admit only
+  supplied source primary-key/foreign-key metadata. Exclude
+  `SalesLT.ProductModel` (unreplicated), all other objects, `dbo` utilities,
+  `PasswordHash` and `PasswordSalt` columns/properties, and every source row.
+* **Five Gold objects:** `qm_gold_exposure_evidence`,
+  `qm_gold_program_exposure`, `qm_gold_obsolescence_evidence`,
+  `qm_gold_supplier_risk_evidence`, and
+  `qm_gold_material_readiness_evidence`.
+* **Eleven Silver candidates:** `qm_silver_supplier`, `qm_silver_part`,
+  `qm_silver_program`, `qm_silver_bom`, `qm_silver_purchase_order`,
+  `qm_silver_part_lifecycle`, `qm_silver_inventory_balance`,
+  `qm_silver_schedule_buffer`, `qm_silver_program_demand`,
+  `qm_silver_inventory_allocation`, and `qm_silver_po_allocation`.
+  A Silver candidate becomes an admitted catalog object only when its
+  source-to-output lineage to at least one of the five named Gold objects is
+  verified against the relevant notebook. Unverified or ambiguous mappings
+  remain visible as unresolved capture evidence, not admitted catalog
+  definitions. No Bronze object is in this checkpoint.
+
+The notebook evidence basis is `fabric/notebooks/README.md` and the referenced
+`build_silver_gold.ipynb`, `build_obsolescence.ipynb`,
+`build_supplier_risk.ipynb`, `build_planning_inputs.ipynb`, and
+`build_material_readiness.ipynb`. That material describes derivation contracts;
+it does not itself constitute a source schema capture or prove the live target
+still has the described schema. A column-level mapping is admitted only after
+the exact captured column and notebook lineage are both available. Do not infer
+missing SalesLT keys, Silver lineage, business meaning, grain, or physical
+columns from table names or fixture prose.
+
+### 13.2 Capture, completeness and mapping rules
+
+The metadata capture is an immutable, source-qualified description of each
+candidate object: source identity; schema/object identity and object kind;
+ordered column names and native type/facets/nullability, including collation
+and character semantics when supplied; and supplied primary-key and foreign-key
+declarations, including endpoint columns and constraint identity where
+available. Record capture time, capture method and tool/contract version,
+source scope, completeness, and integrity digest as provenance. Capture no row
+values, samples, row counts, statistics, credentials, connection strings or
+unrestricted object inventory. Filter `PasswordHash` and `PasswordSalt` before
+catalog-property creation and API disclosure.
+
+For each object, declaration-capture state distinguishes a complete declaration
+set (including a verified empty set) from partial, unknown, not-captured or
+unavailable declarations. Preserve each supplied declaration and its identity
+state; absence from an incomplete or unavailable set is not evidence that no
+constraint exists.
+
+Completeness is explicit at both artifact and member level. Known values remain
+distinct from unknown, not captured, excluded, or unavailable; SQL `NULL` is
+not a substitute for missing metadata. Preserve the source's native declaration
+and unmodified protected capture bytes. If a capture cannot establish a
+constraint or column facet, represent that fact as unknown/unavailable and
+leave the corresponding mapping unresolved. Never synthesize a key, FK,
+property, join, cardinality, lineage edge, or “no relationship” assertion from
+absence of metadata. A partial capture may be retained and browsed with its
+gaps, but it cannot be represented as complete, published, or used to authorize
+an evidence read.
+
+`ontology/contracts/catalog.schema.json` version 1.0.0 and
+`ontology/contracts/validate.py` remain the authority for ontology catalog
+documents and reference/key validation. They do not model physical SQL column
+types, source-capture completeness or notebook lineage; do not add fields to
+that strict schema or claim the validator proves those facts. The capture and
+import provenance remain separate, versioned metadata. Only exact, known
+properties and mappings satisfying the existing schema are projected into a
+catalog document. Unknown capture data is preserved outside that projection
+rather than guessed into catalog fields.
+
+The checked-in notebooks distinguish persisted table reads from values derived
+in memory within the same notebook. The following table records the direct
+table inputs to each selected Gold output; it does not claim that these
+notebooks have been executed against a current Lakehouse:
+
+| Gold output(s) | Direct persisted table inputs in the notebook | Same-notebook derivation and lineage notes |
+|---|---|---|
+| `qm_gold_exposure_evidence`, `qm_gold_program_exposure` | None from Silver. | `build_silver_gold.ipynb` reads the five `qm_bronze_{program,supplier,part,bom,purchase_order}` tables, builds normalized rows in memory, then constructs both Gold outputs from those rows before writing Silver or Gold. The Silver tables emitted by that notebook are sibling outputs, not Gold inputs. The checked-in notebook therefore establishes no direct Silver-to-these-Gold links; in particular `qm_silver_supplier` has no direct reader among these Gold notebooks. |
+| `qm_gold_obsolescence_evidence` | `qm_silver_part`, `qm_silver_bom`. | `build_obsolescence.ipynb` defines lifecycle records in memory and uses them to build the lifecycle Bronze and Silver outputs as well as Gold. Gold uses that in-memory lifecycle map and records `qm_bronze_part_lifecycle` as its lifecycle source; it does not read `qm_silver_part_lifecycle`. |
+| `qm_gold_supplier_risk_evidence` | `qm_silver_part`, `qm_silver_bom`, `qm_silver_purchase_order`. | `build_supplier_risk.ipynb` directly reads these three Silver tables to construct Gold. |
+| `qm_gold_material_readiness_evidence` | `qm_silver_program`, `qm_silver_part`, `qm_silver_bom`, `qm_silver_purchase_order`, `qm_silver_inventory_balance`, `qm_silver_schedule_buffer`, `qm_silver_program_demand`, `qm_silver_inventory_allocation`, `qm_silver_po_allocation`. | `build_material_readiness.ipynb` directly reads these four dependency and five planning Silver tables. The Gold rows are computed from the loaded records in memory. |
+
+For catalog provenance, represent a Silver-to-Gold link as a direct table-input
+link only when the notebook reads that persisted Silver table. Do not infer such
+a link from co-emission, common Bronze ancestry, a same-notebook in-memory
+intermediate, or a Gold source-table label. In particular,
+`qm_silver_part_lifecycle` is not a direct input to obsolescence Gold, and the
+Silver outputs of `build_silver_gold.ipynb` are not inputs to its Gold outputs.
+Keep same-notebook/in-memory derivation as distinct notebook provenance if
+needed; it is not a Silver-table read edge. The eleven Silver objects remain
+metadata candidates, but candidates without a verified direct input link to a
+selected Gold output remain unresolved for Silver-to-Gold lineage. Record every
+accepted link against the concrete notebook artifact/version and available
+input/output references. Lineage is provenance between derived objects, not an
+ontology relationship type or instance.
+
+### 13.3 Source relationships versus ontology relationships
+
+An imported SQL foreign-key declaration is source-schema evidence: it states
+what the captured source declares, with its exact source-qualified endpoint
+objects and columns. It is not automatically a semantic ontology
+relationship. Likewise, a notebook Silver-to-Gold lineage statement is
+derivation provenance, not a relationship between business entities.
+
+An ontology relationship definition is an explicit catalog mapping with
+validated endpoint entity definitions, complete key-column mappings and
+cardinality under the existing catalog schema. It may be authored only when
+source evidence and reviewed domain meaning support that exact definition; the
+catalog validator's same-source requirement still applies. Source FKs may be
+shown as source facts without generating such definitions. No relationship
+instances are populated in this metadata-only scope.
+
+Never create an ontology relationship edge between the SalesLT mirror source
+and the Lakehouse Gold/Silver source, or between any other distinct source
+identities. Keep the two source identities separate even if names or business
+terms coincide. A provenance reference to an output's verified notebook
+lineage is separately typed and cannot be traversed as an entity relationship,
+used as a join, or presented as a business fact.
+
+### 13.4 Target persistence, revision and audit
+
+The target is the existing Fabric SQL `ontology_i2` catalog boundary, but this
+delta does not change or execute the authored inert 29-table initialization
+artifact. Its current contract is the disabled
+`ontology/sql_repository.py`/`ontology/migrations/i2_schema_initialization.sql`
+prototype: versioned catalog document bytes and hashes, generation/checkpoint,
+`ChangeSet`, `AuditTarget` and `MutationReceipt` are the intended revision and
+audit primitives, not an enabled writer. The approved plan separately names
+`SourceCatalogArtifact` and `SourceCatalogImportReceipt` as protected existing
+source-catalog evidence. Their exact physical schema is not inferred here, and
+they are not claimed to be tables in the authored 29-table initializer.
+
+Preserve `SourceCatalogArtifact` bytes and `SourceCatalogImportReceipt` rows
+verbatim. Do not delete, update, reserialize, “clean up,” or overwrite them.
+Future ingestion may append a new immutable capture artifact and a distinct
+import receipt with references to the original capture digest, bounded source
+scope, completeness/gaps, fixed outcome, actor/change provenance and resulting
+catalog revision where one committed. The source artifact is not the ontology
+catalog document; the import receipt is not a source-of-truth replacement for
+either artifact or catalog audit.
+
+An admitted import is one expected-revision catalog mutation: validate the
+capture and notebook evidence, construct a complete candidate document in
+memory, run JSON Schema and reference/key checks, verify the exact candidate
+allowlist and same-source edge constraints, then atomically append the new
+catalog revision, change/audit targets and durable mutation receipt. A source
+capture remains immutable and separately durable; no distributed transaction
+with the source database is assumed. The catalog revision records references
+and digests, not source rows or credentials. Every accepted edit/import
+advances the aggregate catalog revision and committed checkpoint. A stale
+generation or expected revision is a conflict; never overwrite a release or
+silently rebase. Unresolved Silver candidates and incomplete source metadata
+may remain in capture/import provenance but cannot be promoted into an
+apparently complete published mapping.
+
+No mutation is successful unless authorization, current authority fence,
+transactional audit, catalog head and required receipt all agree. A lost
+response after a possible commit is `unknown`, not a rollback; resolve only by
+the same-generation receipt protocol. A failed validation has no catalog
+effects. A failed audit or authority acknowledgement returns no success and
+keeps the affected mutation/read path fenced as required by the existing
+contract. Never fall back to SQLite, a local fixture, a newer catalog, an
+alternate source, an app identity, or an unaudited SQL write.
+
+### 13.5 Operational, security and UI boundary
+
+The future hosted service must use the Government authenticated boundary and
+current policy described in §§6 and 9: validate bearer issuer, tenant,
+audience, signature, lifetime, approved client and delegated scope before
+admission; use the caller's certificate-backed OBO for each future Fabric
+read; and use only a separately qualified governed writer for mutations. No
+`X-Demo-Actor`, service-identity SQL fallback, request-selected endpoint,
+connection/profile, source object, SQL text, role, grant or policy is allowed.
+Use exact server-side source/object allowlists. Require HTTPS, TLS/hostname
+validation, same-origin or exact allowlisted CORS (never `*`), strict JSON,
+bounded request/response sizes and deadlines, parameterized metadata queries,
+and no redirect or commercial-cloud fallback.
+
+General logs contain only correlation/request IDs, fixed result codes,
+bounded counts and latency. Do not log bearer assertions, certificates,
+connection settings, raw SQL, source row data, unrestricted schema dumps,
+free-form reasons or exception text. Return fixed safe errors, no partial
+catalog success, and no inferred absence on timeout. A source timeout,
+integrity/digest mismatch, unrecognized object, incomplete required key/FK
+capture, invalid notebook evidence, stale revision, audit/fence outage or
+ambiguous commit stops the affected operation. Preserve available capture
+provenance and gaps; do not silently repair it or retry.
+
+The current local React workspace/API remain local prototypes; the current
+hosted vanilla-JavaScript app remains separate. Neither currently exposes this
+catalog browser, live schema-capture route, hosted SQL writer, authority
+integration for this workflow, or catalog-authoritative UI read path. A future
+read-only UI may display exact captured object metadata, explicit exclusions,
+completeness, admitted lineage and catalog revision. It must distinguish
+unresolved from absent, unknown from SQL NULL, source constraints from ontology
+relationships, and capture time from catalog revision. UI display is not a
+live verification or authority signal.
+
+**Gates remain separate:** offline contract work is approved; live source
+reads/capture require the exact source gate; target DDL/DML, writer identity,
+authority/genesis and catalog population require the separate target gate;
+named Demo-table cleanup is outside this delta and requires its own approved
+dependency/recovery gate. No source or target check, migration, import, cleanup,
+UI/API behavior or row verification is claimed by this design.
+
+**HANDOFF:** Planner for independent review of this bounded architecture/API
+delta. No self-review or implementation approval is claimed.

@@ -511,9 +511,16 @@ def capture_saleslt_metadata(
     if type(qualified) is not SourceReadQualification:
         raise ImporterError("SOURCE_QUALIFICATION_UNAVAILABLE")
     qualified.validate()
+    return _capture_saleslt_metadata(
+        capture_id=capture_id, captured_at=captured_at,
+        open_session=lambda: provider.open_readonly(SALES_SOURCE),
+    )
 
+
+def _capture_saleslt_metadata(*, capture_id: str, captured_at: str, open_session) -> bytes:
+    """Shared catalog projection; admission is the caller's responsibility."""
     try:
-        scope = provider.open_readonly(SALES_SOURCE)
+        scope = open_session()
         with scope as session:
             visibility = _query(session, _VISIBILITY_SQL, 1)
             if len(visibility) != 1 or len(visibility[0]) != 1 or visibility[0][0] != 1:

@@ -1063,6 +1063,52 @@ provider qualification, live SQL transaction/recovery behavior, or populated
 `ontology_i2`. See the [component implementation notes](../ontology/README.md#reviewed-end-to-end-source-catalog-metadata-importer)
 for the implemented-versus-gated boundary.
 
+### Local operator Government SQL source reader — offline evidence only
+
+The newly reviewed local source reader is default-off and operator-only. Its
+dedicated `source_profile` and exact one-entry `source_allowlist` are separate
+from the target `GovernmentDatabaseProfile` and target SQL preflight; target
+configuration and preflight scope are unchanged. The source profile admits
+only one lowercase ASCII DNS label beneath the Government high-datawarehouse
+suffix, database `ingots`, source ID `saleslt-mirror`, the exact Government
+authority and SQL scope, and encryption with certificate and hostname
+validation. Its private config also requires expected tenant and subscription
+UUIDs; do not disclose those values or the endpoint.
+
+The local CLI requires explicit operator opt-in and an already approved
+Government user session. Its token remains in memory only. It uses nine fixed
+SQL statement templates for the nine allowlisted `SalesLT` objects. On
+successful capture, ten statements execute because aggregate counts run before
+and after; one template verifies the database name and is not a system-catalog
+query. The reader does not retrieve business rows, values, samples or
+credential columns. Source-observed metadata is distinct from supplied
+key/foreign-key facts, and provenance is sanitized. Any resulting capture and
+evidence sidecar are stored only in ignored, restrictive `ontology/.local/`.
+This is not hosted OBO, hosted authority, target binding/writing, import
+enablement, or a target write path. It performs no DDL, DML, catalog import or
+Demo cleanup.
+
+The Unit Tester handoff reports **14 source-configuration tests**, **355 full
+ontology contract tests**, and **38 adapter-preflight tests**. These are
+offline, fake-based results only—not live Government source qualification,
+connection evidence, or proof of a successful capture. The source-capture
+command was attempted after code review and returned
+`SOURCE_ENDPOINT_BINDING_ABSENT` before CLI token acquisition, ODBC, metadata
+queries or capture. No source metadata was read and no capture was created.
+
+From the repository root, the standard full ontology-contract command is:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_*.py'
+```
+
+The reported test counts do not establish an approved live source binding,
+qualified Government identity/ODBC access, live source metadata, or a
+successful capture. For the operator configuration shape, exact capture
+command, approval prerequisites and troubleshooting boundaries, see the
+[local source-reader runbook](../ontology/README.md#local-operator-government-sql-source-reader).
+
 ### Release and evidence baseline
 
 | Item | Recorded baseline |

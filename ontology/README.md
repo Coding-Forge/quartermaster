@@ -271,6 +271,72 @@ target writes occurred. No named Demo tables were dropped. The local UI remains
 disconnected from this capture contract and has no live source-capture or
 catalog-authoritative read path.
 
+## Reviewed offline metadata import intent
+
+`ontology/source_catalog_import_intent.py` implements a pure offline metadata
+candidate/import-intent validator. It accepts caller-supplied
+`source-capture-1.0.0` or `source-capture-2.0.0` captures plus supplied
+lineage evidence, validates the closed source/object allowlist and mapping
+manifest, and returns a deterministic transient intent document. It does not
+read a source, write a target or perform SQL, network, persistence or identity
+operations.
+
+The implementation preserves legacy v1 capture bytes and compatibility while
+adapting v1 facts to the bounded result: v1 has no unique-key or
+constraint-state facts, so those remain `not-captured` and legacy objects
+requiring that evidence are unresolved. The additive v2 capture contract
+supports ordered primary and unique keys, ordered source/target foreign-key
+endpoints, referenced-key identity and constraint/declaration states. A v2
+foreign key is eligible only when its exact same-source target object, key
+identity, ordered columns, endpoint completeness and states can all be
+resolved. PK/unique/FK facts and lineage do not infer ontology relationships,
+joins or business entities.
+
+Lineage remains restricted to the pinned direct-table notebook links already
+reviewed in this component. Supplied lineage is emitted as provenance only;
+missing or unresolved lineage creates gaps and does not become an inferred
+edge. In particular, only tracked/pinned direct Silver inputs to named Gold
+outputs are accepted. The affected Silver candidates remain unresolved when
+they have no pinned direct link, leaving completeness partial and recording a
+provenance gap. This does not by itself make the Gold exposure or
+program-exposure objects unresolved: their admission is governed by captured
+object metadata and required key/FK evidence. Missing pinned Silver lineage by
+itself does not force `outcome: "blocked"`; the intent may be
+`candidate-prepared` with explicit gaps. Missing required SalesLT or Gold
+objects, incomplete required key metadata or unresolved required FK targets
+still block complete preparation. Partial, unknown, excluded and unavailable
+metadata remains explicit rather than being promoted to complete.
+
+The module has no live source reader or governed target writer. It has no HTTP
+endpoint or UI integration, and it creates no business rows or edges. Its
+intent envelope reports no persistence or receipt/revision/reload behavior:
+reader/writer and UI states remain unwired, `persisted`,
+`import_receipt_created`, `catalog_revision_advanced` and `reload_supported`
+remain false, and target counts remain `UNVERIFIED`. User authorization for
+the scoped metadata work is present; the technical source-reader and governed
+target-writer path is absent. That absent technical path is a live-operation
+blocker, not an additional missing-approval blocker.
+
+The independently authored contract tests establish only the offline input,
+projection and failure behavior of this module. They do not establish live
+source state, live target state, physical SQL qualification, catalog
+population, durable receipt/revision behavior or reload. They use only
+synthetic caller-supplied metadata and mocked protected/live collaborators.
+
+### Offline validation
+
+Use the repository root. These commands do not connect to a source or target,
+create or read business rows, enable a reader/writer, write SQL or start the UI:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import_intent.py'
+uv run --project ontology --locked --no-sync python ontology/contracts/validate.py
+```
+
+Expected: `OK` for the import-intent suite and successful draft-catalog
+validation. Neither command claims live metadata or target state.
+
 ## Independent authority foundation
 
 The optional `authority_foundation/` component implements the separate provider

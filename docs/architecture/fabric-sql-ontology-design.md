@@ -1391,10 +1391,13 @@ cloud call, migration, deployment or application/runtime change was performed.
 ## 13. Bounded metadata-only `ontology_i2` catalog delta
 
 **Date:** 2026-12-21. **Status:** proposed architecture/API delta for the
-approved offline documentation scope. It is not a deployed catalog, live
-source capture, target write, UI/API implementation, or live-operation
-authorization. The plan's source-read, target-write and destructive-cleanup
-gates remain independent and closed until separately approved.
+approved bounded metadata-candidate implementation. The user has authorized
+the scoped source reads and import subject to technical capability; no live
+operation was performed for this document change. This authorization does not
+enable unavailable target functionality or authorize DDL, destructive cleanup,
+deployment, or unrelated operations. The exact current live blocker to durable
+metadata import is that no governed metadata-import writer/authority path is
+enabled.
 
 ### 13.1 Scope and evidence boundary
 
@@ -1408,9 +1411,10 @@ read business data. The fixed candidate boundary is:
   `SalesLT.ProductCategory`, `SalesLT.ProductDescription`,
   `SalesLT.ProductModelProductDescription`,
   `SalesLT.SalesOrderDetail`, and `SalesLT.SalesOrderHeader`. Admit only
-  supplied source primary-key/foreign-key metadata. Exclude
-  `SalesLT.ProductModel` (unreplicated), all other objects, `dbo` utilities,
-  `PasswordHash` and `PasswordSalt` columns/properties, and every source row.
+  supplied source primary-key, unique-key and foreign-key metadata. Exclude
+  `SalesLT.ProductModel` (unreplicated), all other/system objects, `dbo`
+  utilities, `PasswordHash` and `PasswordSalt` columns/properties, and every
+  source row.
 * **Five Gold objects:** `qm_gold_exposure_evidence`,
   `qm_gold_program_exposure`, `qm_gold_obsolescence_evidence`,
   `qm_gold_supplier_risk_evidence`, and
@@ -1431,50 +1435,67 @@ The notebook evidence basis is `fabric/notebooks/README.md` and the referenced
 `build_supplier_risk.ipynb`, `build_planning_inputs.ipynb`, and
 `build_material_readiness.ipynb`. That material describes derivation contracts;
 it does not itself constitute a source schema capture or prove the live target
-still has the described schema. A column-level mapping is admitted only after
-the exact captured column and notebook lineage are both available. Do not infer
-missing SalesLT keys, Silver lineage, business meaning, grain, or physical
-columns from table names or fixture prose.
+still has the described schema. Candidate preparation does not create
+column-level catalog mappings. Any later mapping requires the exact captured
+column and verified notebook lineage where relevant. Do not infer missing
+SalesLT keys, Silver lineage, business meaning, grain, or physical columns from
+table names or fixture prose.
 
 ### 13.2 Capture, completeness and mapping rules
 
-The metadata capture is an immutable, source-qualified description of each
-candidate object: source identity; schema/object identity and object kind;
-ordered column names and native type/facets/nullability, including collation
-and character semantics when supplied; and supplied primary-key and foreign-key
-declarations, including endpoint columns and constraint identity where
-available. Record capture time, capture method and tool/contract version,
-source scope, completeness, and integrity digest as provenance. Capture no row
-values, samples, row counts, statistics, credentials, connection strings or
-unrestricted object inventory. Filter `PasswordHash` and `PasswordSalt` before
-catalog-property creation and API disclosure.
+Metadata candidate preparation describes the approved source objects without
+persisting a new capture artifact. Each candidate is source-qualified and may
+contain object identity/kind; ordered column names and supplied native
+type/facets/nullability, collation and character semantics; and supplied
+primary-key, unique-key and foreign-key declarations. Preserve the complete
+ordered column list for each constraint, exact constraint identity and supplied
+constraint state, plus completeness of each declaration set. Record capture
+time/method and capture-contract/tool version in the transient result. Capture
+no row values, samples, row counts, statistics, credentials, connection strings
+or unrestricted object inventory. Filter `PasswordHash` and `PasswordSalt`
+before candidate/property projection or API disclosure.
 
-For each object, declaration-capture state distinguishes a complete declaration
-set (including a verified empty set) from partial, unknown, not-captured or
-unavailable declarations. Preserve each supplied declaration and its identity
-state; absence from an incomplete or unavailable set is not evidence that no
-constraint exists.
+For each object, primary-key, unique-key and foreign-key declaration-capture
+state distinguishes a complete declaration set (including a verified empty
+set) from partial, unknown, not-captured or unavailable declarations. Preserve
+each supplied declaration and its identity/state metadata; absence from an
+incomplete or unavailable set is not evidence that no constraint exists.
+Retain ordered composite columns exactly; do not sort, pair by name, or
+normalize them. A foreign key is eligible only when its ordered target columns
+match, position for position, the complete primary-key or unique-key columns of
+that exact source-qualified target object. Where referenced-constraint identity
+is supplied, it must agree with that captured key. If the target key, ordered
+columns, identity, state or completeness cannot be established, retain the
+foreign-key evidence as unresolved and do not infer a key, target or edge.
 
-Completeness is explicit at both artifact and member level. Known values remain
+Existing capture readers and bytes remain compatible and unchanged. Any added
+capture representation uses a separately versioned reader/contract; a legacy
+capture that lacks unique-key or constraint-state information remains
+`not-captured`/unavailable for those facts. Do not rewrite old bytes, infer a
+verified-empty unique-key set, or upgrade a legacy capture into complete
+evidence by default.
+
+Completeness is explicit at candidate and member level. Known values remain
 distinct from unknown, not captured, excluded, or unavailable; SQL `NULL` is
-not a substitute for missing metadata. Preserve the source's native declaration
-and unmodified protected capture bytes. If a capture cannot establish a
-constraint or column facet, represent that fact as unknown/unavailable and
+not a substitute for missing metadata. Preserve source declarations and any
+pre-existing protected capture bytes unchanged. If a candidate cannot establish
+a constraint or column facet, represent that fact as unknown/unavailable and
 leave the corresponding mapping unresolved. Never synthesize a key, FK,
 property, join, cardinality, lineage edge, or “no relationship” assertion from
-absence of metadata. A partial capture may be retained and browsed with its
-gaps, but it cannot be represented as complete, published, or used to authorize
-an evidence read.
+absence of metadata. A partial candidate may be returned with explicit gaps,
+but it cannot be represented as complete, published, persisted, or used to
+authorize an evidence read.
 
 `ontology/contracts/catalog.schema.json` version 1.0.0 and
 `ontology/contracts/validate.py` remain the authority for ontology catalog
 documents and reference/key validation. They do not model physical SQL column
-types, source-capture completeness or notebook lineage; do not add fields to
-that strict schema or claim the validator proves those facts. The capture and
-import provenance remain separate, versioned metadata. Only exact, known
-properties and mappings satisfying the existing schema are projected into a
-catalog document. Unknown capture data is preserved outside that projection
-rather than guessed into catalog fields.
+types, source-metadata completeness or notebook lineage; do not add fields to
+that strict schema or claim the validator proves those facts. Candidate
+metadata and lineage remain separate, versioned representations. Candidate
+preparation does not project source columns into catalog properties, create a
+catalog document, or define target mappings. Any later catalog mapping requires
+separately established source evidence and a reviewed definition; unknown
+metadata is never guessed into catalog fields.
 
 The checked-in notebooks distinguish persisted table reads from values derived
 in memory within the same notebook. The following table records the direct
@@ -1504,7 +1525,7 @@ ontology relationship type or instance.
 
 ### 13.3 Source relationships versus ontology relationships
 
-An imported SQL foreign-key declaration is source-schema evidence: it states
+A captured SQL foreign-key declaration is source-schema evidence: it states
 what the captured source declares, with its exact source-qualified endpoint
 objects and columns. It is not automatically a semantic ontology
 relationship. Likewise, a notebook Silver-to-Gold lineage statement is
@@ -1525,58 +1546,74 @@ terms coincide. A provenance reference to an output's verified notebook
 lineage is separately typed and cannot be traversed as an entity relationship,
 used as a join, or presented as a business fact.
 
-### 13.4 Target persistence, revision and audit
+### 13.4 Target persistence, revision and audit boundary
 
 The target is the existing Fabric SQL `ontology_i2` catalog boundary, but this
 delta does not change or execute the authored inert 29-table initialization
 artifact. Its current contract is the disabled
 `ontology/sql_repository.py`/`ontology/migrations/i2_schema_initialization.sql`
-prototype: versioned catalog document bytes and hashes, generation/checkpoint,
-`ChangeSet`, `AuditTarget` and `MutationReceipt` are the intended revision and
-audit primitives, not an enabled writer. The approved plan separately names
+prototype. There is no enabled governed metadata-import writer/authority path.
+That is the exact current technical blocker to durable target writes; missing
+user approval is not the blocker. The user has authorized scoped source reads
+and import subject to technical capability, but that authorization does not
+create a writer, establish target schema/authority capability, or make a
+candidate a committed import. The existing generation/checkpoint, `ChangeSet`,
+`AuditTarget` and `MutationReceipt` are not available as a durable import path
+for this bounded deliverable.
+
+The bounded code deliverable is metadata-only candidate preparation. It may
+read only the approved source metadata using the approved caller/OBO path when
+that adapter is technically available, and validates/prepares source-qualified
+candidate metadata in memory. It does not write `ontology_i2`, persist a new
+capture/import artifact, create an import receipt, advance a catalog revision,
+or claim reload/read-after-write behavior. No target columns, mappings, joins,
+or persistence schema are specified or inferred here. The approved plan names
 `SourceCatalogArtifact` and `SourceCatalogImportReceipt` as protected existing
-source-catalog evidence. Their exact physical schema is not inferred here, and
-they are not claimed to be tables in the authored 29-table initializer.
+source-catalog evidence; their exact physical schema is not inferred, and they
+are not claimed to be tables in the authored 29-table initializer.
 
 Preserve `SourceCatalogArtifact` bytes and `SourceCatalogImportReceipt` rows
 verbatim. Do not delete, update, reserialize, “clean up,” or overwrite them.
-Future ingestion may append a new immutable capture artifact and a distinct
-import receipt with references to the original capture digest, bounded source
-scope, completeness/gaps, fixed outcome, actor/change provenance and resulting
-catalog revision where one committed. The source artifact is not the ontology
-catalog document; the import receipt is not a source-of-truth replacement for
-either artifact or catalog audit.
+Candidate preparation does not append to or replace either protected resource.
+These protected rows/bytes must be preserved; no preservation count or current
+state is asserted by this design.
 
-An admitted import is one expected-revision catalog mutation: validate the
-capture and notebook evidence, construct a complete candidate document in
-memory, run JSON Schema and reference/key checks, verify the exact candidate
-allowlist and same-source edge constraints, then atomically append the new
-catalog revision, change/audit targets and durable mutation receipt. A source
-capture remains immutable and separately durable; no distributed transaction
-with the source database is assumed. The catalog revision records references
-and digests, not source rows or credentials. Every accepted edit/import
-advances the aggregate catalog revision and committed checkpoint. A stale
-generation or expected revision is a conflict; never overwrite a release or
-silently rebase. Unresolved Silver candidates and incomplete source metadata
-may remain in capture/import provenance but cannot be promoted into an
-apparently complete published mapping.
+There is no persisted-import, durable receipt, catalog-revision, or reload
+contract in this bounded deliverable. A future durable import requires a
+separately enabled and reviewed governed writer/authority path and a compatible
+target contract; it is not implemented or specified by this section. Never
+fall back to SQLite, a local fixture, a newer catalog, an alternate source, an
+app identity, or an unaudited SQL write.
 
-No mutation is successful unless authorization, current authority fence,
-transactional audit, catalog head and required receipt all agree. A lost
-response after a possible commit is `unknown`, not a rollback; resolve only by
-the same-generation receipt protocol. A failed validation has no catalog
-effects. A failed audit or authority acknowledgement returns no success and
-keeps the affected mutation/read path fenced as required by the existing
-contract. Never fall back to SQLite, a local fixture, a newer catalog, an
-alternate source, an app identity, or an unaudited SQL write.
+The user supplied the following expected table counts. They are unverified
+expectations, not observations, source results, target-state assertions, or
+acceptance evidence:
+
+| Table | User-supplied expected count (unverified) |
+|---|---:|
+| `DemoCatalog` | 1 |
+| `DemoExtension` | 1 |
+| `DemoImportReceipt` | 2 |
+| `DemoPublicationExtension` | 1 |
+| `DemoRecord` | 6 |
+| `DemoPublishedCatalog` | 0 |
+| `DemoPublicationEvent` | 0 |
+| `SourceCatalogArtifact` | 1 |
+| `SourceCatalogImportReceipt` | 1 |
+| All other listed tables | 0 |
+
+These are not permission to change any of those tables. In particular, preserve
+all existing `SourceCatalogArtifact` bytes and `SourceCatalogImportReceipt`
+rows regardless of whether their actual counts match the supplied expectations.
 
 ### 13.5 Operational, security and UI boundary
 
-The future hosted service must use the Government authenticated boundary and
+Any future hosted service must use the Government authenticated boundary and
 current policy described in §§6 and 9: validate bearer issuer, tenant,
 audience, signature, lifetime, approved client and delegated scope before
 admission; use the caller's certificate-backed OBO for each future Fabric
-read; and use only a separately qualified governed writer for mutations. No
+metadata read. A durable mutation is outside this bounded deliverable and would
+require a separately enabled and qualified governed writer/authority path. No
 `X-Demo-Actor`, service-identity SQL fallback, request-selected endpoint,
 connection/profile, source object, SQL text, role, grant or policy is allowed.
 Use exact server-side source/object allowlists. Require HTTPS, TLS/hostname
@@ -1588,28 +1625,26 @@ General logs contain only correlation/request IDs, fixed result codes,
 bounded counts and latency. Do not log bearer assertions, certificates,
 connection settings, raw SQL, source row data, unrestricted schema dumps,
 free-form reasons or exception text. Return fixed safe errors, no partial
-catalog success, and no inferred absence on timeout. A source timeout,
-integrity/digest mismatch, unrecognized object, incomplete required key/FK
-capture, invalid notebook evidence, stale revision, audit/fence outage or
-ambiguous commit stops the affected operation. Preserve available capture
-provenance and gaps; do not silently repair it or retry.
+candidate presented as complete, and no inferred absence on timeout. A source
+timeout, integrity mismatch, unrecognized object, incomplete required
+key/unique-key/FK capture, or invalid notebook evidence blocks candidate
+preparation. Preserve available metadata gaps; do not silently repair them or
+retry.
 
 The current local React workspace/API remain local prototypes; the current
 hosted vanilla-JavaScript app remains separate. Neither currently exposes this
-catalog browser, live schema-capture route, hosted SQL writer, authority
-integration for this workflow, or catalog-authoritative UI read path. A future
-read-only UI may display exact captured object metadata, explicit exclusions,
-completeness, admitted lineage and catalog revision. It must distinguish
-unresolved from absent, unknown from SQL NULL, source constraints from ontology
-relationships, and capture time from catalog revision. UI display is not a
-live verification or authority signal.
+candidate-preparation route, governed metadata-import writer, authority
+integration for this workflow, or catalog-authoritative UI read path. UI work is
+explicitly outside this bounded deliverable.
 
-**Gates remain separate:** offline contract work is approved; live source
-reads/capture require the exact source gate; target DDL/DML, writer identity,
-authority/genesis and catalog population require the separate target gate;
-named Demo-table cleanup is outside this delta and requires its own approved
-dependency/recovery gate. No source or target check, migration, import, cleanup,
-UI/API behavior or row verification is claimed by this design.
+**Authorization and capability are distinct:** the user has authorized scoped
+source reads and import subject to technical capability. No live source read,
+target import/write, migration, cleanup, UI/API behavior, or row verification
+was performed by this document change. Candidate preparation is the bounded
+deliverable until an enabled governed metadata-import writer/authority path
+exists; this is a technical limitation, not a missing-approval claim. DDL,
+destructive cleanup and deployment remain outside this scope. No Demo table is
+dropped, no protected SourceCatalog row/byte is modified, and no UI is added.
 
 **HANDOFF:** Planner for independent review of this bounded architecture/API
 delta. No self-review or implementation approval is claimed.

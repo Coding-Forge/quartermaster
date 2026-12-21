@@ -1,0 +1,666 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quartermaster:ontology:source-catalog-import-intent:1.0.0",
+  "title": "Offline source-catalog metadata import intent",
+  "description": "Bounded, transient metadata candidate protocol. It does not read a live source or persist/import into a target.",
+  "oneOf": [
+    { "$ref": "#/$defs/sourceCaptureV2" },
+    { "$ref": "#/$defs/mappingEvidence" },
+    { "$ref": "#/$defs/importIntent" }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*$"
+    },
+    "sqlIdentifier": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "metadataValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "value"],
+      "properties": {
+        "state": {
+          "enum": ["known", "unknown", "not-captured", "excluded", "unavailable"]
+        },
+        "value": {
+          "type": ["string", "boolean", "integer", "null"]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "known" } } },
+          "then": {}
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": ["unknown", "not-captured", "excluded", "unavailable"]
+              }
+            }
+          },
+          "then": { "properties": { "value": { "type": "null" } } }
+        }
+      ]
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal",
+        "name",
+        "native_type",
+        "nullable",
+        "length",
+        "precision",
+        "scale",
+        "collation",
+        "character_semantics"
+      ],
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 1, "maximum": 512 },
+        "name": { "$ref": "#/$defs/sqlIdentifier" },
+        "native_type": { "$ref": "#/$defs/metadataValue" },
+        "nullable": { "$ref": "#/$defs/metadataValue" },
+        "length": { "$ref": "#/$defs/metadataValue" },
+        "precision": { "$ref": "#/$defs/metadataValue" },
+        "scale": { "$ref": "#/$defs/metadataValue" },
+        "collation": { "$ref": "#/$defs/metadataValue" },
+        "character_semantics": { "$ref": "#/$defs/metadataValue" }
+      }
+    },
+    "keyFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constraint_ref",
+        "columns",
+        "declaration_state",
+        "constraint_state"
+      ],
+      "properties": {
+        "constraint_ref": { "$ref": "#/$defs/metadataValue" },
+        "columns": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sqlIdentifier" }
+        },
+        "declaration_state": {
+          "enum": ["declared", "unknown", "not-captured", "unavailable"]
+        },
+        "constraint_state": { "$ref": "#/$defs/metadataValue" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "declaration_state": { "const": "declared" } } },
+          "then": { "properties": { "columns": { "minItems": 1 } } }
+        },
+        {
+          "if": {
+            "properties": {
+              "declaration_state": {
+                "enum": ["unknown", "not-captured", "unavailable"]
+              }
+            }
+          },
+          "then": { "properties": { "columns": { "maxItems": 0 } } }
+        }
+      ]
+    },
+    "foreignKeyFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constraint_ref",
+        "source_object_ref",
+        "source_columns",
+        "target_object_ref",
+        "target_columns",
+        "target_constraint_ref",
+        "declaration_state",
+        "constraint_state"
+      ],
+      "properties": {
+        "constraint_ref": { "$ref": "#/$defs/metadataValue" },
+        "source_object_ref": { "$ref": "#/$defs/id" },
+        "source_columns": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sqlIdentifier" }
+        },
+        "target_object_ref": { "$ref": "#/$defs/id" },
+        "target_columns": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sqlIdentifier" }
+        },
+        "target_constraint_ref": { "$ref": "#/$defs/metadataValue" },
+        "declaration_state": {
+          "enum": ["declared", "unknown", "not-captured", "unavailable"]
+        },
+        "constraint_state": { "$ref": "#/$defs/metadataValue" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "declaration_state": { "const": "declared" } } },
+          "then": {
+            "properties": {
+              "source_columns": { "minItems": 1 },
+              "target_columns": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "declaration_state": {
+                "enum": ["unknown", "not-captured", "unavailable"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "source_columns": { "maxItems": 0 },
+              "target_columns": { "maxItems": 0 }
+            }
+          }
+        }
+      ]
+    },
+    "foreignKeyEligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constraint_ref",
+        "target_object_ref",
+        "target_constraint_ref",
+        "source_columns",
+        "target_columns",
+        "eligibility"
+      ],
+      "properties": {
+        "constraint_ref": { "$ref": "#/$defs/metadataValue" },
+        "target_object_ref": { "$ref": "#/$defs/id" },
+        "target_constraint_ref": { "$ref": "#/$defs/metadataValue" },
+        "source_columns": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sqlIdentifier" }
+        },
+        "target_columns": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sqlIdentifier" }
+        },
+        "eligibility": { "enum": ["eligible", "unresolved"] }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "member_path"],
+      "properties": {
+        "code": {
+          "enum": [
+            "object-kind-unavailable",
+            "column-facet-unavailable",
+            "primary-key-capture-incomplete",
+            "foreign-key-capture-incomplete",
+            "notebook-lineage-unresolved",
+            "capture-incomplete",
+            "source-metadata-not-captured"
+          ]
+        },
+        "member_path": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9_.:/-]*$"
+        }
+      }
+    },
+    "capturedObjectV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "object_ref",
+        "schema_name",
+        "object_name",
+        "object_kind",
+        "layer",
+        "admission",
+        "completeness",
+        "columns",
+        "primary_keys",
+        "primary_key_capture_state",
+        "unique_keys",
+        "unique_key_capture_state",
+        "foreign_keys",
+        "foreign_key_capture_state",
+        "exclusion_policy",
+        "gaps"
+      ],
+      "properties": {
+        "source_ref": { "$ref": "#/$defs/id" },
+        "object_ref": { "$ref": "#/$defs/id" },
+        "schema_name": { "$ref": "#/$defs/sqlIdentifier" },
+        "object_name": { "$ref": "#/$defs/sqlIdentifier" },
+        "object_kind": { "$ref": "#/$defs/metadataValue" },
+        "layer": { "enum": ["saleslt-mirror", "silver", "gold"] },
+        "admission": { "enum": ["admitted", "unresolved", "excluded"] },
+        "completeness": { "enum": ["complete", "partial", "unavailable"] },
+        "columns": {
+          "type": "array",
+          "maxItems": 512,
+          "items": { "$ref": "#/$defs/column" }
+        },
+        "primary_keys": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/keyFact" }
+        },
+        "primary_key_capture_state": {
+          "enum": ["complete", "partial", "unknown", "not-captured", "unavailable"]
+        },
+        "unique_keys": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/keyFact" }
+        },
+        "unique_key_capture_state": {
+          "enum": ["complete", "partial", "unknown", "not-captured", "unavailable"]
+        },
+        "foreign_keys": {
+          "type": "array",
+          "maxItems": 256,
+          "items": { "$ref": "#/$defs/foreignKeyFact" }
+        },
+        "foreign_key_capture_state": {
+          "enum": ["complete", "partial", "unknown", "not-captured", "unavailable"]
+        },
+        "exclusion_policy": {
+          "type": "array",
+          "const": ["credential-columns-filtered"]
+        },
+        "gaps": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/gap" }
+        }
+      }
+    },
+    "sourceCaptureV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capture_id",
+        "source_ref",
+        "source_scope",
+        "captured_at",
+        "capture_contract",
+        "capture_method",
+        "capture_tool_version",
+        "completeness",
+        "objects"
+      ],
+      "properties": {
+        "capture_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "source_ref": { "enum": ["saleslt-mirror", "quartermaster-lakehouse"] },
+        "source_scope": { "enum": ["saleslt-mirror", "quartermaster-lakehouse"] },
+        "captured_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,7})?Z$"
+        },
+        "capture_contract": { "const": "source-capture-2.0.0" },
+        "capture_method": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "capture_tool_version": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "completeness": { "enum": ["complete", "partial", "unavailable"] },
+        "objects": {
+          "type": "array",
+          "maxItems": 25,
+          "items": { "$ref": "#/$defs/capturedObjectV2" }
+        }
+      }
+    },
+    "mappingLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_object_ref", "output_object_ref"],
+      "properties": {
+        "input_object_ref": { "$ref": "#/$defs/id" },
+        "output_object_ref": { "$ref": "#/$defs/id" }
+      }
+    },
+    "mappingNotebook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["notebook_ref", "notebook_sha256", "direct_table_links"],
+      "properties": {
+        "notebook_ref": {
+          "enum": [
+            "fabric/notebooks/build_supplier_risk.ipynb",
+            "fabric/notebooks/build_material_readiness.ipynb",
+            "fabric/notebooks/build_obsolescence.ipynb",
+            "fabric/notebooks/build_silver_gold.ipynb"
+          ]
+        },
+        "notebook_sha256": { "$ref": "#/$defs/sha256" },
+        "direct_table_links": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/mappingLink" }
+        }
+      }
+    },
+    "mappingEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mapping_contract", "notebooks"],
+      "properties": {
+        "mapping_contract": {
+          "const": "source-catalog-lineage-evidence-1.0.0"
+        },
+        "notebooks": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/mappingNotebook" }
+        }
+      }
+    },
+    "candidateObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "object_ref",
+        "schema_name",
+        "object_name",
+        "layer",
+        "completeness",
+        "admission",
+        "columns",
+        "primary_keys",
+        "primary_key_capture_state",
+        "unique_keys",
+        "unique_key_capture_state",
+        "foreign_keys",
+        "foreign_key_capture_state",
+        "foreign_key_eligibility",
+        "lineage"
+      ],
+      "properties": {
+        "source_ref": { "$ref": "#/$defs/id" },
+        "object_ref": { "$ref": "#/$defs/id" },
+        "schema_name": { "$ref": "#/$defs/sqlIdentifier" },
+        "object_name": { "$ref": "#/$defs/sqlIdentifier" },
+        "layer": { "enum": ["saleslt-mirror", "silver", "gold"] },
+        "completeness": { "enum": ["complete", "partial", "unavailable"] },
+        "admission": { "enum": ["admitted", "unresolved", "excluded"] },
+        "object_kind": { "$ref": "#/$defs/metadataValue" },
+        "columns": {
+          "type": "array",
+          "maxItems": 512,
+          "items": { "$ref": "#/$defs/column" }
+        },
+        "primary_keys": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/keyFact" }
+        },
+        "primary_key_capture_state": {
+          "enum": ["complete", "partial", "unknown", "not-captured", "unavailable"]
+        },
+        "unique_keys": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/keyFact" }
+        },
+        "unique_key_capture_state": {
+          "enum": ["complete", "partial", "unknown", "not-captured", "unavailable"]
+        },
+        "foreign_keys": {
+          "type": "array",
+          "maxItems": 256,
+          "items": { "$ref": "#/$defs/foreignKeyFact" }
+        },
+        "foreign_key_capture_state": {
+          "enum": ["complete", "partial", "unknown", "not-captured", "unavailable"]
+        },
+        "foreign_key_eligibility": {
+          "type": "array",
+          "maxItems": 256,
+          "items": { "$ref": "#/$defs/foreignKeyEligibility" }
+        },
+        "lineage": {
+          "type": "array",
+          "maxItems": 14,
+          "items": { "$ref": "#/$defs/lineageView" }
+        }
+      }
+    },
+    "resultGap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "object_ref", "member_path"],
+      "properties": {
+        "code": {
+          "enum": [
+            "object-not-captured",
+            "capture-incomplete",
+            "object-kind-unavailable",
+            "column-facet-unavailable",
+            "primary-key-capture-incomplete",
+            "unique-key-capture-incomplete",
+            "foreign-key-capture-incomplete",
+            "credential-metadata-filtered",
+            "notebook-lineage-unresolved",
+            "notebook-lineage-not-captured",
+            "foreign-key-target-unresolved",
+            "source-metadata-not-captured"
+          ]
+        },
+        "object_ref": {
+          "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }]
+        },
+        "member_path": { "type": "string", "maxLength": 256 }
+      }
+    },
+    "captureProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capture_id",
+        "source_ref",
+        "source_scope",
+        "captured_at",
+        "capture_contract",
+        "capture_method",
+        "capture_tool_version",
+        "completeness",
+        "input_sha256"
+      ],
+      "properties": {
+        "capture_id": { "type": "string", "format": "uuid" },
+        "source_ref": { "$ref": "#/$defs/id" },
+        "source_scope": { "enum": ["saleslt-mirror", "quartermaster-lakehouse"] },
+        "captured_at": { "type": "string" },
+        "capture_contract": {
+          "enum": ["source-capture-1.0.0", "source-capture-2.0.0"]
+        },
+        "capture_method": { "type": "string", "maxLength": 128 },
+        "capture_tool_version": { "type": "string", "maxLength": 128 },
+        "completeness": { "enum": ["complete", "partial", "unavailable"] },
+        "input_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "lineageView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_object_ref",
+        "output_object_ref",
+        "relation_kind",
+        "evidence",
+        "completeness"
+      ],
+      "properties": {
+        "source_object_ref": { "$ref": "#/$defs/id" },
+        "output_object_ref": { "$ref": "#/$defs/id" },
+        "relation_kind": { "const": "notebook-derived-from" },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["notebook_ref", "notebook_sha256"],
+          "properties": {
+            "notebook_ref": { "type": "string", "maxLength": 128 },
+            "notebook_sha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "completeness": { "const": "complete" }
+      }
+    },
+    "importIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "outcome",
+        "completeness",
+        "candidate_objects",
+        "lineage",
+        "provenance",
+        "gaps",
+        "approval_status",
+        "source_operations",
+        "target_operations",
+        "ui_status",
+        "expected_target_counts"
+      ],
+      "properties": {
+        "contract": { "const": "source-catalog-import-intent-1.0.0" },
+        "outcome": { "enum": ["candidate-prepared", "blocked"] },
+        "completeness": { "enum": ["complete", "partial", "unavailable"] },
+        "candidate_objects": {
+          "type": "array",
+          "minItems": 25,
+          "maxItems": 25,
+          "items": { "$ref": "#/$defs/candidateObject" }
+        },
+        "lineage": {
+          "type": "array",
+          "maxItems": 14,
+          "items": { "$ref": "#/$defs/lineageView" }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["captures", "mapping_evidence", "pinned_direct_lineage_count"],
+          "properties": {
+            "captures": {
+              "type": "array",
+              "maxItems": 2,
+              "items": { "$ref": "#/$defs/captureProvenance" }
+            },
+            "mapping_evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mapping_contract", "input_sha256", "notebooks"],
+              "properties": {
+                "mapping_contract": {
+                  "const": "source-catalog-lineage-evidence-1.0.0"
+                },
+                "input_sha256": { "$ref": "#/$defs/sha256" },
+                "notebooks": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": { "$ref": "#/$defs/mappingNotebook" }
+                }
+              }
+            },
+            "pinned_direct_lineage_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 14
+            }
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "maxItems": 512,
+          "items": { "$ref": "#/$defs/resultGap" }
+        },
+        "approval_status": { "const": "present" },
+        "source_operations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reader_wired", "attempted"],
+          "properties": {
+            "reader_wired": { "const": false },
+            "attempted": { "const": false }
+          }
+        },
+        "target_operations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "writer_wired",
+            "attempted",
+            "persisted",
+            "import_receipt_created",
+            "catalog_revision_advanced",
+            "reload_supported"
+          ],
+          "properties": {
+            "writer_wired": { "const": false },
+            "attempted": { "const": false },
+            "persisted": { "const": false },
+            "import_receipt_created": { "const": false },
+            "catalog_revision_advanced": { "const": false },
+            "reload_supported": { "const": false }
+          }
+        },
+        "ui_status": { "const": "unchanged" },
+        "expected_target_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "table_counts", "all_other_listed_tables"],
+          "properties": {
+            "status": { "const": "UNVERIFIED" },
+            "table_counts": {
+              "const": [
+                { "table": "DemoCatalog", "count": 1 },
+                { "table": "DemoExtension", "count": 1 },
+                { "table": "DemoImportReceipt", "count": 2 },
+                { "table": "DemoPublicationExtension", "count": 1 },
+                { "table": "DemoRecord", "count": 6 },
+                { "table": "DemoPublishedCatalog", "count": 0 },
+                { "table": "DemoPublicationEvent", "count": 0 },
+                { "table": "SourceCatalogArtifact", "count": 1 },
+                { "table": "SourceCatalogImportReceipt", "count": 1 }
+              ]
+            },
+            "all_other_listed_tables": { "const": 0 }
+          }
+        }
+      }
+    }
+  }
+}

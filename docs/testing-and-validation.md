@@ -1019,6 +1019,50 @@ Successful sign-in is not proof of data authorization. An application-policy
 403 is not proof that Fabric rejected a query; the application may stop it
 before SQL.
 
+### Source-catalog importer offline validation
+
+The supplied implementation handoff reports independent approval of the
+metadata importer and passing offline suites: **15 tests** in
+`ontology/contracts/test_source_catalog_import_e2e.py` and **18 tests** in
+`ontology/contracts/test_source_catalog_import_intent.py`. The end-to-end
+suite uses synthetic captures and injected fake providers/SQL collaborators.
+It covers the integrated readiness validator, fixed-scope SalesLT metadata
+reader behavior, semantic-manifest and exact-binding checks, closed authority
+and target gates, modeled append/readback/replay/unknown-outcome behavior, and
+migration artifact/checksum and DDL-denial cases. These results establish
+offline contract behavior only; they do not qualify a live source or target SQL
+provider or demonstrate target population. The documentation-only follow-up
+did not rerun tests.
+
+The migration manifest for
+[`0003_source_catalog_import.sql`](../ontology/migrations/0003_source_catalog_import.sql)
+states `execution_permitted: false` and `activation_permitted: false`.
+The runner enforces that denial even when the caller opts in and supplies a
+capable operator object. According to the execution records for this
+implementation, no live source or target reads, DDL or writes were performed for
+this importer. The code/tests do not establish external target state. Supplied
+target counts and protected-byte snapshots remain **UNVERIFIED**;
+`CatalogVersion=0` is not a target binding. No
+`CatalogVersion`, generation or head bootstrap, `SourceCatalog*` mutation,
+business-data/value import, Demo drop, or catalog population has occurred.
+There is no importer API endpoint or UI behavior.
+
+To reproduce the offline suites, use the repository root. These commands do
+not contact a source or target or execute the migration:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import_e2e.py'
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import_intent.py'
+```
+
+Expected: `OK` for both suites. Passing them does not establish a qualified
+Government source/target OBO or ODBC path, exact existing target/catalog/
+version/generation/head binding, semantic authorization, authority genesis or
+provider qualification, live SQL transaction/recovery behavior, or populated
+`ontology_i2`. See the [component implementation notes](../ontology/README.md#reviewed-end-to-end-source-catalog-metadata-importer)
+for the implemented-versus-gated boundary.
+
 ### Release and evidence baseline
 
 | Item | Recorded baseline |

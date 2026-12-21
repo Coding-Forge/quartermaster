@@ -1,0 +1,99 @@
+{
+  "manifest_version": "1",
+  "migration_id": "source-catalog-capture-1.0.0",
+  "artifact_kind": "offline-contract-and-mapping-metadata",
+  "schema_artifact": "0002_source_catalog_capture.schema.json",
+  "capture_contract": "source-capture-1.0.0",
+  "mapping_contract": "source-catalog-mapping-1.0.0",
+  "tool_version": "ontology-source-catalog/1.0.0",
+  "base_physical_schema": "i2-direct-dependency-1",
+  "catalog_schema_version": "1.0.0",
+  "physical_schema_changed": false,
+  "sql_artifact_included": false,
+  "executable": false,
+  "execution_permitted": false,
+  "source_capture_enabled": false,
+  "source_adapter_wired": false,
+  "target_writer_enabled": false,
+  "sql_repository_semantics_changed": false,
+  "protected_artifacts_rewritten": false,
+  "destructive_cleanup_included": false,
+  "capture_scope": {
+    "saleslt_source_ref": "saleslt-mirror",
+    "saleslt_schema": "SalesLT",
+    "saleslt_candidates": [
+      "Address",
+      "Customer",
+      "CustomerAddress",
+      "Product",
+      "ProductCategory",
+      "ProductDescription",
+      "ProductModelProductDescription",
+      "SalesOrderDetail",
+      "SalesOrderHeader"
+    ],
+    "lakehouse_source_ref": "quartermaster-lakehouse",
+    "lakehouse_schema": "dbo",
+    "gold_candidates": [
+      "qm_gold_exposure_evidence",
+      "qm_gold_program_exposure",
+      "qm_gold_obsolescence_evidence",
+      "qm_gold_supplier_risk_evidence",
+      "qm_gold_material_readiness_evidence"
+    ],
+    "silver_candidates": [
+      "qm_silver_supplier",
+      "qm_silver_part",
+      "qm_silver_program",
+      "qm_silver_bom",
+      "qm_silver_purchase_order",
+      "qm_silver_part_lifecycle",
+      "qm_silver_inventory_balance",
+      "qm_silver_schedule_buffer",
+      "qm_silver_program_demand",
+      "qm_silver_inventory_allocation",
+      "qm_silver_po_allocation"
+    ],
+    "excluded": [
+      "unreplicated:SalesLT.ProductModel",
+      "dbo-utility-objects",
+      "Bronze-objects",
+      "PasswordHash",
+      "PasswordSalt",
+      "business-rows",
+      "source-row-counts",
+      "source-samples",
+      "cross-source-relationships"
+    ]
+  },
+  "lineage_evidence": [
+    {
+      "notebook": "fabric/notebooks/build_supplier_risk.ipynb",
+      "sha256": "5c8199c78fe5e249b21e3724206ef829802a65075ef8d74819afa3f33e0cd07d",
+      "status": "verified-direct-silver-inputs-only"
+    },
+    {
+      "notebook": "fabric/notebooks/build_material_readiness.ipynb",
+      "sha256": "f0428ea9c27ed9e8e135b3d24db837f7e381498279f3044d8cf004eb9082fd81",
+      "status": "verified-direct-silver-inputs-only"
+    },
+    {
+      "notebook": "fabric/notebooks/build_silver_gold.ipynb",
+      "sha256": "5a85f808e410091f06f804248b932ab4e936ab4e87885f0cbd5b6bd48e5ccb90",
+      "status": "candidate-links-unresolved-where-silver-output-is-not-read"
+    },
+    {
+      "notebook": "fabric/notebooks/build_obsolescence.ipynb",
+      "sha256": "3f99da997533c90aa459d3c5db84f884a88c2750cba93c46b6fb94c03cba36f9",
+      "status": "silver-part-and-bom-verified; silver-lifecycle-candidate-unresolved"
+    }
+  ],
+  "persistence": {
+    "capture_artifact": "append-only-injected-store-protocol",
+    "catalog_import_receipt": "not-implemented",
+    "catalog_revision_commit": "disabled",
+    "source_catalog_artifact": "preserve-verbatim-and-append-new-artifacts-only",
+    "source_catalog_import_receipt": "preserve-verbatim",
+    "legacy_sql_repository": "unchanged-disabled"
+  }
+}

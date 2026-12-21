@@ -4595,6 +4595,289 @@ Later approval/qualification blockers are concrete:
    pre-write gate integration. All remain blocked, even after provider
    implementation; subsequent named-target live authorizations are separate.
 
+   ## 18. PROPOSED — bounded metadata-only `ontology_i2` catalog surface
+
+   **Date:** 2026-12-21. This is a task-specific future REST design for the
+   metadata-only candidate scope in
+   [`fabric-sql-ontology-design.md` §13](architecture/fabric-sql-ontology-design.md#13-bounded-metadata-only-ontology_i2-catalog-delta).
+   It is not a deployed route, current UI read path, live SQL writer, authority
+   integration, source capture, or population result. The current local
+   `ontology/api/app.py` remains a loopback/test-identity SQLite prototype. The
+   hosted `foundry/service/hosted.py` remains a separate application. Do not
+   retarget either implementation or describe either as implementing this
+   contract.
+
+   ### 18.1 Closed catalog scope and representations
+
+   This contract uses only the exact nine mirrored `SalesLT.*` candidates, five
+   `qm_gold_*` tables, and eleven `qm_silver_*` candidates enumerated in
+   architecture §13.1. No Bronze objects, source rows, row counts, source samples,
+   `dbo` utilities, unreplicated objects, `PasswordHash`/`PasswordSalt` properties,
+   or cross-source relationship edges are admitted. A Silver-to-Gold lineage
+   link is verified only when the relevant notebook directly reads that persisted
+   Silver table as a table input. Use the per-output input matrix in architecture
+   §13.1: notably, the two Gold outputs from `build_silver_gold.ipynb` are
+   computed from Bronze-loaded records before their sibling Silver outputs are
+   written, and `qm_silver_part_lifecycle` is not read by
+   `qm_gold_obsolescence_evidence`. Same-notebook in-memory derivation, common
+   Bronze ancestry, co-emission, or a source-table label does not establish a
+   Silver-table input link. Candidate Silver metadata without a verified direct
+   link remains unresolved for Silver-to-Gold lineage; it is not silently
+   omitted as if absent or represented as a completed mapping.
+
+   The existing catalog JSON Schema 1.0.0 remains authoritative for catalog
+   definitions. This API does not extend it with source-capture fields or treat
+   Pydantic envelopes as an alternate catalog schema. Captured physical SQL
+   metadata, notebook lineage evidence, completeness and import outcome are
+   separate provenance DTOs referencing immutable capture artifacts. Preserve
+   `SourceCatalogArtifact` bytes and `SourceCatalogImportReceipt` rows exactly;
+   these names denote protected evidence, not new schema claims or permission to
+   rewrite/delete. Do not expose protected artifact bytes directly. Return only an
+   admitted, credential-filtered projection.
+
+   ### 18.2 Strict DTOs
+
+   All envelopes use strict Pydantic-style validation, `extra="forbid"`, canonical
+   UUIDs and lowercase SHA-256 digests, duplicate-key/nonfinite-number rejection,
+   bounded UTF-8 JSON, and the shared safe `Error`, `FieldIssue`, `Stamp`,
+   `Mutation`, `Page`, correlation, size and status semantics in §§2–4 and 9.
+   Required nullable values remain present; null means a known SQL null only when
+   the field's state says `known`, never missing metadata.
+
+   ```text
+   CaptureCompleteness = "complete"|"partial"|"unavailable"
+   MetadataState = "known"|"unknown"|"not-captured"|"excluded"|"unavailable"
+   ConstraintCaptureState = "complete"|"partial"|"unknown"|"not-captured"|"unavailable"
+   CandidateLayer = "saleslt-mirror"|"silver"|"gold"
+   AdmissionState = "admitted"|"unresolved"|"excluded"
+
+   MetadataValue[T] = {
+     state: MetadataState,
+     value: T|null
+   }
+   CapturedColumn = {
+     ordinal: StrictInt >= 1,
+     name: SqlIdentifier,
+     native_type: MetadataValue[Text],
+     nullable: MetadataValue[StrictBool],
+     length: MetadataValue[StrictInt >= 0],
+     precision: MetadataValue[StrictInt >= 0],
+     scale: MetadataValue[StrictInt >= 0],
+     collation: MetadataValue[Text],
+     character_semantics: MetadataValue[Text]
+   }
+   SourceKeyFact = {
+     constraint_ref: MetadataValue[Id],
+     columns: list[SqlIdentifier, min=1, max=64],
+     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable"
+   }
+   SourceForeignKeyFact = {
+     constraint_ref: MetadataValue[Id],
+     source_object_ref: Id,
+     source_columns: list[SqlIdentifier, min=1, max=64],
+     target_object_ref: Id,
+     target_columns: list[SqlIdentifier, min=1, max=64],
+     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable"
+   }
+   CapturedObject = {
+     source_ref: Id,
+     object_ref: Id,
+     schema_name: SqlIdentifier,
+     object_name: SqlIdentifier,
+     object_kind: MetadataValue[Text],
+     layer: CandidateLayer,
+     admission: AdmissionState,
+     completeness: CaptureCompleteness,
+     columns: list[CapturedColumn, max=512],
+     primary_keys: list[SourceKeyFact, max=64],
+     primary_key_capture_state: ConstraintCaptureState,
+     foreign_keys: list[SourceForeignKeyFact, max=256],
+     foreign_key_capture_state: ConstraintCaptureState,
+     exclusion_policy: list["credential-columns-filtered"],
+     gaps: list[FixedGap, max=100]
+   }
+   SourceCaptureView = {
+     capture_id: UUID,
+     source_ref: Id,
+     artifact_hash: Hash,
+     captured_at: UtcInstant,
+     capture_contract: Id,
+     capture_method: Id,
+     capture_tool_version: Text,
+     completeness: CaptureCompleteness,
+     objects: list[CapturedObject, max=64],
+     stamp: Stamp,
+     correlation_id: UUID
+   }
+   NotebookEvidenceRef = {
+     notebook_ref: Id,
+     notebook_digest: Hash,
+     # Only persisted table inputs actually read by the notebook; not
+     # same-notebook sibling outputs or in-memory intermediate derivations.
+     input_object_refs: list[Id, min=1, max=32],
+     output_object_ref: Id,
+     evidence_state: "verified"|"unresolved"
+   }
+   LineageView = {
+     source_object_ref: Id,
+     output_object_ref: Id,
+     relation_kind: "notebook-derived-from",
+     evidence: NotebookEvidenceRef,
+     completeness: "complete"|"partial"|"unavailable"
+   }
+   CatalogObjectView = {
+     source_ref: Id,
+     object_ref: Id,
+     layer: CandidateLayer,
+     admission: AdmissionState,
+     catalog_definition_id: Id|null,
+     capture_id: UUID|null,
+     artifact_hash: Hash|null,
+     columns: list[CapturedColumn, max=512],
+     ontology_properties: list[CatalogPropertyView, max=512],
+     source_keys: list[SourceKeyFact, max=64],
+     source_foreign_keys: list[SourceForeignKeyFact, max=256],
+     lineage: list[LineageView, max=128],
+     completeness: CaptureCompleteness,
+     stamp: Stamp
+   }
+   SourceCaptureRequest = Mutation + {
+     source_scope: "saleslt-mirror"|"quartermaster-lakehouse",
+     candidate_refs: list[Id, min=1, max=16]
+   }
+   MetadataImportRequest = Mutation + {
+     expected_revision: Revision,
+     capture_ids: list[UUID, min=1, max=16],
+     notebook_evidence: list[NotebookEvidenceRef, max=64]
+   }
+   ```
+
+   `FixedGap` uses a fixed gap code and bounded safe object/member path, not raw
+   SQL error text or arbitrary source prose. `CatalogPropertyView` distinguishes
+   the ontology property type/null semantics/mapping from the captured native SQL
+   type and its metadata state. `object_kind`, collation and character semantics
+   retain their source metadata state; a value is never inferred when it is
+   unknown, not captured, excluded or unavailable. The key/FK capture-state
+   fields describe completeness of each declaration set: `complete` with an
+   empty list means the source was checked and no declarations were supplied;
+   partial, unknown, not-captured or unavailable sets do not establish absence.
+   `constraint_ref` preserves whether the source declaration identity is known,
+   while each fact preserves its declaration state. `capture_contract` identifies
+   the DTO/contract version; `capture_method` and `capture_tool_version` separately
+   identify how and with which tool version the immutable artifact was captured.
+   The API does not infer a catalog property from every captured column.
+   `LineageView` is emitted for a Silver-to-Gold pair only when its source is a
+   persisted Silver table directly read by the notebook that produces the Gold
+   output, as specified in architecture §13.1. Notebook evidence may document
+   other derivation steps, but this DTO does not turn an in-memory intermediate
+   or a sibling Silver output into a table-input edge. Where a notebook's Gold
+   output has no direct Silver table input, no Silver-to-Gold `LineageView` is
+   returned for it.
+
+   Capture references and candidate refs resolve through protected server
+   configuration to the exact approved source identities and allowlists. A
+   request cannot supply a server, database, schema wildcard, connection string,
+   query, SQL, arbitrary table, principal, credential, policy or source endpoint.
+   For SalesLT the candidate registry is exactly the nine table names in §18.1;
+   for curated Lakehouse metadata it is exactly the five Gold and eleven Silver
+   candidates. The DTO's `max=16` is the safe per-request total because
+   `source_scope` selects exactly one registry: a SalesLT request is additionally
+   limited to at most nine candidate refs, while a Lakehouse request is limited
+   to at most sixteen (five Gold plus eleven Silver). Reject duplicate refs and
+   any ref outside the selected scope's exact allowlist; refs may narrow, never
+   expand, that set. Silver refs may be retained as unresolved capture evidence,
+   but a Silver candidate is admitted to the catalog only after verified direct
+   table-input lineage to at least one of the five named Gold outputs, as
+   specified in §18.1 and architecture §13.1. Unverified Silver lineage remains
+   unresolved and cannot be promoted or imported as an admitted catalog object.
+
+   ### 18.3 Proposed routes and outcomes
+
+   All paths below are future `/ontology/v1` surfaces. Source capture creation is
+   an operator-controlled, separately gated operation; it is not a browser
+   capability and is unavailable until the exact live-source read gate and
+   authenticated capture adapter are independently approved. Catalog reads and
+   mutations require current admission, current generation/authority fencing and
+   the caller's certificate-backed OBO for every Fabric read.
+
+   | Method and path | Request/selector | Success and constraints |
+   |---|---|---|
+   | `POST /source-captures` | `SourceCaptureRequest`; allowlisted scope and candidate IDs only. | 201 `SourceCaptureView`. Captures schema metadata only; does not read rows. A faithfully partial capture may be retained and returned with explicit gaps; it is never promoted implicitly. |
+   | `GET /source-captures/{capture_id}` | Exact capture ID; no raw artifact download. | 200 `SourceCaptureView`, with credential columns filtered. Current source/metadata admission applies; no source access fallback. |
+   | `GET /catalogs/{catalog_id}/objects` | Existing page selector plus required `layer`; optional admitted `source_ref` and `admission` filter. | 200 `Page[CatalogObjectView]`; stable ordering and current catalog/scope filtering. Candidate status does not imply publication. |
+   | `GET /catalogs/{catalog_id}/objects/{source_ref}/{object_ref}` | Exact source-qualified `{source_ref, object_ref}` path pair and paired version/checkpoint selector. | 200 `CatalogObjectView`; the pair must resolve to the same admitted captured/catalog object. Metadata and ontology definitions remain distinct. No implicit source replacement. |
+   | `GET /catalogs/{catalog_id}/lineage` | Page selector and optional exact source/output object refs. | 200 page of `LineageView`; only notebook-backed lineage, never a semantic relationship or business-row result. |
+   | `GET /catalogs/{catalog_id}/versions/{version}/relationship-types` | Existing catalog/version inspection selector. | 200 page of catalog relationship definitions and their exact source/key mappings; no source FK is automatically converted into an ontology definition. |
+   | `POST /catalogs/{catalog_id}/versions/{version}/source-imports` | `MetadataImportRequest`, including expected aggregate revision and universal `Mutation` fields. | 200 `MutationResult`; append one audited catalog revision only after the referenced captures and notebook evidence pass scope, integrity, exact-candidate, schema, same-source and completeness checks. |
+   | `PUT /catalogs/{catalog_id}/versions/{version}` | Existing `DraftEdit` full-document request from §5. | 200 `MutationResult`; remains the authoring surface for explicit relationship definitions, subject to schema and same-source endpoint checks. No relationship-instance endpoint is defined. |
+
+   `POST /source-captures` records a source-capture operation; it does not change
+   the catalog's expected revision. `POST .../source-imports` is the catalog
+   mutation and must include the current expected revision and store generation.
+   The source capture and catalog import are not a distributed transaction. An
+   already committed capture remains immutable if a later catalog import fails.
+   Every import result identifies the exact capture digest(s), catalog revision
+   and audit receipt only when that catalog transaction is proven committed.
+
+   For imports, unresolved candidate lineage, incomplete required key/column
+   metadata, capture hash mismatch, unknown object identity, a sensitive-field
+   filter failure, invalid catalog reference, cross-source relationship, or
+   unsupported/incomplete mapping is a no-effect validation failure. It may
+   remain in capture evidence, but it does not create an apparently complete
+   catalog object or relationship. A partial response is never represented as a
+   successful catalog import. Relationship authoring edits definitions only:
+   there is no endpoint for asserting source or ontology relationship instances.
+
+   ### 18.4 Status codes and safe failures
+
+   Apply the shared error envelope and bounded taxonomy in §9, with these
+   operation-specific applications:
+
+   | HTTP | Use in this delta |
+   |---|---|
+   | 200 | Admitted metadata/catalog read or committed import/edit result. Explicit completeness and admission states remain in the body. |
+   | 201 | Newly recorded source-capture artifact/receipt only after durable capture audit. It is not a catalog revision or source-row import. |
+   | 400 / 415 | Malformed path/query/JSON or unsupported media type; no effects. |
+   | 401 / 403 | Missing/invalid Government assertion, failed OBO, current-scope denial or disallowed origin; no fixture/mock identity fallback. |
+   | 404 | Unknown or existence-hidden capture/catalog/object; do not reveal excluded inventory. |
+   | 409 | Stale store generation/revision, reused request ID with different intent, conflicting capture identity, or stale catalog state; do not auto-rebase/retry. |
+   | 413 / 429 | Request, candidate, page or protected operation budget exceeded; no truncation into a success. |
+   | 422 | Invalid envelope, candidate outside the fixed allowlist, incomplete/contradictory capture for a required mapping, invalid catalog/lineage reference, unsupported mapping or cross-source relationship. No catalog side effects. |
+   | 500 / 502 | Fixed internal error or integrity/source-contract failure; no partial success, raw driver details or inferred absence. |
+   | 503 / 504 | Storage, audit, authority fence, OBO/source adapter or deadline unavailable. After a possible write/capture commit the outcome may be `unknown`; resolve through the same-generation receipt, never retry under a new ID. |
+
+   The API response is `Cache-Control: no-store`, includes a server-generated
+   correlation UUID and uses the existing proposed contract marker only if a
+   future explicitly selected implementation is enabled. No wildcard CORS,
+   shared cache, source URL, raw artifact download, SQL text, bearer token, actor
+   selection, connection profile, exception body, or credentials are returned.
+   General logs retain only safe operation/correlation IDs, fixed outcome codes,
+   bounded counts and latency; restricted audit carries the required approved
+   actor/change provenance.
+
+   ### 18.5 Persistence and explicit non-implementation
+
+   An accepted import appends catalog document bytes/hash and aggregate revision,
+   `ChangeSet`, `AuditTarget` and `MutationReceipt` under the existing I2
+   transaction/revision contract and separately records references to the
+   immutable source capture and import receipt. The source-capture lifecycle is
+   not allowed to mutate the protected original `SourceCatalogArtifact` or
+   `SourceCatalogImportReceipt`. A timeout, audit outage, authority-fence failure
+   or ambiguous commit never yields a success-shaped response; a known failure
+   does not partially advance the catalog head. A response lost after possible
+   commit is `outcome="unknown"`, not “not applied.”
+
+   No API or UI behavior described here is implemented by this documentation
+   delta. No authority/genesis, live schema writer, SQL permissions, source read,
+   target write, catalog population, row verification or deployment is claimed.
+   The source gate, target gate and separately approved destructive-cleanup gate
+   remain independent. The local React/FastAPI prototype and hosted vanilla
+   JavaScript/FastAPI application are not changed or conflated.
+
+   **HANDOFF:** Planner for independent review of §18 and the corresponding
+   architecture §13. No author self-review, implementation, live access or
+   qualification is claimed.
+
 **HANDOFF:** Design accepted; AF2 code, unexecuted SQL, mocked tests and
 documentation are independently Code Reviewer approved. Identity/security, platform,
 records and operations qualification is not established by design/code review

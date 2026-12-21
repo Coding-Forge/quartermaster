@@ -163,6 +163,114 @@ are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
 
+## Reviewed offline source-metadata capture
+
+`ontology/source_catalog.py`, the `0002_source_catalog_capture` JSON Schema and
+manifest define a metadata-only offline contract. Architecture §13 and API §18
+are proposals/contracts, not approval for live implementation or operation.
+The capture records object, column, key and declared foreign-key
+metadata plus provenance; it does not read or capture business rows, row counts,
+samples or column values. It is not a catalog amendment, live SQL reader, SQL
+deployment artifact or source-row import.
+
+The allowlist is source-qualified and closed:
+
+- `saleslt-mirror`, schema `SalesLT`: exactly nine mirrored candidates:
+  `Address`, `Customer`, `CustomerAddress`, `Product`, `ProductCategory`,
+  `ProductDescription`, `ProductModelProductDescription`, `SalesOrderDetail`
+  and `SalesOrderHeader`.
+- `quartermaster-lakehouse`, schema `dbo`: exactly five Gold candidates:
+  `qm_gold_exposure_evidence`, `qm_gold_program_exposure`,
+  `qm_gold_obsolescence_evidence`, `qm_gold_supplier_risk_evidence` and
+  `qm_gold_material_readiness_evidence`.
+- The same Lakehouse scope has eleven Silver candidates:
+  `qm_silver_supplier`, `qm_silver_part`, `qm_silver_program`, `qm_silver_bom`,
+  `qm_silver_purchase_order`, `qm_silver_part_lifecycle`,
+  `qm_silver_inventory_balance`, `qm_silver_schedule_buffer`,
+  `qm_silver_program_demand`, `qm_silver_inventory_allocation` and
+  `qm_silver_po_allocation`.
+
+The allowlist is closed: `SalesLT.ProductModel`, all `dbo` utilities, all Bronze
+objects, and all unlisted objects are explicitly excluded. No object outside
+the enumerated allowlist is admitted.
+
+The exactly seven untouched target tables are `DemoCatalog`, `DemoExtension`,
+`DemoImportReceipt`, `DemoPublicationEvent`, `DemoPublicationExtension`,
+`DemoPublishedCatalog`, and `DemoRecord`. `SourceCatalogArtifact` and
+`SourceCatalogImportReceipt` remain preserved.
+
+Candidate identities include both the source reference and physical schema
+identity. A capture or foreign-key reference cannot substitute the other
+source, widen a scope or name an excluded object. `PasswordHash` and
+`PasswordSalt` are filtered, and credentials, connection information, sensitive
+endpoints and raw source text are prohibited from the protected artifact shape.
+Protected artifacts preserve canonical source bytes and are not to be
+redeserialized, rewritten or exposed.
+
+Each metadata facet has a typed state:
+`known`, `unknown`, `not-captured`, `excluded` or `unavailable`.
+Constraint sets also distinguish complete/partial/unknown/not-captured/
+unavailable. A non-`known` value is null, a complete state with an empty
+constraint list means the declaration set was checked, and absence of metadata
+does not mean absence of an object or constraint. `unverified`/unresolved
+lineage is retained as such and is never inferred, published or promoted.
+
+Lineage is notebook provenance, not an ontology relationship or join. A
+Silver-to-Gold link exists only for a persisted Silver table directly read by
+the notebook that produces the Gold output. Verified direct inputs are:
+
+- supplier risk: `qm_silver_part`, `qm_silver_bom`,
+  `qm_silver_purchase_order`;
+- material readiness: `qm_silver_program`, `qm_silver_part`, `qm_silver_bom`,
+  `qm_silver_purchase_order`, `qm_silver_inventory_balance`,
+  `qm_silver_schedule_buffer`, `qm_silver_program_demand`,
+  `qm_silver_inventory_allocation`, `qm_silver_po_allocation`;
+- obsolescence: `qm_silver_part` and `qm_silver_bom`.
+
+The two `build_silver_gold` Gold outputs have no direct Silver inputs;
+`qm_silver_part_lifecycle` is not a direct input to obsolescence Gold. Same-
+notebook derivation, co-emission, in-memory values or common Bronze ancestry
+does not create a Silver edge. Candidate Silver objects remain unresolved
+unless they have a verified direct input link to a named Gold output.
+
+Source foreign keys remain source facts; they do not synthesize ontology
+relationships or relationship instances. The contract rejects cross-source
+foreign-key endpoints and the same rule permits no relationship edge between
+SalesLT and Lakehouse objects or between other distinct source identities.
+Only explicitly reviewed catalog relationship definitions can use complete
+same-source key mappings.
+
+The manifest and module are default-off and unwired. They do not include SQL
+execution, a source adapter, a target writer, physical schema changes, catalog
+import, an HTTP route, authority genesis or destructive cleanup. The existing
+legacy SQL repository remains unchanged and disabled, and this contract does
+not make `ontology_i2` a populated target.
+
+The supplied independent offline test result passed the 17
+`ontology/contracts/test_source_catalog.py` methods, covering allowlists,
+qualified identities, metadata states, key/FK validation, credential and row
+protection, canonical serialization, direct-lineage-only Silver admission and
+manifest/schema flags. These are mock/fixture results, not source verification,
+live SQL qualification or catalog population.
+
+### Offline validation
+
+Use the repository root. These commands do not connect to a source or target,
+import data, write SQL, drop tables or enable any adapter:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog.py'
+```
+
+Expected: `OK` from the offline source-catalog suite. No live credentials,
+server configuration or optional driver setup are required.
+
+As of this documentation checkpoint, `ontology_i2` is not populated and no
+target writes occurred. No named Demo tables were dropped. The local UI remains
+disconnected from this capture contract and has no live source-capture or
+catalog-authoritative read path.
+
 ## Independent authority foundation
 
 The optional `authority_foundation/` component implements the separate provider

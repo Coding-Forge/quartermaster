@@ -209,7 +209,14 @@ def _validate_capture(document: bytes, counts: dict[str, tuple[int, int, int]]) 
         )):
             raise OperatorSourceError("SOURCE_CATALOG_RESULT_INVALID")
         keys = obj["primary_keys"] + obj["unique_keys"]
-        if (len(obj["primary_keys"]) != 1 or len(keys) != counts[name][0]
+        if (obj["completeness"] != "complete"
+                or any(obj[state] != "complete" for state in (
+                    "primary_key_capture_state",
+                    "unique_key_capture_state",
+                    "foreign_key_capture_state",
+                ))
+                or len(obj["primary_keys"]) > 1
+                or len(keys) != counts[name][0]
                 or len(obj["foreign_keys"]) != counts[name][1]):
             raise OperatorSourceError("SOURCE_CATALOG_INCOMPLETE")
         for key in keys:

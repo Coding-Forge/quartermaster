@@ -1643,6 +1643,20 @@ metadata plus provenance; it does not read or capture business rows, row counts,
 samples or column values. It is not a catalog amendment, live SQL reader, SQL
 deployment artifact or source-row import.
 
+The mirror can record zero primary keys only as a complete empty-PK result:
+the exact nine-object `SalesLT` inventory, qualified metadata visibility,
+stable before-and-after constraint counts, complete capture and object
+completeness, and complete PK, unique-key, and foreign-key capture states must
+all be confirmed. If a live-reader check fails, the reader returns an error
+and produces no capture; only the broader offline catalog representation may
+retain unknown/incomplete states. Absence of returned rows is never treated
+as evidence of no primary keys. Zero PKs do not suppress separately declared
+unique keys. Evidence may assert an actual Azure SQL origin, but identity is
+not independently verified and no specific database is bound; it remains
+separate from mirror capture. This complete-empty behavior is contract
+behavior exercised through fake/fake-SQL tests; it is not live Azure SQL
+qualification or evidence of a live mirror result.
+
 The allowlist is source-qualified and closed:
 
 - `saleslt-mirror`, schema `SalesLT`: exactly nine mirrored candidates:

@@ -358,7 +358,8 @@ class ReaderSession:
                 return tuple((name, "U") for name in TABLES[:-1])
             if mode == "system":
                 return tuple((name, "U") for name in TABLES) + (("sysdiagrams", "S"),)
-            return tuple((name, "U") for name in TABLES)
+            object_type = self.inject.get("inventory_type", "U")
+            return tuple((name, object_type) for name in TABLES)
         if sql == imp._COLUMNS_SQL:
             if self.inject.get("credential"):
                 return (("Address", 1, "PasswordHash", "nvarchar", 0, 40, 10, 0, None),)
@@ -731,6 +732,30 @@ class SourceCatalogImportE2ETests(unittest.TestCase):
         self.assertEqual(fk["target_object_ref"], imp.object_ref(
             "saleslt-mirror", "SalesLT", "Address"))
         self.assertNotIn("PasswordHash", json.dumps(document))
+
+    def test_reader_accepts_fixed_width_user_type_and_rejects_non_user_types(self):
+        data = imp.capture_saleslt_metadata(
+            provider=ReaderProvider({"inventory_type": "U "}),
+            capture_id="12345678-1234-4234-8234-123456789abc",
+            captured_at="2026-12-21T12:34:56Z",
+        )
+        document = json.loads(data)
+        self.assertEqual(document["completeness"], "complete")
+        self.assertEqual(
+            {item["object_name"] for item in document["objects"]}, set(TABLES),
+        )
+
+        for object_type in ("V ", "S "):
+            with self.subTest(object_type=object_type):
+                with self.assertRaises(imp.ImporterError) as raised:
+                    imp.capture_saleslt_metadata(
+                        provider=ReaderProvider({"inventory_type": object_type}),
+                        capture_id="12345678-1234-4234-8234-123456789abc",
+                        captured_at="2026-12-21T12:34:56Z",
+                    )
+                self.assertEqual(
+                    raised.exception.code, "SOURCE_CATALOG_SCOPE_MISMATCH",
+                )
 
     def test_reader_filters_credentials_system_objects_and_unreplicated_scope(self):
         for inject, code in (

@@ -72,22 +72,25 @@ def _column_rows():
     return tuple(rows)
 
 
-def _key_rows(*, omit=False):
+def _key_rows(*, omit=False, zero_primary_keys=False):
     if omit:
         return ()
     rows = []
     for table in TABLES:
-        columns = ("Id", "RegionId") if table == "Address" else ("Id",)
-        rows.extend(
-            (table, 1, "PK_" + table, 1, ordinal, column, 0, 0)
-            for ordinal, column in enumerate(columns, start=1)
-        )
+        if not zero_primary_keys:
+            columns = ("Id", "RegionId") if table == "Address" else ("Id",)
+            rows.extend(
+                (table, 1, "PK_" + table, 1, ordinal, column, 0, 0)
+                for ordinal, column in enumerate(columns, start=1)
+            )
     rows.append(("Address", 2, "UQ_AddressCode", 0, 1, "AddressCode", 0, 0))
     return tuple(rows)
 
 
-def _foreign_key_rows(*, omit=False):
+def _foreign_key_rows(*, omit=False, zero_primary_keys=False):
     if omit:
+        return ()
+    if zero_primary_keys:
         return ()
     return (
         ("CustomerAddress", "FK_CustomerAddress_Address", 1, "AddressId",
@@ -115,8 +118,14 @@ class FakeCursor:
         elif sql == reader._COUNTS_SQL:
             rows = []
             for table in TABLES:
-                keys = 2 if table == "Address" else 1
-                foreign_keys = 1 if table == "CustomerAddress" else 0
+                if options.get("zero_primary_keys"):
+                    keys = 1 if table == "Address" else 0
+                else:
+                    keys = 2 if table == "Address" else 1
+                foreign_keys = (
+                    1 if table == "CustomerAddress"
+                    and not options.get("zero_primary_keys") else 0
+                )
                 rows.append((table, keys, foreign_keys, 0))
             if options.get("missing_count"):
                 rows.pop()
@@ -136,17 +145,23 @@ class FakeCursor:
         elif sql == importer._COLUMNS_SQL:
             self.current = _column_rows()
         elif sql == importer._KEYS_SQL:
-            self.current = _key_rows(omit=options.get("missing_keys", False))
+            self.current = _key_rows(
+                omit=options.get("missing_keys", False),
+                zero_primary_keys=options.get("zero_primary_keys", False),
+            )
         elif sql == importer._EXCLUDED_KEYS_SQL:
-            self.current = ()
+            self.current = options.get("excluded_keys", ())
         elif sql == reader._LOCAL_EXCLUDED_FK_SQL:
-            self.current = ()
+            self.current = options.get("excluded_foreign_keys", ())
         elif sql == reader._LOCAL_FK_SQL:
             self.current = _foreign_key_rows(
                 omit=options.get("missing_foreign_keys", False),
+                zero_primary_keys=options.get("zero_primary_keys", False),
             )
         else:
             raise AssertionError("unapproved fake SQL statement")
+        if options.get("read_error_sql") == sql:
+            raise OSError("synthetic catalog read failure")
         if options.get("overflow_sql") == sql:
             self.current = tuple(self.current) + (("overflow",),)
         self.offset = 0
@@ -525,6 +540,101 @@ class OperatorSourceCaptureTests(unittest.TestCase):
         for protected in (TOKEN, OPAQUE_HOST, TENANT_ID, SUBSCRIPTION_ID):
             self.assertNotIn(protected, exposed)
 
+    def test_all_nine_objects_accept_complete_zero_primary_key_inventory(self):
+        result, _, _, _, _ = self.run_capture(options={"zero_primary_keys": True})
+        document = json.loads(result.document)
+        objects = {item["object_name"]: item for item in document["objects"]}
+
+        self.assertEqual(document["completeness"], "complete")
+        self.assertEqual(set(objects), set(TABLES))
+        for name, item in objects.items():
+            with self.subTest(object_name=name):
+                self.assertEqual(item["primary_keys"], [])
+                self.assertEqual(item["primary_key_capture_state"], "complete")
+                self.assertEqual(item["unique_key_capture_state"], "complete")
+                self.assertEqual(item["foreign_key_capture_state"], "complete")
+                self.assertEqual(item["completeness"], "complete")
+
+    def test_pk_free_table_may_have_a_declared_unique_key(self):
+        result, _, _, _, _ = self.run_capture(options={"zero_primary_keys": True})
+        document = json.loads(result.document)
+        address = next(
+            item for item in document["objects"] if item["object_name"] == "Address"
+        )
+
+        self.assertEqual(address["primary_keys"], [])
+        self.assertEqual(address["primary_key_capture_state"], "complete")
+        self.assertEqual(len(address["unique_keys"]), 1)
+        self.assertEqual(address["unique_keys"][0]["columns"], ["AddressCode"])
+        self.assertEqual(address["unique_keys"][0]["declaration_state"], "declared")
+
+    def test_composite_primary_key_and_foreign_key_success_remains(self):
+        result, _, _, _, _ = self.run_capture()
+        document = json.loads(result.document)
+        objects = {item["object_name"]: item for item in document["objects"]}
+        address = objects["Address"]
+        customer_address = objects["CustomerAddress"]
+
+        self.assertEqual(address["primary_keys"][0]["columns"], ["Id", "RegionId"])
+        foreign = customer_address["foreign_keys"][0]
+        self.assertEqual(foreign["source_columns"], ["AddressId", "AddressRegionId"])
+        self.assertEqual(foreign["target_columns"], ["Id", "RegionId"])
+        self.assertEqual(foreign["target_object_ref"], address["object_ref"])
+        self.assertEqual(
+            foreign["target_constraint_ref"],
+            address["primary_keys"][0]["constraint_ref"],
+        )
+
+    def test_noncomplete_capture_and_constraint_states_fail_closed(self):
+        original_capture = reader._capture_saleslt_metadata
+
+        def capture_with_change(change):
+            def mutate(*args, **kwargs):
+                document = json.loads(original_capture(*args, **kwargs))
+                change(document)
+                return importer.canonical_json_bytes(document)
+            return mutate
+
+        mutations = (
+            ("partial object completeness", lambda document: document["objects"][0].update(
+                completeness="partial",
+            )),
+            ("partial primary-key state", lambda document: document["objects"][0].update(
+                primary_key_capture_state="partial",
+            )),
+            ("unknown unique-key state", lambda document: document["objects"][0].update(
+                unique_key_capture_state="unknown",
+            )),
+            ("unknown foreign-key state", lambda document: document["objects"][0].update(
+                foreign_key_capture_state="unknown",
+            )),
+            ("partial capture completeness", lambda document: document.update(
+                completeness="partial",
+            )),
+        )
+        for description, change in mutations:
+            with self.subTest(description=description), patch.object(
+                reader, "_capture_saleslt_metadata", side_effect=capture_with_change(change),
+            ):
+                self.assert_reader_error("SOURCE_CATALOG_INCOMPLETE")
+
+    def test_more_than_one_primary_key_fails_closed(self):
+        original_capture = reader._capture_saleslt_metadata
+
+        def duplicate_primary_key(*args, **kwargs):
+            document = json.loads(original_capture(*args, **kwargs))
+            address = next(
+                item for item in document["objects"]
+                if item["object_name"] == "Address"
+            )
+            address["primary_keys"].append(address["unique_keys"].pop())
+            return importer.canonical_json_bytes(document)
+
+        with patch.object(
+            reader, "_capture_saleslt_metadata", side_effect=duplicate_primary_key,
+        ):
+            self.assert_reader_error("SOURCE_CATALOG_INCOMPLETE")
+
     def test_reader_refuses_arbitrary_queries_values_and_limits(self):
         cursor = Mock()
         session = reader._Session(cursor)
@@ -549,11 +659,16 @@ class OperatorSourceCaptureTests(unittest.TestCase):
             ({"missing_count": True}, "SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW"),
             ({"missing_keys": True}, "SOURCE_CATALOG_INCOMPLETE"),
             ({"missing_foreign_keys": True}, "SOURCE_CATALOG_INCOMPLETE"),
+            ({"excluded_keys": (("Address", 1),)}, "SOURCE_CATALOG_INCOMPLETE"),
+            ({"excluded_foreign_keys": (("CustomerAddress", 1),)},
+             "SOURCE_CATALOG_INCOMPLETE"),
             ({"outside_fk": True}, "SOURCE_FOREIGN_KEY_TARGET_OUTSIDE_SCOPE"),
             ({"overflow_sql": reader._DATABASE_SQL},
              "SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW"),
             ({"overflow_sql": reader._COUNTS_SQL},
              "SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW"),
+            ({"read_error_sql": importer._COLUMNS_SQL},
+             "SOURCE_CATALOG_QUERY_FAILED"),
         ):
             with self.subTest(options=options):
                 cli = FakeRun()

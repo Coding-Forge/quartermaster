@@ -329,6 +329,34 @@ class ReaderTests(unittest.TestCase):
         self.session.rollback.assert_not_called()
         self.session.close.assert_not_called()
 
+    def test_capture_cleanup_only_failure_is_redacted_and_attempts_both_operations(self):
+        secret = "synthetic-rollback-detail"
+        self.session.rollback.side_effect = RuntimeError(secret)
+
+        with self.assertRaises(reader.LakehouseReaderError) as caught:
+            self.capture()
+
+        self.assertEqual(caught.exception.code, "LAKEHOUSE_CLEANUP_FAILED")
+        self.assertIsNone(caught.exception.primary_code)
+        self.assertNotIn(secret, "".join(traceback.format_exception(caught.exception)))
+        self.assert_cleaned()
+
+    def test_capture_primary_and_cleanup_failure_preserves_safe_primary_code(self):
+        primary_detail = "synthetic-primary-driver-detail"
+        cleanup_detail = "synthetic-close-detail"
+        self.session.fetch.side_effect = RuntimeError(primary_detail)
+        self.session.close.side_effect = RuntimeError(cleanup_detail)
+
+        with self.assertRaises(reader.LakehouseReaderError) as caught:
+            self.capture()
+
+        self.assertEqual(caught.exception.code, "LAKEHOUSE_CLEANUP_UNCERTAIN")
+        self.assertEqual(caught.exception.primary_code, "LAKEHOUSE_CAPTURE_FAILED")
+        rendered = "".join(traceback.format_exception(caught.exception))
+        self.assertNotIn(primary_detail, rendered)
+        self.assertNotIn(cleanup_detail, rendered)
+        self.assert_cleaned()
+
 
 if __name__ == "__main__":
     unittest.main()

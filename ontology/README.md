@@ -1800,6 +1800,40 @@ uv run --project ontology --locked --no-sync python ontology/contracts/validate.
 Expected: `OK` for the import-intent suite and successful draft-catalog
 validation. Neither command claims live metadata or target state.
 
+## Reviewed operator-supplied PK evidence
+
+`operator-supplied-pk-evidence-1.0.0` is a separately supplied, offline
+assertion contract for primary-key evidence. The contract/schema does not by
+itself make an actual evidence document private, local, or non-fixture;
+custody of the document is separate and must keep it private and local rather
+than treating it as a fixture or baseline. Synthetic tests use only generic
+identifiers.
+
+The contract's provenance is separate from mirror capture. An actual evidence
+document asserts user-supplied SSMS origin and actual Azure SQL database
+origin, but its identity is unverified and no specific server or database is
+bound or verified by the contract. It names only the fixed nine-table
+`SalesLT` scope already admitted for the mirror (`Address`, `Customer`,
+`CustomerAddress`, `Product`, `ProductCategory`, `ProductDescription`,
+`ProductModelProductDescription`, `SalesOrderDetail`, and
+`SalesOrderHeader`).
+
+Validation is strict: the schema and checker require exactly the nine-table
+inventory and one table entry per table. Composite-key member ordinals must
+be contiguous starting at 1, and column names must be unique case-insensitively
+within each table's key. Additional fields, duplicate
+JSON keys, invalid dates, unlisted objects, empty or duplicate key members,
+and invalid/prohibited identifiers are rejected. Validation canonicalizes only
+the asserted document; it does not read or modify a source.
+
+The mirror currently reports no declared primary keys. Mirror capture remains
+source-observed metadata, and this separate evidence must not be merged into
+mirror capture or used to replace its captured key states. The contract does
+not establish database or operator authenticity, mirror constraints, import
+readiness, joins or relationship edges, target writes, catalog population, or
+UI integration. It creates no evidence of successful import or live target
+state.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

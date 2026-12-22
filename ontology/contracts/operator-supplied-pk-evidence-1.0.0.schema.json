@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quartermaster:ontology:operator-supplied-pk-evidence:1.0.0",
+  "title": "Operator-supplied primary-key evidence",
+  "description": "Separately supplied assertions, not a mirror capture or independent verification of the database, constraints, or operator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "provenance", "tables"],
+  "properties": {
+    "contract_version": { "const": "operator-supplied-pk-evidence-1.0.0" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "asserted_origin",
+        "schema_name",
+        "received_date",
+        "identity_verification"
+      ],
+      "properties": {
+        "source": { "const": "operator-supplied-ssms" },
+        "asserted_origin": { "const": "actual-azure-sql-database" },
+        "schema_name": { "const": "SalesLT" },
+        "received_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date"
+        },
+        "identity_verification": { "const": "not-independently-verified" }
+      }
+    },
+    "tables": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": { "$ref": "#/$defs/table" },
+      "allOf": [
+        { "contains": { "properties": { "table_name": { "const": "Address" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "Customer" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "CustomerAddress" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "Product" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "ProductCategory" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "ProductDescription" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "ProductModelProductDescription" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "SalesOrderDetail" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "table_name": { "const": "SalesOrderHeader" } }, "required": ["table_name"] }, "minContains": 1, "maxContains": 1 }
+      ]
+    }
+  },
+  "$defs": {
+    "sqlIdentifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinal", "column_name"],
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "column_name": { "$ref": "#/$defs/sqlIdentifier" }
+      }
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table_name", "constraint_name", "members"],
+      "properties": {
+        "table_name": {
+          "enum": [
+            "Address", "Customer", "CustomerAddress", "Product",
+            "ProductCategory", "ProductDescription",
+            "ProductModelProductDescription", "SalesOrderDetail", "SalesOrderHeader"
+          ]
+        },
+        "constraint_name": { "$ref": "#/$defs/sqlIdentifier" },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/member" }
+        }
+      }
+    }
+  }
+}

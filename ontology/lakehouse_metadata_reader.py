@@ -3,6 +3,8 @@
 The provider and its independent qualification verifier are trusted boundaries;
 this module supplies neither a driver nor credentials. No I/O occurs on import.
 The existing v2 consumer only represents its pinned logical source and schema.
+Timeouts are requested from the provider, not enforced against blocking
+drivers. Equal rereads detect some drift; they do not prove snapshot consistency.
 """
 
 from __future__ import annotations
@@ -107,9 +109,23 @@ QUERY_SHA256 = hashlib.sha256(canonical_json_bytes(_SQL)).hexdigest()
 class LakehouseReaderError(Exception):
     """Fixed redacted error only."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, *, primary_code: str | None = None):
         self.code = code
+        self.primary_code = primary_code
         super().__init__(code)
+
+
+_SAFE_PRIMARY_CODES = frozenset({
+    "LAKEHOUSE_CAPTURE_FAILED", "LAKEHOUSE_QUALIFICATION_REQUIRED",
+    "LAKEHOUSE_QUALIFICATION_CHANGED", "LAKEHOUSE_CATALOG_CHANGED",
+    "LAKEHOUSE_CATALOG_INVALID_OR_OVERFLOW", "LAKEHOUSE_CATALOG_UNREPRESENTABLE",
+    "LAKEHOUSE_CATALOG_INVALID", "LAKEHOUSE_DATABASE_MISMATCH",
+    "LAKEHOUSE_VISIBILITY_UNQUALIFIED", "LAKEHOUSE_INVENTORY_INVALID",
+    "LAKEHOUSE_OBJECT_KIND_UNSUPPORTED", "LAKEHOUSE_COLUMN_FACET_UNSUPPORTED",
+    "LAKEHOUSE_COLUMN_INVENTORY_INVALID", "LAKEHOUSE_KEY_UNSUPPORTED",
+    "LAKEHOUSE_KEY_INVALID", "LAKEHOUSE_FOREIGN_KEY_UNSUPPORTED",
+    "LAKEHOUSE_FOREIGN_KEY_INVALID",
+})
 
 
 @dataclass(frozen=True, repr=False)
@@ -440,7 +456,9 @@ def capture(*, enabled: bool = False, binding: Binding | None = None,
     if verifier is None or provider is None:
         _fail("LAKEHOUSE_QUALIFICATION_REQUIRED")
     session = None
-    failed = True
+    result = None
+    primary_code = None
+    cleanup_failed = False
     try:
         before = _qualification(verifier.before_open(binding, QUERY_SHA256), digest)
         session = provider.open_readonly(binding, timeout_seconds=10)
@@ -459,19 +477,24 @@ def capture(*, enabled: bool = False, binding: Binding | None = None,
         document = _project(first, binding, digest, capture_id, captured_at)
         result = Capture(document, digest, QUERY_SHA256, before.evidence_sha256,
                          before.snapshot_sha256, hashlib.sha256(document).hexdigest())
-        failed = False
-    except LakehouseReaderError:
-        raise
+    except LakehouseReaderError as exc:
+        primary_code = (exc.code if type(exc.code) is str and exc.code in _SAFE_PRIMARY_CODES
+                        else "LAKEHOUSE_CAPTURE_FAILED")
     except BaseException:
-        raise LakehouseReaderError("LAKEHOUSE_CAPTURE_FAILED") from None
+        primary_code = "LAKEHOUSE_CAPTURE_FAILED"
     finally:
-        cleanup_failed = False
         if session is not None:
             for operation in ("rollback", "close"):
                 try:
                     getattr(session, operation)()
                 except BaseException:
                     cleanup_failed = True
-        if cleanup_failed and not failed:
-            _fail("LAKEHOUSE_CLEANUP_FAILED")
+    if cleanup_failed:
+        if primary_code is None:
+            raise LakehouseReaderError("LAKEHOUSE_CLEANUP_FAILED") from None
+        raise LakehouseReaderError(
+            "LAKEHOUSE_CLEANUP_UNCERTAIN", primary_code=primary_code,
+        ) from None
+    if primary_code is not None:
+        raise LakehouseReaderError(primary_code) from None
     return result

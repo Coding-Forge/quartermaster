@@ -16,6 +16,7 @@ from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from adapters import operator_sql_preflight as preflight
+from adapters import operator_source_binding as source_binding
 from adapters.sql_profile import GovernmentDatabaseProfile
 from operational_records import OperationalError
 
@@ -298,17 +299,17 @@ class SourceConfigTests(OfflineTests):
         return str(self.path)
 
     def assert_source_rejected(self, path, code="SOURCE_ENDPOINT_BINDING_INVALID"):
-        with self.assertRaises(preflight.SourceBindingError) as caught:
-            preflight.load_source_config(path)
+        with self.assertRaises(source_binding.SourceBindingError) as caught:
+            source_binding.load_source_config(path)
         self.assertEqual(caught.exception.code, code)
         self.assertEqual(str(caught.exception), code)
         self.popen.assert_not_called()
         self.driver.connect.assert_not_called()
 
     def test_exact_source_binding_is_accepted_and_protected_from_repr(self):
-        binding = preflight.load_source_config(self.write())
-        self.assertIs(type(binding), preflight.SourceOperatorBinding)
-        self.assertIs(type(binding.profile), preflight.SourceDatabaseProfile)
+        binding = source_binding.load_source_config(self.write())
+        self.assertIs(type(binding), source_binding.SourceOperatorBinding)
+        self.assertIs(type(binding.profile), source_binding.SourceDatabaseProfile)
         self.assertEqual(binding.profile.host, SOURCE_HOST)
         self.assertEqual(binding.profile.database, "ingots")
         self.assertEqual(binding.profile.source_id, "saleslt-mirror")
@@ -323,7 +324,7 @@ class SourceConfigTests(OfflineTests):
         self.assertNotIn(SUBSCRIPTION, repr(binding))
 
     def test_source_host_validator_accepts_one_label_and_rejects_noncanonical_hosts(self):
-        valid = preflight.SourceDatabaseProfile(**SOURCE_PROFILE)
+        valid = source_binding.SourceDatabaseProfile(**SOURCE_PROFILE)
         valid.validate(frozenset({(SOURCE_HOST, "ingots", "saleslt-mirror")}))
 
         invalid_hosts = (
@@ -349,7 +350,7 @@ class SourceConfigTests(OfflineTests):
         )
         for host in invalid_hosts:
             with self.subTest(host=repr(host)):
-                profile = preflight.SourceDatabaseProfile(**{
+                profile = source_binding.SourceDatabaseProfile(**{
                     **SOURCE_PROFILE, "host": host,
                 })
                 allowlist = frozenset({(host, "ingots", "saleslt-mirror")})
@@ -419,8 +420,8 @@ class SourceConfigTests(OfflineTests):
             with self.subTest(data=data):
                 self.assert_source_rejected(self.write(data))
 
-        with self.assertRaises(preflight.SourceBindingError) as absent:
-            preflight.load_source_config(self.write({
+        with self.assertRaises(source_binding.SourceBindingError) as absent:
+            source_binding.load_source_config(self.write({
                 **self.source_config(), "source_allowlist": [],
             }))
         self.assertEqual(absent.exception.code, "SOURCE_ENDPOINT_BINDING_ABSENT")
@@ -448,8 +449,8 @@ class SourceConfigTests(OfflineTests):
             "expected_subscription_id": SUBSCRIPTION,
         }
         target_path = self.write(target_data)
-        with self.assertRaises(preflight.SourceBindingError) as source_load:
-            preflight.load_source_config(target_path)
+        with self.assertRaises(source_binding.SourceBindingError) as source_load:
+            source_binding.load_source_config(target_path)
         self.assertEqual(source_load.exception.code, "SOURCE_ENDPOINT_BINDING_ABSENT")
 
         # The target policy remains high-database-only; it must not inherit the
@@ -465,11 +466,33 @@ class SourceConfigTests(OfflineTests):
         self.assertEqual(caught.exception.code, "profile-denied")
 
     def test_source_loader_absence_is_distinct_and_never_uses_cli_or_odbc(self):
-        with self.assertRaises(preflight.SourceBindingError) as absent:
-            preflight.load_source_config(None)
+        with self.assertRaises(source_binding.SourceBindingError) as absent:
+            source_binding.load_source_config(None)
         self.assertEqual(absent.exception.code, "SOURCE_ENDPOINT_BINDING_ABSENT")
         self.popen.assert_not_called()
         self.driver.connect.assert_not_called()
+
+    def test_source_loader_rejects_high_database_even_with_matching_allowlist(self):
+        data = self.source_config()
+        data["source_profile"]["host"] = HOST
+        data["source_allowlist"][0]["host"] = HOST
+        self.assert_source_rejected(self.write(data))
+
+    def test_target_preflight_rejects_high_datawarehouse_in_target_shape(self):
+        data = deepcopy(CONFIG)
+        data["profile"]["host"] = SOURCE_HOST
+        data["profile"]["database"] = SOURCE_DATABASE
+        data["allowlist"] = [{"host": SOURCE_HOST, "database": SOURCE_DATABASE}]
+        cli = Mock(side_effect=AssertionError("CLI must not run"))
+        connector = Mock(side_effect=AssertionError("ODBC must not connect"))
+        result = preflight.run_preflight(
+            allow_operator_preflight=True, config_path=self.write(data),
+            cli_runner=cli, connector=connector,
+        )
+        self.assertFalse(result.success)
+        self.assertEqual(result.code, "profile-denied")
+        cli.assert_not_called()
+        connector.assert_not_called()
 
 
 class OperatorExecutionTests(OfflineTests):

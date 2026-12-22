@@ -5,6 +5,7 @@ database, or on-disk ontology/.local content is used by these tests.
 """
 
 import contextlib
+from dataclasses import replace
 import hashlib
 import io
 import json
@@ -18,6 +19,7 @@ from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from adapters import operator_sql_preflight as preflight
+from adapters import operator_source_binding as source_binding
 from adapters.sql_profile import GovernmentDatabaseProfile
 import operator_source_catalog as reader
 import source_catalog_importer as importer
@@ -38,7 +40,7 @@ OPAQUE_HOST = (
 
 
 def valid_binding():
-    profile = preflight.SourceDatabaseProfile(
+    profile = source_binding.SourceDatabaseProfile(
         host=OPAQUE_HOST,
         database="ingots",
         source_id="saleslt-mirror",
@@ -48,7 +50,7 @@ def valid_binding():
         trust_server_certificate=False,
         hostname_validation=True,
     )
-    return preflight.SourceOperatorBinding(
+    return source_binding.SourceOperatorBinding(
         profile=profile,
         allowlist=frozenset({(OPAQUE_HOST, "ingots", "saleslt-mirror")}),
         expected_tenant_id=TENANT_ID,
@@ -246,7 +248,7 @@ class OperatorSourceCaptureTests(unittest.TestCase):
     def test_nonstandard_profiles_fail_before_cli_or_odbc(self):
         base = valid_binding()
 
-        class ProfileSubclass(preflight.SourceDatabaseProfile):
+        class ProfileSubclass(source_binding.SourceDatabaseProfile):
             pass
 
         duck_validate = Mock()
@@ -263,7 +265,7 @@ class OperatorSourceCaptureTests(unittest.TestCase):
         )
         for profile in profiles:
             with self.subTest(profile_type=type(profile).__name__):
-                binding = preflight.SourceOperatorBinding(
+                binding = source_binding.SourceOperatorBinding(
                     profile, base.allowlist, TENANT_ID, SUBSCRIPTION_ID,
                 )
                 cli = Mock(side_effect=AssertionError("CLI must not run"))
@@ -282,19 +284,19 @@ class OperatorSourceCaptureTests(unittest.TestCase):
     def test_binding_is_exact_immutable_allowlist_and_ingots_only(self):
         base = valid_binding()
         bad_bindings = (
-            preflight.SourceOperatorBinding(
+            source_binding.SourceOperatorBinding(
                 base.profile, frozenset({
                     (OPAQUE_HOST, "ingots", "saleslt-mirror"),
                     ("opaque-other.high-datawarehouse.fabric.microsoft.us",
                      "ingots", "saleslt-mirror"),
                 }), TENANT_ID, SUBSCRIPTION_ID,
             ),
-            preflight.SourceOperatorBinding(
+            source_binding.SourceOperatorBinding(
                 base.profile, frozenset({(OPAQUE_HOST, "another-db", "saleslt-mirror")}),
                 TENANT_ID, SUBSCRIPTION_ID,
             ),
-            preflight.SourceOperatorBinding(
-                preflight.SourceDatabaseProfile(
+            source_binding.SourceOperatorBinding(
+                source_binding.SourceDatabaseProfile(
                     host=OPAQUE_HOST, database="otherdb", source_id="saleslt-mirror",
                     authority="https://login.microsoftonline.us",
                     scope="https://database.usgovcloudapi.net/.default",
@@ -313,6 +315,38 @@ class OperatorSourceCaptureTests(unittest.TestCase):
                     reader.capture(
                         enabled=True, binding=binding, cli_runner=cli,
                         connector=connector,
+                    )
+                self.assertEqual(caught.exception.code, "SOURCE_ENDPOINT_BINDING_INVALID")
+                cli.assert_not_called()
+                connector.assert_not_called()
+
+    def test_mismatched_or_unsafe_source_binding_never_reaches_identity_or_odbc(self):
+        base = valid_binding()
+        high_database = "synthetic.high-database.fabric.microsoft.us"
+        variants = {
+            "host mismatch": replace(
+                base, allowlist=frozenset({
+                    ("other.high-datawarehouse.fabric.microsoft.us", "ingots", "saleslt-mirror"),
+                }),
+            ),
+            "matching target host": replace(
+                base, profile=replace(base.profile, host=high_database),
+                allowlist=frozenset({(high_database, "ingots", "saleslt-mirror")}),
+            ),
+            "certificate bypass": replace(
+                base, profile=replace(base.profile, trust_server_certificate=True),
+            ),
+            "hostname validation disabled": replace(
+                base, profile=replace(base.profile, hostname_validation=False),
+            ),
+        }
+        for description, binding in variants.items():
+            with self.subTest(description=description):
+                cli = Mock()
+                connector = Mock()
+                with self.assertRaises(reader.OperatorSourceError) as caught:
+                    reader.capture(
+                        enabled=True, binding=binding, cli_runner=cli, connector=connector,
                     )
                 self.assertEqual(caught.exception.code, "SOURCE_ENDPOINT_BINDING_INVALID")
                 cli.assert_not_called()

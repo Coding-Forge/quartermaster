@@ -1,0 +1,359 @@
+"""Offline evidence gate for a possible future I2 seed; never a writer.
+
+All observations and verifiers are injected. A verifier is a trust boundary,
+not an implementation of source identity, target inventory or authority. Even
+an entirely satisfied synthetic assessment cannot authorize persistence,
+bootstrap, source reads, publication, cleanup or preparation of draft bytes.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Literal, Protocol
+import re
+
+
+I2_TABLES = frozenset({
+    "FormatRegistry", "StoreState", "ChangeSet", "SourceIdentity",
+    "CatalogVersion", "CatalogRevision", "Release", "ReleaseSource",
+    "RecordContract", "UseCase", "AssignmentRevision", "SourceSnapshot",
+    "Dataset", "DatasetState", "IngestRun", "CalculationRun",
+    "ExecutionBinding", "BindingRevision", "ManagedRecord", "RecordRevision",
+    "RecordSegment", "RelationshipEndpoint", "EvidenceLink", "DatasetRecord",
+    "DatasetMember", "GroupHistory", "HistoryStatus", "AuditTarget",
+    "MutationReceipt",
+})
+PROTECTED = frozenset({"SourceCatalogArtifact", "SourceCatalogImportReceipt"})
+_HASH = re.compile(r"[0-9a-f]{64}\Z")
+_EXCLUDED = frozenset({"passwordhash", "passwordsalt"})
+
+
+class SeedContractError(ValueError):
+    """Fixed-code failure; no supplied evidence or exception text is exposed."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def _require(condition: bool, code: str) -> None:
+    if not condition:
+        raise SeedContractError(code)
+
+
+def _text(value: object) -> bool:
+    return type(value) is str and bool(value.strip()) and len(value) <= 512
+
+
+def _hash(value: object) -> bool:
+    return type(value) is str and _HASH.fullmatch(value) is not None
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Reference to evidence inspected by the injected independent verifier.
+
+    The reference alone proves nothing. Candidate-gap ledgers, user-supplied
+    keys, notebook code and unverified captures are deliberately inadmissible
+    origins for all claims.
+    """
+
+    origin: Literal["independent-observation", "approved-review"]
+    reference: str
+    sha256: str
+
+
+class EvidenceVerifier(Protocol):
+    def verify(self, claim: str, subject: object, evidence: Evidence) -> bool:
+        """Verify the exact claim and subject, including scope and freshness."""
+        ...
+
+
+def _verify(verifier: EvidenceVerifier, claim: str, subject: object,
+            evidence: Evidence, origin: str) -> None:
+    _require(type(evidence) is Evidence and evidence.origin == origin
+             and _text(evidence.reference) and _hash(evidence.sha256),
+             "EVIDENCE_REQUIRED")
+    try:
+        accepted = verifier.verify(claim, subject, evidence)
+    except Exception:
+        raise SeedContractError("EVIDENCE_UNVERIFIED") from None
+    _require(accepted is True, "EVIDENCE_UNVERIFIED")
+
+
+@dataclass(frozen=True)
+class SourceObject:
+    """Exact deployed object and complete ordered metadata, not notebook code."""
+
+    ref: str
+    kind: Literal["saleslt", "lakehouse", "warehouse"]
+    workspace: str
+    deployment: str
+    database: str
+    schema: str
+    name: str
+    snapshot: str
+    visibility: str
+    columns: tuple[str, ...]
+    primary_keys: tuple[tuple[str, ...], ...]
+    unique_keys: tuple[tuple[str, ...], ...]
+    # Each FK includes ordered local and target members and target key identity.
+    foreign_keys: tuple[tuple[tuple[str, ...], str, str, tuple[str, ...]], ...]
+    # Explicit upstream object references; empty is subject to independent review.
+    upstream_refs: tuple[str, ...]
+    metadata_evidence: Evidence
+    identity_evidence: Evidence
+    lineage_evidence: Evidence
+
+
+@dataclass(frozen=True)
+class Definition:
+    """A complete, explicit mapping, including property and endpoint mappings."""
+
+    kind: Literal["entity", "relationship"]
+    identifier: str
+    source_ref: str
+    grain: str
+    key: tuple[str, ...]
+    property_columns: tuple[tuple[str, str], ...]
+    endpoint_columns: tuple[tuple[str, str], ...]
+    duplicate_rule: str
+    orphan_rule: str
+    semantic_evidence: Evidence
+
+
+@dataclass(frozen=True)
+class InventoryItem:
+    name: str
+    row_count: int
+    schema_hash: str
+    rows_hash: str
+
+
+@dataclass(frozen=True)
+class Baseline:
+    """Complete exact target inventory, including external protected artifacts."""
+
+    target: str
+    generation: str
+    physical_version: str
+    format_id: str
+    format_hash: str
+    revisions: tuple[tuple[str, int], ...]
+    tables: tuple[InventoryItem, ...]
+    protected: tuple[InventoryItem, ...]
+    dependencies_hash: str
+    demo_draft_hash: str
+    store_state_initialized: bool
+    last_change: int
+    last_audit_hash: str
+    restore_mode: str
+
+
+@dataclass(frozen=True)
+class RowCheck:
+    """Optional separately observed data-level results, never metadata facts."""
+
+    source_ref: str
+    row_count: int
+    duplicate_count: int
+    orphan_count: int
+    reconciliation: str
+    evidence: Evidence
+
+
+@dataclass(frozen=True)
+class Assessment:
+    metadata_checked: bool
+    row_checks: Literal["not-performed", "verified"]
+    persistence: Literal["blocked"] = "blocked"
+
+
+def _names(values: object) -> bool:
+    return (type(values) is tuple and bool(values)
+            and all(_text(v) for v in values) and len(set(values)) == len(values))
+
+
+def _source(source: SourceObject, verifier: EvidenceVerifier) -> None:
+    _require(type(source) is SourceObject and source.kind in
+             {"saleslt", "lakehouse", "warehouse"}
+             and all(_text(v) for v in (source.ref, source.workspace,
+                 source.deployment, source.database, source.schema, source.name,
+                 source.snapshot, source.visibility))
+             and _names(source.columns)
+             and not any(c.casefold() in _EXCLUDED for c in source.columns),
+             "SOURCE_INCOMPLETE")
+    cols = set(source.columns)
+    _require(type(source.primary_keys) is tuple and type(source.unique_keys) is tuple
+             and type(source.foreign_keys) is tuple
+             and type(source.upstream_refs) is tuple
+             and all(_text(ref) for ref in source.upstream_refs)
+             and len(set(source.upstream_refs)) == len(source.upstream_refs),
+             "SOURCE_KEYS_INCOMPLETE")
+    for key in (*source.primary_keys, *source.unique_keys):
+        _require(_names(key) and set(key) <= cols, "SOURCE_KEYS_INCOMPLETE")
+    for fk in source.foreign_keys:
+        _require(type(fk) is tuple and len(fk) == 4, "SOURCE_KEYS_INCOMPLETE")
+        local, target, target_key, remote = fk
+        _require(_names(local) and set(local) <= cols and _text(target)
+                 and _text(target_key) and _names(remote) and len(local) == len(remote),
+                 "SOURCE_KEYS_INCOMPLETE")
+    # An empty constraint set is valid only if independently confirmed for this
+    # exact deployed source, not merely complete in a mirror capture.
+    _verify(verifier, "source-metadata", source, source.metadata_evidence,
+            "independent-observation")
+    _verify(verifier, "source-constraint-identity", source, source.identity_evidence,
+            "independent-observation")
+    _verify(verifier, "source-lineage", source, source.lineage_evidence,
+            "independent-observation")
+
+
+def _inventory(items: object, expected: frozenset[str]) -> bool:
+    if type(items) is not tuple or len(items) != len(expected):
+        return False
+    if any(type(x) is not InventoryItem or not _text(x.name)
+           or type(x.row_count) is not int or x.row_count < 0
+           or not _hash(x.schema_hash) or not _hash(x.rows_hash) for x in items):
+        return False
+    return {x.name for x in items} == expected
+
+
+def _baseline(value: Baseline) -> None:
+    _require(type(value) is Baseline and all(_text(v) for v in (
+        value.target, value.generation, value.physical_version, value.format_id))
+        and _hash(value.format_hash) and _hash(value.dependencies_hash)
+        and _hash(value.demo_draft_hash)
+        and value.store_state_initialized is True
+        and type(value.last_change) is int and value.last_change >= 0
+        and _hash(value.last_audit_hash) and value.restore_mode == "normal",
+        "BLOCKED_DRIFT")
+    _require(_inventory(value.tables, I2_TABLES)
+             and _inventory(value.protected, PROTECTED), "BLOCKED_DRIFT")
+    _require(type(value.revisions) is tuple and bool(value.revisions)
+             and all(type(pair) is tuple and len(pair) == 2 and _text(pair[0])
+                     and type(pair[1]) is int and pair[1] >= 0
+                     for pair in value.revisions)
+             and len({pair[0] for pair in value.revisions}) == len(value.revisions),
+             "BLOCKED_DRIFT")
+    _require({"CatalogVersion", "CatalogRevision", "Release", "StoreState",
+              "ChangeSet"} <= {pair[0] for pair in value.revisions}, "BLOCKED_DRIFT")
+
+
+def assess_seed(
+    *,
+    sources: tuple[SourceObject, ...],
+    definitions: tuple[Definition, ...],
+    catalog: object,
+    validate_catalog: Callable[[object], object],
+    expected: Baseline,
+    observed: Baseline,
+    expected_evidence: Evidence,
+    observed_evidence: Evidence,
+    draft_format_evidence: Evidence,
+    mapping_evidence: Evidence,
+    verifier: EvidenceVerifier,
+    row_checks: tuple[RowCheck, ...] = (),
+) -> Assessment:
+    """Assess explicit evidence only; never returns seed bytes or write permission.
+
+    ``validate_catalog`` must be the existing catalog-schema validator, injected
+    by the caller. The independent verifier must bind every claim to its entire
+    supplied subject, including actual target, deployment and snapshot. Its
+    acceptance is a synthetic assertion unless separately qualified.
+    """
+    _baseline(expected)
+    _baseline(observed)
+    _require(expected == observed, "BLOCKED_DRIFT")
+    _verify(verifier, "approved-baseline", expected, expected_evidence, "approved-review")
+    _verify(verifier, "observed-baseline", observed, observed_evidence,
+            "independent-observation")
+    # The existing format is not a source-derived I2 draft format; 0003 is a
+    # different schema. An approval assertion cannot change that fact.
+    _require(expected.format_id not in {"i1-canonical-json-0.1.0",
+                                       "0003_source_catalog_import",
+                                       "ontology_catalog_import"}, "DRAFT_FORMAT_UNAVAILABLE")
+    _verify(verifier, "i2-source-draft-format", expected, draft_format_evidence,
+            "approved-review")
+
+    _require(type(sources) is tuple and bool(sources)
+             and all(type(s) is SourceObject for s in sources)
+             and len({s.ref for s in sources}) == len(sources), "SOURCE_INCOMPLETE")
+    for source in sources:
+        _source(source, verifier)
+    by_ref = {source.ref: source for source in sources}
+    for source in sources:
+        _require(all(ref in by_ref and ref != source.ref for ref in source.upstream_refs),
+                 "SOURCE_LINEAGE_INCOMPLETE")
+        for _, target, _, remote in source.foreign_keys:
+            _require(target in by_ref and set(remote) <= set(by_ref[target].columns)
+                     and remote in (*by_ref[target].primary_keys, *by_ref[target].unique_keys),
+                     "SOURCE_KEYS_INCOMPLETE")
+
+    _require(type(definitions) is tuple and bool(definitions)
+             and all(type(d) is Definition for d in definitions), "MAPPING_INCOMPLETE")
+    seen = set()
+    for definition in definitions:
+        _require(definition.kind in {"entity", "relationship"}
+                 and _text(definition.identifier) and definition.source_ref in by_ref
+                 and _text(definition.grain) and _names(definition.key)
+                 and _text(definition.duplicate_rule) and _text(definition.orphan_rule),
+                 "MAPPING_INCOMPLETE")
+        primary_keys = by_ref[definition.source_ref].primary_keys
+        _require(len(primary_keys) == 1, "SOURCE_KEYS_INCOMPLETE")
+        identity = (definition.kind, definition.identifier)
+        _require(identity not in seen, "MAPPING_INCOMPLETE")
+        seen.add(identity)
+        for pairs in (definition.property_columns, definition.endpoint_columns):
+            _require(type(pairs) is tuple and all(
+                type(pair) is tuple and len(pair) == 2 and _text(pair[0])
+                and pair[1] in by_ref[definition.source_ref].columns for pair in pairs)
+                and len({p[0] for p in pairs}) == len(pairs), "MAPPING_INCOMPLETE")
+        _require(bool(definition.property_columns), "MAPPING_INCOMPLETE")
+        key_pairs = definition.property_columns
+        if definition.kind == "relationship":
+            key_pairs += definition.endpoint_columns
+        _require(len({name for name, _ in key_pairs}) == len(key_pairs),
+                 "MAPPING_INCOMPLETE")
+        key_columns = dict(key_pairs)
+        _require(all(name in key_columns for name in definition.key)
+                 and tuple(key_columns[name] for name in definition.key) == primary_keys[0],
+                 "MAPPING_INCOMPLETE")
+        _verify(verifier, "catalog-semantics", definition, definition.semantic_evidence,
+                "approved-review")
+    try:
+        valid = validate_catalog(catalog)
+    except Exception:
+        raise SeedContractError("CATALOG_INVALID") from None
+    _require(valid == catalog and isinstance(catalog, dict), "CATALOG_INVALID")
+    # This check binds the supplied definitions to the validated catalog in
+    # full, not merely by matching names. The verifier must examine both.
+    _verify(verifier, "catalog-definition-mapping", (catalog, definitions, sources),
+            mapping_evidence, "approved-review")
+
+    _require(type(row_checks) is tuple, "ROW_CHECK_INCOMPLETE")
+    if row_checks:
+        _require(len(row_checks) == len(sources)
+                 and all(type(r) is RowCheck for r in row_checks)
+                 and {r.source_ref for r in row_checks} == set(by_ref),
+                 "ROW_CHECK_INCOMPLETE")
+        for row in row_checks:
+            _require(all(type(n) is int and n >= 0 for n in
+                         (row.row_count, row.duplicate_count, row.orphan_count))
+                     and row.duplicate_count == 0 and row.orphan_count == 0
+                     and _text(row.reconciliation), "ROW_CHECK_INCOMPLETE")
+            _verify(verifier, "source-row-reconciliation", row, row.evidence,
+                    "independent-observation")
+    return Assessment(True, "verified" if row_checks else "not-performed")
+
+
+@dataclass(frozen=True)
+class CommitDisposition:
+    outcome: Literal["UNKNOWN_COMMIT_OUTCOME"]
+    retain_fence: Literal[True]
+    reconciliation_required: Literal[True]
+    retry_or_rebase_allowed: Literal[False]
+
+
+def unknown_commit_outcome() -> CommitDisposition:
+    """Represent ambiguity only; never release a fence, retry or reconcile."""
+    return CommitDisposition("UNKNOWN_COMMIT_OUTCOME", True, True, False)

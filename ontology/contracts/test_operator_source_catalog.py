@@ -131,7 +131,8 @@ class FakeCursor:
             self.current = ((0 if options.get("visibility_denied") else 1,),)
         elif sql == importer._INVENTORY_SQL:
             names = TABLES[:-1] if options.get("missing_object") else TABLES
-            self.current = tuple((name, "U") for name in names)
+            object_type = options.get("inventory_type", "U")
+            self.current = tuple((name, object_type) for name in names)
         elif sql == importer._COLUMNS_SQL:
             self.current = _column_rows()
         elif sql == importer._KEYS_SQL:
@@ -571,6 +572,21 @@ class OperatorSourceCaptureTests(unittest.TestCase):
                 self.assertEqual(len(connector_calls), 1)
                 self.assertTrue(connection.rolled_back)
                 self.assertTrue(connection.closed)
+
+    def test_live_capture_accepts_padded_user_inventory_type_and_rejects_non_user_types(self):
+        result, _, _, _, _ = self.run_capture(options={"inventory_type": "U "})
+        document = json.loads(result.document)
+        self.assertEqual(document["completeness"], "complete")
+        self.assertEqual(
+            {item["object_name"] for item in document["objects"]}, set(TABLES),
+        )
+
+        for object_type in ("V ", "S "):
+            with self.subTest(object_type=object_type):
+                self.assert_reader_error(
+                    "SOURCE_CATALOG_SCOPE_MISMATCH",
+                    options={"inventory_type": object_type},
+                )
 
     def test_changed_catalog_counts_fail_closed_and_cleanup(self):
         cursor = FakeCursor(options={"change_second_count": True})

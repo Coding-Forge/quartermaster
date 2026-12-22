@@ -311,6 +311,13 @@ collaborators. Its 24 serial cases observe modeled state, not physical SQL.
 A separate default-off preparation library now binds an exact eight-case
 request, mock preparation admission and supplied evidence; it never runs cases
 or completes SQL integration.
+A separate default-off, local-only Government SQL reader has a dedicated
+source-only profile and bounded `SalesLT` metadata capture command. Its
+configuration, operator flow and limits are documented below. The source-capture
+command was attempted after code review and returned
+`SOURCE_ENDPOINT_BINDING_ABSENT` before CLI token acquisition, ODBC, metadata
+queries or capture. No source metadata was read and no capture was created.
+Offline tests are not live-source qualification.
 A separate default-off [operator metadata preflight](#operator-sql-metadata-preflight)
 provides a narrowly scoped live-capable CLI. Its tests use mocked identity and
 ODBC only; it is not wired into the local workspace or hosted application.
@@ -1525,11 +1532,112 @@ are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
 
+## Local operator Government SQL source reader
+
+`ontology/operator_source_catalog.py` is a standalone, default-off local
+operator tool. It is not wired to the hosted application, local workspace,
+importer or an API. Use it only after explicit approval for this specific
+source metadata read and with the exact approved source binding configured
+privately. Do not discover, substitute, broaden or print endpoint/configuration
+values. The source-capture command was attempted after code review and returned
+`SOURCE_ENDPOINT_BINDING_ABSENT` before CLI token acquisition, ODBC, metadata
+queries or capture. No source metadata was read and no capture was created.
+
+### Dedicated source-only profile
+
+The reader has a separate strict configuration shape. It is not a target
+`GovernmentDatabaseProfile`, does not change or widen that target profile or
+the target SQL preflight, and must not be used for target access. The JSON
+configuration has exactly these top-level members:
+
+| Member | Required shape |
+|---|---|
+| `source_profile` | Object with exactly `host`, `database`, `source_id`, `authority`, `scope`, `encrypt`, `trust_server_certificate` and `hostname_validation` |
+| `source_allowlist` | Array with exactly one object containing `host`, `database` and `source_id`; it must match the approved source binding |
+| `expected_tenant_id` | Required UUID string, kept in private local configuration |
+| `expected_subscription_id` | Required UUID string, kept in private local configuration |
+
+The source profile accepts exactly one lowercase ASCII DNS label before the
+Government high-datawarehouse suffix. Its database is exactly `ingots` and its
+source ID exactly `saleslt-mirror`; the one allowlist entry is constrained to
+that same approved host, database and source ID. The Government authority is
+exactly `https://login.microsoftonline.us` and the SQL scope exactly
+`https://database.usgovcloudapi.net/.default`. TLS settings must require
+encryption, disable server-certificate trust bypass, and enable hostname
+validation (`encrypt: true`, `trust_server_certificate: false`,
+`hostname_validation: true`). No endpoint example or private identity values
+are included here.
+
+Keep the approved configuration owner-only in ignored `ontology/.local/`.
+Never commit it or disclose its endpoint or tenant/subscription identifiers.
+The host and database in this source-only configuration are not target
+bindings.
+
+### Approved operator sequence and command
+
+1. Obtain explicit approval for the specific local source-metadata read.
+   Confirm the exact approved binding and source allowlist privately; do not
+   infer or substitute a host or binding.
+2. Confirm Azure CLI is already using the approved Azure Government user
+   session. The reader checks the Government cloud context; it does not sign
+   in, switch accounts, or fall back to another identity. Install the isolated
+   ontology SQL-preflight dependencies with `uv sync --project ontology
+   --locked --extra sql-preflight` if they are not already installed, and
+   ensure the approved local environment has ODBC Driver 18 for SQL Server.
+3. From the repository root, replace the path placeholder below with the
+   already-approved private config path under `ontology/.local/`, then run
+   only this explicit opt-in command:
+
+   ```bash
+   uv run --project ontology --locked --extra sql-preflight \
+     python ontology/operator_source_catalog.py \
+     --operator-source-capture \
+     --config ontology/.local/<approved-private-config-file>
+   ```
+
+   The Government CLI token is held in memory for the operation only; it is
+   not written to the capture, logs or configuration. Do not copy tokens or
+   raw diagnostics into reports.
+4. The reader defines nine fixed SQL statement templates: one database-name
+   template, one aggregate-count template and seven system-catalog templates.
+   A successful capture executes ten statements because the aggregate-count
+   template runs once before capture and once after capture; the database-name
+   template and the seven system-catalog templates run once each. The
+   database-name template verifies database identity and is not a system-catalog
+   query. The system-catalog capture is bounded to these nine `SalesLT`
+   objects: `Address`, `Customer`,
+   `CustomerAddress`, `Product`, `ProductCategory`, `ProductDescription`,
+   `ProductModelProductDescription`, `SalesOrderDetail` and
+   `SalesOrderHeader`. It does not select business rows, values, samples or
+   business row counts. Credential columns are excluded.
+5. Keep source-observed metadata distinct from supplied key/foreign-key facts;
+   supplied facts are not source observations. Provenance is sanitized and
+   must not expose endpoint/database values, tokens, principal details,
+   connection strings or raw diagnostics.
+6. If a capture is produced, the tool stores it and its evidence sidecar only
+   in ignored, restrictive `ontology/.local/`. Do not commit, share or include
+   either file in a report. A command result or local file is not independent
+   validation of source contents.
+
+The reader is **not** hosted OBO, a hosted authority provider, a target
+binding, a target writer or import enablement. It performs no DDL, DML, target
+writes, catalog import or Demo cleanup, and does not qualify hosted access or
+authorize a later source or target operation. It is default-off; without its
+explicit opt-in it does not run. Missing/invalid binding, wrong cloud context,
+missing driver, database mismatch, denied/incomplete catalog visibility, or a
+changed source catalog stops the operation; resolve prerequisites only through
+the approved operator process, without widening scope. The recorded attempt
+returned `SOURCE_ENDPOINT_BINDING_ABSENT` before CLI token acquisition, ODBC,
+metadata queries or capture; no source metadata was read and no capture was
+created.
+
 ## Reviewed offline source-metadata capture
 
 `ontology/source_catalog.py`, the `0002_source_catalog_capture` JSON Schema and
-manifest define a metadata-only offline contract. Architecture §13 and API §18
-are proposals/contracts, not approval for live implementation or operation.
+manifest define a metadata-only offline contract. The separate local operator
+reader above does not change this contract or grant import authority.
+Architecture §13 and API §18 are proposals/contracts, not approval for live
+implementation or operation.
 The capture records object, column, key and declared foreign-key
 metadata plus provenance; it does not read or capture business rows, row counts,
 samples or column values. It is not a catalog amendment, live SQL reader, SQL
@@ -1602,11 +1710,11 @@ SalesLT and Lakehouse objects or between other distinct source identities.
 Only explicitly reviewed catalog relationship definitions can use complete
 same-source key mappings.
 
-The manifest and module are default-off and unwired. They do not include SQL
-execution, a source adapter, a target writer, physical schema changes, catalog
-import, an HTTP route, authority genesis or destructive cleanup. The existing
-legacy SQL repository remains unchanged and disabled, and this contract does
-not make `ontology_i2` a populated target.
+The offline capture manifest and module do not include SQL execution, a source
+adapter, a target writer, physical schema changes, catalog import, an HTTP
+route, authority genesis or destructive cleanup. The existing legacy SQL
+repository remains unchanged and disabled, and this contract does not make
+`ontology_i2` a populated target.
 
 The supplied independent offline test result passed the 17
 `ontology/contracts/test_source_catalog.py` methods, covering allowlists,
@@ -1705,12 +1813,14 @@ objects remain unresolved. A separate canonical semantic manifest must supply
 the catalog IDs, descriptions, grain and complete source-column-to-property
 mappings; these are validated, not inferred or invented by the importer.
 
-The only concrete source reader is fixed to SQL Server system-catalog metadata
-for the nine replicated `SalesLT` tables. It reads no business rows or values
-and has no driver, profile discovery, credential lookup, connection factory
-or startup wiring. It requires an explicitly injected source provider whose
-Government profile, delegated OBO identity, ODBC driver and read-only bounded
-scope are independently qualified. Lakehouse captures and lineage evidence
+The importer's injected source-reader contract is fixed to SQL Server
+system-catalog metadata for the nine replicated `SalesLT` tables. It reads no
+business rows or values and has no driver, profile discovery, credential
+lookup, connection factory or startup wiring. It requires an explicitly
+injected source provider whose Government profile, delegated OBO identity,
+ODBC driver and read-only bounded scope are independently qualified. The
+separate local operator reader described above is not wired into this importer
+and does not authorize an import. Lakehouse captures and lineage evidence
 remain supplied inputs to the offline preparation path; this code does not
 crawl or read Lakehouse metadata.
 

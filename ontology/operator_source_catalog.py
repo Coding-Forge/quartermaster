@@ -20,6 +20,7 @@ import sys
 from typing import Any, Callable
 from uuid import UUID, uuid4
 
+from adapters import operator_source_binding as source_binding
 from adapters import operator_sql_preflight as preflight
 from source_catalog_importer import (
     SALES_TABLES, ImporterError, _capture_saleslt_metadata,
@@ -115,10 +116,10 @@ def _validate_binding(binding: Any) -> None:
     if binding is None:
         raise OperatorSourceError("SOURCE_ENDPOINT_BINDING_ABSENT")
     try:
-        if type(binding) is not preflight.SourceOperatorBinding:
+        if type(binding) is not source_binding.SourceOperatorBinding:
             raise ValueError
         profile = binding.profile
-        if type(profile) is not preflight.SourceDatabaseProfile:
+        if type(profile) is not source_binding.SourceDatabaseProfile:
             raise ValueError
         profile.validate(binding.allowlist)
         preflight._uuid(binding.expected_tenant_id)
@@ -131,7 +132,7 @@ def _connect(profile: Any, token: str) -> Any:
     try:
         import pyodbc
 
-        if type(profile) is not preflight.SourceDatabaseProfile:
+        if type(profile) is not source_binding.SourceDatabaseProfile:
             raise ValueError
         pyodbc.pooling = False
         if "ODBC Driver 18 for SQL Server" not in pyodbc.drivers():
@@ -271,8 +272,8 @@ def capture(*, enabled: bool = False, binding: Any = None,
         _validate_capture(document, before)
         query_bytes = "\n".join(sorted(_QUERIES.values())).encode("utf-8")
         result = LocalCapture(
-            document=document, source_alias=preflight.SOURCE_ID,
-            source_fingerprint=hashlib.sha256(preflight.SOURCE_ID.encode("ascii")).hexdigest(),
+            document=document, source_alias=source_binding.SOURCE_ID,
+            source_fingerprint=hashlib.sha256(source_binding.SOURCE_ID.encode("ascii")).hexdigest(),
             capture_sha256=hashlib.sha256(document).hexdigest(),
             query_sha256=hashlib.sha256(query_bytes).hexdigest(),
         )
@@ -374,8 +375,8 @@ def main() -> int:
         if args.config is None:
             raise OperatorSourceError("SOURCE_ENDPOINT_BINDING_ABSENT")
         try:
-            binding = preflight.load_source_config(args.config)
-        except preflight.SourceBindingError as exc:
+            binding = source_binding.load_source_config(args.config)
+        except source_binding.SourceBindingError as exc:
             raise OperatorSourceError(exc.code) from None
         result = capture(enabled=True, binding=binding)
         capture_id = _store_capture(result)

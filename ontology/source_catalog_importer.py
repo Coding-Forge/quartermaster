@@ -534,7 +534,8 @@ def _capture_saleslt_metadata(*, capture_id: str, captured_at: str, open_session
                     raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
                 if row[1] is None:
                     raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-                if type(row[1]) is not str or row[1] != "U":
+                # sys.objects.type is fixed-width; ignore only trailing space padding.
+                if type(row[1]) is not str or row[1].rstrip(" ") != "U":
                     raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
                 name = _name(row[0])
                 if name in observed:

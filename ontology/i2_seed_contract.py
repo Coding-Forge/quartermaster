@@ -12,6 +12,13 @@ from dataclasses import dataclass
 from typing import Callable, Literal, Protocol
 import re
 
+try:
+    from source_catalog import GOLD_OBJECT_NAMES, SALES_OBJECT_NAMES, SILVER_OBJECT_NAMES
+except ModuleNotFoundError as exc:
+    if exc.name != "source_catalog":
+        raise
+    from .source_catalog import GOLD_OBJECT_NAMES, SALES_OBJECT_NAMES, SILVER_OBJECT_NAMES
+
 
 I2_TABLES = frozenset({
     "FormatRegistry", "StoreState", "ChangeSet", "SourceIdentity",
@@ -183,6 +190,13 @@ def _source(source: SourceObject, verifier: EvidenceVerifier) -> None:
              and _names(source.columns)
              and not any(c.casefold() in _EXCLUDED for c in source.columns),
              "SOURCE_INCOMPLETE")
+    _require(
+        (source.kind == "saleslt"
+         and source.schema == "SalesLT" and source.name in SALES_OBJECT_NAMES)
+        or (source.kind == "lakehouse"
+            and source.name in (*GOLD_OBJECT_NAMES, *SILVER_OBJECT_NAMES)),
+        "SOURCE_OUTSIDE_SCOPE",
+    )
     cols = set(source.columns)
     _require(type(source.primary_keys) is tuple and type(source.unique_keys) is tuple
              and type(source.foreign_keys) is tuple
@@ -286,6 +300,9 @@ def assess_seed(
                  "SOURCE_LINEAGE_INCOMPLETE")
         for _, target, _, remote in source.foreign_keys:
             _require(target in by_ref and set(remote) <= set(by_ref[target].columns)
+                     and (source.kind, source.workspace, source.deployment, source.database)
+                     == (by_ref[target].kind, by_ref[target].workspace,
+                         by_ref[target].deployment, by_ref[target].database)
                      and remote in (*by_ref[target].primary_keys, *by_ref[target].unique_keys),
                      "SOURCE_KEYS_INCOMPLETE")
 

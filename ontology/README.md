@@ -377,6 +377,13 @@ evidence of a catalog revision or reload. The reviewed importer below composes
 this validator with offline source-evidence and document-preparation contracts.
 No production metadata reader or SQL writer is supplied.
 
+The separate [`i2_seed_contract.py`](i2_seed_contract.py) assessment restricts
+source candidates to the existing SalesLT mirror and Lakehouse Silver and Gold
+lists. Foreign-key endpoints must have matching source kind, workspace,
+deployment and database. Matching fields do not verify deployed identity,
+lineage or key declarations; independent evidence is still required. This
+assessment returns no seed bytes or write permission.
+
 ### Offline validation
 
 Use the repository root. These commands do not connect to a source or target,

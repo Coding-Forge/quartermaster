@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import i2_seed_contract as i2
+import source_catalog
 from validate import load_catalog, validate_catalog
 
 
@@ -139,6 +140,118 @@ class I2SeedContractTests(unittest.TestCase):
                     call(sources=(changed,))
                 self.assertIn(caught.exception.code,
                               {"SOURCE_KEYS_INCOMPLETE", "SOURCE_INCOMPLETE"})
+
+    def test_candidate_names_are_limited_to_source_catalog_candidates(self):
+        saleslt_names = source_catalog.SALES_OBJECT_NAMES
+        silver_gold_names = (
+            *source_catalog.SILVER_OBJECT_NAMES,
+            *source_catalog.GOLD_OBJECT_NAMES,
+        )
+        cases = (
+            *(
+                (name, "saleslt", "SalesLT",
+                 f"saleslt-mirror://ingots/SalesLT/{name}")
+                for name in saleslt_names
+            ),
+            *(
+                (name, "lakehouse", "synthetic-schema-without-physical-claim",
+                 f"quartermaster-lakehouse://synthetic-workspace/"
+                 f"synthetic-deployment/synthetic-database/{name}")
+                for name in silver_gold_names
+            ),
+        )
+        for name, kind, schema, ref in cases:
+            with self.subTest(name=name, kind=kind, schema=schema, ref=ref):
+                candidate = replace(
+                    source(), ref=ref, name=name, kind=kind, schema=schema
+                )
+                self.assertEqual(
+                    call(
+                        sources=(candidate,),
+                        definitions=(definition(ref),),
+                    ).metadata_checked,
+                    True,
+                )
+
+    def test_out_of_candidate_names_and_wrong_saleslt_schema_are_rejected(self):
+        for changed in (
+            replace(source(), name="ProductModel"),
+            replace(source(), name="qm_bronze_part", kind="lakehouse",
+                    schema="synthetic-schema"),
+            replace(source(), schema="dbo"),
+            replace(source(), schema="saleslt"),
+            *(
+                replace(
+                    source(),
+                    ref=f"warehouse://synthetic-source/{name}",
+                    name=name,
+                    kind="warehouse",
+                    schema="synthetic-schema",
+                )
+                for name in (
+                    *source_catalog.SILVER_OBJECT_NAMES,
+                    *source_catalog.GOLD_OBJECT_NAMES,
+                )
+            ),
+        ):
+            with self.subTest(kind=changed.kind, schema=changed.schema,
+                              name=changed.name):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    call(sources=(changed,))
+                self.assertEqual(caught.exception.code, "SOURCE_OUTSIDE_SCOPE")
+
+    def test_foreign_keys_cannot_cross_source_identity_fields(self):
+        local = source()
+        identity_changes = (
+            {"kind": "lakehouse", "name": "qm_silver_part",
+             "schema": "synthetic-schema"},
+            {"workspace": "other-workspace"},
+            {"deployment": "other-deployment"},
+            {"database": "other-database"},
+        )
+        for change in identity_changes:
+            target_ref = "synthetic://target/" + next(iter(change))
+            target = replace(
+                source(),
+                ref=target_ref,
+                foreign_keys=(),
+                primary_keys=(("CustomerID",),),
+                unique_keys=(("CustomerID",),),
+                **change,
+            )
+            changed_local = replace(
+                local,
+                foreign_keys=((("CustomerID",), target_ref,
+                               "target-customer-key", ("CustomerID",)),),
+            )
+            with self.subTest(changed_identity=change):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    call(sources=(changed_local, target))
+                self.assertEqual(caught.exception.code, "SOURCE_KEYS_INCOMPLETE")
+
+    def test_fully_declared_same_source_fk_passes_structural_gate_with_synthetic_verifier(self):
+        local = source()
+        target_ref = "saleslt-mirror://ingots/SalesLT/Address"
+        target = replace(
+            source(),
+            ref=target_ref,
+            name="Address",
+            foreign_keys=(),
+            primary_keys=(("CustomerID",),),
+            unique_keys=(("CustomerID",),),
+        )
+        changed_local = replace(
+            local,
+            foreign_keys=((("CustomerID",), target_ref,
+                           "address-customer-key", ("CustomerID",)),),
+        )
+        self.assertEqual(
+            call(
+                sources=(changed_local, target),
+                verifier=Verifier(),
+            ).metadata_checked,
+            True,
+        )
 
     def test_missing_and_unknown_grain_fail_closed(self):
         for grain in ("", "unknown"):

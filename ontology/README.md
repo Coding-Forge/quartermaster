@@ -1631,6 +1631,16 @@ returned `SOURCE_ENDPOINT_BINDING_ABSENT` before CLI token acquisition, ODBC,
 metadata queries or capture; no source metadata was read and no capture was
 created.
 
+## Offline property fragments
+
+`source_catalog_draft.py` projects property definitions and column mappings
+from an existing parsed source capture or a digest-pinned
+`ask-metadata-recapture-v1` document. The recapture path checks the fixed
+inventory and column queries, table inventory and column facets. It emits no
+source binding, keys, relationships or governance, and does not create a
+catalog or write to SQL. Its digest detects changed bytes, not source
+authenticity; recapture and historical key observations remain separate.
+
 ## Reviewed offline source-metadata capture
 
 `ontology/source_catalog.py`, the `0002_source_catalog_capture` JSON Schema and

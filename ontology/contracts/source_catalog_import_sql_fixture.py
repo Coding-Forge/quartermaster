@@ -1,9 +1,7 @@
-"""Default-off, injected SQL implementation for the source-catalog import.
+"""Offline test fixture for source-catalog SQL transaction contracts.
 
-No driver, profile discovery, credential chain, file access, or connection is
-created here. Callers must inject a transaction factory, an exact target pin,
-the independent AF2 authority provider, and (for DDL) a durable operator
-capability. SQL identifiers are fixed in this module; every value is bound.
+This module is deliberately under contracts/ and is not a runtime adapter.
+Tests inject memory-only sessions; no production SQL transport is supplied.
 """
 
 from __future__ import annotations

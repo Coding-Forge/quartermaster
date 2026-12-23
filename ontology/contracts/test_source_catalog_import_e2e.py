@@ -5,7 +5,6 @@ import importlib
 import json
 import copy
 import re
-from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 import sys
@@ -17,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import source_catalog_importer as imp
-import source_catalog_import_sql as ims
+import source_catalog_import_sql_fixture as ims
 import test_source_catalog_import_intent as intent_fixture
 
 
@@ -343,69 +342,6 @@ def make_receipt(request_id, request_hash, document, binding):
     return canonical(receipt)
 
 
-class ReaderSession:
-    def __init__(self, inject=None):
-        self.inject = inject or {}
-        self.queries = []
-
-    def fetch(self, sql, values=(), *, max_rows):
-        self.queries.append((sql, values, max_rows))
-        if sql == imp._VISIBILITY_SQL:
-            return ((1,),)
-        if sql == imp._INVENTORY_SQL:
-            mode = self.inject.get("inventory")
-            if mode == "unreplicated":
-                return tuple((name, "U") for name in TABLES[:-1])
-            if mode == "system":
-                return tuple((name, "U") for name in TABLES) + (("sysdiagrams", "S"),)
-            return tuple((name, "U") for name in TABLES)
-        if sql == imp._COLUMNS_SQL:
-            if self.inject.get("credential"):
-                return (("Address", 1, "PasswordHash", "nvarchar", 0, 40, 10, 0, None),)
-            rows = []
-            for table in TABLES:
-                rows.append((table, 1, "Id", "int", 0, 4, 10, 0, None))
-            return tuple(rows)
-        if sql == imp._KEYS_SQL:
-            return (
-                ("Address", 1, "PK_Address", 1, 1, "Id", 0, 0),
-                ("Address", 2, "UQ_Address", 0, 1, "Id", 0, 0),
-            )
-        if sql == imp._EXCLUDED_KEYS_SQL:
-            return ()
-        if sql == imp._EXCLUDED_FOREIGN_KEYS_SQL:
-            return ()
-        if sql == imp._FOREIGN_KEYS_SQL:
-            return (
-                ("CustomerAddress", "FK_CustomerAddress_Address", 1, "AddressId",
-                 "SalesLT", "Address", "PK_Address", 1, "Id", 0, 0),
-            )
-        raise AssertionError("unexpected fixed reader query")
-
-
-class ReaderProvider:
-    def __init__(self, inject=None):
-        self.inject = inject
-        self.opened = 0
-        self.qualification_checked = False
-
-    def verify_qualification(self, source_ref):
-        self.qualification_checked = True
-        if source_ref != "saleslt-mirror":
-            return None
-        return imp.SourceReadQualification(
-            government_profile_verified=True, obo_identity_verified=True,
-            odbc_driver_qualified=True, read_only_connection=True,
-            source_scope_verified=True,
-        )
-
-    @contextmanager
-    def open_readonly(self, source_ref):
-        self.opened += 1
-        session = ReaderSession(self.inject)
-        yield session
-
-
 class FakeAuthority:
     def __init__(self, qualified=True, ack=True, witness=True):
         self.qualified = qualified
@@ -710,42 +646,17 @@ class SourceCatalogImportE2ETests(unittest.TestCase):
         self.assertEqual(fenced.exception.code, "IMPORT_OUTCOME_FENCED")
         self.assertEqual(factory.executions, [])
 
-    def test_fixed_allowlist_reader_and_ordered_keys(self):
-        provider = ReaderProvider()
-        data = imp.capture_saleslt_metadata(
-            provider=provider, capture_id="12345678-1234-4234-8234-123456789abc",
-            captured_at="2026-12-21T12:34:56Z",
-        )
-        document = json.loads(data)
-        self.assertEqual(provider.opened, 1)
-        self.assertTrue(provider.qualification_checked)
-        objects = {item["object_name"]: item for item in document["objects"]}
-        self.assertEqual(set(objects), set(TABLES))
-        address = objects["Address"]
-        self.assertEqual(address["primary_keys"][0]["columns"], ["Id"])
-        self.assertEqual(address["unique_keys"][0]["columns"], ["Id"])
-        ca = objects["CustomerAddress"]
-        fk = ca["foreign_keys"][0]
-        self.assertEqual(fk["source_columns"], ["AddressId"])
-        self.assertEqual(fk["target_columns"], ["Id"])
-        self.assertEqual(fk["target_object_ref"], imp.object_ref(
-            "saleslt-mirror", "SalesLT", "Address"))
-        self.assertNotIn("PasswordHash", json.dumps(document))
-
-    def test_reader_filters_credentials_system_objects_and_unreplicated_scope(self):
-        for inject, code in (
-            ({"credential": True}, "SOURCE_CATALOG_SCOPE_MISMATCH"),
-            ({"inventory": "system"}, "SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW"),
-            ({"inventory": "unreplicated"}, "SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW"),
-        ):
-            with self.subTest(inject=inject):
-                with self.assertRaises(imp.ImporterError) as raised:
-                    imp.capture_saleslt_metadata(
-                        provider=ReaderProvider(inject),
-                        capture_id="12345678-1234-4234-8234-123456789abc",
-                        captured_at="2026-12-21T12:34:56Z",
-                    )
-                self.assertEqual(raised.exception.code, code)
+    def test_live_source_metadata_reader_is_unavailable_without_a_read_permit(self):
+        provider = Mock()
+        with self.assertRaises(imp.ImporterError) as raised:
+            imp.capture_saleslt_metadata(
+                provider=provider,
+                capture_id="12345678-1234-4234-8234-123456789abc",
+                captured_at="2026-12-21T12:34:56Z",
+            )
+        self.assertEqual(raised.exception.code, "SOURCE_PROVIDER_UNAVAILABLE")
+        provider.verify_qualification.assert_not_called()
+        provider.open_readonly.assert_not_called()
 
     def test_exact_scope_lineage_unresolved_and_no_cross_source_edges(self):
         captures, mapping = intent_fixture.baseline_documents()
@@ -911,7 +822,7 @@ class SourceCatalogImportE2ETests(unittest.TestCase):
         self.assertEqual(unknown_tx.calls.count("compare_and_append"), 1)
 
     def test_exact_migration_artifact_batches_and_malformed_sql_rejection(self):
-        ims = importlib.import_module("source_catalog_import_sql")
+        ims = importlib.import_module("source_catalog_import_sql_fixture")
         sql = (ROOT / "ontology/migrations/0003_source_catalog_import.sql").read_bytes()
 
         batches = ims._migration_batches(sql)
@@ -941,7 +852,7 @@ class SourceCatalogImportE2ETests(unittest.TestCase):
                     ims._migration_batches(changed)
 
     def test_migration_checksum_gate_capability_and_ddl_dml_separation(self):
-        ims = importlib.import_module("source_catalog_import_sql")
+        ims = importlib.import_module("source_catalog_import_sql_fixture")
         directory = ROOT / "ontology/migrations"
         sql = (directory / "0003_source_catalog_import.sql").read_bytes()
         manifest = (directory / "0003_source_catalog_import.manifest.json").read_bytes()

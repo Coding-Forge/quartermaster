@@ -44,6 +44,10 @@ collaborators. Its 24 serial cases observe modeled state, not physical SQL.
 A separate default-off preparation library now binds an exact eight-case
 request, mock preparation admission and supplied evidence; it never runs cases
 or completes SQL integration.
+The source-capture entrypoint is unavailable in this offline checkpoint. It
+fails closed before CLI, credentials, ODBC, SQL, network access or file output;
+no production metadata reader is supplied. Offline tests are not live-source
+qualification.
 A separate default-off [operator metadata preflight](#operator-sql-metadata-preflight)
 provides a narrowly scoped live-capable CLI. Its tests use mocked identity and
 ODBC only; it is not wired into the local workspace or hosted application.
@@ -163,11 +167,70 @@ are supplied independent results, not documentation-author runs. Earlier backend
 validation and user-reported 35 browser passes remain separate historical
 evidence in the [roadmap](../docs/ontology-roadmap.md#what-we-have-accomplished).
 
+## Source capture remains unavailable
+
+`ontology/operator_source_catalog.py` is an offline-only fail-closed entrypoint,
+not a source reader. Both its callable and command return
+`SOURCE_LIVE_CAPTURE_UNQUALIFIED` when explicitly enabled/invoked; neither can
+run CLI, credentials, a driver, SQL, network access or file output. A prior
+attempt returned `SOURCE_ENDPOINT_BINDING_ABSENT` before token acquisition and
+did not read source metadata or create a capture. Source-read qualification and
+a separate read permit remain open. Do not configure credentials, install a
+driver or attempt a live capture from this checkpoint.
+
+### Retained source-only profile schema
+
+The source-binding validator retains a separate strict configuration shape for
+future reviewed work, but the offline entrypoint does not load it or use it to
+access a source. Do not create or populate a source profile for this checkpoint.
+It is not a target
+`GovernmentDatabaseProfile`, does not change or widen that target profile or
+the target SQL preflight, and must not be used for target access. The JSON
+configuration has exactly these top-level members:
+
+| Member | Required shape |
+|---|---|
+| `source_profile` | Object with exactly `host`, `database`, `source_id`, `authority`, `scope`, `encrypt`, `trust_server_certificate` and `hostname_validation` |
+| `source_allowlist` | Array with exactly one object containing `host`, `database` and `source_id`; it must match the approved source binding |
+| `expected_tenant_id` | Required UUID string, kept in private local configuration |
+| `expected_subscription_id` | Required UUID string, kept in private local configuration |
+
+The source profile accepts exactly one lowercase ASCII DNS label before the
+Government high-datawarehouse suffix. Its database is exactly `ingots` and its
+source ID exactly `saleslt-mirror`; the one allowlist entry is constrained to
+that same approved host, database and source ID. The Government authority is
+exactly `https://login.microsoftonline.us` and the SQL scope exactly
+`https://database.usgovcloudapi.net/.default`. TLS settings must require
+encryption, disable server-certificate trust bypass, and enable hostname
+validation (`encrypt: true`, `trust_server_certificate: false`,
+`hostname_validation: true`). No endpoint example or private identity values
+are included here.
+
+Keep the approved configuration owner-only in ignored `ontology/.local/`.
+Never commit it or disclose its endpoint or tenant/subscription identifiers.
+The host and database in this source-only configuration are not target
+bindings.
+
+### Operator sequence
+
+There is no source-capture command or operator procedure in this offline
+checkpoint. The historical design below is not an executable procedure or
+permission to access a live source. A future reader requires independent
+qualification of the complete identity/token lifecycle and a separately
+approved, exact-source read permit before implementation or operation.
+
+This entrypoint is not hosted OBO, a hosted authority provider, a target
+binding, a target writer or import enablement. It is unconditionally unavailable
+in the current offline implementation; the source profile validator alone
+cannot open a source connection or authorize an operation.
+
 ## Reviewed offline source-metadata capture
 
 `ontology/source_catalog.py`, the `0002_source_catalog_capture` JSON Schema and
-manifest define a metadata-only offline contract. Architecture §13 and API §18
-are proposals/contracts, not approval for live implementation or operation.
+manifest define a metadata-only offline contract. The separate local operator
+reader above does not change this contract or grant import authority.
+Architecture §13 and API §18 are proposals/contracts, not approval for live
+implementation or operation.
 The capture records object, column, key and declared foreign-key
 metadata plus provenance; it does not read or capture business rows, row counts,
 samples or column values. It is not a catalog amendment, live SQL reader, SQL
@@ -307,21 +370,12 @@ objects, incomplete required key metadata or unresolved required FK targets
 still block complete preparation. Partial, unknown, excluded and unavailable
 metadata remains explicit rather than being promoted to complete.
 
-The module has no live source reader or governed target writer. It has no HTTP
-endpoint or UI integration, and it creates no business rows or edges. Its
-intent envelope reports no persistence or receipt/revision/reload behavior:
-reader/writer and UI states remain unwired, `persisted`,
-`import_receipt_created`, `catalog_revision_advanced` and `reload_supported`
-remain false, and target counts remain `UNVERIFIED`. User authorization for
-the scoped metadata work is present; the technical source-reader and governed
-target-writer path is absent. That absent technical path is a live-operation
-blocker, not an additional missing-approval blocker.
-
-The independently authored contract tests establish only the offline input,
-projection and failure behavior of this module. They do not establish live
-source state, live target state, physical SQL qualification, catalog
-population, durable receipt/revision behavior or reload. They use only
-synthetic caller-supplied metadata and mocked protected/live collaborators.
+This intent validator remains a pure offline component: by itself it has no
+source reader, target writer, HTTP endpoint or UI integration, and it creates
+no business rows or edges. Its intent envelope is not a persistence receipt or
+evidence of a catalog revision or reload. The reviewed importer below composes
+this validator with offline source-evidence and document-preparation contracts.
+No production metadata reader or SQL writer is supplied.
 
 ### Offline validation
 
@@ -336,6 +390,64 @@ uv run --project ontology --locked --no-sync python ontology/contracts/validate.
 
 Expected: `OK` for the import-intent suite and successful draft-catalog
 validation. Neither command claims live metadata or target state.
+
+## Reviewed end-to-end source-catalog metadata importer
+
+The offline preparation extension is implemented in
+[`source_catalog_import_readiness.py`](source_catalog_import_readiness.py),
+[`source_catalog_importer.py`](source_catalog_importer.py), with a test-only
+SQL transaction fixture in
+[`contracts/source_catalog_import_sql_fixture.py`](contracts/source_catalog_import_sql_fixture.py).
+The readiness
+validator composes the existing import-intent validator and requires complete
+admitted inventory/key evidence plus exactly the 14 code-pinned direct Gold
+lineage links listed above. It adds no lineage edges: unlinked candidate
+objects remain unresolved. A separate canonical semantic manifest must supply
+the catalog IDs, descriptions, grain and complete source-column-to-property
+mappings; these are validated, not inferred or invented by the importer.
+
+The source metadata reader is unavailable in production code until the
+separate qualification and read-permit gates are complete. The importer accepts
+only caller-supplied captures and lineage evidence for offline preparation;
+it does not crawl or read SalesLT, Lakehouse or Warehouse metadata.
+
+No production SQL target writer or migration runner is supplied. The
+transaction fixture under `ontology/contracts/` exercises SQL statement and
+transaction invariants only with test doubles; it is not an import entrypoint.
+The source importer exposes offline document preparation and abstract
+collaborator contracts, with unavailable defaults. No `CatalogVersion`, store
+generation or metadata head is seeded or bootstrapped; a supplied
+`CatalogVersion=0` count is not an identity or binding. The prepared import
+document is metadata and provenance only: no business data, row values or
+business-record/entity/relationship writes are imported.
+
+[`0003_source_catalog_import.sql`](migrations/0003_source_catalog_import.sql)
+and its [manifest](migrations/0003_source_catalog_import.manifest.json) define a
+separate additive metadata-catalog schema. They do not alter I2 tables or
+`SourceCatalogArtifact` / `SourceCatalogImportReceipt`, target either protected
+table as a sink, or include Demo drops/cleanup. The manifest has
+`execution_permitted: false` and `activation_permitted: false`. Artifact checks
+are offline checks only; no production DDL runner is included.
+
+Nothing in this implementation authorizes a live operation. The missing
+preconditions include qualified Government source and target profiles,
+source and target OBO/ODBC, an independently verified exact existing target/
+catalog/version/generation/head binding, complete inventory and protected-byte
+preflight, semantic manifest, qualified authority genesis/provider, and
+qualified transaction and recovery behavior. Expected inventory counts and
+protected-byte snapshots remain **UNVERIFIED**. According to the execution
+records for this implementation, no live source or target reads, DDL or writes
+were performed. The code/tests do not establish external target state; no target
+population or catalog revision is claimed. There is no API endpoint or UI
+behavior for this importer.
+
+The offline tests use synthetic captures and injected fakes/mocks. They cover
+readiness and exact lineage, fail-closed source capture, semantic-manifest and
+binding validation, default-off authority and target gates, mocked
+transaction/readback/replay/unknown-outcome handling, and migration artifact
+checks. These tests do not qualify a live SQL provider or demonstrate target
+population. See the [validation record](../docs/testing-and-validation.md#source-catalog-importer-offline-validation)
+for the supplied test results and exact commands.
 
 ## Independent authority foundation
 

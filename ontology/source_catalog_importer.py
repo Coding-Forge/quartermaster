@@ -1,11 +1,8 @@
-"""Default-off, metadata-only source-catalog import preparation.
+"""Offline source-catalog import contracts and document preparation.
 
-The only concrete database reader in this module is a fixed SQL Server system
-catalog reader for the nine replicated SalesLT tables.  It has no driver,
-profile lookup, connection factory, target writer, or startup integration.
-Target commit requires a separately qualified provider that is not available in
-this repository; the public commit entry point therefore fails before opening
-any connection.
+No source reader, SQL transaction adapter, credential provider, or target
+transport is implemented in this module. Live source and target operations
+remain unavailable pending separate qualification and approval.
 """
 
 from __future__ import annotations
@@ -80,10 +77,8 @@ except ModuleNotFoundError as exc:
     )
 
 
-CAPTURE_V2 = "source-capture-2.0.0"
 IMPORT_DOCUMENT_CONTRACT = "source-catalog-import-document-1.0.0"
 SEMANTIC_MANIFEST_CONTRACT = "source-catalog-semantic-manifest-1.0.0"
-READER_VERSION = "saleslt-system-catalog-reader-1.0.0"
 IMPORT_MIGRATION_NAME = "0003_source_catalog_import.sql"
 IMPORT_MIGRATION_SHA256 = "e7b9f4a43cdeb1be4a7d03b40bc04b1c21416ed6dc53df6ed936470e899c5cfb"
 MAX_CAPTURE_BYTES = 1_048_576
@@ -99,204 +94,6 @@ _SENSITIVE = re.compile(
     r"server|hostname|apikey|accesskey|privatekey|bearer",
     re.IGNORECASE,
 )
-_CREDENTIAL_COLUMNS = frozenset({"passwordhash", "passwordsalt"})
-
-SALES_TABLES = (
-    "Address",
-    "Customer",
-    "CustomerAddress",
-    "Product",
-    "ProductCategory",
-    "ProductDescription",
-    "ProductModelProductDescription",
-    "SalesOrderDetail",
-    "SalesOrderHeader",
-)
-
-# SQL text is versioned, fixed, and contains only system-catalog reads.  Table
-# names are bound in a VALUES list, never interpolated from caller data.
-_INVENTORY_SQL = """
-WITH expected(name) AS (
-    SELECT name FROM (VALUES
-      (N'Address'), (N'Customer'), (N'CustomerAddress'), (N'Product'),
-      (N'ProductCategory'), (N'ProductDescription'),
-      (N'ProductModelProductDescription'), (N'SalesOrderDetail'),
-      (N'SalesOrderHeader')
-    ) AS names(name)
-)
-SELECT expected.name, obj.type
-FROM expected
-LEFT JOIN sys.schemas AS sch ON sch.name=N'SalesLT'
-LEFT JOIN sys.objects AS obj
-  ON obj.schema_id=sch.schema_id AND obj.name=expected.name
- AND obj.is_ms_shipped=0
-ORDER BY expected.name
-"""
-
-_VISIBILITY_SQL = """
-SELECT HAS_PERMS_BY_NAME(DB_NAME(), N'DATABASE', N'VIEW DEFINITION')
-"""
-
-_COLUMNS_SQL = """
-WITH expected(name) AS (
-    SELECT name FROM (VALUES
-      (N'Address'), (N'Customer'), (N'CustomerAddress'), (N'Product'),
-      (N'ProductCategory'), (N'ProductDescription'),
-      (N'ProductModelProductDescription'), (N'SalesOrderDetail'),
-      (N'SalesOrderHeader')
-    ) AS names(name)
-)
-SELECT t.name AS object_name, c.column_id, c.name AS column_name,
-       TYPE_NAME(c.system_type_id) AS native_type, c.is_nullable,
-       c.max_length, c.precision, c.scale, c.collation_name
-FROM expected
-JOIN sys.schemas AS sch ON sch.name=N'SalesLT'
-JOIN sys.tables AS t ON t.schema_id=sch.schema_id AND t.name=expected.name
-JOIN sys.columns AS c ON c.object_id=t.object_id
-WHERE t.is_ms_shipped=0
-  AND c.name COLLATE Latin1_General_100_CI_AS NOT IN (N'PasswordHash', N'PasswordSalt')
-ORDER BY t.name, c.column_id
-"""
-
-_KEYS_SQL = """
-WITH expected(name) AS (
-    SELECT name FROM (VALUES
-      (N'Address'), (N'Customer'), (N'CustomerAddress'), (N'Product'),
-      (N'ProductCategory'), (N'ProductDescription'),
-      (N'ProductModelProductDescription'), (N'SalesOrderDetail'),
-      (N'SalesOrderHeader')
-    ) AS names(name)
-)
-SELECT t.name AS object_name, i.index_id, i.name AS key_name,
-       i.is_primary_key, ic.key_ordinal, c.name AS column_name,
-       i.is_disabled, i.has_filter
-FROM expected
-JOIN sys.schemas AS sch ON sch.name=N'SalesLT'
-JOIN sys.tables AS t ON t.schema_id=sch.schema_id AND t.name=expected.name
-JOIN sys.indexes AS i ON i.object_id=t.object_id AND i.is_unique=1
-JOIN sys.index_columns AS ic
-  ON ic.object_id=i.object_id AND ic.index_id=i.index_id AND ic.key_ordinal>0
-JOIN sys.columns AS c ON c.object_id=ic.object_id AND c.column_id=ic.column_id
-WHERE t.is_ms_shipped=0
-  AND i.name IS NOT NULL AND i.is_hypothetical=0
-  AND NOT EXISTS (
-    SELECT 1 FROM sys.index_columns AS bad_ic
-    JOIN sys.columns AS bad_c
-      ON bad_c.object_id=bad_ic.object_id AND bad_c.column_id=bad_ic.column_id
-    WHERE bad_ic.object_id=i.object_id AND bad_ic.index_id=i.index_id
-      AND bad_ic.key_ordinal>0
-      AND bad_c.name COLLATE Latin1_General_100_CI_AS IN (N'PasswordHash', N'PasswordSalt')
-  )
-ORDER BY t.name, i.index_id, ic.key_ordinal
-"""
-
-_EXCLUDED_KEYS_SQL = """
-WITH expected(name) AS (
-    SELECT name FROM (VALUES
-      (N'Address'), (N'Customer'), (N'CustomerAddress'), (N'Product'),
-      (N'ProductCategory'), (N'ProductDescription'),
-      (N'ProductModelProductDescription'), (N'SalesOrderDetail'),
-      (N'SalesOrderHeader')
-    ) AS names(name)
-)
-SELECT t.name, i.index_id
-FROM expected
-JOIN sys.schemas AS sch ON sch.name=N'SalesLT'
-JOIN sys.tables AS t ON t.schema_id=sch.schema_id AND t.name=expected.name
-JOIN sys.indexes AS i ON i.object_id=t.object_id AND i.is_unique=1
-WHERE t.is_ms_shipped=0 AND i.is_hypothetical=0
-  AND EXISTS (
-    SELECT 1 FROM sys.index_columns AS ic
-    JOIN sys.columns AS c ON c.object_id=ic.object_id AND c.column_id=ic.column_id
-    WHERE ic.object_id=i.object_id AND ic.index_id=i.index_id AND ic.key_ordinal>0
-      AND c.name COLLATE Latin1_General_100_CI_AS IN (N'PasswordHash', N'PasswordSalt')
-  )
-ORDER BY t.name, i.index_id
-"""
-
-_EXCLUDED_FOREIGN_KEYS_SQL = """
-WITH expected(name) AS (
-    SELECT name FROM (VALUES
-      (N'Address'), (N'Customer'), (N'CustomerAddress'), (N'Product'),
-      (N'ProductCategory'), (N'ProductDescription'),
-      (N'ProductModelProductDescription'), (N'SalesOrderDetail'),
-      (N'SalesOrderHeader')
-    ) AS names(name)
-)
-SELECT DISTINCT source_t.name, fk.object_id
-FROM expected
-JOIN sys.schemas AS sch ON sch.name=N'SalesLT'
-JOIN sys.tables AS source_t
-  ON source_t.schema_id=sch.schema_id AND source_t.name=expected.name
-JOIN sys.foreign_keys AS fk ON fk.parent_object_id=source_t.object_id
-WHERE source_t.is_ms_shipped=0
-  AND (
-    EXISTS (
-      SELECT 1 FROM sys.foreign_key_columns AS fkc
-      JOIN sys.columns AS c
-        ON c.object_id=fkc.parent_object_id AND c.column_id=fkc.parent_column_id
-      WHERE fkc.constraint_object_id=fk.object_id
-        AND c.name COLLATE Latin1_General_100_CI_AS IN (N'PasswordHash', N'PasswordSalt')
-    )
-    OR EXISTS (
-      SELECT 1 FROM sys.foreign_key_columns AS fkc
-      JOIN sys.columns AS c
-        ON c.object_id=fkc.referenced_object_id AND c.column_id=fkc.referenced_column_id
-      WHERE fkc.constraint_object_id=fk.object_id
-        AND c.name COLLATE Latin1_General_100_CI_AS IN (N'PasswordHash', N'PasswordSalt')
-    )
-  )
-ORDER BY source_t.name, fk.object_id
-"""
-
-_FOREIGN_KEYS_SQL = """
-WITH expected(name) AS (
-    SELECT name FROM (VALUES
-      (N'Address'), (N'Customer'), (N'CustomerAddress'), (N'Product'),
-      (N'ProductCategory'), (N'ProductDescription'),
-      (N'ProductModelProductDescription'), (N'SalesOrderDetail'),
-      (N'SalesOrderHeader')
-    ) AS names(name)
-)
-SELECT source_t.name AS source_object, fk.name AS foreign_key_name,
-       fkc.constraint_column_id, source_c.name AS source_column,
-       target_s.name AS target_schema, target_t.name AS target_object,
-       target_i.name AS target_key_name, target_i.index_id AS target_index_id,
-       target_c.name AS target_column, fk.is_disabled, fk.is_not_trusted
-FROM expected
-JOIN sys.schemas AS source_s ON source_s.name=N'SalesLT'
-JOIN sys.tables AS source_t
-  ON source_t.schema_id=source_s.schema_id AND source_t.name=expected.name
-JOIN sys.foreign_keys AS fk ON fk.parent_object_id=source_t.object_id
-JOIN sys.foreign_key_columns AS fkc ON fkc.constraint_object_id=fk.object_id
-JOIN sys.columns AS source_c
-  ON source_c.object_id=fkc.parent_object_id
- AND source_c.column_id=fkc.parent_column_id
-JOIN sys.tables AS target_t ON target_t.object_id=fkc.referenced_object_id
-JOIN sys.schemas AS target_s ON target_s.schema_id=target_t.schema_id
-JOIN sys.indexes AS target_i
-  ON target_i.object_id=fkc.referenced_object_id
- AND target_i.index_id=fk.key_index_id
-JOIN sys.columns AS target_c
-  ON target_c.object_id=fkc.referenced_object_id
- AND target_c.column_id=fkc.referenced_column_id
-WHERE source_t.is_ms_shipped=0
-  AND NOT EXISTS (
-    SELECT 1 FROM sys.foreign_key_columns AS hidden_fkc
-    JOIN sys.columns AS hidden_source
-      ON hidden_source.object_id=hidden_fkc.parent_object_id
-     AND hidden_source.column_id=hidden_fkc.parent_column_id
-    JOIN sys.columns AS hidden_target
-      ON hidden_target.object_id=hidden_fkc.referenced_object_id
-     AND hidden_target.column_id=hidden_fkc.referenced_column_id
-    WHERE hidden_fkc.constraint_object_id=fk.object_id
-      AND (
-        hidden_source.name COLLATE Latin1_General_100_CI_AS IN (N'PasswordHash', N'PasswordSalt')
-        OR hidden_target.name COLLATE Latin1_General_100_CI_AS IN (N'PasswordHash', N'PasswordSalt')
-      )
-  )
-ORDER BY source_t.name, fk.name, fkc.constraint_column_id
-"""
 
 _IMPORTABLE_REFS = frozenset(REQUIRED_CANDIDATE_REFS | {
     ref for ref in SILVER_CANDIDATES
@@ -378,405 +175,9 @@ def pinned_lineage_evidence_document() -> bytes:
     return canonical_json_bytes(document)
 
 
-class CatalogSession(Protocol):
-    def fetch(self, sql: str, values: tuple = (), *, max_rows: int) -> tuple: ...
-
-
-@dataclass(frozen=True)
-class SourceReadQualification:
-    government_profile_verified: bool
-    obo_identity_verified: bool
-    odbc_driver_qualified: bool
-    read_only_connection: bool
-    source_scope_verified: bool
-
-    def validate(self) -> None:
-        for name, value in self.__dict__.items():
-            if type(value) is not bool or value is not True:
-                raise ImporterError(f"SOURCE_QUALIFICATION_MISSING_{name.upper()}")
-
-
-class ProtectedSourceProvider(Protocol):
-    """Explicit protected Government source-session provider contract."""
-
-    def verify_qualification(self, source_ref: str) -> SourceReadQualification | None: ...
-    def open_readonly(self, source_ref: str) -> AbstractContextManager[CatalogSession]: ...
-
-
-class UnavailableSourceProvider:
-    """Default adapter: no profile, secret, OBO identity, or ODBC lookup."""
-
-    def verify_qualification(self, source_ref: str) -> SourceReadQualification | None:
-        return None
-
-    def open_readonly(self, source_ref: str) -> AbstractContextManager[CatalogSession]:
-        raise ImporterError("SOURCE_PROVIDER_UNAVAILABLE")
-
-
-def _safe_key_ref(object_name: str, index_id: int, key_name: str) -> str:
-    digest = hashlib.sha256(
-        f"saleslt-mirror|SalesLT|{object_name}|{index_id}|{key_name}".encode("utf-8")
-    ).hexdigest()
-    return f"saleslt-key.{digest}"
-
-
-def _safe_constraint_ref(object_name: str, constraint_name: str) -> str:
-    digest = hashlib.sha256(
-        f"saleslt-mirror|SalesLT|{object_name}|{constraint_name}".encode("utf-8")
-    ).hexdigest()
-    return f"saleslt-fk.{digest}"
-
-
-def _metadata(value: Any) -> dict[str, Any]:
-    return {"state": "known", "value": value}
-
-
-def _query(session: CatalogSession, sql: str, limit: int) -> tuple:
-    try:
-        rows = session.fetch(sql, (), max_rows=limit + 1)
-    except Exception:
-        raise ImporterError("SOURCE_CATALOG_QUERY_FAILED") from None
-    if type(rows) is not tuple or len(rows) > limit:
-        raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-    if any(type(row) is not tuple for row in rows):
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    return rows
-
-
-def _name(value: Any) -> str:
-    if type(value) is not str or not _SAFE_COLUMN.fullmatch(value):
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    return value
-
-
-def _native_type(type_name: Any, max_length: Any, precision: Any, scale: Any) -> str:
-    name = _name(type_name).lower()
-    supported = {
-        "bigint", "int", "smallint", "tinyint", "bit", "decimal", "numeric",
-        "money", "smallmoney", "float", "real", "date", "datetime",
-        "datetime2", "smalldatetime", "datetimeoffset", "time", "char",
-        "varchar", "nchar", "nvarchar", "text", "ntext", "binary",
-        "varbinary", "image", "uniqueidentifier", "xml", "sql_variant",
-        "timestamp", "rowversion", "sysname",
-    }
-    if name not in supported:
-        raise ImporterError("SOURCE_TYPE_UNSUPPORTED")
-    if type(max_length) is not int or type(precision) is not int or type(scale) is not int:
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    if name in {"decimal", "numeric"}:
-        return f"{name}({precision},{scale})"
-    if name in {"datetime2", "datetimeoffset", "time"}:
-        return f"{name}({scale})"
-    if name in {"char", "varchar", "nchar", "nvarchar", "binary", "varbinary"}:
-        if max_length == -1:
-            return f"{name}(max)"
-        length = max_length // 2 if name in {"nchar", "nvarchar"} else max_length
-        if length < 0:
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        return f"{name}({length})"
-    return name
-
-
-def capture_saleslt_metadata(
-    *,
-    provider: ProtectedSourceProvider | None = None,
-    capture_id: str,
-    captured_at: str,
-) -> bytes:
-    """Read only fixed SQL Server system catalogs and return bounded v2 JSON.
-
-    Capture identifiers/time are caller supplied so this code neither invents
-    provenance nor consults a clock.  A provider that is absent or not
-    independently qualified is rejected before opening a source connection.
-    """
-    try:
-        if type(capture_id) is not str or not _UUID.fullmatch(capture_id):
-            raise ValueError
-    except (TypeError, ValueError):
-        raise ImporterError("CAPTURE_PROVENANCE_INVALID") from None
-    if type(captured_at) is not str or not re.fullmatch(
-        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z", captured_at
-    ):
-        raise ImporterError("CAPTURE_PROVENANCE_INVALID")
-    try:
-        datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
-    except ValueError:
-        raise ImporterError("CAPTURE_PROVENANCE_INVALID") from None
-    if provider is None:
-        raise ImporterError("SOURCE_PROVIDER_UNAVAILABLE")
-    try:
-        qualified = provider.verify_qualification(SALES_SOURCE)
-    except Exception:
-        raise ImporterError("SOURCE_QUALIFICATION_UNAVAILABLE") from None
-    if type(qualified) is not SourceReadQualification:
-        raise ImporterError("SOURCE_QUALIFICATION_UNAVAILABLE")
-    qualified.validate()
-    return _capture_saleslt_metadata(
-        capture_id=capture_id, captured_at=captured_at,
-        open_session=lambda: provider.open_readonly(SALES_SOURCE),
-    )
-
-
-def _capture_saleslt_metadata(*, capture_id: str, captured_at: str, open_session) -> bytes:
-    """Shared catalog projection; admission is the caller's responsibility."""
-    try:
-        scope = open_session()
-        with scope as session:
-            visibility = _query(session, _VISIBILITY_SQL, 1)
-            if len(visibility) != 1 or len(visibility[0]) != 1 or visibility[0][0] != 1:
-                raise ImporterError("SOURCE_CATALOG_VISIBILITY_UNQUALIFIED")
-            inventory = _query(session, _INVENTORY_SQL, len(SALES_TABLES))
-            if len(inventory) != len(SALES_TABLES):
-                raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-            observed: dict[str, str] = {}
-            for row in inventory:
-                if len(row) != 2:
-                    raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-                if row[1] is None:
-                    raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-                if type(row[1]) is not str or row[1] != "U":
-                    raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-                name = _name(row[0])
-                if name in observed:
-                    raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-                observed[name] = row[1]
-            if set(observed) != set(SALES_TABLES):
-                raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-
-            columns = _query(session, _COLUMNS_SQL, 9 * 512)
-            keys = _query(session, _KEYS_SQL, 9 * 64 * 64)
-            excluded_keys = _query(session, _EXCLUDED_KEYS_SQL, 9 * 64)
-            excluded_foreign_keys = _query(
-                session, _EXCLUDED_FOREIGN_KEYS_SQL, 9 * 256,
-            )
-            foreign_keys = _query(session, _FOREIGN_KEYS_SQL, 9 * 256 * 64)
-    except ImporterError:
-        raise
-    except Exception:
-        raise ImporterError("SOURCE_PROVIDER_UNAVAILABLE") from None
-
-    objects: dict[str, dict[str, Any]] = {}
-    raw_columns: dict[str, list[tuple]] = {name: [] for name in SALES_TABLES}
-    for row in columns:
-        if len(row) != 9:
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        table, ordinal, name, native, nullable, length, precision, scale, collation = row
-        table, name = _name(table), _name(name)
-        if table not in raw_columns or name.casefold() in _CREDENTIAL_COLUMNS:
-            raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-        if type(ordinal) is not int or ordinal < 1 or type(nullable) not in (bool, int):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if type(nullable) is int and nullable not in (0, 1):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if any(type(value) is not int for value in (length, precision, scale)):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if collation is not None and type(collation) is not str:
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        raw_columns[table].append(row)
-
-    columns_by_name: dict[str, list[dict[str, Any]]] = {}
-    for table in SALES_TABLES:
-        rows = raw_columns[table]
-        if not rows or len(rows) > 512:
-            raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-        source_ordinals = [row[1] for row in rows]
-        if (source_ordinals != sorted(source_ordinals)
-                or len(source_ordinals) != len(set(source_ordinals))):
-            raise ImporterError("SOURCE_COLUMN_INVENTORY_INVALID")
-        parsed: list[dict[str, Any]] = []
-        for ordinal, row in enumerate(rows, start=1):
-            _, _, name, native, nullable, length, precision, scale, collation = row
-            native_value = _native_type(native, length, precision, scale)
-            unicode_type = native_value.split("(", 1)[0] in {"nchar", "nvarchar", "ntext"}
-            character_type = native_value.split("(", 1)[0] in {
-                "char", "varchar", "nchar", "nvarchar", "text", "ntext",
-            }
-            parsed.append({
-                "ordinal": ordinal,
-                "name": name,
-                "native_type": _metadata(native_value),
-                "nullable": _metadata(bool(nullable)),
-                "length": _metadata(None if length == -1 else length),
-                "precision": _metadata(precision),
-                "scale": _metadata(scale),
-                "collation": _metadata(collation),
-                "character_semantics": _metadata(
-                    "utf-16-code-units" if unicode_type else
-                    "bytes" if character_type else "not-applicable"
-                ),
-            })
-        columns_by_name[table] = parsed
-
-    key_groups: dict[tuple[str, int, str], list[tuple[int, str, bool, bool]]] = {}
-    for row in keys:
-        if len(row) != 8:
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        table, index_id, key_name, is_primary, ordinal, column, disabled, filtered = row
-        table, key_name, column = _name(table), _name(key_name), _name(column)
-        if table not in raw_columns or column.casefold() in _CREDENTIAL_COLUMNS:
-            raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-        if (type(index_id) is not int or index_id < 1
-                or type(ordinal) is not int or ordinal < 1
-                or type(is_primary) not in (bool, int)
-                or type(disabled) not in (bool, int)
-                or type(filtered) not in (bool, int)):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if (type(is_primary) is int and is_primary not in (0, 1)
-                or type(disabled) is int and disabled not in (0, 1)
-                or type(filtered) is int and filtered not in (0, 1)):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        key_groups.setdefault((table, index_id, key_name), []).append(
-            (ordinal, column, bool(disabled), bool(filtered))
-        )
-    if any(type(row) is not tuple or len(row) != 2 for row in excluded_keys):
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    if any(type(row[1]) is not int or row[1] < 1 for row in excluded_keys):
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    excluded_key_tables = {_name(row[0]) for row in excluded_keys}
-    if any(name not in raw_columns for name in excluded_key_tables):
-        raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-
-    keys_by_table: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]] = {}
-    for table in SALES_TABLES:
-        primary: list[dict[str, Any]] = []
-        unique: list[dict[str, Any]] = []
-        for (key_table, index_id, key_name), members in sorted(key_groups.items()):
-            if key_table != table:
-                continue
-            ordered = sorted(members, key=lambda member: member[0])
-            if ([member[0] for member in ordered] != list(range(1, len(ordered) + 1))
-                    or not ordered or len(ordered) > 64
-                    or len({member[1].casefold() for member in ordered}) != len(ordered)):
-                raise ImporterError("SOURCE_KEY_INVENTORY_INVALID")
-            if any(member[2] or member[3] for member in ordered):
-                raise ImporterError("SOURCE_KEY_NOT_ELIGIBLE")
-            primary_flags = {
-                bool(row[3]) for row in keys
-                if row[0] == table and row[1] == index_id and row[2] == key_name
-            }
-            if len(primary_flags) != 1:
-                raise ImporterError("SOURCE_KEY_INVENTORY_INVALID")
-            fact = {
-                "constraint_ref": _metadata(_safe_key_ref(table, index_id, key_name)),
-                "columns": [member[1] for member in ordered],
-                "declaration_state": "declared",
-                "constraint_state": _metadata("enabled-and-unfiltered"),
-            }
-            # SQL result exposes is_primary_key as the same value for every
-            # member. Recover it from a separately bound row field.
-            is_primary_key = next(iter(primary_flags))
-            (primary if is_primary_key else unique).append(fact)
-        if len(primary) > 64 or len(unique) > 64:
-            raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-        keys_by_table[table] = (primary, unique)
-
-    fk_groups: dict[tuple[str, str], list[tuple]] = {}
-    if any(type(row) is not tuple or len(row) != 2 for row in excluded_foreign_keys):
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    if any(type(row[1]) is not int or row[1] < 0 for row in excluded_foreign_keys):
-        raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-    excluded_fk_tables = {_name(row[0]) for row in excluded_foreign_keys}
-    if any(name not in raw_columns for name in excluded_fk_tables):
-        raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-    for row in foreign_keys:
-        if len(row) != 11:
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        source, fk_name, ordinal, source_column, target_schema, target, target_key, target_index, target_column, disabled, untrusted = row
-        source, fk_name = _name(source), _name(fk_name)
-        source_column, target_schema, target = _name(source_column), _name(target_schema), _name(target)
-        target_key = _name(target_key)
-        if source not in raw_columns or source_column.casefold() in _CREDENTIAL_COLUMNS:
-            raise ImporterError("SOURCE_CATALOG_SCOPE_MISMATCH")
-        if target_schema != "SalesLT" or target not in raw_columns:
-            raise ImporterError("SOURCE_FOREIGN_KEY_TARGET_OUTSIDE_SCOPE")
-        if (type(ordinal) is not int or ordinal < 1
-                or type(target_index) is not int or target_index < 1
-                or type(target_column) is not str
-                or not _SAFE_COLUMN.fullmatch(target_column)):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if type(disabled) not in (bool, int) or type(untrusted) not in (bool, int):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if (type(disabled) is int and disabled not in (0, 1)
-                or type(untrusted) is int and untrusted not in (0, 1)):
-            raise ImporterError("SOURCE_CATALOG_RESULT_INVALID")
-        if disabled or untrusted:
-            raise ImporterError("SOURCE_FOREIGN_KEY_NOT_ELIGIBLE")
-        fk_groups.setdefault((source, fk_name), []).append(row)
-
-    foreign_by_table: dict[str, list[dict[str, Any]]] = {name: [] for name in SALES_TABLES}
-    for (source, fk_name), members in sorted(fk_groups.items()):
-        members = sorted(members, key=lambda row: row[2])
-        ordinals = [row[2] for row in members]
-        if not members or len(members) > 64 or ordinals != list(range(1, len(members) + 1)):
-            raise ImporterError("SOURCE_FOREIGN_KEY_INVENTORY_INVALID")
-        if (len({row[3] for row in members}) != len(members)
-                or len({row[8] for row in members}) != len(members)):
-            raise ImporterError("SOURCE_FOREIGN_KEY_INVENTORY_INVALID")
-        targets = {(row[4], row[5], row[6], row[7]) for row in members}
-        if len(targets) != 1:
-            raise ImporterError("SOURCE_FOREIGN_KEY_INVENTORY_INVALID")
-        target_schema, target, target_key, target_index = next(iter(targets))
-        target_ref = object_ref(SALES_SOURCE, target_schema, target)
-        target_key_ref = _safe_key_ref(target, target_index, target_key)
-        foreign_by_table[source].append({
-            "constraint_ref": _metadata(_safe_constraint_ref(source, fk_name)),
-            "source_object_ref": object_ref(SALES_SOURCE, "SalesLT", source),
-            "source_columns": [row[3] for row in members],
-            "target_object_ref": target_ref,
-            "target_columns": [row[8] for row in members],
-            "target_constraint_ref": _metadata(target_key_ref),
-            "declaration_state": "declared",
-            "constraint_state": _metadata("enabled-and-trusted"),
-        })
-        if len(foreign_by_table[source]) > 256:
-            raise ImporterError("SOURCE_CATALOG_VISIBILITY_OR_OVERFLOW")
-
-    for table in SALES_TABLES:
-        primary, unique = keys_by_table[table]
-        key_state = "partial" if table in excluded_key_tables else "complete"
-        fk_state = "partial" if table in excluded_fk_tables else "complete"
-        objects[table] = {
-            "source_ref": SALES_SOURCE,
-            "object_ref": object_ref(SALES_SOURCE, "SalesLT", table),
-            "schema_name": "SalesLT",
-            "object_name": table,
-            "object_kind": _metadata("TABLE"),
-            "layer": "saleslt-mirror",
-            "admission": "admitted",
-            "completeness": "complete",
-            "columns": columns_by_name[table],
-            "primary_keys": primary,
-            "primary_key_capture_state": key_state,
-            "unique_keys": unique,
-            "unique_key_capture_state": key_state,
-            "foreign_keys": foreign_by_table[table],
-            "foreign_key_capture_state": fk_state,
-            "exclusion_policy": ["credential-columns-filtered"],
-            "gaps": [],
-        }
-
-    document = {
-        "capture_id": capture_id,
-        "source_ref": SALES_SOURCE,
-        "source_scope": SALES_SOURCE,
-        "captured_at": captured_at,
-        "capture_contract": CAPTURE_V2,
-        "capture_method": "protected-system-catalog-read",
-        "capture_tool_version": READER_VERSION,
-        "completeness": (
-            "partial" if excluded_key_tables or excluded_fk_tables else "complete"
-        ),
-        "objects": [objects[name] for name in SALES_TABLES],
-    }
-    encoded = canonical_json_bytes(document)
-    if len(encoded) > MAX_CAPTURE_BYTES:
-        raise ImporterError("CAPTURE_OUTPUT_TOO_LARGE")
-    return encoded
-
-
 @dataclass(frozen=True)
 class ExactTargetBinding:
-    """Caller-supplied target identity and expected existing head, not proof."""
+    """Caller-supplied existing target identity and expected state, not proof."""
 
     target_ref: str
     catalog_uid: str
@@ -801,14 +202,17 @@ class ExactTargetBinding:
         protected_tables = ("SourceCatalogArtifact", "SourceCatalogImportReceipt")
         if (type(self.protected_source_catalog_hashes) is not tuple
                 or len(self.protected_source_catalog_hashes) != 2
-                or any(type(item) is not tuple or len(item) != 2 for item in self.protected_source_catalog_hashes)
+                or any(type(item) is not tuple or len(item) != 2
+                       for item in self.protected_source_catalog_hashes)
                 or tuple(name for name, _ in self.protected_source_catalog_hashes)
                 != protected_tables):
             raise ImporterError("PROTECTED_TABLE_SNAPSHOT_REQUIRED")
         if any(type(value) is not str for _, value in self.protected_source_catalog_hashes):
             raise ImporterError("PROTECTED_TABLE_SNAPSHOT_REQUIRED")
-        hashes = (self.expected_head_hash, self.preflight_inventory_hash,
-                  *(value for _, value in self.protected_source_catalog_hashes))
+        hashes = (
+            self.expected_head_hash, self.preflight_inventory_hash,
+            *(value for _, value in self.protected_source_catalog_hashes),
+        )
         if any(type(value) is not str or not _SHA256.fullmatch(value) for value in hashes):
             raise ImporterError("TARGET_BINDING_INVALID")
         if type(self.table_counts) is not tuple:
@@ -835,8 +239,20 @@ class ExactTargetBinding:
                 {"table": name, "sha256": value}
                 for name, value in self.protected_source_catalog_hashes
             ],
-            "table_counts": [{"table": name, "count": count} for name, count in self.table_counts],
+            "table_counts": [
+                {"table": name, "count": count} for name, count in self.table_counts
+            ],
         }
+
+
+def capture_saleslt_metadata(
+    *,
+    provider: Any = None,
+    capture_id: str,
+    captured_at: str,
+) -> bytes:
+    """Reject live capture until qualification and a separate read permit exist."""
+    raise ImporterError("SOURCE_PROVIDER_UNAVAILABLE")
 
 
 def import_request_hash(*, request_id: str, document: bytes,

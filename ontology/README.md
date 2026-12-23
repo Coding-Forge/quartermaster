@@ -1648,6 +1648,23 @@ nullability, without converting source metadata into keys or relationships.
 The caller must retain capture provenance separately; the fragment is not
 proof of source identity or import readiness.
 
+## Offline catalog proposal 1.1
+
+`contracts/catalog-proposal-1.1.schema.json` describes a separate draft-only
+proposal, not a catalog format admitted by the application. It retains the
+1.0 source requirements, requires the `offline-catalog-shape-only` proposal
+marker and requires an explicit calculation mode:
+`calculated` requires a version, while `non-calculated` and `unknown` require
+a null version. These are unverified caller-supplied claims, not source-layer
+classification or evidence that a calculation is absent.
+
+`contracts/catalog_proposal.py` checks JSON shape only and resolves its 1.0
+schema references locally. It does not validate cross-references, source
+identity, keys, lineage, governance authority or suitability for import.
+The existing 1.0 schema, Gold validation, publication, readers and UI remain
+unchanged and do not accept this proposal. No proposal is generated or loaded
+by this component.
+
 ## Reviewed offline source-metadata capture
 
 `ontology/source_catalog.py`, the `0002_source_catalog_capture` JSON Schema and

@@ -1901,6 +1901,17 @@ readiness, joins or relationship edges, target writes, catalog population, or
 UI integration. It creates no evidence of successful import or live target
 state.
 
+## Offline I2 seed evidence assessment
+
+[`i2_seed_contract.py`](i2_seed_contract.py) assesses supplied source, mapping
+and target-inventory evidence without creating seed bytes or granting write
+permission. Candidate names are restricted to the existing SalesLT mirror and
+Lakehouse Silver and Gold lists. Foreign-key endpoints must match in source
+kind, workspace, deployment and database; matching fields do not establish
+physical identity, lineage or key declarations. Independent verification
+remains required. Synthetic tests do not establish live source or target
+state, and unresolved-candidate gap reporting remains future work.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

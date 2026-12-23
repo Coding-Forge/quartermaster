@@ -416,6 +416,7 @@ def _filter_v1_credentials(raw: dict[str, Any]) -> tuple[dict[str, Any], set[str
 
 def _v1_capture(data: bytes, raw: Any) -> ParsedCapture:
     _require(type(raw) is dict, "invalid-capture-shape")
+    _require(type(raw.get("objects")) is list, "invalid-capture-objects")
     sanitized, credential_object_refs = _filter_v1_credentials(raw)
     try:
         capture = parse_source_capture(canonical_json_bytes(sanitized))

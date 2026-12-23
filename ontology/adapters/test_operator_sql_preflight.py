@@ -17,6 +17,7 @@ from unittest.mock import Mock, call, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from adapters import operator_sql_preflight as preflight
 from adapters.sql_profile import GovernmentDatabaseProfile
+from operational_records import OperationalError
 
 
 HOST = "synthetic.high-database.fabric.microsoft.us"
@@ -26,6 +27,15 @@ SUBSCRIPTION = "bbbbbbbb-2222-4222-8222-222222222222"
 OTHER = "cccccccc-3333-4333-8333-333333333333"
 TOKEN = "synthetic.token-only"
 SECRET = "synthetic-sensitive-driver-diagnostic"
+SOURCE_HOST = "synthetic-source.high-datawarehouse.fabric.microsoft.us"
+SOURCE_DATABASE = "ingots"
+SOURCE_ID = "saleslt-mirror"
+SOURCE_PROFILE = {
+    "host": SOURCE_HOST, "database": SOURCE_DATABASE, "source_id": SOURCE_ID,
+    "authority": "https://login.microsoftonline.us",
+    "scope": "https://database.usgovcloudapi.net/.default",
+    "encrypt": True, "trust_server_certificate": False, "hostname_validation": True,
+}
 PROFILE = {
     "host": HOST, "database": DATABASE,
     "authority": "https://login.microsoftonline.us",
@@ -253,6 +263,213 @@ class OperatorConfigTests(OfflineTests):
         for data in variants:
             with self.subTest(data=data):
                 self.assert_rejected(self.write(data), "profile-denied")
+
+
+class SourceConfigTests(OfflineTests):
+    """Source-only loader tests use an isolated synthetic ontology/.local tree."""
+
+    def setUp(self):
+        super().setUp()
+        directory = self.enterContext(TemporaryDirectory())
+        self.root = Path(directory) / "ontology"
+        self.local = self.root / ".local"
+        self.local.mkdir(parents=True)
+        self.path = self.local / "synthetic-source.json"
+        self.enterContext(patch.object(
+            preflight, "__file__", str(self.root / "adapters/operator_sql_preflight.py"),
+        ))
+
+    @staticmethod
+    def source_config():
+        return {
+            "source_profile": dict(SOURCE_PROFILE),
+            "source_allowlist": [{
+                "host": SOURCE_HOST, "database": SOURCE_DATABASE, "source_id": SOURCE_ID,
+            }],
+            "expected_tenant_id": TENANT,
+            "expected_subscription_id": SUBSCRIPTION,
+        }
+
+    def write(self, data=None, *, raw=None, mode=0o600):
+        self.path.unlink(missing_ok=True)
+        self.path.write_bytes(encoded(self.source_config() if data is None else data)
+                              if raw is None else raw)
+        self.path.chmod(mode)
+        return str(self.path)
+
+    def assert_source_rejected(self, path, code="SOURCE_ENDPOINT_BINDING_INVALID"):
+        with self.assertRaises(preflight.SourceBindingError) as caught:
+            preflight.load_source_config(path)
+        self.assertEqual(caught.exception.code, code)
+        self.assertEqual(str(caught.exception), code)
+        self.popen.assert_not_called()
+        self.driver.connect.assert_not_called()
+
+    def test_exact_source_binding_is_accepted_and_protected_from_repr(self):
+        binding = preflight.load_source_config(self.write())
+        self.assertIs(type(binding), preflight.SourceOperatorBinding)
+        self.assertIs(type(binding.profile), preflight.SourceDatabaseProfile)
+        self.assertEqual(binding.profile.host, SOURCE_HOST)
+        self.assertEqual(binding.profile.database, "ingots")
+        self.assertEqual(binding.profile.source_id, "saleslt-mirror")
+        self.assertEqual(binding.allowlist, frozenset({
+            (SOURCE_HOST, "ingots", "saleslt-mirror"),
+        }))
+        self.assertEqual(binding.expected_tenant_id, TENANT)
+        self.assertEqual(binding.expected_subscription_id, SUBSCRIPTION)
+        self.assertEqual(repr(binding), "SourceOperatorBinding(<protected>)")
+        self.assertNotIn(SOURCE_HOST, repr(binding))
+        self.assertNotIn(TENANT, repr(binding))
+        self.assertNotIn(SUBSCRIPTION, repr(binding))
+
+    def test_source_host_validator_accepts_one_label_and_rejects_noncanonical_hosts(self):
+        valid = preflight.SourceDatabaseProfile(**SOURCE_PROFILE)
+        valid.validate(frozenset({(SOURCE_HOST, "ingots", "saleslt-mirror")}))
+
+        invalid_hosts = (
+            "one.two.high-datawarehouse.fabric.microsoft.us",
+            "synthetic-source.high-datawarehouse.fabric.microsoft.us.evil.test",
+            "synthetic-source.evil-high-datawarehouse.fabric.microsoft.us",
+            "SYNTHETIC-SOURCE.high-datawarehouse.fabric.microsoft.us",
+            "synthetic-source.high-datawarehouse.fabric.microsoft.us.",
+            "synthetic-source.high-datawarehouse.fabric.microsoft.us:1433",
+            "user@synthetic-source.high-datawarehouse.fabric.microsoft.us",
+            "https://synthetic-source.high-datawarehouse.fabric.microsoft.us",
+            "synthetic-source.high-database.fabric.microsoft.us",
+            " synthetic-source.high-datawarehouse.fabric.microsoft.us",
+            "synthetic-source.high-datawarehouse.fabric.microsoft.us ",
+            "synthetic-source.high-datawarehouse.fabric.microsoft.us\n",
+            "synthetic source.high-datawarehouse.fabric.microsoft.us",
+            "-synthetic.high-datawarehouse.fabric.microsoft.us",
+            "synthetic-.high-datawarehouse.fabric.microsoft.us",
+            "synthetic_source.high-datawarehouse.fabric.microsoft.us",
+            "synthetic..high-datawarehouse.fabric.microsoft.us",
+            "x" * 64 + ".high-datawarehouse.fabric.microsoft.us",
+            "x" + chr(1) + ".high-datawarehouse.fabric.microsoft.us",
+        )
+        for host in invalid_hosts:
+            with self.subTest(host=repr(host)):
+                profile = preflight.SourceDatabaseProfile(**{
+                    **SOURCE_PROFILE, "host": host,
+                })
+                allowlist = frozenset({(host, "ingots", "saleslt-mirror")})
+                with self.assertRaises(ValueError):
+                    profile.validate(allowlist)
+
+    def test_source_binding_requires_exact_host_database_source_id_authority_and_tls(self):
+        base = self.source_config()
+        variants = []
+        for field, value in (
+            ("host", "other-source.high-datawarehouse.fabric.microsoft.us"),
+            ("database", "otherdb"), ("source_id", "other-source"),
+            ("authority", "https://login.microsoftonline.com"),
+            ("scope", "https://database.windows.net/.default"),
+            ("encrypt", False), ("trust_server_certificate", True),
+            ("hostname_validation", False),
+        ):
+            data = deepcopy(base)
+            data["source_profile"][field] = value
+            variants.append(data)
+        for field, value in (
+            ("host", "other-source.high-datawarehouse.fabric.microsoft.us"),
+            ("database", "otherdb"), ("source_id", "other-source"),
+        ):
+            data = deepcopy(base)
+            data["source_allowlist"][0][field] = value
+            variants.append(data)
+        for data in variants:
+            with self.subTest(profile=data["source_profile"],
+                              allowlist=data["source_allowlist"]):
+                self.assert_source_rejected(self.write(data))
+
+    def test_source_config_rejects_duplicate_malformed_unknown_and_wrongly_typed_json(self):
+        raw = encoded(self.source_config())
+        bad_inputs = (
+            b'{"source_profile":null,' + raw[1:],
+            raw.replace(b'"host":', b'"host":"duplicate",' + b'"host":', 1),
+            raw.replace(
+                b'"source_allowlist": [',
+                b'"source_allowlist":[{"host":"x","host":"y","database":"ingots",'
+                b'"source_id":"saleslt-mirror"}],',
+                1,
+            ),
+            raw + b" trailing", b"\xff", b"{", b"[]", b"null",
+            raw.replace(b"true", b"NaN", 1),
+        )
+        for invalid in bad_inputs:
+            with self.subTest(raw=invalid[:64]):
+                self.assert_source_rejected(self.write(raw=invalid))
+
+        for mutate in (
+            lambda value: value.update(extra=SECRET),
+            lambda value: value["source_profile"].update(extra=SECRET),
+            lambda value: value["source_allowlist"][0].update(extra=SECRET),
+            lambda value: value["source_profile"].update(host=1),
+            lambda value: value.update(expected_tenant_id=OTHER.upper()),
+            lambda value: value.update(expected_subscription_id=True),
+            lambda value: value.update(source_allowlist=[
+                value["source_allowlist"][0], value["source_allowlist"][0],
+            ]),
+            lambda value: value.update(source_allowlist=[{
+                "host": SOURCE_HOST, "database": "otherdb", "source_id": SOURCE_ID,
+            }]),
+        ):
+            data = deepcopy(self.source_config())
+            mutate(data)
+            with self.subTest(data=data):
+                self.assert_source_rejected(self.write(data))
+
+        with self.assertRaises(preflight.SourceBindingError) as absent:
+            preflight.load_source_config(self.write({
+                **self.source_config(), "source_allowlist": [],
+            }))
+        self.assertEqual(absent.exception.code, "SOURCE_ENDPOINT_BINDING_ABSENT")
+
+    def test_source_and_target_profiles_do_not_cross_admit(self):
+        source_data = self.write()
+        with self.assertRaises(preflight.PreflightError) as target_load:
+            preflight.load_config(source_data)
+        self.assertEqual(target_load.exception.code, "config-invalid")
+        target_cli = Mock(side_effect=AssertionError("CLI must not run for source config"))
+        target_connector = Mock(side_effect=AssertionError("ODBC must not connect"))
+        target_result = preflight.run_preflight(
+            allow_operator_preflight=True, config_path=source_data,
+            cli_runner=target_cli, connector=target_connector,
+        )
+        self.assertFalse(target_result.success)
+        self.assertEqual(target_result.code, "config-invalid")
+        target_cli.assert_not_called()
+        target_connector.assert_not_called()
+
+        target_data = {
+            "profile": dict(PROFILE),
+            "allowlist": [{"host": HOST, "database": DATABASE}],
+            "expected_tenant_id": TENANT,
+            "expected_subscription_id": SUBSCRIPTION,
+        }
+        target_path = self.write(target_data)
+        with self.assertRaises(preflight.SourceBindingError) as source_load:
+            preflight.load_source_config(target_path)
+        self.assertEqual(source_load.exception.code, "SOURCE_ENDPOINT_BINDING_ABSENT")
+
+        # The target policy remains high-database-only; it must not inherit the
+        # source-only high-datawarehouse admission rule.
+        source_host_profile = GovernmentDatabaseProfile(
+            host=SOURCE_HOST, database="ingots",
+            authority="https://login.microsoftonline.us",
+            scope="https://database.usgovcloudapi.net/.default",
+            encrypt=True, trust_server_certificate=False, hostname_validation=True,
+        )
+        with self.assertRaises(OperationalError) as caught:
+            source_host_profile.validate(frozenset({(SOURCE_HOST, "ingots")}))
+        self.assertEqual(caught.exception.code, "profile-denied")
+
+    def test_source_loader_absence_is_distinct_and_never_uses_cli_or_odbc(self):
+        with self.assertRaises(preflight.SourceBindingError) as absent:
+            preflight.load_source_config(None)
+        self.assertEqual(absent.exception.code, "SOURCE_ENDPOINT_BINDING_ABSENT")
+        self.popen.assert_not_called()
+        self.driver.connect.assert_not_called()
 
 
 class OperatorExecutionTests(OfflineTests):

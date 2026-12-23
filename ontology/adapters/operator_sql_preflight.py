@@ -39,6 +39,7 @@ CAVEATS = (
 )
 PROBE_IDS = ("connectivity", "database-match", "metadata-summary")
 RESOURCE = "https://database.usgovcloudapi.net/"
+SOURCE_ID = "saleslt-mirror"
 CONFIG_LIMIT = 16 * 1024
 OUTPUT_LIMIT = 64 * 1024
 
@@ -172,6 +173,131 @@ def _read_config(path: str) -> bytes:
     finally:
         for fd in reversed(descriptors):
             os.close(fd)
+
+
+class SourceBindingError(Exception):
+    """A fixed sanitized failure for source profile admission."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+@dataclass(frozen=True, repr=False)
+class SourceDatabaseProfile:
+    host: str = field(repr=False)
+    database: str = field(repr=False)
+    source_id: str = field(repr=False)
+    authority: str
+    scope: str
+    encrypt: bool
+    trust_server_certificate: bool
+    hostname_validation: bool
+
+    def validate(self, allowlist: frozenset[tuple[str, str, str]]) -> None:
+        if (
+            type(allowlist) is not frozenset
+            or len(allowlist) != 1
+            or type(self.host) is not str
+            or re.fullmatch(
+                r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+                r"\.high-datawarehouse\.fabric\.microsoft\.us",
+                self.host,
+                re.ASCII,
+            )
+            is None
+            or type(self.database) is not str
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", self.database, re.ASCII)
+            or self.database != "ingots"
+            or type(self.source_id) is not str
+            or self.source_id != "saleslt-mirror"
+            or self.authority != "https://login.microsoftonline.us"
+            or self.scope != "https://database.usgovcloudapi.net/.default"
+            or self.encrypt is not True
+            or self.trust_server_certificate is not False
+            or self.hostname_validation is not True
+            or (self.host, self.database, self.source_id) not in allowlist
+        ):
+            raise ValueError
+
+
+@dataclass(frozen=True, repr=False)
+class SourceOperatorBinding:
+    profile: SourceDatabaseProfile
+    allowlist: frozenset[tuple[str, str, str]]
+    expected_tenant_id: str
+    expected_subscription_id: str
+
+    def __repr__(self) -> str:
+        return "SourceOperatorBinding(<protected>)"
+
+
+def load_source_config(path: str | None) -> SourceOperatorBinding:
+    """Load only a strict source binding from an owner-only ignored local file."""
+    if path is None:
+        raise SourceBindingError("SOURCE_ENDPOINT_BINDING_ABSENT")
+    try:
+        data = _json(_read_config(path))
+        expected_source_keys = {
+            "source_profile",
+            "source_allowlist",
+            "expected_tenant_id",
+            "expected_subscription_id",
+        }
+        if not {"source_profile", "source_allowlist"} & set(data):
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_ABSENT")
+        if set(data) != expected_source_keys:
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+        profile_data = data["source_profile"]
+        if type(profile_data) is not dict or set(profile_data) != {
+            "host", "database", "source_id", "authority", "scope",
+            "encrypt", "trust_server_certificate", "hostname_validation",
+        }:
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+        for key in ("host", "database", "source_id", "authority", "scope"):
+            if type(profile_data[key]) is not str:
+                raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+        for key in ("encrypt", "trust_server_certificate", "hostname_validation"):
+            if type(profile_data[key]) is not bool:
+                raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+
+        entries = data["source_allowlist"]
+        if type(entries) is not list:
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+        if not entries:
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_ABSENT")
+        if len(entries) != 1:
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+        allowlist = set()
+        for entry in entries:
+            if (
+                type(entry) is not dict
+                or set(entry) != {"host", "database", "source_id"}
+                or any(type(value) is not str for value in entry.values())
+            ):
+                raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+            allowlist.add((entry["host"], entry["database"], entry["source_id"]))
+        if len(allowlist) != len(entries):
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID")
+        admitted = frozenset(allowlist)
+
+        tenant = _uuid(data["expected_tenant_id"])
+        subscription = _uuid(data["expected_subscription_id"])
+        profile = SourceDatabaseProfile(**profile_data)
+        profile.validate(admitted)
+        for host, database, source_id in admitted:
+            SourceDatabaseProfile(
+                **{**profile_data, "host": host, "database": database, "source_id": source_id}
+            ).validate(admitted)
+        return SourceOperatorBinding(profile, admitted, tenant, subscription)
+    except SourceBindingError:
+        raise
+    except PreflightError as exc:
+        if exc.code == "config-invalid":
+            raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID") from None
+        raise
+    except Exception:
+        raise SourceBindingError("SOURCE_ENDPOINT_BINDING_INVALID") from None
 
 
 def load_config(path: str) -> OperatorConfig:

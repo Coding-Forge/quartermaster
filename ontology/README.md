@@ -1648,6 +1648,25 @@ nullability, without converting source metadata into keys or relationships.
 The caller must retain capture provenance separately; the fragment is not
 proof of source identity or import readiness.
 
+`source_draft_projection.project_draft` additionally accepts the bytes and
+explicit SHA-256 pins of the retained 14-object Gold/Silver draft and its
+observation transcription. It reconciles object identities, column facets,
+candidate keys and nonempty snapshot/version aggregate evidence before
+returning partial entity/property fragments. IDs are deterministic local
+draft identifiers; nullable columns remain nullable. Each candidate key is
+retained only in its scoped evidence with notebook attribution, not promoted
+to an unscoped entity key. Per-version observations do not establish uniqueness
+across versions.
+
+The result is deliberately neither a 1.0 catalog nor a 1.1 proposal. It omits
+source IDs, duplicate policy, governance, entity descriptions and relationships.
+Property descriptions are generic placeholders, not reviewed business meaning.
+Snapshot-scoped candidate keys are not physical constraints or guarantees for
+other slices, and may not satisfy the catalog's key requirements. Digest
+matching does not authenticate either input or establish source continuity,
+deployed notebook identity, hosted access, or target readiness. This library
+does not read files, access services, write the target, or connect the UI.
+
 ## Offline catalog proposal 1.1
 
 `contracts/catalog-proposal-1.1.schema.json` describes a separate draft-only

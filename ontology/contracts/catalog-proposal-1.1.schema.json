@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quartermaster:ontology:catalog-proposal:1.1",
+  "title": "Offline ontology catalog proposal 1.1",
+  "description": "Untrusted draft shape only; not a source qualification or an importable catalog.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proposal_kind", "schema_version", "catalog_id", "catalog_version", "name", "description",
+    "is_synthetic", "governance", "sources", "entity_types", "relationship_types"
+  ],
+  "properties": {
+    "$schema": { "type": "string", "format": "uri-reference" },
+    "proposal_kind": { "const": "offline-catalog-shape-only" },
+    "schema_version": { "const": "1.1.0" },
+    "catalog_id": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/id" },
+    "catalog_version": { "$ref": "urn:quartermaster:ontology:catalog:1#/properties/catalog_version" },
+    "name": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/text" },
+    "description": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/text" },
+    "is_synthetic": { "const": true },
+    "governance": {
+      "allOf": [
+        { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/governance" },
+        {
+          "properties": {
+            "status": { "const": "draft" },
+            "reviewed_by": { "type": "null" },
+            "reviewed_at": { "type": "null" },
+            "published_at": { "type": "null" }
+          }
+        }
+      ]
+    },
+    "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } },
+    "entity_types": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/entityType" }
+    },
+    "relationship_types": {
+      "type": "array",
+      "items": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/relationshipType" }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "description", "connection_ref", "adapter", "authentication",
+        "read_only", "snapshot", "dataset_version", "calculation_mode", "calculation_version"
+      ],
+      "properties": {
+        "id": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/id" },
+        "description": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/text" },
+        "connection_ref": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/id" },
+        "adapter": { "const": "fabric-sql" },
+        "authentication": { "const": "delegated-user" },
+        "read_only": { "const": true },
+        "snapshot": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/source/properties/snapshot" },
+        "dataset_version": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/id" },
+        "calculation_mode": { "enum": ["calculated", "non-calculated", "unknown"] },
+        "calculation_version": {
+          "anyOf": [
+            { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/id" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "allOf": [{
+        "if": { "properties": { "calculation_mode": { "const": "calculated" } } },
+        "then": {
+          "properties": {
+            "calculation_version": { "$ref": "urn:quartermaster:ontology:catalog:1#/$defs/id" }
+          }
+        },
+        "else": { "properties": { "calculation_version": { "type": "null" } } }
+      }]
+    }
+  }
+}

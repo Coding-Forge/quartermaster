@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 import lakehouse_metadata_reader as lakehouse
+import source_catalog_import_intent as intent
 from source_catalog import CANDIDATES_BY_REF, SourceCapture, SourceCatalogError, parse_strict_json
 
 
@@ -164,6 +165,44 @@ def property_fragment(capture: SourceCapture, object_ref: str) -> dict[str, Any]
             "nullability-unavailable",
         )
         columns.append((column.name, column.native_type.value, column.nullable.value))
+    return _properties(columns)
+
+
+def captured_document_property_fragment(
+    encoded: bytes, object_ref: str,
+) -> dict[str, Any]:
+    """Project properties from a validated import-intent capture document.
+
+    The source capture is parsed using the same rules as import-intent
+    preparation. Its provenance must be retained separately; this projection
+    does not establish source identity, catalog admission or import readiness.
+    """
+    try:
+        capture = intent._parse_capture(encoded)
+    except intent.ImportIntentError as exc:
+        raise SourceCatalogDraftError(exc.code) from None
+    _require(type(object_ref) is str and object_ref in CANDIDATES_BY_REF,
+             "candidate-outside-allowlist")
+    obj = next((item for item in capture.objects if item["object_ref"] == object_ref), None)
+    _require(obj is not None, "object-not-captured")
+    _require(capture.provenance.completeness == "complete", "capture-incomplete")
+    _require(obj["completeness"] == "complete", "object-incomplete")
+    _require(obj["source_admission"] == "admitted", "object-not-admitted")
+    _require(not obj["input_gaps"], "capture-gap-unresolved")
+    kind = obj["object_kind"]
+    _require(kind["state"] == "known"
+             and kind["value"] in {"TABLE", "table", "BASE TABLE", "base table"},
+             "object-kind-unavailable")
+    _require(bool(obj["columns"]), "columns-unavailable")
+    columns = []
+    for column in obj["columns"]:
+        native_type = column["native_type"]
+        nullable = column["nullable"]
+        _require(native_type["state"] == "known"
+                 and type(native_type["value"]) is str, "native-type-unavailable")
+        _require(nullable["state"] == "known"
+                 and type(nullable["value"]) is bool, "nullability-unavailable")
+        columns.append((column["name"], native_type["value"], nullable["value"]))
     return _properties(columns)
 
 

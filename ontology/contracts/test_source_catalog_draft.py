@@ -16,7 +16,9 @@ import source_catalog_draft as draft
 import source_catalog_import_intent as intent
 from test_lakehouse_metadata_reader import metadata as lakehouse_metadata
 from test_source_catalog import capture, captured, column, parse, value
-from test_source_catalog_import_intent import capture_document, captured_object
+from test_source_catalog_import_intent import (
+    capture_document, captured_object, metadata, synthetic_column,
+)
 
 
 class PropertyFragmentTests(unittest.TestCase):
@@ -167,6 +169,103 @@ class PropertyFragmentTests(unittest.TestCase):
         with self.assertRaises(draft.SourceCatalogDraftError) as caught:
             draft.property_fragment(parsed, obj["object_ref"])
         self.assertEqual(caught.exception.code, "validated-capture-required")
+
+
+class CaptureDocumentFragmentTests(unittest.TestCase):
+    def setUp(self):
+        self.obj = captured_object("quartermaster-lakehouse", "qm_silver_part")
+        self.document = capture_document("quartermaster-lakehouse", [self.obj])
+        self.ref = self.obj["object_ref"]
+
+    def fragment(self):
+        return draft.captured_document_property_fragment(
+            json.dumps(self.document).encode(), self.ref,
+        )
+
+    def test_v2_capture_yields_schema_properties_without_keys_or_identity_claims(self):
+        self.obj["columns"] = [
+            synthetic_column("SyntheticA", 1), synthetic_column("SyntheticColumn", 2),
+        ]
+        self.obj["columns"][1]["native_type"] = metadata("known", "decimal(18,2)")
+        self.obj["columns"][1]["nullable"] = metadata("known", True)
+        original = copy.deepcopy(self.document)
+        result = self.fragment()
+        self.assertEqual(self.document, original)
+        self.assertEqual(set(result), {"properties", "property_columns"})
+        self.assertEqual([item["name"] for item in result["properties"]],
+                         ["SyntheticA", "SyntheticColumn"])
+        self.assertEqual([item["data_type"] for item in result["properties"]],
+                         ["integer", "number"])
+        self.assertEqual([item["nullable"] for item in result["properties"]],
+                         [False, True])
+        self.assertEqual(result, self.fragment())
+        schema = json.loads((Path(__file__).parent / "catalog.schema.json").read_text())
+        validator = Draft202012Validator(
+            {"$defs": schema["$defs"], "$ref": "#/$defs/property"})
+        self.assertTrue(all(not list(validator.iter_errors(item))
+                            for item in result["properties"]))
+
+    def test_incomplete_or_unadmitted_objects_are_rejected(self):
+        for field, value, code in (
+            ("completeness", "partial", "object-incomplete"),
+            ("admission", "unresolved", "object-not-admitted"),
+            ("object_kind", metadata("known", "view"), "object-kind-unavailable"),
+        ):
+            with self.subTest(field=field):
+                original = self.obj[field]
+                self.obj[field] = value
+                with self.assertRaises(draft.SourceCatalogDraftError) as caught:
+                    self.fragment()
+                self.assertEqual(caught.exception.code, code)
+                self.obj[field] = original
+        self.document["completeness"] = "partial"
+        with self.assertRaisesRegex(draft.SourceCatalogDraftError, "^capture-incomplete$"):
+            self.fragment()
+
+    def test_v1_capture_matches_existing_fragment_projection(self):
+        data = capture()
+        ref = data["objects"][0]["object_ref"]
+        result = draft.captured_document_property_fragment(json.dumps(data).encode(), ref)
+        self.assertEqual(result, draft.property_fragment(parse(data), ref))
+
+    def test_missing_facets_and_invalid_capture_are_rejected(self):
+        for facet, code in (("native_type", "native-type-unavailable"),
+                            ("nullable", "nullability-unavailable")):
+            with self.subTest(facet=facet):
+                original = self.obj["columns"][0][facet]
+                self.obj["columns"][0][facet] = metadata("unknown")
+                with self.assertRaisesRegex(draft.SourceCatalogDraftError, f"^{code}$"):
+                    self.fragment()
+                self.obj["columns"][0][facet] = original
+        with self.assertRaisesRegex(draft.SourceCatalogDraftError, "^invalid-json$"):
+            draft.captured_document_property_fragment(b"{", self.ref)
+        invalid_v1 = capture()
+        invalid_v1["objects"] = None
+        with self.assertRaisesRegex(draft.SourceCatalogDraftError, "^invalid-capture-objects$"):
+            draft.captured_document_property_fragment(json.dumps(invalid_v1).encode(), self.ref)
+        with self.assertRaisesRegex(draft.SourceCatalogDraftError, "^object-not-captured$"):
+            draft.captured_document_property_fragment(
+                json.dumps(self.document).encode(),
+                sc.object_ref("quartermaster-lakehouse", "dbo", "qm_silver_bom"),
+            )
+
+    def test_explicit_capture_gaps_are_rejected_in_both_formats(self):
+        gap = {"code": "source-metadata-not-captured", "member_path": "columns"}
+        self.obj["gaps"] = [gap]
+        with self.assertRaisesRegex(draft.SourceCatalogDraftError, "^capture-gap-unresolved$"):
+            self.fragment()
+        data = capture()
+        data["objects"][0]["gaps"] = [gap]
+        with self.assertRaisesRegex(draft.SourceCatalogDraftError, "^capture-gap-unresolved$"):
+            draft.captured_document_property_fragment(
+                json.dumps(data).encode(), data["objects"][0]["object_ref"],
+            )
+
+    def test_credential_columns_are_excluded(self):
+        self.obj["columns"].append(synthetic_column("PasswordHash", 2))
+        result = self.fragment()
+        self.assertEqual([item["name"] for item in result["properties"]],
+                         ["SyntheticColumn"])
 
 
 class RecaptureFragmentTests(unittest.TestCase):

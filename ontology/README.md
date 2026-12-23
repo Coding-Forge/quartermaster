@@ -1641,6 +1641,13 @@ source binding, keys, relationships or governance, and does not create a
 catalog or write to SQL. Its digest detects changed bytes, not source
 authenticity; recapture and historical key observations remain separate.
 
+`captured_document_property_fragment` also accepts bounded v1 and v2 capture
+documents using the import-intent parser. It projects only admitted, complete
+tables without reported capture gaps and with known column types and
+nullability, without converting source metadata into keys or relationships.
+The caller must retain capture provenance separately; the fragment is not
+proof of source identity or import readiness.
+
 ## Reviewed offline source-metadata capture
 
 `ontology/source_catalog.py`, the `0002_source_catalog_capture` JSON Schema and

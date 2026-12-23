@@ -12,13 +12,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
-from pathlib import Path
-import stat
-import struct
 import sys
 from typing import Any, Callable
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from adapters import operator_sql_preflight as preflight
 from source_catalog_importer import (
@@ -127,29 +123,6 @@ def _validate_binding(binding: Any) -> None:
         raise OperatorSourceError("SOURCE_ENDPOINT_BINDING_INVALID") from None
 
 
-def _connect(profile: Any, token: str) -> Any:
-    try:
-        import pyodbc
-
-        if type(profile) is not preflight.SourceDatabaseProfile:
-            raise ValueError
-        pyodbc.pooling = False
-        if "ODBC Driver 18 for SQL Server" not in pyodbc.drivers():
-            raise ValueError
-        encoded = token.encode("utf-16-le")
-        credential = struct.pack("<I", len(encoded)) + encoded
-        # SQL_ATTR_ACCESS_MODE=SQL_MODE_READ_ONLY is set before connect.
-        return pyodbc.connect(
-            "Driver={ODBC Driver 18 for SQL Server};"
-            f"Server=tcp:{profile.host},1433;Database={profile.database};"
-            "Encrypt=yes;TrustServerCertificate=no;ConnectRetryCount=0;"
-            "ApplicationIntent=ReadOnly;",
-            attrs_before={101: 1, 1256: credential}, timeout=10, autocommit=False,
-        )
-    except Exception:
-        raise OperatorSourceError("SOURCE_CONNECTION_FAILED") from None
-
-
 class _Session:
     def __init__(self, cursor: Any):
         self.cursor = cursor
@@ -236,17 +209,19 @@ def capture(*, enabled: bool = False, binding: Any = None,
     if enabled is not True:
         raise OperatorSourceError("SOURCE_READER_DISABLED")
     _validate_binding(binding)
+    if cli_runner is None or connector is None:
+        raise OperatorSourceError("SOURCE_LIVE_CAPTURE_UNQUALIFIED")
     connection = cursor = None
     token = None
     failed = True
     try:
-        runner = cli_runner or preflight.run_azure_cli
+        runner = cli_runner
         cloud = preflight._json(runner(("az", "cloud", "show", "--output", "json",
                                        "--only-show-errors")))
         if cloud.get("name") != "AzureUSGovernment":
             raise OperatorSourceError("SOURCE_GOVERNMENT_CLOUD_REQUIRED")
         token = preflight._identity(binding, runner)
-        connection = (connector or _connect)(binding.profile, token)
+        connection = connector(binding.profile, token)
         token = None
         connection.timeout = 5
         cursor = connection.cursor()
@@ -300,60 +275,8 @@ def capture(*, enabled: bool = False, binding: Any = None,
 
 
 def _store_capture(result: LocalCapture) -> str:
-    """Write a new capture and evidence sidecar only into private ignored storage."""
-    root_fd = directory_fd = None
-    created: list[str] = []
-    try:
-        capture_id = json.loads(result.document)["capture_id"]
-        # The ID was generated internally; never accept an output path.
-        if str(UUID(capture_id)) != capture_id:
-            raise ValueError
-        root_fd = os.open(Path(__file__).absolute().parent,
-                          os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        directory_fd = os.open(".local", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                               dir_fd=root_fd)
-        info = os.fstat(directory_fd)
-        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
-            raise ValueError
-        evidence = json.dumps({
-            "source_alias": result.source_alias,
-            "source_fingerprint": result.source_fingerprint,
-            "capture_sha256": result.capture_sha256,
-            "query_sha256": result.query_sha256,
-            "fact_origin": "source-observed",
-        }, sort_keys=True, separators=(",", ":")).encode("ascii")
-        for name, content in (
-            (f"source-capture-{capture_id}.json", result.document),
-            (f"source-capture-{capture_id}.evidence.json", evidence),
-        ):
-            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                         0o600, dir_fd=directory_fd)
-            created.append(name)
-            try:
-                data = memoryview(content)
-                while data:
-                    written = os.write(fd, data)
-                    if written <= 0:
-                        raise OSError
-                    data = data[written:]
-                os.fsync(fd)
-            finally:
-                os.close(fd)
-        os.fsync(directory_fd)
-        return capture_id
-    except BaseException:
-        if directory_fd is not None:
-            for name in created:
-                try:
-                    os.unlink(name, dir_fd=directory_fd)
-                except OSError:
-                    pass
-        raise OperatorSourceError("SOURCE_CAPTURE_STORAGE_FAILED") from None
-    finally:
-        if directory_fd is not None:
-            os.close(directory_fd)
-        if root_fd is not None:
-            os.close(root_fd)
+    """Live capture storage is not available in this offline implementation."""
+    raise OperatorSourceError("SOURCE_CAPTURE_UNAVAILABLE")
 
 
 def main() -> int:
@@ -377,13 +300,8 @@ def main() -> int:
             binding = preflight.load_source_config(args.config)
         except preflight.SourceBindingError as exc:
             raise OperatorSourceError(exc.code) from None
-        result = capture(enabled=True, binding=binding)
-        capture_id = _store_capture(result)
-        print(json.dumps({"capture_id": capture_id, "source_alias": result.source_alias,
-                          "source_fingerprint": result.source_fingerprint,
-                          "capture_sha256": result.capture_sha256,
-                          "query_sha256": result.query_sha256}))
-        return 0
+        capture(enabled=True, binding=binding)
+        raise OperatorSourceError("SOURCE_LIVE_CAPTURE_UNQUALIFIED")
     except OperatorSourceError as exc:
         print(exc.code)
         return 1

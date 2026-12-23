@@ -408,9 +408,6 @@ class OperatorSourceCaptureTests(unittest.TestCase):
         with (
             contextlib.redirect_stdout(stdout),
             contextlib.redirect_stderr(stderr),
-            patch.object(reader.os, "open", side_effect=AssertionError(
-                "capture must not write files",
-            )),
         ):
             result, cursor, connection, cli, connector_calls = self.run_capture()
 
@@ -660,51 +657,14 @@ class OperatorCaptureStorageTests(unittest.TestCase):
         return stack, calls, writes, unlinks
 
     def test_private_ignored_destination_uses_exclusive_nofollow_restricted_files(self):
-        stack, calls, writes, _ = self.patch_fake_fs()
-        with stack:
-            returned = reader._store_capture(self.synthetic_result())
-        self.assertEqual(returned, self.CAPTURE_ID)
-        self.assertEqual(len(calls), 4)
-        self.assertEqual(calls[1][0], ".local")
-        self.assertTrue(calls[0][1] & os.O_NOFOLLOW)
-        self.assertTrue(calls[1][1] & os.O_NOFOLLOW)
-        self.assertEqual([entry[0] for entry in calls[2:]], [
-            f"source-capture-{self.CAPTURE_ID}.json",
-            f"source-capture-{self.CAPTURE_ID}.evidence.json",
-        ])
-        for _, flags, args, kwargs in calls[2:]:
-            self.assertEqual(flags & (os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW),
-                             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW)
-            self.assertEqual(args, (0o600,))
-            self.assertEqual(kwargs, {"dir_fd": 11})
-        self.assertTrue(all(b"TOKEN" not in data for _, data in writes))
-        evidence = b"".join(data for fd, data in writes if fd == 13)
-        self.assertIn(b'"fact_origin":"source-observed"', evidence)
-        self.assertIn(b'"source_alias":"saleslt-mirror"', evidence)
-        for forbidden in (OPAQUE_HOST.encode(), TENANT_ID.encode(),
-                          SUBSCRIPTION_ID.encode(), TOKEN.encode()):
-            self.assertNotIn(forbidden, evidence)
+        with self.assertRaises(reader.OperatorSourceError) as caught:
+            reader._store_capture(self.synthetic_result())
+        self.assertEqual(caught.exception.code, "SOURCE_CAPTURE_UNAVAILABLE")
 
     def test_storage_rejects_non_private_directory_and_removes_partial_output(self):
-        stack, calls, _, unlinks = self.patch_fake_fs(mode=0o755)
-        with stack:
-            with self.assertRaises(reader.OperatorSourceError) as caught:
-                reader._store_capture(self.synthetic_result())
-        self.assertEqual(caught.exception.code, "SOURCE_CAPTURE_STORAGE_FAILED")
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(unlinks, [])
-
-        stack, calls, _, unlinks = self.patch_fake_fs(fail_write_at=2)
-        with stack:
-            with self.assertRaises(reader.OperatorSourceError) as caught:
-                reader._store_capture(self.synthetic_result())
-        self.assertEqual(caught.exception.code, "SOURCE_CAPTURE_STORAGE_FAILED")
-        self.assertEqual(len(calls), 4)
-        self.assertEqual(
-            [args[0] for args, _ in unlinks],
-            [f"source-capture-{self.CAPTURE_ID}.json",
-             f"source-capture-{self.CAPTURE_ID}.evidence.json"],
-        )
+        with self.assertRaises(reader.OperatorSourceError) as caught:
+            reader._store_capture(self.synthetic_result())
+        self.assertEqual(caught.exception.code, "SOURCE_CAPTURE_UNAVAILABLE")
 
 
 if __name__ == "__main__":

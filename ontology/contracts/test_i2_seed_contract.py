@@ -1,16 +1,23 @@
 """Injected synthetic tests for the offline I2 seed evidence gate."""
 
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, fields, replace
+import hashlib
+import json
 from pathlib import Path
+import socket
+import sqlite3
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import i2_seed_contract as i2
 import source_catalog
+import source_catalog_import_intent as intent
+import test_source_catalog_import_intent as synthetic
 from validate import load_catalog, validate_catalog
 
 
@@ -409,6 +416,267 @@ class I2SeedContractTests(unittest.TestCase):
         self.assertTrue(disposition.retain_fence)
         self.assertTrue(disposition.reconciliation_required)
         self.assertFalse(disposition.retry_or_rebase_allowed)
+
+
+class CandidateMetadataGapReportTests(unittest.TestCase):
+    """Project existing synthetic metadata only, without admitting any source."""
+
+    def report(self, captures, mapping):
+        return i2.report_candidate_metadata_gaps(
+            capture_documents=captures,
+            mapping_evidence_document=mapping,
+        )
+
+    def gap_identities(self, report):
+        return tuple(
+            (gap.code, gap.object_ref, gap.member_path) for gap in report.gaps
+        )
+
+    def test_missing_partial_and_excluded_candidates_remain_separate(self):
+        captures, mapping = synthetic.baseline_documents()
+        sales = json.loads(captures[0])
+        missing = synthetic.candidate_ref(synthetic.SALES, "Customer")
+        partial = synthetic.candidate_ref(synthetic.SALES, "Address")
+        excluded = synthetic.candidate_ref(synthetic.SALES, "Product")
+        sales["objects"] = [
+            obj for obj in sales["objects"] if obj["object_ref"] != missing
+        ]
+        for obj in sales["objects"]:
+            if obj["object_ref"] == partial:
+                obj["primary_key_capture_state"] = "partial"
+            if obj["object_ref"] == excluded:
+                obj["admission"] = "excluded"
+        supplied = (synthetic.encode(sales), captures[1])
+
+        report = self.report(supplied, mapping)
+
+        unresolved_silver = {
+            synthetic.candidate_ref(synthetic.LAKE, name)
+            for name in ("qm_silver_supplier", "qm_silver_part_lifecycle")
+        }
+        self.assertEqual(
+            report.unresolved_candidates,
+            tuple(sorted({missing, partial} | unresolved_silver)),
+        )
+        self.assertEqual(report.excluded_candidates, (excluded,))
+        self.assertTrue(
+            set(report.unresolved_candidates).isdisjoint(report.excluded_candidates)
+        )
+        expected_gaps = {
+            ("object-not-captured", missing, "object"),
+            ("primary-key-capture-incomplete", partial, "primary_keys"),
+        } | {
+            ("notebook-lineage-unresolved",
+             synthetic.candidate_ref(synthetic.LAKE, name), "lineage")
+            for name in (
+                "qm_silver_supplier", "qm_silver_part_lifecycle",
+                "qm_gold_exposure_evidence", "qm_gold_program_exposure",
+            )
+        }
+        self.assertEqual(self.gap_identities(report), tuple(sorted(expected_gaps)))
+        self.assertEqual(report, self.report(tuple(reversed(supplied)), mapping))
+        sales["objects"].reverse()
+        reordered = self.report((synthetic.encode(sales), captures[1]), mapping)
+        self.assertEqual(self.gap_identities(reordered), self.gap_identities(report))
+        self.assertEqual(reordered.unresolved_candidates, report.unresolved_candidates)
+        self.assertEqual(reordered.excluded_candidates, report.excluded_candidates)
+
+    def test_complete_synthetic_metadata_cannot_claim_verification_or_readiness(self):
+        captures, mapping = synthetic.baseline_documents()
+        # Even the lower-level prepared candidate is not an admission.
+        self.assertEqual(
+            intent.prepare_import_intent(captures, mapping).document["outcome"],
+            "candidate-prepared",
+        )
+        report = self.report(captures, mapping)
+        self.assertIs(type(report), i2.CandidateMetadataGapReport)
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.key_grain_checks, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+        self.assertEqual(report.excluded_candidates, ())
+        self.assertEqual(
+            report.unresolved_candidates,
+            tuple(sorted(
+                synthetic.candidate_ref(synthetic.LAKE, name)
+                for name in ("qm_silver_supplier", "qm_silver_part_lifecycle")
+            )),
+        )
+        self.assertEqual(
+            {field.name for field in fields(report)},
+            {
+                "unresolved_candidates", "excluded_candidates", "gaps",
+                "capture_hashes", "mapping_evidence_hash",
+                "source_verification", "catalog_reconciliation", "key_grain_checks",
+                "row_checks", "persistence",
+            },
+        )
+        for forbidden in (
+            "canonical_bytes", "document", "to_dict", "columns", "primary_keys",
+            "authority", "approval_status", "admission", "ready", "persisted",
+        ):
+            with self.subTest(forbidden=forbidden):
+                self.assertFalse(hasattr(report, forbidden))
+        self.assertNotIn("SyntheticColumn", repr(report))
+        for gap in report.gaps:
+            self.assertIs(type(gap), i2.MetadataGap)
+            self.assertEqual(
+                {field.name for field in fields(gap)},
+                {"code", "object_ref", "member_path"},
+            )
+
+    def test_projection_matches_import_intent_without_leaking_metadata(self):
+        captures, mapping = synthetic.baseline_documents(mapping_links=())
+        prepared = intent.prepare_import_intent(captures, mapping).document
+        report = self.report(captures, mapping)
+        for state, actual in (
+            ("unresolved", report.unresolved_candidates),
+            ("excluded", report.excluded_candidates),
+        ):
+            self.assertEqual(
+                actual,
+                tuple(sorted(
+                    obj["object_ref"] for obj in prepared["candidate_objects"]
+                    if obj["admission"] == state
+                )),
+            )
+        self.assertEqual(
+            self.gap_identities(report),
+            tuple(
+                (gap["code"], gap["object_ref"], gap["member_path"])
+                for gap in prepared["gaps"]
+            ),
+        )
+        allowed_refs = {
+            candidate.object_ref for candidate in source_catalog.candidate_inventory()
+        }
+        self.assertTrue(set(report.unresolved_candidates) <= allowed_refs)
+        self.assertTrue(set(report.excluded_candidates) <= allowed_refs)
+        self.assertTrue(all(gap.object_ref in allowed_refs for gap in report.gaps))
+        self.assertNotIn("SyntheticColumn", repr(report))
+        self.assertNotIn("direct_table_links", repr(report))
+
+    def test_caller_supplied_gap_member_path_is_redacted_without_losing_identity(self):
+        captures, mapping = synthetic.baseline_documents()
+        sales = json.loads(captures[0])
+        ref = synthetic.candidate_ref(synthetic.SALES, "Customer")
+        private_column = "SyntheticPrivateValue"
+        private_path = f"columns.{private_column}"
+        code = "column-facet-unavailable"
+        customer = next(obj for obj in sales["objects"] if obj["object_ref"] == ref)
+        customer["gaps"] = [{"code": code, "member_path": private_path}]
+        supplied = (synthetic.encode(sales), captures[1])
+
+        prepared = intent.prepare_import_intent(supplied, mapping).document
+        self.assertIn(
+            {"code": code, "object_ref": ref, "member_path": private_path},
+            prepared["gaps"],
+        )
+
+        report = self.report(supplied, mapping)
+
+        self.assertEqual(
+            [identity for identity in self.gap_identities(report) if identity[1] == ref],
+            [(code, ref, "capture-detail-redacted")],
+        )
+        self.assertNotIn(private_path, repr(report))
+        self.assertNotIn(private_column, repr(report))
+
+    def test_hash_provenance_binds_exact_bytes_not_reencoded_documents(self):
+        captures, mapping = synthetic.baseline_documents()
+        pretty_captures = tuple(
+            synthetic.encode(json.loads(raw), pretty=True) for raw in captures
+        )
+        pretty_mapping = synthetic.encode(json.loads(mapping), pretty=True)
+        original = self.report(captures, mapping)
+        pretty = self.report(pretty_captures, pretty_mapping)
+        for report, supplied, supplied_mapping in (
+            (original, captures, mapping),
+            (pretty, pretty_captures, pretty_mapping),
+        ):
+            self.assertEqual(
+                report.capture_hashes,
+                tuple(
+                    hashlib.sha256(raw).hexdigest()
+                    for raw in sorted(
+                        supplied, key=lambda raw: json.loads(raw)["source_ref"]
+                    )
+                ),
+            )
+            self.assertEqual(
+                report.mapping_evidence_hash,
+                hashlib.sha256(supplied_mapping).hexdigest(),
+            )
+        self.assertNotEqual(original.capture_hashes, pretty.capture_hashes)
+        self.assertNotEqual(original.mapping_evidence_hash, pretty.mapping_evidence_hash)
+        self.assertEqual(original.unresolved_candidates, pretty.unresolved_candidates)
+        self.assertEqual(self.gap_identities(original), self.gap_identities(pretty))
+
+    def test_report_and_nested_gaps_are_frozen_and_tuple_backed(self):
+        report = self.report(*synthetic.baseline_documents())
+        for name in (
+            "unresolved_candidates", "excluded_candidates", "gaps", "capture_hashes",
+        ):
+            self.assertIs(type(getattr(report, name)), tuple)
+        self.assertTrue(report.gaps)
+        for value in (report, *report.gaps):
+            for field in fields(value):
+                with self.subTest(type=type(value).__name__, field=field.name):
+                    with self.assertRaises(FrozenInstanceError):
+                        setattr(value, field.name, None)
+
+    def test_invalid_inputs_propagate_fixed_import_intent_errors_without_data(self):
+        captures, mapping = synthetic.baseline_documents()
+        marker = b"synthetic-confidential-marker"
+        malformed = b'{"' + marker + b'":'
+        outside = json.loads(captures[0])
+        outside["objects"][0]["object_name"] = "ProductModel"
+        outside["objects"][0]["object_ref"] = source_catalog.object_ref(
+            synthetic.SALES, "SalesLT", "ProductModel"
+        )
+        cases = (
+            ("malformed capture", (malformed,), mapping, "invalid-json"),
+            ("malformed mapping", captures, malformed, "invalid-json"),
+            ("duplicate json key", (b'{"x":1,"x":2}',), mapping, "duplicate-json-key"),
+            ("no captures", (), mapping, "invalid-capture-count"),
+            ("wrong capture type", [captures[0]], mapping, "invalid-capture-documents"),
+            ("outside allowlist", (synthetic.encode(outside),), mapping,
+             "candidate-outside-allowlist"),
+            ("oversized capture",
+             (marker + b"x" * intent.MAX_CAPTURE_BYTES,), mapping,
+             "capture-size-exceeded"),
+            ("oversized mapping", captures,
+             marker + b"x" * intent.MAX_MAPPING_BYTES,
+             "mapping-evidence-size-exceeded"),
+            ("oversized total",
+             (b"x" * (intent.MAX_CAPTURE_BYTES + 1),
+              b"y" * intent.MAX_CAPTURE_BYTES),
+             b"z" * intent.MAX_MAPPING_BYTES, "input-size-exceeded"),
+        )
+        for label, supplied, supplied_mapping, code in cases:
+            with self.subTest(case=label):
+                with self.assertRaises(intent.ImportIntentError) as raised:
+                    self.report(supplied, supplied_mapping)
+                self.assertEqual(raised.exception.code, code)
+                self.assertEqual(str(raised.exception), code)
+                self.assertNotIn(marker.decode(), repr(raised.exception))
+
+    def test_projection_never_reads_or_persists(self):
+        captures, mapping = synthetic.baseline_documents()
+        with (
+            patch("builtins.open", side_effect=AssertionError("unexpected file I/O")),
+            patch.object(Path, "open", side_effect=AssertionError("unexpected path I/O")),
+            patch.object(socket, "socket", side_effect=AssertionError("unexpected socket")),
+            patch.object(socket, "create_connection", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(source_catalog, "persist_capture", side_effect=AssertionError),
+            patch.object(source_catalog, "reject_unwired_import_writer",
+                         side_effect=AssertionError),
+        ):
+            report = self.report(captures, mapping)
+        self.assertEqual(report.persistence, "blocked")
+        self.assertEqual(report.row_checks, "not-performed")
 
 
 if __name__ == "__main__":

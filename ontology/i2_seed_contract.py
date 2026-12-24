@@ -19,6 +19,13 @@ except ModuleNotFoundError as exc:
         raise
     from .source_catalog import GOLD_OBJECT_NAMES, SALES_OBJECT_NAMES, SILVER_OBJECT_NAMES
 
+try:
+    from source_catalog_import_intent import prepare_import_intent
+except ModuleNotFoundError as exc:
+    if exc.name != "source_catalog_import_intent":
+        raise
+    from .source_catalog_import_intent import prepare_import_intent
+
 
 I2_TABLES = frozenset({
     "FormatRegistry", "StoreState", "ChangeSet", "SourceIdentity",
@@ -33,6 +40,10 @@ I2_TABLES = frozenset({
 PROTECTED = frozenset({"SourceCatalogArtifact", "SourceCatalogImportReceipt"})
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _EXCLUDED = frozenset({"passwordhash", "passwordsalt"})
+_GAP_MEMBER_PATHS = frozenset({
+    "object", "completeness", "object_kind", "columns", "primary_keys",
+    "unique_keys", "foreign_keys", "constraints", "lineage",
+})
 
 
 class SeedContractError(ValueError):
@@ -174,6 +185,67 @@ class Assessment:
     metadata_checked: bool
     row_checks: Literal["not-performed", "verified"]
     persistence: Literal["blocked"] = "blocked"
+
+
+@dataclass(frozen=True)
+class MetadataGap:
+    code: str
+    object_ref: str | None
+    member_path: str
+
+
+@dataclass(frozen=True)
+class CandidateMetadataGapReport:
+    """Unverified capture diagnostics, not an I2 seed assessment."""
+
+    unresolved_candidates: tuple[str, ...]
+    excluded_candidates: tuple[str, ...]
+    gaps: tuple[MetadataGap, ...]
+    capture_hashes: tuple[str, ...]
+    mapping_evidence_hash: str
+    source_verification: Literal["not-assessed"] = "not-assessed"
+    catalog_reconciliation: Literal["not-assessed"] = "not-assessed"
+    key_grain_checks: Literal["not-assessed"] = "not-assessed"
+    row_checks: Literal["not-performed"] = "not-performed"
+    persistence: Literal["blocked"] = "blocked"
+
+
+def report_candidate_metadata_gaps(
+    *,
+    capture_documents: tuple[bytes, ...],
+    mapping_evidence_document: bytes,
+) -> CandidateMetadataGapReport:
+    """Project bounded offline diagnostics without admitting a seed or source."""
+    document = prepare_import_intent(
+        capture_documents, mapping_evidence_document
+    ).document
+    candidates = document["candidate_objects"]
+    provenance = document["provenance"]
+    return CandidateMetadataGapReport(
+        unresolved_candidates=tuple(
+            item["object_ref"] for item in candidates
+            if item["admission"] == "unresolved"
+        ),
+        excluded_candidates=tuple(
+            item["object_ref"] for item in candidates
+            if item["admission"] == "excluded"
+        ),
+        gaps=tuple(
+            MetadataGap(
+                gap["code"],
+                gap["object_ref"],
+                gap["member_path"] if (
+                    gap["member_path"] in _GAP_MEMBER_PATHS
+                    or gap["code"] == "notebook-lineage-not-captured"
+                ) else "capture-detail-redacted",
+            )
+            for gap in document["gaps"]
+        ),
+        capture_hashes=tuple(
+            capture["input_sha256"] for capture in provenance["captures"]
+        ),
+        mapping_evidence_hash=provenance["mapping_evidence"]["input_sha256"],
+    )
 
 
 def _names(values: object) -> bool:

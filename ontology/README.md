@@ -1910,7 +1910,19 @@ Lakehouse Silver and Gold lists. Foreign-key endpoints must match in source
 kind, workspace, deployment and database; matching fields do not establish
 physical identity, lineage or key declarations. Independent verification
 remains required. Synthetic tests do not establish live source or target
-state, and unresolved-candidate gap reporting remains future work.
+state.
+
+The separate `report_candidate_metadata_gaps` function projects the existing
+bounded offline import intent into unresolved and excluded candidate references
+and fixed-code metadata gaps; caller-supplied gap details outside fixed member
+paths are redacted. It retains input hashes for traceability, not as independent
+verification. The report always identifies source verification,
+catalog reconciliation and key/grain checks as not assessed, row checks as not
+performed, and persistence as blocked. It does not expose import-intent
+readiness, source columns or keys, relationships, catalog or seed bytes, or
+make source or target requests. It neither validates definitions, keys, grains
+or duplicate/orphan rules nor completes I2-P2; those remain separately evidenced
+work.
 
 ## Reviewed end-to-end source-catalog metadata importer
 

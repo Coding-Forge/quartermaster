@@ -1015,6 +1015,251 @@ class DefinitionSourceGapReportTests(unittest.TestCase):
             self.assert_unverified(report)
 
 
+class RelationshipCatalogGapReportTests(unittest.TestCase):
+    """Unvalidated, offline relationship declaration comparisons."""
+
+    COMPARISON_CODES = frozenset({
+        "catalog-entity-unassessed", "catalog-relationship-endpoints-unassessed",
+        "catalog-relationship-key-unassessed", "catalog-relationship-missing",
+        "catalog-relationship-ambiguous", "definition-identity-ambiguous",
+        "catalog-grain-unavailable", "catalog-grain-mismatch",
+        "catalog-property-columns-unavailable", "catalog-property-columns-mismatch",
+    })
+    UNASSESSED = {
+        "catalog-relationship-endpoints-unassessed",
+        "catalog-relationship-key-unassessed",
+    }
+
+    def setUp(self):
+        self.catalog = load_catalog(
+            Path(__file__).parent / "fixtures" / "supply-chain.catalog.json"
+        )
+        self.empty, self.populated = self.catalog["relationship_types"]
+        self.candidate = self.from_relationship(self.populated)
+
+    def from_relationship(self, relationship):
+        return replace(
+            definition(), kind="relationship", identifier=relationship["id"],
+            source_ref="", grain=relationship["grain"], key=(),
+            property_columns=tuple(relationship["binding"]["property_columns"].items()),
+            endpoint_columns=(), semantic_evidence=None,
+        )
+
+    def report(self, definitions=None, catalog=None):
+        return i2.report_relationship_catalog_gaps(
+            definitions=(self.candidate,) if definitions is None else definitions,
+            catalog=self.catalog if catalog is None else catalog,
+        )
+
+    def codes(self, report, index=0):
+        return {gap.code for gap in report.gaps
+                if gap.index == index and gap.code in self.COMPARISON_CODES}
+
+    def assert_blocked(self, report, count=1):
+        self.assertIs(type(report), i2.DefinitionGapReport)
+        self.assertEqual(report.unresolved_candidates, tuple(range(count)))
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.semantic_approval, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+
+    def test_exact_populated_and_propertyless_relationships_preserve_declarations(self):
+        candidates = tuple(map(self.from_relationship, (self.populated, self.empty)))
+        self.assertEqual(candidates[1].property_columns, ())
+        original = i2.report_definition_gaps(definitions=candidates)
+        report = self.report(candidates)
+        self.assertTrue(set(original.gaps) <= set(report.gaps))
+        self.assertIn(i2.DefinitionGap(1, "property-mapping-incomplete"), report.gaps)
+        for index in range(2):
+            self.assertEqual(self.codes(report, index), self.UNASSESSED)
+        self.assert_blocked(report, 2)
+        with self.assertRaises(FrozenInstanceError):
+            report.persistence = "allowed"
+
+    def test_propertyless_and_populated_maps_compare_in_both_directions(self):
+        empty = self.from_relationship(self.empty)
+        cases = (
+            (replace(empty, property_columns=self.candidate.property_columns),
+             self.empty["id"]),
+            (replace(self.candidate, property_columns=()), self.populated["id"]),
+        )
+        for candidate, identity in cases:
+            with self.subTest(identity=identity):
+                self.assertEqual(self.codes(self.report((candidate,))),
+                                 self.UNASSESSED | {"catalog-property-columns-mismatch"})
+
+    def test_exact_id_grain_and_mapping_comparison_ignores_map_order(self):
+        reversed_map = replace(
+            self.candidate, property_columns=tuple(reversed(self.candidate.property_columns))
+        )
+        self.assertEqual(self.codes(self.report((reversed_map,))), self.UNASSESSED)
+        pairs = self.candidate.property_columns
+        swapped = ((pairs[0][0], pairs[1][1]), (pairs[1][0], pairs[0][1]))
+        for candidate, extra in (
+            (replace(self.candidate, identifier=self.candidate.identifier.upper()),
+             "catalog-relationship-missing"),
+            (replace(self.candidate, grain=self.empty["grain"]), "catalog-grain-mismatch"),
+            (replace(self.candidate, property_columns=swapped),
+             "catalog-property-columns-mismatch"),
+        ):
+            with self.subTest(code=extra):
+                self.assertEqual(self.codes(self.report((candidate,))), self.UNASSESSED | {extra})
+
+    def test_missing_and_independent_duplicate_ambiguities(self):
+        catalog = deepcopy(self.catalog)
+        catalog["relationship_types"] = [deepcopy(self.populated), deepcopy(self.populated)]
+        candidates = (self.candidate, self.candidate)
+        for supplied in (catalog, {**catalog, "relationship_types": list(
+                reversed(catalog["relationship_types"]))}):
+            report = self.report(candidates, supplied)
+            for index in range(2):
+                self.assertEqual(self.codes(report, index), self.UNASSESSED | {
+                    "definition-identity-ambiguous", "catalog-relationship-ambiguous",
+                })
+            self.assert_blocked(report, 2)
+        catalog["relationship_types"] = [deepcopy(self.empty)]
+        report = self.report(candidates, catalog)
+        for index in range(2):
+            self.assertEqual(self.codes(report, index), self.UNASSESSED | {
+                "definition-identity-ambiguous", "catalog-relationship-missing",
+            })
+
+    def test_entity_and_relationship_unassessed_are_separate(self):
+        entity = replace(self.candidate, kind="entity")
+        invalid_identity = replace(self.candidate, identifier="")
+        candidates = (entity, self.candidate, invalid_identity)
+        report = self.report(candidates)
+        self.assertEqual(self.codes(report, 0), {"catalog-entity-unassessed"})
+        self.assertEqual(self.codes(report, 1), self.UNASSESSED)
+        self.assertEqual(self.codes(report, 2), self.UNASSESSED)
+        self.assertTrue(set(i2.report_definition_gaps(definitions=candidates).gaps)
+                        <= set(report.gaps))
+        self.assert_blocked(report, 3)
+
+    def test_missing_and_malformed_fields_are_independently_unavailable(self):
+        cases = (
+            ("grain", None, "catalog-grain-unavailable"),
+            ("grain", "", "catalog-grain-unavailable"),
+            ("grain", 7, "catalog-grain-unavailable"),
+            ("binding", None, "catalog-property-columns-unavailable"),
+            ("binding", {}, "catalog-property-columns-unavailable"),
+            ("binding", {"property_columns": None}, "catalog-property-columns-unavailable"),
+            ("binding", {"property_columns": []}, "catalog-property-columns-unavailable"),
+            ("binding", {"property_columns": {"": None}},
+             "catalog-property-columns-unavailable"),
+        )
+        for field, value, code in cases:
+            with self.subTest(field=field, value=value):
+                catalog = deepcopy(self.catalog)
+                catalog["relationship_types"][1][field] = value
+                self.assertEqual(self.codes(self.report(catalog=catalog)), self.UNASSESSED | {code})
+        catalog = deepcopy(self.catalog)
+        del catalog["relationship_types"][1]["grain"]
+        del catalog["relationship_types"][1]["binding"]
+        self.assertEqual(self.codes(self.report(catalog=catalog)), self.UNASSESSED | {
+            "catalog-grain-unavailable", "catalog-property-columns-unavailable",
+        })
+
+    def test_invalid_catalog_structure_and_ids_raise_fixed_redacted_error(self):
+        marker = "synthetic-private-input-marker"
+        invalid = (
+            None, [], marker, {}, {"relationship_types": None},
+            {"relationship_types": {}}, {"relationship_types": [None]},
+            {"relationship_types": [marker]}, {"relationship_types": [{}]},
+            *({"relationship_types": [{"id": value}]} for value in
+              (None, 7, b"private", "", " ", [], marker * 30)),
+        )
+        for catalog in invalid:
+            with self.subTest(kind=type(catalog).__name__):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    self.report(catalog=catalog) if catalog is not None else (
+                        i2.report_relationship_catalog_gaps(
+                            definitions=(self.candidate,), catalog=None))
+                self.assertEqual(caught.exception.code, "CATALOG_COMPARISON_INPUT")
+                self.assertEqual(str(caught.exception), "CATALOG_COMPARISON_INPUT")
+                self.assertNotIn(marker, repr(caught.exception))
+
+    def test_catalog_limits_and_matched_map_boundaries(self):
+        catalog = deepcopy(self.catalog)
+        catalog["relationship_types"] = [deepcopy(self.populated) for _ in range(64)]
+        self.assert_blocked(self.report(catalog=catalog))
+        catalog["relationship_types"].append(deepcopy(self.populated))
+        with self.assertRaises(i2.SeedContractError) as caught:
+            self.report(catalog=catalog)
+        self.assertEqual(caught.exception.code, "CATALOG_COMPARISON_LIMIT")
+        for size in (512, 513):
+            catalog = deepcopy(self.catalog)
+            # Invalid integer keys exercise the bound without inventing property bindings.
+            catalog["relationship_types"][1]["binding"]["property_columns"] = (
+                dict.fromkeys(range(size), None))
+            if size == 512:
+                self.assertEqual(self.codes(self.report(catalog=catalog)),
+                                 self.UNASSESSED | {"catalog-property-columns-unavailable"})
+            else:
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    self.report(catalog=catalog)
+                self.assertEqual(caught.exception.code, "CATALOG_COMPARISON_LIMIT")
+
+    def test_redacted_bounded_fixed_code_output_and_order(self):
+        candidates = tuple(map(self.from_relationship, self.catalog["relationship_types"]))
+        catalog = deepcopy(self.catalog)
+        catalog["relationship_types"][0]["grain"] = self.populated["grain"]
+        report = self.report(candidates, catalog)
+        self.assertEqual(report, self.report(candidates, catalog))
+        self.assertEqual(report, self.report(
+            candidates, {**catalog, "relationship_types": list(
+                reversed(catalog["relationship_types"]))}))
+        self.assertEqual(tuple(gap.index for gap in report.gaps),
+                         tuple(sorted(gap.index for gap in report.gaps)))
+        for relationship in self.catalog["relationship_types"]:
+            for value in (relationship["id"], relationship["grain"],
+                          *relationship["binding"]["property_columns"],
+                          *relationship["binding"]["property_columns"].values()):
+                self.assertNotIn(value, repr(report))
+        for gap in report.gaps:
+            self.assertIs(type(gap), i2.DefinitionGap)
+            self.assertEqual({field.name for field in fields(gap)}, {"index", "code"})
+        self.assertTrue(all(not isinstance(getattr(report, f.name), bytes) for f in fields(report)))
+        many = self.report((self.candidate,) * 64)
+        self.assert_blocked(many, 64)
+        self.assertLessEqual(len(many.gaps), 64 * 20)
+        self.assertEqual(len(set(many.gaps)), len(many.gaps))
+
+    def test_credential_columns_are_unavailable_and_redacted(self):
+        for excluded in ("PasswordHash", "PasswordSalt", "passwordhash", "passwordsalt"):
+            with self.subTest(column=excluded):
+                catalog = deepcopy(self.catalog)
+                mapping = catalog["relationship_types"][1]["binding"]["property_columns"]
+                mapping[next(iter(mapping))] = excluded
+                report = self.report(catalog=catalog)
+                self.assertEqual(self.codes(report), self.UNASSESSED | {
+                    "catalog-property-columns-unavailable",
+                })
+                self.assertNotIn(excluded, repr(report))
+
+    def test_no_io_validation_verification_or_seed_assessment(self):
+        with (
+            patch("builtins.open", side_effect=AssertionError("unexpected file I/O")),
+            patch.object(Path, "open", side_effect=AssertionError("unexpected path I/O")),
+            patch.object(socket, "socket", side_effect=AssertionError("unexpected socket")),
+            patch.object(socket, "create_connection", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch("validate.validate_catalog", side_effect=AssertionError),
+            patch.object(i2, "validate_catalog", side_effect=AssertionError, create=True),
+            patch.object(Verifier, "verify", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+            patch.object(i2, "prepare_import_intent", side_effect=AssertionError),
+            patch.object(source_catalog, "persist_capture", side_effect=AssertionError),
+        ):
+            report = self.report()
+            missing = self.report(catalog={**self.catalog, "relationship_types": []})
+        self.assert_blocked(report)
+        self.assert_blocked(missing)
+        self.assertEqual(self.codes(missing), self.UNASSESSED | {"catalog-relationship-missing"})
+
+
 class EntityCatalogGapReportTests(unittest.TestCase):
     """Offline comparisons against decoded, deliberately unvalidated declarations."""
 

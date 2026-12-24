@@ -418,6 +418,214 @@ class I2SeedContractTests(unittest.TestCase):
         self.assertFalse(disposition.retry_or_rebase_allowed)
 
 
+class DefinitionGapReportTests(unittest.TestCase):
+    """Unverified, offline declaration diagnostics for synthetic candidates."""
+
+    def report(self, *definitions):
+        return i2.report_definition_gaps(definitions=definitions)
+
+    def identities(self, report):
+        return tuple((gap.index, gap.code) for gap in report.gaps)
+
+    def test_incomplete_entity_reports_multiple_declaration_gaps(self):
+        candidate = replace(
+            definition(), kind="", identifier="", source_ref="", grain="",
+            key=(), property_columns=(), endpoint_columns=(),
+            duplicate_rule="", orphan_rule="",
+        )
+        report = self.report(candidate)
+        codes = {code for index, code in self.identities(report) if index == 0}
+        self.assertTrue({
+            "definition-identity-incomplete", "source-reference-incomplete",
+            "grain-incomplete", "key-incomplete", "property-mapping-incomplete",
+            "duplicate-rule-incomplete", "orphan-rule-incomplete",
+        } <= codes)
+        self.assertNotIn("endpoint-mapping-incomplete", codes)
+        self.assertEqual(report.unresolved_candidates, (0,))
+
+    def test_incomplete_relationship_requires_endpoint_mapping(self):
+        candidate = replace(
+            definition(), kind="relationship", endpoint_columns=(),
+            grain="", duplicate_rule="", orphan_rule="",
+        )
+        report = self.report(candidate)
+        self.assertEqual(set(self.identities(report)), {
+            (0, "grain-incomplete"), (0, "endpoint-mapping-incomplete"),
+            (0, "duplicate-rule-incomplete"), (0, "orphan-rule-incomplete"),
+        })
+        self.assertEqual(report.unresolved_candidates, (0,))
+
+    def test_unknown_and_ambiguous_key_mapping_are_reported(self):
+        for label, candidate in (
+            ("unknown", replace(definition(), key=("missing-key",))),
+            ("duplicate-property", replace(
+                definition(), property_columns=(("customer-id", "CustomerID"),
+                                                ("customer-id", "Name")))),
+            ("property-and-endpoint", replace(
+                definition(), kind="relationship",
+                endpoint_columns=(definition().property_columns[0],),
+                orphan_rule="")),
+        ):
+            with self.subTest(case=label):
+                report = self.report(candidate)
+                self.assertIn((0, "key-mapping-incomplete"), self.identities(report))
+                self.assertEqual(report.unresolved_candidates, (0,))
+
+    def test_composite_key_members_mapped_to_same_column_are_ambiguous(self):
+        candidate = replace(
+            definition(),
+            key=("customer-id", "name"),
+            property_columns=(("customer-id", "CustomerID"),
+                              ("name", "CustomerID")),
+        )
+        report = self.report(candidate)
+        self.assertIn((0, "key-mapping-incomplete"), self.identities(report))
+        self.assertEqual(report.unresolved_candidates, (0,))
+
+    def test_entity_requires_empty_endpoint_columns(self):
+        self.assertNotIn(
+            (0, "endpoint-mapping-incomplete"),
+            self.identities(self.report(definition())),
+        )
+        for endpoints in (
+            (definition().property_columns[0],),
+            (("customer-id",),),
+        ):
+            with self.subTest(endpoints=endpoints):
+                candidate = replace(definition(), endpoint_columns=endpoints)
+                report = self.report(candidate)
+                self.assertIn((0, "endpoint-mapping-incomplete"), self.identities(report))
+                self.assertEqual(report.unresolved_candidates, (0,))
+
+    def test_complete_candidate_is_still_unresolved_and_not_verified(self):
+        # Presence of declarations must not be mistaken for assessment.
+        candidate = replace(definition(), semantic_evidence=None)
+        report = self.report(candidate)
+        self.assertIs(type(report), i2.DefinitionGapReport)
+        self.assertEqual(report.unresolved_candidates, (0,))
+        self.assertEqual(report.gaps, ())
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.semantic_approval, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+        self.assertEqual(
+            {field.name for field in fields(report)},
+            {"unresolved_candidates", "gaps", "source_verification",
+             "catalog_reconciliation", "semantic_approval", "row_checks",
+             "persistence"},
+        )
+        for field in fields(report):
+            self.assertNotIsInstance(getattr(report, field.name), bytes)
+        for name in ("canonical_bytes", "document", "seed_bytes", "catalog_bytes"):
+            self.assertFalse(hasattr(report, name))
+
+    def test_nested_malformed_declarations_produce_fixed_gaps(self):
+        cases = (
+            ("identity kind", {"kind": 7}, "definition-identity-incomplete"),
+            ("identity name", {"identifier": None}, "definition-identity-incomplete"),
+            ("source", {"source_ref": []}, "source-reference-incomplete"),
+            ("grain", {"grain": None}, "grain-incomplete"),
+            ("key container", {"key": ["customer-id"]}, "key-incomplete"),
+            ("key member", {"key": (None,)}, "key-incomplete"),
+            ("property container", {"property_columns": None},
+             "property-mapping-incomplete"),
+            ("property pair", {"property_columns": (("customer-id",),)},
+             "property-mapping-incomplete"),
+            ("property member", {"property_columns": (("customer-id", None),)},
+             "property-mapping-incomplete"),
+            ("endpoint container", {"kind": "relationship", "endpoint_columns": None,
+                                    "orphan_rule": ""},
+             "endpoint-mapping-incomplete"),
+            ("endpoint pair", {"kind": "relationship",
+                               "endpoint_columns": (("customer-id",),),
+                               "orphan_rule": ""},
+             "endpoint-mapping-incomplete"),
+            ("duplicate rule", {"duplicate_rule": None}, "duplicate-rule-incomplete"),
+            ("orphan rule", {"orphan_rule": 42}, "orphan-rule-incomplete"),
+        )
+        for label, changes, code in cases:
+            with self.subTest(case=label):
+                report = self.report(replace(definition(), **changes))
+                self.assertIn((0, code), self.identities(report))
+                self.assertEqual(report.unresolved_candidates, (0,))
+
+    def test_input_shape_and_elements_raise_fixed_error_without_echo(self):
+        marker = "synthetic-private-input-marker"
+        for supplied in ((), None, [definition()], (definition(), marker), (None,)):
+            with self.subTest(shape=type(supplied).__name__):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.report_definition_gaps(definitions=supplied)
+                self.assertEqual(caught.exception.code, "DEFINITION_REPORT_INPUT")
+                self.assertEqual(str(caught.exception), "DEFINITION_REPORT_INPUT")
+                self.assertNotIn(marker, repr(caught.exception))
+
+    def test_top_level_and_nested_tuple_limits(self):
+        self.assertEqual(len(self.report(*(definition(),) * 64).unresolved_candidates), 64)
+        pairs = (definition().property_columns[1],) * 512
+        within_limit = replace(definition(), property_columns=pairs)
+        self.assertEqual(self.report(within_limit).unresolved_candidates, (0,))
+        cases = (
+            (definition(),) * 65,
+            (replace(definition(), key=("customer-id",) * 513),),
+            (replace(definition(), property_columns=(definition().property_columns[0],) * 513),),
+            (replace(definition(), kind="relationship", orphan_rule="",
+                     endpoint_columns=(definition().property_columns[0],) * 513),),
+            (replace(definition(), property_columns=(("customer-id",) * 513,)),),
+        )
+        for supplied in cases:
+            with self.subTest(case=cases.index(supplied)):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.report_definition_gaps(definitions=supplied)
+                self.assertEqual(caught.exception.code, "DEFINITION_REPORT_LIMIT")
+                self.assertEqual(str(caught.exception), "DEFINITION_REPORT_LIMIT")
+
+    def test_order_indexes_and_redaction_are_deterministic(self):
+        marker = "synthetic-private-string-marker"
+        first = replace(definition(marker), identifier=marker, grain="",
+                        duplicate_rule="")
+        second = definition(marker)
+        third = replace(definition(marker), kind="relationship", endpoint_columns=(),
+                        orphan_rule="")
+        report = self.report(first, second, third)
+        self.assertEqual(report, self.report(first, second, third))
+        self.assertEqual(report.unresolved_candidates, (0, 1, 2))
+        self.assertEqual(set(self.identities(report)), {
+            (0, "grain-incomplete"), (0, "duplicate-rule-incomplete"),
+            (2, "endpoint-mapping-incomplete"), (2, "orphan-rule-incomplete"),
+        })
+        self.assertNotIn(marker, repr(report))
+        for gap in report.gaps:
+            self.assertIs(type(gap), i2.DefinitionGap)
+            self.assertEqual({field.name for field in fields(gap)}, {"index", "code"})
+        reordered = self.report(third, second, first)
+        self.assertEqual(set(self.identities(reordered)), {
+            (0, "endpoint-mapping-incomplete"), (0, "orphan-rule-incomplete"),
+            (2, "grain-incomplete"), (2, "duplicate-rule-incomplete"),
+        })
+        self.assertNotIn(marker, repr(reordered))
+
+    def test_no_io_verification_or_seed_assessment(self):
+        candidate = replace(definition(), semantic_evidence=None)
+        with (
+            patch("builtins.open", side_effect=AssertionError("unexpected file I/O")),
+            patch.object(Path, "open", side_effect=AssertionError("unexpected path I/O")),
+            patch.object(socket, "socket", side_effect=AssertionError("unexpected socket")),
+            patch.object(socket, "create_connection", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError("unexpected verification")),
+            patch.object(i2, "assess_seed", side_effect=AssertionError("unexpected assessment")),
+            patch.object(i2, "prepare_import_intent", side_effect=AssertionError),
+            patch.object(source_catalog, "persist_capture", side_effect=AssertionError),
+            patch.object(source_catalog, "reject_unwired_import_writer",
+                         side_effect=AssertionError),
+        ):
+            report = self.report(candidate)
+        self.assertEqual(report.unresolved_candidates, (0,))
+        self.assertEqual(report.gaps, ())
+        self.assertEqual(report.persistence, "blocked")
+
+
 class CandidateMetadataGapReportTests(unittest.TestCase):
     """Project existing synthetic metadata only, without admitting any source."""
 

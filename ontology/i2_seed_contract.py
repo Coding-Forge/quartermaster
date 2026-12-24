@@ -44,6 +44,8 @@ _GAP_MEMBER_PATHS = frozenset({
     "object", "completeness", "object_kind", "columns", "primary_keys",
     "unique_keys", "foreign_keys", "constraints", "lineage",
 })
+MAX_DEFINITION_REPORT_ITEMS = 64
+MAX_DEFINITION_REPORT_MEMBERS = 512
 
 
 class SeedContractError(ValueError):
@@ -246,6 +248,113 @@ def report_candidate_metadata_gaps(
         ),
         mapping_evidence_hash=provenance["mapping_evidence"]["input_sha256"],
     )
+
+
+@dataclass(frozen=True)
+class DefinitionGap:
+    index: int
+    code: str
+
+
+@dataclass(frozen=True)
+class DefinitionGapReport:
+    """Declaration-shape diagnostics, not candidate admission."""
+
+    unresolved_candidates: tuple[int, ...]
+    gaps: tuple[DefinitionGap, ...]
+    source_verification: Literal["not-assessed"] = "not-assessed"
+    catalog_reconciliation: Literal["not-assessed"] = "not-assessed"
+    semantic_approval: Literal["not-assessed"] = "not-assessed"
+    row_checks: Literal["not-performed"] = "not-performed"
+    persistence: Literal["blocked"] = "blocked"
+
+
+def _definition_pairs(value: object, *, required: bool, unique: bool = True) -> bool:
+    return (
+        type(value) is tuple
+        and (bool(value) or not required)
+        and all(
+            type(pair) is tuple and len(pair) == 2
+            and _text(pair[0]) and _text(pair[1])
+            for pair in value
+        )
+        and (not unique or len({pair[0] for pair in value}) == len(value))
+    )
+
+
+def report_definition_gaps(
+    *, definitions: tuple[Definition, ...],
+) -> DefinitionGapReport:
+    """Report basic declaration gaps without verifying or admitting candidates."""
+    _require(type(definitions) is tuple and bool(definitions),
+             "DEFINITION_REPORT_INPUT")
+    _require(len(definitions) <= MAX_DEFINITION_REPORT_ITEMS,
+             "DEFINITION_REPORT_LIMIT")
+    _require(all(type(item) is Definition for item in definitions),
+             "DEFINITION_REPORT_INPUT")
+    gaps: list[DefinitionGap] = []
+    for index, definition in enumerate(definitions):
+        for members in (
+            definition.key, definition.property_columns, definition.endpoint_columns,
+        ):
+            _require(
+                type(members) is not tuple
+                or len(members) <= MAX_DEFINITION_REPORT_MEMBERS,
+                "DEFINITION_REPORT_LIMIT",
+            )
+        for mappings in (definition.property_columns, definition.endpoint_columns):
+            if type(mappings) is tuple:
+                _require(all(
+                    type(pair) is not tuple
+                    or len(pair) <= MAX_DEFINITION_REPORT_MEMBERS
+                    for pair in mappings
+                ), "DEFINITION_REPORT_LIMIT")
+        kind_valid = type(definition.kind) is str and definition.kind in (
+            "entity", "relationship"
+        )
+        key_valid = _names(definition.key)
+        property_shape = _definition_pairs(
+            definition.property_columns, required=True, unique=False
+        )
+        property_valid = _definition_pairs(definition.property_columns, required=True)
+        if definition.kind == "entity":
+            endpoint_valid = (
+                type(definition.endpoint_columns) is tuple
+                and not definition.endpoint_columns
+            )
+        else:
+            endpoint_valid = _definition_pairs(
+                definition.endpoint_columns, required=definition.kind == "relationship"
+            )
+        checks = (
+            (not kind_valid or not _text(definition.identifier),
+             "definition-identity-incomplete"),
+            (not _text(definition.source_ref), "source-reference-incomplete"),
+            (not _text(definition.grain), "grain-incomplete"),
+            (not key_valid, "key-incomplete"),
+            (not property_valid, "property-mapping-incomplete"),
+            (not endpoint_valid, "endpoint-mapping-incomplete"),
+        )
+        gaps.extend(DefinitionGap(index, code) for missing, code in checks if missing)
+        if key_valid and property_shape and (
+            definition.kind != "relationship" or endpoint_valid
+        ):
+            pairs = definition.property_columns
+            if definition.kind == "relationship":
+                pairs += definition.endpoint_columns
+            names = tuple(pair[0] for pair in pairs)
+            columns = dict(pairs)
+            if (
+                len(set(names)) != len(names)
+                or not set(definition.key) <= set(names)
+                or len({columns[name] for name in definition.key}) != len(definition.key)
+            ):
+                gaps.append(DefinitionGap(index, "key-mapping-incomplete"))
+        if not _text(definition.duplicate_rule):
+            gaps.append(DefinitionGap(index, "duplicate-rule-incomplete"))
+        if not _text(definition.orphan_rule):
+            gaps.append(DefinitionGap(index, "orphan-rule-incomplete"))
+    return DefinitionGapReport(tuple(range(len(definitions))), tuple(gaps))
 
 
 def _names(values: object) -> bool:

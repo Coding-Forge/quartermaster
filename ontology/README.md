@@ -1924,6 +1924,19 @@ make source or target requests. It neither validates definitions, keys, grains
 or duplicate/orphan rules nor completes I2-P2; those remain separately evidenced
 work.
 
+`report_definition_gaps` separately checks supplied `Definition` declarations
+for basic identity, source-reference, grain, key, mapping and duplicate/orphan
+rule presence and shape. It returns fixed gap codes and zero-based input
+positions, not supplied names, mappings, catalog or seed bytes. Every candidate
+remains unresolved even when no declaration gaps are reported: source
+verification, catalog reconciliation, semantic approval and row checks are
+not performed, and persistence remains blocked. The report does not verify
+source columns, key identity, endpoints, rule semantics, completeness against
+a catalog, or data quality. It flags entity endpoint declarations and key
+members mapped to the same column as shape gaps; it does not change
+`assess_seed`. It is not a replacement for that assessment and does not
+complete I2-P2.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

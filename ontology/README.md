@@ -1948,6 +1948,16 @@ make no source or target requests, produce no catalog or seed bytes and leave
 persistence blocked. Complete-empty key metadata is unavailable evidence, not
 proof that a deployed source has no key.
 
+`report_entity_catalog_gaps` compares explicitly supplied entity declarations
+with a supplied decoded catalog by exact entity ID, grain, ordered key and
+property-column map. Missing or duplicate entities and malformed or mismatched
+fields are reported by fixed code and input position; relationships remain
+unassessed. The catalog is not parsed or schema-validated by this comparison,
+and matching fields do not verify its property definitions, source bindings,
+physical sources, semantics or data. No catalog or seed bytes, source or target
+operations, or admission result are produced; all candidates remain unresolved
+and persistence remains blocked.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

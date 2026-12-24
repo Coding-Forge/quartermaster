@@ -1969,6 +1969,14 @@ candidates remain unresolved; the report does not validate the catalog, verify
 source identity or semantics, inspect rows, infer joins, produce seed/catalog
 bytes or permit persistence.
 
+`report_property_catalog_gaps` separately compares property IDs declared in a
+candidate's property-column map with property IDs in the matching entity or
+relationship record of a supplied decoded catalog. It reports missing,
+ambiguous or malformed property declarations by fixed code and input position.
+It does not compare property data types, nullability, units or descriptions,
+validate the catalog, verify source semantics or physical columns, inspect
+rows, or admit/import/persist the catalog.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

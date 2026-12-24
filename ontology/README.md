@@ -1958,6 +1958,17 @@ physical sources, semantics or data. No catalog or seed bytes, source or target
 operations, or admission result are produced; all candidates remain unresolved
 and persistence remains blocked.
 
+`report_relationship_catalog_gaps` separately compares relationship IDs, grain
+and property-column maps in a supplied decoded catalog. It never interprets
+the flattened endpoint mappings as source or target roles, and explicitly
+reports endpoint and relationship-key assessment as unavailable. Empty
+relationship property maps can be compared because the catalog schema permits
+them, but the existing declaration report and `assess_seed` still require
+nonempty property mappings. Entities are not assessed by this report. All
+candidates remain unresolved; the report does not validate the catalog, verify
+source identity or semantics, inspect rows, infer joins, produce seed/catalog
+bytes or permit persistence.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

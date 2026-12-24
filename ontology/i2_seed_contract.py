@@ -49,6 +49,7 @@ MAX_DEFINITION_REPORT_MEMBERS = 512
 MAX_SOURCE_REPORT_ITEMS = 64
 MAX_SOURCE_REPORT_MEMBERS = 512
 MAX_CATALOG_REPORT_ENTITIES = 64
+MAX_CATALOG_REPORT_RELATIONSHIPS = 64
 MAX_CATALOG_REPORT_MEMBERS = 512
 
 
@@ -455,26 +456,67 @@ def report_definition_source_gaps(
     )
 
 
+def _catalog_record_index(
+    catalog: object, field: str, limit: int,
+) -> tuple[dict[str, dict], set[str]]:
+    _require(type(catalog) is dict and type(catalog.get(field)) is list,
+             "CATALOG_COMPARISON_INPUT")
+    records = catalog[field]
+    _require(len(records) <= limit, "CATALOG_COMPARISON_LIMIT")
+    _require(all(type(record) is dict and _text(record.get("id")) for record in records),
+             "CATALOG_COMPARISON_INPUT")
+    by_id: dict[str, dict] = {}
+    ambiguous: set[str] = set()
+    for record in records:
+        identity = record["id"]
+        if identity in by_id:
+            ambiguous.add(identity)
+        else:
+            by_id[identity] = record
+    return by_id, ambiguous
+
+
+def _catalog_grain_gap(definition: Definition, record: dict) -> str | None:
+    grain = record.get("grain")
+    if not (type(grain) is str and len(grain) <= 2000 and bool(grain.strip())):
+        return "catalog-grain-unavailable"
+    if _text(definition.grain) and definition.grain != grain:
+        return "catalog-grain-mismatch"
+    return None
+
+
+def _catalog_columns_gap(
+    definition: Definition, record: dict, *, required: bool,
+) -> str | None:
+    binding = record.get("binding")
+    columns = binding.get("property_columns") if type(binding) is dict else None
+    _require(type(columns) is not dict or len(columns) <= MAX_CATALOG_REPORT_MEMBERS,
+             "CATALOG_COMPARISON_LIMIT")
+    columns_valid = (
+        type(columns) is dict and (bool(columns) or not required)
+        and all(
+            _text(name) and _text(column) and column.casefold() not in _EXCLUDED
+            for name, column in columns.items()
+        )
+    )
+    if not columns_valid:
+        return "catalog-property-columns-unavailable"
+    if (
+        _definition_pairs(definition.property_columns, required=required)
+        and dict(definition.property_columns) != columns
+    ):
+        return "catalog-property-columns-mismatch"
+    return None
+
+
 def report_entity_catalog_gaps(
     *, definitions: tuple[Definition, ...], catalog: dict,
 ) -> DefinitionGapReport:
     """Compare unvalidated entity declarations without admitting a catalog."""
     declarations = report_definition_gaps(definitions=definitions)
-    _require(type(catalog) is dict and type(catalog.get("entity_types")) is list,
-             "CATALOG_COMPARISON_INPUT")
-    entities = catalog["entity_types"]
-    _require(len(entities) <= MAX_CATALOG_REPORT_ENTITIES,
-             "CATALOG_COMPARISON_LIMIT")
-    _require(all(type(entity) is dict and _text(entity.get("id")) for entity in entities),
-             "CATALOG_COMPARISON_INPUT")
-    by_id: dict[str, dict] = {}
-    ambiguous: set[str] = set()
-    for entity in entities:
-        identity = entity["id"]
-        if identity in by_id:
-            ambiguous.add(identity)
-        else:
-            by_id[identity] = entity
+    by_id, ambiguous = _catalog_record_index(
+        catalog, "entity_types", MAX_CATALOG_REPORT_ENTITIES
+    )
     counts: dict[str, int] = {}
     for definition in definitions:
         if definition.kind == "entity" and _text(definition.identifier):
@@ -502,41 +544,73 @@ def report_entity_catalog_gaps(
             continue
         if duplicate_definition:
             continue
-        grain = entity.get("grain")
         key = entity.get("key")
-        binding = entity.get("binding")
-        columns = binding.get("property_columns") if type(binding) is dict else None
-        _require(
-            (type(key) is not list or len(key) <= MAX_CATALOG_REPORT_MEMBERS)
-            and (type(columns) is not dict or len(columns) <= MAX_CATALOG_REPORT_MEMBERS),
-            "CATALOG_COMPARISON_LIMIT",
-        )
-        grain_valid = (
-            type(grain) is str and len(grain) <= 2000 and bool(grain.strip())
-        )
+        _require(type(key) is not list or len(key) <= MAX_CATALOG_REPORT_MEMBERS,
+                 "CATALOG_COMPARISON_LIMIT")
         key_valid = type(key) is list and _names(tuple(key))
-        columns_valid = (
-            type(columns) is dict and bool(columns)
-            and all(
-                _text(name) and _text(column) and column.casefold() not in _EXCLUDED
-                for name, column in columns.items()
-            )
-        )
-        if not grain_valid:
-            gaps.append(DefinitionGap(index, "catalog-grain-unavailable"))
-        elif _text(definition.grain) and definition.grain != grain:
-            gaps.append(DefinitionGap(index, "catalog-grain-mismatch"))
+        grain_gap = _catalog_grain_gap(definition, entity)
+        if grain_gap:
+            gaps.append(DefinitionGap(index, grain_gap))
         if not key_valid:
             gaps.append(DefinitionGap(index, "catalog-key-unavailable"))
         elif _names(definition.key) and definition.key != tuple(key):
             gaps.append(DefinitionGap(index, "catalog-key-mismatch"))
-        if not columns_valid:
-            gaps.append(DefinitionGap(index, "catalog-property-columns-unavailable"))
-        elif (
-            _definition_pairs(definition.property_columns, required=True)
-            and dict(definition.property_columns) != columns
-        ):
-            gaps.append(DefinitionGap(index, "catalog-property-columns-mismatch"))
+        columns_gap = _catalog_columns_gap(definition, entity, required=True)
+        if columns_gap:
+            gaps.append(DefinitionGap(index, columns_gap))
+    return DefinitionGapReport(
+        declarations.unresolved_candidates,
+        tuple(gap for group in gaps_by_index for gap in group),
+    )
+
+
+def report_relationship_catalog_gaps(
+    *, definitions: tuple[Definition, ...], catalog: dict,
+) -> DefinitionGapReport:
+    """Compare unvalidated relationship declarations without resolving endpoints."""
+    declarations = report_definition_gaps(definitions=definitions)
+    by_id, ambiguous = _catalog_record_index(
+        catalog, "relationship_types", MAX_CATALOG_REPORT_RELATIONSHIPS
+    )
+    counts: dict[str, int] = {}
+    for definition in definitions:
+        if definition.kind == "relationship" and _text(definition.identifier):
+            counts[definition.identifier] = counts.get(definition.identifier, 0) + 1
+
+    gaps_by_index: list[list[DefinitionGap]] = [[] for _ in definitions]
+    for gap in declarations.gaps:
+        gaps_by_index[gap.index].append(gap)
+    for index, definition in enumerate(definitions):
+        gaps = gaps_by_index[index]
+        if definition.kind == "entity":
+            gaps.append(DefinitionGap(index, "catalog-entity-unassessed"))
+            continue
+        if definition.kind != "relationship":
+            continue
+        gaps.extend((
+            DefinitionGap(index, "catalog-relationship-endpoints-unassessed"),
+            DefinitionGap(index, "catalog-relationship-key-unassessed"),
+        ))
+        if not _text(definition.identifier):
+            continue
+        duplicate_definition = counts[definition.identifier] > 1
+        if duplicate_definition:
+            gaps.append(DefinitionGap(index, "definition-identity-ambiguous"))
+        if definition.identifier in ambiguous:
+            gaps.append(DefinitionGap(index, "catalog-relationship-ambiguous"))
+            continue
+        relationship = by_id.get(definition.identifier)
+        if relationship is None:
+            gaps.append(DefinitionGap(index, "catalog-relationship-missing"))
+            continue
+        if duplicate_definition:
+            continue
+        grain_gap = _catalog_grain_gap(definition, relationship)
+        if grain_gap:
+            gaps.append(DefinitionGap(index, grain_gap))
+        columns_gap = _catalog_columns_gap(definition, relationship, required=False)
+        if columns_gap:
+            gaps.append(DefinitionGap(index, columns_gap))
     return DefinitionGapReport(
         declarations.unresolved_candidates,
         tuple(gap for group in gaps_by_index for gap in group),

@@ -48,6 +48,8 @@ MAX_DEFINITION_REPORT_ITEMS = 64
 MAX_DEFINITION_REPORT_MEMBERS = 512
 MAX_SOURCE_REPORT_ITEMS = 64
 MAX_SOURCE_REPORT_MEMBERS = 512
+MAX_CATALOG_REPORT_ENTITIES = 64
+MAX_CATALOG_REPORT_MEMBERS = 512
 
 
 class SeedContractError(ValueError):
@@ -447,6 +449,94 @@ def report_definition_source_gaps(
                 and tuple(mapping[name] for name in definition.key) != source.primary_keys[0]
             ):
                 gaps.append(DefinitionGap(index, "source-key-mismatch"))
+    return DefinitionGapReport(
+        declarations.unresolved_candidates,
+        tuple(gap for group in gaps_by_index for gap in group),
+    )
+
+
+def report_entity_catalog_gaps(
+    *, definitions: tuple[Definition, ...], catalog: dict,
+) -> DefinitionGapReport:
+    """Compare unvalidated entity declarations without admitting a catalog."""
+    declarations = report_definition_gaps(definitions=definitions)
+    _require(type(catalog) is dict and type(catalog.get("entity_types")) is list,
+             "CATALOG_COMPARISON_INPUT")
+    entities = catalog["entity_types"]
+    _require(len(entities) <= MAX_CATALOG_REPORT_ENTITIES,
+             "CATALOG_COMPARISON_LIMIT")
+    _require(all(type(entity) is dict and _text(entity.get("id")) for entity in entities),
+             "CATALOG_COMPARISON_INPUT")
+    by_id: dict[str, dict] = {}
+    ambiguous: set[str] = set()
+    for entity in entities:
+        identity = entity["id"]
+        if identity in by_id:
+            ambiguous.add(identity)
+        else:
+            by_id[identity] = entity
+    counts: dict[str, int] = {}
+    for definition in definitions:
+        if definition.kind == "entity" and _text(definition.identifier):
+            counts[definition.identifier] = counts.get(definition.identifier, 0) + 1
+
+    gaps_by_index: list[list[DefinitionGap]] = [[] for _ in definitions]
+    for gap in declarations.gaps:
+        gaps_by_index[gap.index].append(gap)
+    for index, definition in enumerate(definitions):
+        gaps = gaps_by_index[index]
+        if definition.kind == "relationship":
+            gaps.append(DefinitionGap(index, "catalog-relationship-unassessed"))
+            continue
+        if definition.kind != "entity" or not _text(definition.identifier):
+            continue
+        duplicate_definition = counts[definition.identifier] > 1
+        if duplicate_definition:
+            gaps.append(DefinitionGap(index, "definition-identity-ambiguous"))
+        if definition.identifier in ambiguous:
+            gaps.append(DefinitionGap(index, "catalog-entity-ambiguous"))
+            continue
+        entity = by_id.get(definition.identifier)
+        if entity is None:
+            gaps.append(DefinitionGap(index, "catalog-entity-missing"))
+            continue
+        if duplicate_definition:
+            continue
+        grain = entity.get("grain")
+        key = entity.get("key")
+        binding = entity.get("binding")
+        columns = binding.get("property_columns") if type(binding) is dict else None
+        _require(
+            (type(key) is not list or len(key) <= MAX_CATALOG_REPORT_MEMBERS)
+            and (type(columns) is not dict or len(columns) <= MAX_CATALOG_REPORT_MEMBERS),
+            "CATALOG_COMPARISON_LIMIT",
+        )
+        grain_valid = (
+            type(grain) is str and len(grain) <= 2000 and bool(grain.strip())
+        )
+        key_valid = type(key) is list and _names(tuple(key))
+        columns_valid = (
+            type(columns) is dict and bool(columns)
+            and all(
+                _text(name) and _text(column) and column.casefold() not in _EXCLUDED
+                for name, column in columns.items()
+            )
+        )
+        if not grain_valid:
+            gaps.append(DefinitionGap(index, "catalog-grain-unavailable"))
+        elif _text(definition.grain) and definition.grain != grain:
+            gaps.append(DefinitionGap(index, "catalog-grain-mismatch"))
+        if not key_valid:
+            gaps.append(DefinitionGap(index, "catalog-key-unavailable"))
+        elif _names(definition.key) and definition.key != tuple(key):
+            gaps.append(DefinitionGap(index, "catalog-key-mismatch"))
+        if not columns_valid:
+            gaps.append(DefinitionGap(index, "catalog-property-columns-unavailable"))
+        elif (
+            _definition_pairs(definition.property_columns, required=True)
+            and dict(definition.property_columns) != columns
+        ):
+            gaps.append(DefinitionGap(index, "catalog-property-columns-mismatch"))
     return DefinitionGapReport(
         declarations.unresolved_candidates,
         tuple(gap for group in gaps_by_index for gap in group),

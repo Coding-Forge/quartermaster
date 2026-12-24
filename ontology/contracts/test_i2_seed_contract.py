@@ -626,6 +626,395 @@ class DefinitionGapReportTests(unittest.TestCase):
         self.assertEqual(report.persistence, "blocked")
 
 
+class DefinitionSourceGapReportTests(unittest.TestCase):
+    """Compare only injected synthetic declarations, never records or evidence."""
+
+    SOURCE_CODES = frozenset({
+        "source-reference-unresolved", "source-reference-ambiguous",
+        "source-metadata-incomplete", "property-column-unmapped",
+        "endpoint-column-unmapped", "source-key-unavailable",
+        "source-key-mismatch",
+    })
+
+    def report(self, definitions=None, sources=None):
+        return i2.report_definition_source_gaps(
+            definitions=(definition(),) if definitions is None else definitions,
+            sources=(source(),) if sources is None else sources,
+        )
+
+    def identities(self, report):
+        return tuple((gap.index, gap.code) for gap in report.gaps)
+
+    def source_codes(self, report):
+        return {gap.code for gap in report.gaps if gap.code in self.SOURCE_CODES}
+
+    def assert_unverified(self, report, count=1):
+        self.assertIs(type(report), i2.DefinitionGapReport)
+        self.assertEqual(report.unresolved_candidates, tuple(range(count)))
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.semantic_approval, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+
+    def test_exact_matching_metadata_remains_unresolved_and_unverified(self):
+        candidate = replace(definition(), semantic_evidence=None)
+        supplied = replace(
+            source(), metadata_evidence=None, identity_evidence=None,
+            lineage_evidence=None,
+        )
+        report = self.report((candidate,), (supplied,))
+        self.assertEqual(report.gaps, ())
+        self.assert_unverified(report)
+        self.assertEqual(report, self.report((candidate,), (supplied,)))
+        self.assertEqual(
+            {field.name for field in fields(report)},
+            {"unresolved_candidates", "gaps", "source_verification",
+             "catalog_reconciliation", "semantic_approval", "row_checks",
+             "persistence"},
+        )
+        with self.assertRaises(FrozenInstanceError):
+            report.persistence = "allowed"
+
+    def test_empty_sources_are_valid_but_unresolved(self):
+        report = self.report(sources=())
+        self.assertEqual(self.identities(report), ((0, "source-reference-unresolved"),))
+        self.assert_unverified(report)
+
+    def test_reference_matching_never_normalizes_or_infers_identity(self):
+        ref = source().ref
+        for changed_ref in (
+            ref.lower(), ref + "/", " " + ref, ref + " ",
+            ref.replace("Customer", "CustomerID"),
+        ):
+            with self.subTest(ref=changed_ref):
+                # All other identity fields still agree; none permit inference.
+                report = self.report(sources=(replace(source(), ref=changed_ref),))
+                self.assertEqual(
+                    self.source_codes(report), {"source-reference-unresolved"},
+                )
+                self.assert_unverified(report)
+
+    def test_duplicate_exact_refs_are_ambiguous_even_if_metadata_agrees(self):
+        for supplied in (
+            (source(), source()),
+            (source(), replace(source(), columns=("Name",), primary_keys=(("Name",),))),
+        ):
+            with self.subTest(sources=supplied):
+                report = self.report(sources=supplied)
+                self.assertEqual(
+                    self.source_codes(report), {"source-reference-ambiguous"},
+                )
+                self.assertEqual(report, self.report(sources=tuple(reversed(supplied))))
+                self.assert_unverified(report)
+
+    def test_property_and_endpoint_missing_columns_have_distinct_codes(self):
+        relationship = replace(
+            definition(), kind="relationship",
+            property_columns=(definition().property_columns[0],),
+            endpoint_columns=(definition().property_columns[1],),
+        )
+        cases = (
+            (definition(), replace(source(), columns=("CustomerID",)),
+             {"property-column-unmapped"}),
+            (relationship, replace(source(), columns=("CustomerID",)),
+             {"endpoint-column-unmapped"}),
+            (relationship, replace(source(), columns=("Name",), primary_keys=(("Name",),)),
+             {"property-column-unmapped"}),
+        )
+        for candidate, supplied, expected in cases:
+            with self.subTest(expected=expected):
+                report = self.report((candidate,), (supplied,))
+                self.assertEqual(expected, self.source_codes(report))
+                self.assert_unverified(report)
+
+    def test_column_matching_is_case_and_whitespace_exact(self):
+        for column in ("name", " Name", "Name "):
+            with self.subTest(column=column):
+                candidate = replace(
+                    definition(), property_columns=(("customer-id", "CustomerID"),
+                                                    ("name", column)),
+                )
+                self.assertEqual(
+                    self.source_codes(self.report((candidate,))),
+                    {"property-column-unmapped"},
+                )
+        for column in ("customerid", " CustomerID", "CustomerID "):
+            with self.subTest(key_column=column):
+                supplied = replace(
+                    source(), columns=(column, "Name"), primary_keys=((column,),),
+                )
+                report = self.report(sources=(supplied,))
+                self.assertIn("property-column-unmapped", self.source_codes(report))
+
+    def test_single_supplied_primary_key_mismatch_is_not_unavailable(self):
+        supplied = replace(source(), primary_keys=(("Name",),))
+        report = self.report(sources=(supplied,))
+        self.assertEqual(self.source_codes(report), {"source-key-mismatch"})
+        self.assert_unverified(report)
+
+    def test_composite_key_comparison_preserves_declared_order(self):
+        candidate = replace(definition(), key=("customer-id", "name"))
+        supplied = replace(source(), primary_keys=(("CustomerID", "Name"),))
+        self.assertEqual(self.report((candidate,), (supplied,)).gaps, ())
+        reversed_source = replace(supplied, primary_keys=(("Name", "CustomerID"),))
+        self.assertEqual(
+            self.source_codes(self.report((candidate,), (reversed_source,))),
+            {"source-key-mismatch"},
+        )
+        reversed_definition = replace(candidate, key=("name", "customer-id"))
+        self.assertEqual(
+            self.source_codes(self.report((reversed_definition,), (supplied,))),
+            {"source-key-mismatch"},
+        )
+        # Column inventory order is not primary-key order.
+        reordered_columns = replace(supplied, columns=tuple(reversed(supplied.columns)))
+        report = self.report((candidate,), (reordered_columns,))
+        self.assertEqual(report.gaps, ())
+        self.assert_unverified(report)
+
+    def test_relationship_key_can_map_through_explicit_endpoint(self):
+        candidate = replace(
+            definition(), kind="relationship",
+            property_columns=(definition().property_columns[1],),
+            endpoint_columns=(definition().property_columns[0],),
+        )
+        report = self.report((candidate,))
+        self.assertEqual(report.gaps, ())
+        self.assert_unverified(report)
+
+    def test_unavailable_or_malformed_columns_are_not_key_mismatches(self):
+        for columns in (
+            (), None, ["CustomerID", "Name"], "CustomerID",
+            (None,), (7,), (b"CustomerID",), ("",), (" ",),
+            ("CustomerID", "CustomerID"),
+            ("CustomerID", "Name", "PasswordHash"),
+            ("CustomerID", "Name", "passwordsalt"),
+        ):
+            with self.subTest(columns=columns):
+                report = self.report(sources=(replace(source(), columns=columns),))
+                codes = self.source_codes(report)
+                self.assertIn("source-metadata-incomplete", codes)
+                self.assertNotIn("source-key-mismatch", codes)
+                self.assert_unverified(report)
+
+    def test_missing_malformed_multiple_or_noncolumn_pk_is_unavailable(self):
+        for keys in (
+            (), None, ["CustomerID"], ("CustomerID",),
+            (["CustomerID"],), ((),), ((None,),), ((7,),),
+            ((b"CustomerID",),), (("",),), ((" ",),),
+            (("CustomerID", "CustomerID"),),
+            (("CustomerID",), ("Name",)),
+            (("CustomerID",), ("CustomerID",)),
+        ):
+            with self.subTest(primary_keys=keys):
+                report = self.report(sources=(replace(source(), primary_keys=keys),))
+                self.assertEqual(self.source_codes(report), {"source-key-unavailable"})
+                self.assert_unverified(report)
+        supplied = replace(source(), columns=("Name",))
+        report = self.report(sources=(supplied,))
+        self.assertIn("source-key-unavailable", self.source_codes(report))
+        self.assertNotIn("source-key-mismatch", self.source_codes(report))
+
+    def test_unique_keys_do_not_substitute_for_unavailable_or_mismatched_pk(self):
+        for keys, expected in (
+            ((), "source-key-unavailable"),
+            ((("Name",),), "source-key-mismatch"),
+        ):
+            with self.subTest(primary_keys=keys):
+                # source() already supplies a matching unique key.
+                supplied = replace(source(), primary_keys=keys)
+                self.assertEqual(self.source_codes(self.report(sources=(supplied,))), {expected})
+
+    def test_key_comparison_is_skipped_when_declaration_mapping_is_unavailable(self):
+        supplied = replace(source(), primary_keys=(("Name",),))
+        for candidate in (
+            replace(definition(), key=None),
+            replace(definition(), key=("name", "name")),
+            replace(definition(), property_columns=None),
+            replace(definition(), key=("name",),
+                    property_columns=(("customer-id", "CustomerID"),)),
+            replace(definition(), property_columns=(("customer-id", "CustomerID"),
+                                                    ("customer-id", "Name"))),
+            replace(definition(), key=("customer-id", "name"),
+                    property_columns=(("customer-id", "CustomerID"),
+                                      ("name", "CustomerID"))),
+        ):
+            with self.subTest(candidate=candidate):
+                original = i2.report_definition_gaps(definitions=(candidate,))
+                self.assertTrue(original.gaps)
+                report = self.report((candidate,), (supplied,))
+                self.assertTrue(set(original.gaps) <= set(report.gaps))
+                self.assertNotIn("source-key-mismatch", self.source_codes(report))
+                self.assert_unverified(report)
+        # A well-shaped mapping to a missing column is unmapped, not a PK mismatch.
+        supplied = replace(source(), columns=("Name",), primary_keys=(("Name",),))
+        report = self.report(sources=(supplied,))
+        self.assertEqual(self.source_codes(report), {"property-column-unmapped"})
+
+    def test_incomplete_declarations_keep_every_original_gap(self):
+        candidates = (
+            replace(definition(), kind="", identifier="", source_ref="", grain="",
+                    key=(), property_columns=(), duplicate_rule="", orphan_rule=""),
+            replace(definition(), kind="relationship", endpoint_columns=(),
+                    grain="", orphan_rule=""),
+            replace(definition(), key=("name",),
+                    property_columns=(("customer-id", "CustomerID"),)),
+            replace(definition(), property_columns=None),
+            replace(definition(), kind="relationship",
+                    endpoint_columns=(("customer-id",),)),
+        )
+        original = i2.report_definition_gaps(definitions=candidates)
+        report = self.report(candidates)
+        self.assertEqual(
+            tuple(pair for pair in self.identities(report) if pair[1] not in self.SOURCE_CODES),
+            self.identities(original),
+        )
+        self.assert_unverified(report, len(candidates))
+
+    def test_gap_grouping_follows_definition_index_not_source_order(self):
+        first = replace(definition(), grain="")
+        second = replace(definition(), source_ref=source().ref + "/")
+        third = replace(definition(), duplicate_rule="")
+        supplied = (
+            replace(source(), primary_keys=(("Name",),)),
+            replace(source(), ref=source().ref.lower()),
+        )
+        candidates = (first, second, third)
+        report = self.report(candidates, supplied)
+        self.assertEqual(set(self.identities(report)), {
+            (0, "grain-incomplete"), (0, "source-key-mismatch"),
+            (1, "source-reference-unresolved"),
+            (2, "duplicate-rule-incomplete"), (2, "source-key-mismatch"),
+        })
+        self.assertEqual(
+            tuple(gap.index for gap in report.gaps),
+            tuple(sorted(gap.index for gap in report.gaps)),
+        )
+        self.assertEqual(report, self.report(candidates, tuple(reversed(supplied))))
+        reordered = self.report((second, third, first), supplied)
+        self.assertEqual(set(self.identities(reordered)), {
+            (0, "source-reference-unresolved"),
+            (1, "duplicate-rule-incomplete"), (1, "source-key-mismatch"),
+            (2, "grain-incomplete"), (2, "source-key-mismatch"),
+        })
+        self.assert_unverified(report, 3)
+
+    def test_invalid_source_container_elements_and_refs_raise_fixed_input_code(self):
+        invalid = (
+            None, [], [source()], source(), "CustomerID",
+            (None,), (definition(),), (source(), b"CustomerID"),
+            *( (replace(source(), ref=ref),)
+               for ref in (None, 7, b"CustomerID", [], "", " ", "CustomerID" * 52) ),
+        )
+        for supplied in invalid:
+            with self.subTest(shape=type(supplied).__name__):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.report_definition_source_gaps(
+                        definitions=(definition(),), sources=supplied,
+                    )
+                self.assertEqual(caught.exception.code, "SOURCE_RECONCILIATION_INPUT")
+                self.assertEqual(str(caught.exception), "SOURCE_RECONCILIATION_INPUT")
+                self.assertNotIn("CustomerID", repr(caught.exception))
+
+    def test_source_limits_accept_boundary_and_reject_one_over(self):
+        # Repetition uses existing declarations, not invented source records.
+        within = (
+            (source(),) * 64,
+            (replace(source(), columns=("CustomerID",) * 512),),
+            (replace(source(), primary_keys=(("CustomerID",),) * 512),),
+            (replace(source(), primary_keys=(("CustomerID",) * 512,)),),
+        )
+        for supplied in within:
+            with self.subTest(boundary=supplied):
+                self.assert_unverified(self.report(sources=supplied))
+        oversized = (
+            (source(),) * 65,
+            (replace(source(), columns=("CustomerID",) * 513),),
+            (replace(source(), primary_keys=(("CustomerID",),) * 513),),
+            (replace(source(), primary_keys=(("CustomerID",) * 513,)),),
+        )
+        for supplied in oversized:
+            with self.subTest(size=len(supplied)):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    self.report(sources=supplied)
+                self.assertEqual(caught.exception.code, "SOURCE_RECONCILIATION_LIMIT")
+                self.assertEqual(str(caught.exception), "SOURCE_RECONCILIATION_LIMIT")
+
+    def test_existing_definition_input_and_limit_errors_are_preserved(self):
+        for candidates, code in (
+            ((), "DEFINITION_REPORT_INPUT"),
+            ([definition()], "DEFINITION_REPORT_INPUT"),
+            ((source(),), "DEFINITION_REPORT_INPUT"),
+            ((definition(),) * 65, "DEFINITION_REPORT_LIMIT"),
+            ((replace(definition(), key=("customer-id",) * 513),),
+             "DEFINITION_REPORT_LIMIT"),
+        ):
+            with self.subTest(code=code):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    self.report(definitions=candidates)
+                self.assertEqual(caught.exception.code, code)
+
+    def test_fixed_code_report_redacts_names_mappings_evidence_and_bytes(self):
+        candidate = replace(definition(), grain="", semantic_evidence=None)
+        supplied = replace(source(), columns=("Name",), primary_keys=())
+        report = self.report((candidate,), (supplied,))
+        self.assertEqual(set(self.identities(report)), {
+            (0, "grain-incomplete"), (0, "property-column-unmapped"),
+            (0, "source-key-unavailable"),
+        })
+        rendered = repr(report)
+        for value in (
+            candidate.identifier, candidate.source_ref, source().workspace,
+            source().deployment, "CustomerID", "Name", "customer-id",
+            "synthetic-evidence", H,
+        ):
+            self.assertNotIn(value, rendered)
+        self.assertIs(type(report.gaps), tuple)
+        for gap in report.gaps:
+            self.assertIs(type(gap), i2.DefinitionGap)
+            self.assertEqual({field.name for field in fields(gap)}, {"index", "code"})
+            self.assertIs(type(gap.index), int)
+            self.assertIs(type(gap.code), str)
+            with self.assertRaises(FrozenInstanceError):
+                gap.code = "changed"
+        for field in fields(report):
+            self.assertNotIsInstance(getattr(report, field.name), bytes)
+        for name in ("canonical_bytes", "document", "seed_bytes", "catalog_bytes"):
+            self.assertFalse(hasattr(report, name))
+        self.assert_unverified(report)
+
+    def test_no_io_verifier_import_or_seed_assessment_for_any_outcome(self):
+        candidate = replace(definition(), semantic_evidence=None)
+        supplied = replace(
+            source(), metadata_evidence=None, identity_evidence=None,
+            lineage_evidence=None,
+        )
+        with (
+            patch("builtins.open", side_effect=AssertionError("unexpected file I/O")),
+            patch.object(Path, "open", side_effect=AssertionError("unexpected path I/O")),
+            patch.object(socket, "socket", side_effect=AssertionError("unexpected socket")),
+            patch.object(socket, "create_connection", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(Verifier, "verify", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+            patch.object(i2, "prepare_import_intent", side_effect=AssertionError),
+            patch.object(source_catalog, "persist_capture", side_effect=AssertionError),
+            patch.object(source_catalog, "reject_unwired_import_writer",
+                         side_effect=AssertionError),
+        ):
+            reports = (
+                self.report((candidate,), (supplied,)),
+                self.report((candidate,), ()),
+                self.report((candidate,), (supplied, supplied)),
+                self.report((candidate,), (replace(supplied, primary_keys=()),)),
+            )
+        self.assertEqual(reports[0].gaps, ())
+        for report in reports:
+            self.assert_unverified(report)
+
+
 class CandidateMetadataGapReportTests(unittest.TestCase):
     """Project existing synthetic metadata only, without admitting any source."""
 

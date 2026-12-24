@@ -1937,6 +1937,17 @@ members mapped to the same column as shape gaps; it does not change
 `assess_seed`. It is not a replacement for that assessment and does not
 complete I2-P2.
 
+`report_definition_source_gaps` also compares those supplied declarations
+against explicitly supplied source metadata using exact source references. It
+reports unavailable or ambiguous references, incomplete metadata, unmapped
+columns and mismatches with the supplied ordered primary key. Results contain
+only input positions and fixed codes; all candidates remain unresolved. These
+comparisons do not verify deployed identity, physical columns or keys, lineage,
+semantic approval, catalog reconciliation or row data. They infer no joins,
+make no source or target requests, produce no catalog or seed bytes and leave
+persistence blocked. Complete-empty key metadata is unavailable evidence, not
+proof that a deployed source has no key.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

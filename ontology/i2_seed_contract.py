@@ -46,6 +46,8 @@ _GAP_MEMBER_PATHS = frozenset({
 })
 MAX_DEFINITION_REPORT_ITEMS = 64
 MAX_DEFINITION_REPORT_MEMBERS = 512
+MAX_SOURCE_REPORT_ITEMS = 64
+MAX_SOURCE_REPORT_MEMBERS = 512
 
 
 class SeedContractError(ValueError):
@@ -355,6 +357,100 @@ def report_definition_gaps(
         if not _text(definition.orphan_rule):
             gaps.append(DefinitionGap(index, "orphan-rule-incomplete"))
     return DefinitionGapReport(tuple(range(len(definitions))), tuple(gaps))
+
+
+def report_definition_source_gaps(
+    *, definitions: tuple[Definition, ...], sources: tuple[SourceObject, ...],
+) -> DefinitionGapReport:
+    """Compare supplied declarations only; never verify or admit a source."""
+    declarations = report_definition_gaps(definitions=definitions)
+    _require(type(sources) is tuple, "SOURCE_RECONCILIATION_INPUT")
+    _require(len(sources) <= MAX_SOURCE_REPORT_ITEMS, "SOURCE_RECONCILIATION_LIMIT")
+    _require(
+        all(type(source) is SourceObject and _text(source.ref) for source in sources),
+        "SOURCE_RECONCILIATION_INPUT",
+    )
+    by_ref: dict[str, SourceObject] = {}
+    ambiguous: set[str] = set()
+    for source in sources:
+        for members in (source.columns, source.primary_keys):
+            _require(
+                type(members) is not tuple or len(members) <= MAX_SOURCE_REPORT_MEMBERS,
+                "SOURCE_RECONCILIATION_LIMIT",
+            )
+        if type(source.primary_keys) is tuple:
+            _require(all(
+                type(key) is not tuple or len(key) <= MAX_SOURCE_REPORT_MEMBERS
+                for key in source.primary_keys
+            ), "SOURCE_RECONCILIATION_LIMIT")
+        if source.ref in by_ref:
+            ambiguous.add(source.ref)
+        else:
+            by_ref[source.ref] = source
+
+    gaps_by_index: list[list[DefinitionGap]] = [[] for _ in definitions]
+    for gap in declarations.gaps:
+        gaps_by_index[gap.index].append(gap)
+    for index, definition in enumerate(definitions):
+        gaps = gaps_by_index[index]
+        if not _text(definition.source_ref):
+            continue
+        if definition.source_ref in ambiguous:
+            gaps.append(DefinitionGap(index, "source-reference-ambiguous"))
+            continue
+        source = by_ref.get(definition.source_ref)
+        if source is None:
+            gaps.append(DefinitionGap(index, "source-reference-unresolved"))
+            continue
+        columns_valid = (
+            _names(source.columns)
+            and not any(column.casefold() in _EXCLUDED for column in source.columns)
+        )
+        if not columns_valid:
+            gaps.append(DefinitionGap(index, "source-metadata-incomplete"))
+        key_valid = (
+            columns_valid
+            and type(source.primary_keys) is tuple
+            and len(source.primary_keys) == 1
+            and _names(source.primary_keys[0])
+            and set(source.primary_keys[0]) <= set(source.columns)
+        )
+        if not key_valid:
+            gaps.append(DefinitionGap(index, "source-key-unavailable"))
+        properties_valid = _definition_pairs(definition.property_columns, required=True)
+        endpoints_valid = (
+            definition.kind == "relationship"
+            and _definition_pairs(definition.endpoint_columns, required=True)
+        )
+        if columns_valid and properties_valid and any(
+            column not in source.columns for _, column in definition.property_columns
+        ):
+            gaps.append(DefinitionGap(index, "property-column-unmapped"))
+        if columns_valid and endpoints_valid and any(
+            column not in source.columns for _, column in definition.endpoint_columns
+        ):
+            gaps.append(DefinitionGap(index, "endpoint-column-unmapped"))
+        if (
+            key_valid and _names(definition.key) and properties_valid
+            and (definition.kind != "relationship" or endpoints_valid)
+        ):
+            pairs = definition.property_columns
+            if definition.kind == "relationship":
+                pairs += definition.endpoint_columns
+            names = tuple(name for name, _ in pairs)
+            mapping = dict(pairs)
+            if (
+                len(set(names)) == len(names)
+                and set(definition.key) <= set(names)
+                and len({mapping[name] for name in definition.key}) == len(definition.key)
+                and all(mapping[name] in source.columns for name in definition.key)
+                and tuple(mapping[name] for name in definition.key) != source.primary_keys[0]
+            ):
+                gaps.append(DefinitionGap(index, "source-key-mismatch"))
+    return DefinitionGapReport(
+        declarations.unresolved_candidates,
+        tuple(gap for group in gaps_by_index for gap in group),
+    )
 
 
 def _names(values: object) -> bool:

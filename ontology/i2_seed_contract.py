@@ -617,6 +617,91 @@ def report_relationship_catalog_gaps(
     )
 
 
+def report_property_catalog_gaps(
+    *, definitions: tuple[Definition, ...], catalog: dict,
+) -> DefinitionGapReport:
+    """Compare property declarations without inferring property semantics."""
+    declarations = report_definition_gaps(definitions=definitions)
+    entity_by_id, entity_ambiguous = _catalog_record_index(
+        catalog, "entity_types", MAX_CATALOG_REPORT_ENTITIES
+    )
+    relationship_by_id, relationship_ambiguous = _catalog_record_index(
+        catalog, "relationship_types", MAX_CATALOG_REPORT_RELATIONSHIPS
+    )
+    entity_counts: dict[str, int] = {}
+    relationship_counts: dict[str, int] = {}
+    for definition in definitions:
+        if not _text(definition.identifier):
+            continue
+        if definition.kind == "entity":
+            entity_counts[definition.identifier] = (
+                entity_counts.get(definition.identifier, 0) + 1
+            )
+        elif definition.kind == "relationship":
+            relationship_counts[definition.identifier] = (
+                relationship_counts.get(definition.identifier, 0) + 1
+            )
+
+    gaps_by_index: list[list[DefinitionGap]] = [[] for _ in definitions]
+    for gap in declarations.gaps:
+        gaps_by_index[gap.index].append(gap)
+    for index, definition in enumerate(definitions):
+        gaps = gaps_by_index[index]
+        if not _text(definition.identifier):
+            continue
+        if definition.kind == "entity":
+            record, ambiguous = entity_by_id, entity_ambiguous
+            duplicate_definition = entity_counts[definition.identifier] > 1
+        elif definition.kind == "relationship":
+            record, ambiguous = relationship_by_id, relationship_ambiguous
+            duplicate_definition = relationship_counts[definition.identifier] > 1
+        else:
+            continue
+        if duplicate_definition:
+            gaps.append(DefinitionGap(index, "definition-identity-ambiguous"))
+        if definition.identifier in ambiguous:
+            gaps.append(DefinitionGap(index, "catalog-property-record-ambiguous"))
+            continue
+        record = record.get(definition.identifier)
+        if record is None:
+            gaps.append(DefinitionGap(index, "catalog-property-record-missing"))
+            continue
+        if duplicate_definition:
+            continue
+        properties = record.get("properties")
+        _require(
+            type(properties) is not list
+            or len(properties) <= MAX_CATALOG_REPORT_MEMBERS,
+            "CATALOG_COMPARISON_LIMIT",
+        )
+        properties_valid = (
+            type(properties) is list
+            and all(type(property) is dict and _text(property.get("id"))
+                    for property in properties)
+        )
+        if not properties_valid:
+            gaps.append(DefinitionGap(index, "catalog-property-definitions-unavailable"))
+            continue
+        property_ids: dict[str, int] = {}
+        for property in properties:
+            identity = property["id"]
+            property_ids[identity] = property_ids.get(identity, 0) + 1
+        if any(count > 1 for count in property_ids.values()):
+            gaps.append(DefinitionGap(index, "catalog-property-definitions-ambiguous"))
+        definition_ids = tuple(name for name, _ in definition.property_columns)
+        if (
+            len(set(definition_ids)) != len(definition_ids)
+            or any(name not in property_ids for name in definition_ids)
+        ):
+            gaps.append(DefinitionGap(index, "catalog-property-declaration-mismatch"))
+        elif set(definition_ids) != set(property_ids):
+            gaps.append(DefinitionGap(index, "catalog-property-declaration-mismatch"))
+    return DefinitionGapReport(
+        declarations.unresolved_candidates,
+        tuple(gap for group in gaps_by_index for gap in group),
+    )
+
+
 def _names(values: object) -> bool:
     return (type(values) is tuple and bool(values)
             and all(_text(v) for v in values) and len(set(values)) == len(values))

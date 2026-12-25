@@ -1708,6 +1708,97 @@ class OrphanReconciliationGapReportTests(unittest.TestCase):
         self.assert_unverified(report)
 
 
+class I2P2AggregateReconciliationGapReportTests(unittest.TestCase):
+    """Aggregate offline I2-P2 gaps without I2 admission or draft bytes."""
+
+    def setUp(self):
+        self.catalog = load_catalog(
+            Path(__file__).parent / "fixtures" / "supply-chain.catalog.json"
+        )
+        entity = self.catalog["entity_types"][1]
+        self.candidate = replace(
+            definition(), identifier=entity["id"], source_ref="",
+            grain=entity["grain"], key=tuple(entity["key"]),
+            property_columns=tuple(entity["binding"]["property_columns"].items()),
+            duplicate_rule=entity["binding"]["duplicate_policy"],
+            orphan_rule="no orphans", semantic_evidence=None,
+        )
+
+    def report(self, definitions=None, catalog=None, row_checks=(), draft_format=""):
+        return i2.report_i2_p2_reconciliation_gaps(
+            definitions=(self.candidate,) if definitions is None else definitions,
+            catalog=self.catalog if catalog is None else catalog,
+            row_checks=row_checks,
+            draft_format=draft_format,
+        )
+
+    def test_missing_and_forbidden_draft_formats_are_distinct(self):
+        report = self.report()
+        self.assertIn(i2.DefinitionGap(-1, "i2-draft-format-unavailable"),
+                      report.gaps)
+        self.assertEqual(report.unresolved_candidates, (0,))
+        self.assertEqual(report.persistence, "blocked")
+
+        for draft_format in (
+            "i1-canonical-json-0.1.0",
+            "0003_source_catalog_import",
+            "ontology_catalog_import",
+        ):
+            with self.subTest(draft_format=draft_format):
+                report = self.report(draft_format=draft_format)
+                self.assertIn(i2.DefinitionGap(-1, "i2-draft-format-not-i2"),
+                              report.gaps)
+                self.assertNotIn(draft_format, repr(report))
+
+    def test_aggregate_preserves_fixed_gap_order_and_deduplicates(self):
+        report = self.report()
+        same = self.report()
+        self.assertEqual(report, same)
+        self.assertEqual(len(report.gaps), len(set(report.gaps)))
+        self.assertTrue(all(gap.index >= -1 for gap in report.gaps))
+
+    def test_unresolved_candidates_and_blocked_status(self):
+        report = self.report((self.candidate, self.candidate),
+                             draft_format="0003_source_catalog_import")
+        self.assertEqual(report.unresolved_candidates, (0, 1))
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.semantic_approval, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+
+    def test_definition_and_catalog_limits_and_no_io(self):
+        definitions = (self.candidate,) * 64
+        report = self.report(definitions)
+        self.assertEqual(report.unresolved_candidates, tuple(range(64)))
+        with self.assertRaises(i2.SeedContractError) as caught:
+            self.report((self.candidate,) * 65)
+        self.assertEqual(caught.exception.code, "DEFINITION_REPORT_LIMIT")
+
+        catalog = deepcopy(self.catalog)
+        catalog["entity_types"] = [
+            deepcopy(catalog["entity_types"][1]) for _ in range(64)
+        ]
+        self.report(catalog=catalog)
+        catalog["entity_types"].append(deepcopy(catalog["entity_types"][1]))
+        with self.assertRaises(i2.SeedContractError) as caught:
+            self.report(catalog=catalog)
+        self.assertEqual(caught.exception.code, "CATALOG_COMPARISON_LIMIT")
+
+        with (
+            patch("builtins.open", side_effect=AssertionError),
+            patch.object(Path, "open", side_effect=AssertionError),
+            patch.object(socket, "socket", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "validate_catalog", side_effect=AssertionError, create=True),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+        ):
+            report = self.report(draft_format="unverified-synthetic-format")
+        self.assert_unverified = True
+        self.assertEqual(report.persistence, "blocked")
+
+
 class EntityCatalogGapReportTests(unittest.TestCase):
     """Offline comparisons against decoded, deliberately unvalidated declarations."""
 

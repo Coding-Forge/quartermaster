@@ -829,6 +829,51 @@ def report_orphan_reconciliation_gaps(
     )
 
 
+def report_i2_p2_reconciliation_gaps(
+    *,
+    definitions: tuple[Definition, ...],
+    catalog: dict,
+    row_checks: tuple = (),
+    draft_format: str = "",
+) -> DefinitionGapReport:
+    """Aggregate offline I2-P2 gaps without admitting or preparing I2."""
+    _require(type(definitions) is tuple and len(definitions) <= MAX_DEFINITION_REPORT_ITEMS,
+             "DEFINITION_REPORT_LIMIT")
+    reports = (
+        report_entity_catalog_gaps(definitions=definitions, catalog=catalog),
+        report_relationship_catalog_gaps(definitions=definitions, catalog=catalog),
+        report_property_catalog_gaps(definitions=definitions, catalog=catalog),
+        report_reconciliation_rule_catalog_gaps(
+            definitions=definitions, catalog=catalog
+        ),
+        report_orphan_reconciliation_gaps(
+            definitions=definitions, row_checks=row_checks
+        ),
+    )
+    gaps: list[DefinitionGap] = []
+    seen: set[DefinitionGap] = set()
+    for report in reports:
+        for gap in report.gaps:
+            if gap not in seen:
+                seen.add(gap)
+                gaps.append(gap)
+    if (
+        type(draft_format) is str
+        and draft_format in {
+            "i1-canonical-json-0.1.0",
+            "0003_source_catalog_import",
+            "ontology_catalog_import",
+        }
+    ):
+        gaps.insert(0, DefinitionGap(-1, "i2-draft-format-not-i2"))
+    elif not _text(draft_format):
+        gaps.insert(0, DefinitionGap(-1, "i2-draft-format-unavailable"))
+    return DefinitionGapReport(
+        tuple(range(len(definitions))),
+        tuple(gaps),
+    )
+
+
 def _names(values: object) -> bool:
     return (type(values) is tuple and bool(values)
             and all(_text(v) for v in values) and len(set(values)) == len(values))

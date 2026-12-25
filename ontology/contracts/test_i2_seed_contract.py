@@ -519,6 +519,91 @@ class I2SeedContractTests(unittest.TestCase):
             )
         self.assertEqual(disposition.persistence, "blocked")
 
+    def test_protected_inventory_exact_and_cleanup_refused(self):
+        disposition = i2.prepare_i2_protected_inventory(
+            baseline=baseline(), cleanup_requested=False,
+            dependency_visibility="complete", recovery_qualified=True,
+        )
+        self.assertEqual(disposition.reason, "i2-cleanup-not-requested")
+        self.assertEqual(disposition.inventory, "exact")
+        self.assertEqual(disposition.protected_artifacts, "preserved")
+        self.assertFalse(disposition.cleanup_allowed)
+        self.assertEqual(disposition.persistence, "blocked")
+        self.assertFalse(disposition.retry_allowed)
+
+        disposition = i2.prepare_i2_protected_inventory(
+            baseline=baseline(), cleanup_requested=True,
+            dependency_visibility="complete", recovery_qualified=True,
+        )
+        self.assertEqual(disposition.reason, "i2-destructive-cleanup-blocked")
+        self.assertFalse(disposition.cleanup_allowed)
+        self.assertEqual(disposition.persistence, "blocked")
+
+    def test_protected_inventory_unknown_dependencies_recovery_and_drift(self):
+        disposition = i2.prepare_i2_protected_inventory(
+            baseline=baseline(), cleanup_requested=True,
+            dependency_visibility="unknown", recovery_qualified=True,
+        )
+        self.assertEqual(disposition.reason,
+                         "i2-dependency-visibility-unknown")
+        self.assertEqual(disposition.dependency_visibility, "unknown")
+        self.assertFalse(disposition.cleanup_allowed)
+
+        disposition = i2.prepare_i2_protected_inventory(
+            baseline=baseline(), cleanup_requested=True,
+            dependency_visibility="complete", recovery_qualified=False,
+        )
+        self.assertEqual(disposition.reason, "i2-recovery-unqualified")
+        self.assertEqual(disposition.recovery, "unqualified")
+        self.assertFalse(disposition.cleanup_allowed)
+
+        drifted = replace(baseline(), tables=tuple(
+            replace(item, row_count=1)
+            if item.name == "FormatRegistry" else item
+            for item in baseline().tables
+        ))
+        disposition = i2.prepare_i2_protected_inventory(
+            baseline=drifted, cleanup_requested=True,
+            dependency_visibility="complete", recovery_qualified=True,
+        )
+        self.assertEqual(disposition.reason, "i2-inventory-mismatch")
+        self.assertEqual(disposition.inventory, "blocked")
+        self.assertEqual(disposition.protected_artifacts, "unknown")
+        self.assertFalse(disposition.cleanup_allowed)
+
+    def test_protected_inventory_strict_inputs_and_no_io(self):
+        for cleanup, visibility, recovery in (
+            (1, "complete", True),
+            (False, "unknown-other", True),
+            (False, "complete", 1),
+        ):
+            with self.subTest(cleanup=cleanup, visibility=visibility,
+                              recovery=recovery):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.prepare_i2_protected_inventory(
+                        baseline=baseline(), cleanup_requested=cleanup,
+                        dependency_visibility=visibility,
+                        recovery_qualified=recovery,
+                    )
+                self.assertEqual(caught.exception.code,
+                                 "I2_PROTECTED_INVENTORY_INPUT")
+        with (
+            patch("builtins.open", side_effect=AssertionError),
+            patch.object(Path, "open", side_effect=AssertionError),
+            patch.object(socket, "socket", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+        ):
+            disposition = i2.prepare_i2_protected_inventory(
+                baseline=baseline(), dependency_visibility="unknown",
+                recovery_qualified=False,
+            )
+        self.assertEqual(disposition.persistence, "blocked")
+        with self.assertRaises(FrozenInstanceError):
+            disposition.cleanup_allowed = True
+
+
 
 
 class DefinitionGapReportTests(unittest.TestCase):

@@ -702,6 +702,76 @@ def report_property_catalog_gaps(
     )
 
 
+def report_reconciliation_rule_catalog_gaps(
+    *, definitions: tuple[Definition, ...], catalog: dict,
+) -> DefinitionGapReport:
+    """Compare duplicate-policy declarations; orphan policy remains unassessed."""
+    declarations = report_definition_gaps(definitions=definitions)
+    entity_by_id, entity_ambiguous = _catalog_record_index(
+        catalog, "entity_types", MAX_CATALOG_REPORT_ENTITIES
+    )
+    relationship_by_id, relationship_ambiguous = _catalog_record_index(
+        catalog, "relationship_types", MAX_CATALOG_REPORT_RELATIONSHIPS
+    )
+    entity_counts: dict[str, int] = {}
+    relationship_counts: dict[str, int] = {}
+    for definition in definitions:
+        if not _text(definition.identifier):
+            continue
+        if definition.kind == "entity":
+            entity_counts[definition.identifier] = (
+                entity_counts.get(definition.identifier, 0) + 1
+            )
+        elif definition.kind == "relationship":
+            relationship_counts[definition.identifier] = (
+                relationship_counts.get(definition.identifier, 0) + 1
+            )
+
+    gaps_by_index: list[list[DefinitionGap]] = [[] for _ in definitions]
+    for gap in declarations.gaps:
+        gaps_by_index[gap.index].append(gap)
+    for index, definition in enumerate(definitions):
+        gaps = gaps_by_index[index]
+        if not _text(definition.identifier):
+            continue
+        if definition.kind == "entity":
+            record, ambiguous = entity_by_id, entity_ambiguous
+            duplicate_definition = entity_counts[definition.identifier] > 1
+        elif definition.kind == "relationship":
+            record, ambiguous = relationship_by_id, relationship_ambiguous
+            duplicate_definition = relationship_counts[definition.identifier] > 1
+        else:
+            continue
+        gaps.append(DefinitionGap(index, "catalog-orphan-rule-unassessed"))
+        if duplicate_definition:
+            gaps.append(DefinitionGap(index, "definition-identity-ambiguous"))
+        if definition.identifier in ambiguous:
+            gaps.append(DefinitionGap(index, "catalog-reconciliation-record-ambiguous"))
+            continue
+        record = record.get(definition.identifier)
+        if record is None:
+            gaps.append(DefinitionGap(index, "catalog-reconciliation-record-missing"))
+            continue
+        if duplicate_definition:
+            continue
+        binding = record.get("binding")
+        policy = binding.get("duplicate_policy") if type(binding) is dict else None
+        policy_valid = (
+            type(policy) is str
+            and len(policy) <= 2000
+            and bool(policy.strip())
+        )
+        if not policy_valid:
+            gaps.append(DefinitionGap(index, "catalog-duplicate-policy-unavailable"))
+            continue
+        if _text(definition.duplicate_rule) and definition.duplicate_rule != policy:
+            gaps.append(DefinitionGap(index, "catalog-duplicate-policy-mismatch"))
+    return DefinitionGapReport(
+        declarations.unresolved_candidates,
+        tuple(gap for group in gaps_by_index for gap in group),
+    )
+
+
 def _names(values: object) -> bool:
     return (type(values) is tuple and bool(values)
             and all(_text(v) for v in values) and len(set(values)) == len(values))

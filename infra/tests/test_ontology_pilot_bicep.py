@@ -978,7 +978,11 @@ class OntologyPilotWorkflowTests(unittest.TestCase):
         self.assertIn(new_steps, api_job)
         self.assertEqual(source.count("discover -s ontology/api -p 'test_*.py'"), 1)
         self.assertEqual(source.count("discover -s ontology/contracts/cloud_pilot -p 'test_*.py'"), 1)
-        restored = source.replace(new_steps, old_steps, 1).encode()
+        timeout = "  contracts:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n"
+        self.assertEqual(source.count(timeout), 1)
+        restored = source.replace(new_steps, old_steps, 1).replace(
+            timeout, timeout.replace("30", "15"), 1
+        ).encode()
         self.assertEqual(
             hashlib.sha1(f"blob {len(restored)}\0".encode() + restored).hexdigest(),
             "5f17ebd674153a6228386925687c41fbb64d232d",

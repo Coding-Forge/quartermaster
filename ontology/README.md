@@ -1999,6 +1999,13 @@ unavailable. The aggregate emits unresolved candidates and fixed gaps only;
 it performs no validation/admission, source or semantic verification, row
 checks, seed/catalog bytes or persistence.
 
+`prepare_i2_protected_inventory` is the pure I2-P4 inventory projection.
+It requires the exact 29-table and two protected-artifact inventory shape,
+tracks synthetic dependency visibility and recovery qualification, and always
+returns a blocked disposition. Cleanup is never enabled; unknown dependencies,
+unqualified recovery or drift preserve the protected-artifact and persistence
+blocks. It performs no I/O, SQL, live transport or cleanup.
+
 `prepare_i2_mutation_contract` is the pure I2-P3 precondition projection.
 It accepts a synthetic baseline and explicit staged audit, receipt and
 authority-fence flags. It returns only a blocked frozen disposition: bootstrap,

@@ -1131,6 +1131,76 @@ def prepare_i2_mutation_contract(
     )
 
 
+@dataclass(frozen=True)
+class ProtectedInventoryDisposition:
+    """Synthetic I2-P4 protected-inventory disposition; no cleanup operation."""
+
+    outcome: Literal["blocked"]
+    reason: str
+    inventory: Literal["exact", "blocked"]
+    protected_artifacts: Literal["preserved", "unknown"]
+    dependency_visibility: Literal["complete", "unknown"]
+    recovery: Literal["qualified", "unqualified"]
+    cleanup_allowed: Literal[False] = False
+    persistence: Literal["blocked"] = "blocked"
+    retry_allowed: Literal[False] = False
+
+
+def prepare_i2_protected_inventory(
+    *,
+    baseline: Baseline,
+    cleanup_requested: bool = False,
+    dependency_visibility: str = "unknown",
+    recovery_qualified: bool = False,
+) -> ProtectedInventoryDisposition:
+    """Projection for exact synthetic inventory and destructive-cleanup refusal."""
+    _require(type(baseline) is Baseline, "I2_PROTECTED_INVENTORY_INPUT")
+    _require(type(cleanup_requested) is bool
+             and type(recovery_qualified) is bool
+             and dependency_visibility in {"complete", "unknown"},
+             "I2_PROTECTED_INVENTORY_INPUT")
+    inventory: Literal["exact", "blocked"] = "blocked"
+    protected: Literal["preserved", "unknown"] = "unknown"
+    recovery: Literal["qualified", "unqualified"] = (
+        "qualified" if recovery_qualified else "unqualified"
+    )
+    try:
+        _baseline(baseline)
+        if any(item.row_count != 0 for item in baseline.tables):
+            raise SeedContractError("I2_PROTECTED_INVENTORY_MISMATCH")
+        if any(item.row_count != 0 for item in baseline.protected):
+            raise SeedContractError("I2_PROTECTED_INVENTORY_MISMATCH")
+        inventory = "exact"
+        protected = "preserved"
+    except SeedContractError:
+        return ProtectedInventoryDisposition(
+            outcome="blocked",
+            reason="i2-inventory-mismatch",
+            inventory="blocked",
+            protected_artifacts="unknown",
+            dependency_visibility=(
+                "complete" if dependency_visibility == "complete" else "unknown"
+            ),
+            recovery=recovery,
+        )
+    if dependency_visibility != "complete":
+        reason = "i2-dependency-visibility-unknown"
+    elif recovery_qualified is not True:
+        reason = "i2-recovery-unqualified"
+    elif cleanup_requested is False:
+        reason = "i2-cleanup-not-requested"
+    else:
+        reason = "i2-destructive-cleanup-blocked"
+    return ProtectedInventoryDisposition(
+        outcome="blocked",
+        reason=reason,
+        inventory=inventory,
+        protected_artifacts=protected,
+        dependency_visibility=dependency_visibility,
+        recovery=recovery,
+    )
+
+
 def unknown_commit_outcome() -> CommitDisposition:
     """Represent ambiguity only; never release a fence, retry or reconcile."""
     return CommitDisposition("UNKNOWN_COMMIT_OUTCOME", True, True, False)

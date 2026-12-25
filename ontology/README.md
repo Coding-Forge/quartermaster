@@ -1990,6 +1990,15 @@ seed/catalog admission or persistence.
 counts without qualifying independent evidence. It does not verify evidence,
 derive joins, inspect source rows, validate a catalog or permit persistence.
 
+`report_i2_p2_reconciliation_gaps` aggregates the existing offline entity,
+relationship, property, duplicate-policy and orphan gap reports. It also emits
+a fixed gap for supplied `i1-canonical-json-0.1.0`,
+`0003_source_catalog_import` or `ontology_catalog_import` draft formats so
+those schemas cannot be mistaken for I2. Missing draft format is explicitly
+unavailable. The aggregate emits unresolved candidates and fixed gaps only;
+it performs no validation/admission, source or semantic verification, row
+checks, seed/catalog bytes or persistence.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

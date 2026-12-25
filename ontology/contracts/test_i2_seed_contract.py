@@ -417,6 +417,109 @@ class I2SeedContractTests(unittest.TestCase):
         self.assertTrue(disposition.reconciliation_required)
         self.assertFalse(disposition.retry_or_rebase_allowed)
 
+    def test_pure_mutation_contract_bootstrap_and_format_refuse(self):
+        uninitialized = replace(baseline(), store_state_initialized=False)
+        disposition = i2.prepare_i2_mutation_contract(
+            baseline=uninitialized, audit_staged=True,
+            receipt_staged=True, authority_fence_verified=True,
+        )
+        self.assertEqual(disposition.reason, "i2-bootstrap-refused")
+        self.assertEqual(disposition.persistence, "blocked")
+        self.assertFalse(disposition.retry_allowed)
+
+        for format_id in (
+            "i1-canonical-json-0.1.0",
+            "0003_source_catalog_import",
+            "ontology_catalog_import",
+        ):
+            with self.subTest(format_id=format_id):
+                disposition = i2.prepare_i2_mutation_contract(
+                    baseline=replace(baseline(), format_id=format_id),
+                    audit_staged=True, receipt_staged=True,
+                    authority_fence_verified=True,
+                )
+                self.assertEqual(disposition.reason, "i2-format-unavailable")
+                self.assertEqual(disposition.persistence, "blocked")
+
+    def test_pure_mutation_contract_revision_audit_receipt_and_fence(self):
+        complete = replace(
+            baseline(),
+            revisions=(
+                ("CatalogVersion", 1), ("CatalogRevision", 1),
+                ("Release", 1), ("StoreState", 1), ("ChangeSet", 1),
+                ("FormatRegistry", 1), ("AuditTarget", 1),
+                ("MutationReceipt", 1),
+            ),
+        )
+        disposition = i2.prepare_i2_mutation_contract(
+            baseline=complete, audit_staged=True, receipt_staged=True,
+            authority_fence_verified=True,
+        )
+        self.assertEqual(disposition.reason,
+                         "i2-live-mutation-not-authorized")
+        self.assertEqual(disposition.audit_stage, "staged")
+        self.assertEqual(disposition.receipt_stage, "staged")
+        self.assertEqual(disposition.authority_fence, "verified")
+        self.assertEqual(disposition.persistence, "blocked")
+        self.assertFalse(disposition.retry_allowed)
+
+        disposition = i2.prepare_i2_mutation_contract(
+            baseline=baseline(), audit_staged=True, receipt_staged=True,
+            authority_fence_verified=True,
+        )
+        self.assertEqual(disposition.reason, "i2-revisions-incomplete")
+
+        cases = (
+            (False, True, True, "i2-audit-not-staged"),
+            (True, False, True, "i2-receipt-not-staged"),
+            (True, True, False, "i2-authority-fence-unverified"),
+        )
+        for audit, receipt, fence, reason in cases:
+            with self.subTest(reason=reason):
+                disposition = i2.prepare_i2_mutation_contract(
+                    baseline=complete, audit_staged=audit,
+                    receipt_staged=receipt,
+                    authority_fence_verified=fence,
+                )
+                self.assertEqual(disposition.reason, reason)
+                self.assertEqual(disposition.persistence, "blocked")
+                self.assertFalse(disposition.retry_allowed)
+
+    def test_pure_mutation_contract_rejects_malformed_inputs_and_is_frozen(self):
+        for audit, receipt, fence in (
+            (None, True, True),
+            (True, 1, True),
+            (True, True, "yes"),
+        ):
+            with self.subTest(audit=audit, receipt=receipt, fence=fence):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.prepare_i2_mutation_contract(
+                        baseline=baseline(), audit_staged=audit,
+                        receipt_staged=receipt,
+                        authority_fence_verified=fence,
+                    )
+                self.assertEqual(caught.exception.code, "I2_MUTATION_INPUT")
+        disposition = i2.prepare_i2_mutation_contract(
+            baseline=baseline(), audit_staged=True,
+            receipt_staged=True, authority_fence_verified=True,
+        )
+        with self.assertRaises(FrozenInstanceError):
+            disposition.persistence = "allowed"
+        with (
+            patch("builtins.open", side_effect=AssertionError),
+            patch.object(Path, "open", side_effect=AssertionError),
+            patch.object(socket, "socket", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+        ):
+            disposition = i2.prepare_i2_mutation_contract(
+                baseline=baseline(), audit_staged=True,
+                receipt_staged=True, authority_fence_verified=True,
+            )
+        self.assertEqual(disposition.persistence, "blocked")
+
+
 
 class DefinitionGapReportTests(unittest.TestCase):
     """Unverified, offline declaration diagnostics for synthetic candidates."""

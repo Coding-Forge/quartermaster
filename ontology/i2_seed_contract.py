@@ -1069,6 +1069,68 @@ class CommitDisposition:
     retry_or_rebase_allowed: Literal[False]
 
 
+@dataclass(frozen=True)
+class MutationContractDisposition:
+    """Synthetic I2-P3 mutation disposition; never grants live persistence."""
+
+    outcome: Literal["blocked"]
+    reason: str
+    audit_stage: Literal["staged", "not-staged"]
+    receipt_stage: Literal["staged", "not-staged"]
+    authority_fence: Literal["verified", "unverified"]
+    persistence: Literal["blocked"] = "blocked"
+    retry_allowed: Literal[False] = False
+
+
+def prepare_i2_mutation_contract(
+    *,
+    baseline: Baseline,
+    audit_staged: bool,
+    receipt_staged: bool,
+    authority_fence_verified: bool,
+) -> MutationContractDisposition:
+    """Represent pure I2 mutation preconditions; never execute or persist."""
+    _require(type(baseline) is Baseline, "I2_MUTATION_INPUT")
+    _require(type(audit_staged) is bool
+             and type(receipt_staged) is bool
+             and type(authority_fence_verified) is bool,
+             "I2_MUTATION_INPUT")
+    if baseline.store_state_initialized is not True:
+        reason = "i2-bootstrap-refused"
+    else:
+        reason = "i2-live-mutation-not-authorized"
+        _baseline(baseline)
+        if baseline.format_id in {
+            "i1-canonical-json-0.1.0",
+            "0003_source_catalog_import",
+            "ontology_catalog_import",
+        }:
+            reason = "i2-format-unavailable"
+        else:
+            revisions = dict(baseline.revisions)
+            required = {
+                "FormatRegistry", "StoreState", "ChangeSet", "CatalogVersion",
+                "CatalogRevision", "Release", "AuditTarget", "MutationReceipt",
+            }
+            if not required <= set(revisions):
+                reason = "i2-revisions-incomplete"
+            elif audit_staged is False:
+                reason = "i2-audit-not-staged"
+            elif receipt_staged is False:
+                reason = "i2-receipt-not-staged"
+            elif authority_fence_verified is False:
+                reason = "i2-authority-fence-unverified"
+    return MutationContractDisposition(
+        outcome="blocked",
+        reason=reason,
+        audit_stage="staged" if audit_staged else "not-staged",
+        receipt_stage="staged" if receipt_staged else "not-staged",
+        authority_fence=(
+            "verified" if authority_fence_verified else "unverified"
+        ),
+    )
+
+
 def unknown_commit_outcome() -> CommitDisposition:
     """Represent ambiguity only; never release a fence, retry or reconcile."""
     return CommitDisposition("UNKNOWN_COMMIT_OUTCOME", True, True, False)

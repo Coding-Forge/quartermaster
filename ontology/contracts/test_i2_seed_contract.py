@@ -1404,6 +1404,154 @@ class PropertyCatalogGapReportTests(unittest.TestCase):
         self.assertNotIn("SupplierId", repr(report))
 
 
+class ReconciliationRuleCatalogGapReportTests(unittest.TestCase):
+    """Offline duplicate/orphan reconciliation-rule comparisons."""
+
+    COMPARISON_CODES = frozenset({
+        "catalog-orphan-rule-unassessed",
+        "catalog-reconciliation-record-missing",
+        "catalog-reconciliation-record-ambiguous",
+        "catalog-duplicate-policy-unavailable",
+        "catalog-duplicate-policy-mismatch",
+        "definition-identity-ambiguous",
+    })
+
+    def setUp(self):
+        self.catalog = load_catalog(
+            Path(__file__).parent / "fixtures" / "supply-chain.catalog.json"
+        )
+        self.entity = self.catalog["entity_types"][1]
+        policy = self.entity["binding"]["duplicate_policy"]
+        self.candidate = replace(
+            definition(), identifier=self.entity["id"], source_ref="",
+            grain=self.entity["grain"], key=tuple(self.entity["key"]),
+            property_columns=tuple(self.entity["binding"]["property_columns"].items()),
+            duplicate_rule=policy, orphan_rule="no orphans",
+            semantic_evidence=None,
+        )
+
+    def report(self, definitions=None, catalog=None):
+        return i2.report_reconciliation_rule_catalog_gaps(
+            definitions=(self.candidate,) if definitions is None else definitions,
+            catalog=self.catalog if catalog is None else catalog,
+        )
+
+    def codes(self, report, index=0):
+        return {gap.code for gap in report.gaps
+                if gap.index == index and gap.code in self.COMPARISON_CODES}
+
+    def assert_unverified(self, report, count=1):
+        self.assertEqual(report.unresolved_candidates, tuple(range(count)))
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.semantic_approval, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+
+    def test_exact_duplicate_policy_and_orphan_unassessed(self):
+        report = self.report()
+        self.assertEqual(
+            self.codes(report),
+            {"catalog-orphan-rule-unassessed"},
+        )
+        self.assert_unverified(report)
+
+        mismatch = replace(
+            self.candidate, duplicate_rule="collapse-all",
+        )
+        report = self.report((mismatch,))
+        self.assertEqual(
+            self.codes(report),
+            {"catalog-orphan-rule-unassessed", "catalog-duplicate-policy-mismatch"},
+        )
+
+    def test_missing_duplicate_and_malformed_record_fields_are_independent(self):
+        catalog = deepcopy(self.catalog)
+        catalog["entity_types"].remove(catalog["entity_types"][1])
+        self.assertEqual(
+            self.codes(self.report(catalog=catalog)),
+            {
+                "catalog-orphan-rule-unassessed",
+                "catalog-reconciliation-record-missing",
+            },
+        )
+
+        catalog = deepcopy(self.catalog)
+        catalog["entity_types"].append(deepcopy(catalog["entity_types"][1]))
+        self.assertEqual(
+            self.codes(self.report(catalog=catalog)),
+            {
+                "catalog-orphan-rule-unassessed",
+                "catalog-reconciliation-record-ambiguous",
+            },
+        )
+
+        for binding in (None, {}, {"duplicate_policy": None},
+                        {"duplicate_policy": ""}, {"duplicate_policy": 7}):
+            with self.subTest(binding=binding):
+                catalog = deepcopy(self.catalog)
+                catalog["entity_types"][1]["binding"] = binding
+                self.assertEqual(
+                    self.codes(self.report(catalog=catalog)),
+                    {
+                        "catalog-orphan-rule-unassessed",
+                        "catalog-duplicate-policy-unavailable",
+                    },
+                )
+
+    def test_duplicate_definitions_relationship_and_invalid_kind_are_separate(self):
+        report = self.report((self.candidate, self.candidate))
+        self.assertEqual(
+            self.codes(report, 0),
+            {"catalog-orphan-rule-unassessed", "definition-identity-ambiguous"},
+        )
+        self.assertEqual(
+            self.codes(report, 1),
+            {"catalog-orphan-rule-unassessed", "definition-identity-ambiguous"},
+        )
+        self.assert_unverified(report, 2)
+
+        relationship = replace(
+            self.candidate, kind="relationship", identifier="requires",
+            property_columns=(("bom-id", "BOMId"), ("bom-quantity", "BOMQuantity")),
+        )
+        relationship = replace(
+            relationship,
+            duplicate_rule=self.catalog["relationship_types"][1]["binding"]["duplicate_policy"],
+        )
+        self.assertEqual(
+            self.codes(self.report((relationship,))),
+            {"catalog-orphan-rule-unassessed"},
+        )
+
+        invalid_kind = replace(self.candidate, kind="unknown")
+        self.assertEqual(self.codes(self.report((invalid_kind,))), set())
+
+    def test_catalog_limits_redaction_and_no_io(self):
+        catalog = deepcopy(self.catalog)
+        catalog["entity_types"] = [
+            deepcopy(self.entity) for _ in range(64)
+        ]
+        self.assert_unverified(self.report(catalog=catalog))
+        catalog["entity_types"].append(deepcopy(self.entity))
+        with self.assertRaises(i2.SeedContractError) as caught:
+            self.report(catalog=catalog)
+        self.assertEqual(caught.exception.code, "CATALOG_COMPARISON_LIMIT")
+
+        with (
+            patch("builtins.open", side_effect=AssertionError),
+            patch.object(Path, "open", side_effect=AssertionError),
+            patch.object(socket, "socket", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+            patch.object(i2, "prepare_import_intent", side_effect=AssertionError),
+        ):
+            report = self.report()
+        self.assert_unverified(report)
+        self.assertNotIn("collapse-identical-reject-conflicting", repr(report))
+
+
 class EntityCatalogGapReportTests(unittest.TestCase):
     """Offline comparisons against decoded, deliberately unvalidated declarations."""
 

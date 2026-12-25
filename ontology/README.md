@@ -1977,6 +1977,14 @@ It does not compare property data types, nullability, units or descriptions,
 validate the catalog, verify source semantics or physical columns, inspect
 rows, or admit/import/persist the catalog.
 
+`report_reconciliation_rule_catalog_gaps` compares an exact duplicate-rule
+text in a candidate against the catalog binding's `duplicate_policy`. Orphan
+rules are explicitly unassessed because the existing decoded catalog contract
+does not declare an orphan reconciliation field. Missing, ambiguous or malformed
+binding records remain unresolved with fixed gaps. The report performs no
+row/count reconciliation, catalog validation, source or semantic verification,
+seed/catalog admission or persistence.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

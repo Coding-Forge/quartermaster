@@ -62,6 +62,96 @@ Successful sign-in is not proof of data authorization. An application-policy
 403 is not proof that Fabric rejected a query; the application may stop it
 before SQL.
 
+### Source-catalog importer offline validation
+
+The supplied implementation handoff reports independent approval of the
+metadata importer and passing offline suites: **15 tests** in
+`ontology/contracts/test_source_catalog_import_e2e.py` and **18 tests** in
+`ontology/contracts/test_source_catalog_import_intent.py`. The end-to-end
+suite uses synthetic captures and injected fake providers/SQL collaborators.
+It covers the integrated readiness validator, fixed-scope SalesLT metadata
+reader behavior, semantic-manifest and exact-binding checks, closed authority
+and target gates, modeled append/readback/replay/unknown-outcome behavior, and
+migration artifact/checksum and DDL-denial cases. These results establish
+offline contract behavior only; they do not qualify a live source or target SQL
+provider or demonstrate target population. The documentation-only follow-up
+did not rerun tests.
+
+The migration manifest for
+[`0003_source_catalog_import.sql`](../ontology/migrations/0003_source_catalog_import.sql)
+states `execution_permitted: false` and `activation_permitted: false`.
+The runner enforces that denial even when the caller opts in and supplies a
+capable operator object. According to the execution records for this
+implementation, no live source or target reads, DDL or writes were performed for
+this importer. The code/tests do not establish external target state. Supplied
+target counts and protected-byte snapshots remain **UNVERIFIED**;
+`CatalogVersion=0` is not a target binding. No
+`CatalogVersion`, generation or head bootstrap, `SourceCatalog*` mutation,
+business-data/value import, Demo drop, or catalog population has occurred.
+There is no importer API endpoint or UI behavior.
+
+To reproduce the offline suites, use the repository root. These commands do
+not contact a source or target or execute the migration:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import_e2e.py'
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_source_catalog_import_intent.py'
+```
+
+Expected: `OK` for both suites. Passing them does not establish a qualified
+Government source/target OBO or ODBC path, exact existing target/catalog/
+version/generation/head binding, semantic authorization, authority genesis or
+provider qualification, live SQL transaction/recovery behavior, or populated
+`ontology_i2`. See the [component implementation notes](../ontology/README.md#reviewed-end-to-end-source-catalog-metadata-importer)
+for the implemented-versus-gated boundary.
+
+### Local operator Government SQL source reader — offline evidence only
+
+The newly reviewed local source reader is default-off and operator-only. Its
+dedicated `source_profile` and exact one-entry `source_allowlist` are separate
+from the target `GovernmentDatabaseProfile` and target SQL preflight; target
+configuration and preflight scope are unchanged. The source profile admits
+only one lowercase ASCII DNS label beneath the Government high-datawarehouse
+suffix, database `ingots`, source ID `saleslt-mirror`, the exact Government
+authority and SQL scope, and encryption with certificate and hostname
+validation. Its private config also requires expected tenant and subscription
+UUIDs; do not disclose those values or the endpoint.
+
+The local CLI requires explicit operator opt-in and an already approved
+Government user session. Its token remains in memory only. It uses nine fixed
+SQL statement templates for the nine allowlisted `SalesLT` objects. On
+successful capture, ten statements execute because aggregate counts run before
+and after; one template verifies the database name and is not a system-catalog
+query. The reader does not retrieve business rows, values, samples or
+credential columns. Source-observed metadata is distinct from supplied
+key/foreign-key facts, and provenance is sanitized. Any resulting capture and
+evidence sidecar are stored only in ignored, restrictive `ontology/.local/`.
+This is not hosted OBO, hosted authority, target binding/writing, import
+enablement, or a target write path. It performs no DDL, DML, catalog import or
+Demo cleanup.
+
+The Unit Tester handoff reports **14 source-configuration tests**, **355 full
+ontology contract tests**, and **38 adapter-preflight tests**. These are
+offline, fake-based results only—not live Government source qualification,
+connection evidence, or proof of a successful capture. The source-capture
+command was attempted after code review and returned
+`SOURCE_ENDPOINT_BINDING_ABSENT` before CLI token acquisition, ODBC, metadata
+queries or capture. No source metadata was read and no capture was created.
+
+From the repository root, the standard full ontology-contract command is:
+
+```bash
+cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+uv run --project ontology --locked --no-sync python -m unittest discover -s ontology/contracts -p 'test_*.py'
+```
+
+The reported test counts do not establish an approved live source binding,
+qualified Government identity/ODBC access, live source metadata, or a
+successful capture. For the operator configuration shape, exact capture
+command, approval prerequisites and troubleshooting boundaries, see the
+[local source-reader runbook](../ontology/README.md#local-operator-government-sql-source-reader).
+
 ### Release and evidence baseline
 
 | Item | Recorded baseline |
@@ -81,7 +171,194 @@ promotion initially preserved that supply-chain identity; it was **not**
 completion of the all-path OBO requirement. The later mandatory-OBO correction
 and its separate acceptance supersede that assumption.
 
+### Empty authority resource provisioning — 2026-12-15
+
+**Historical App Service resource observation, not current VM-shell evidence.**
+The later offline VM source replacement did not create, migrate, adopt, stop
+or remove these resources. Its preserved App Service parameter examples and
+deployment instructions are not valid inputs/procedures for current VM source.
+
+**User-authorized resource creation succeeded; independent post-state verdict:
+PASS for provisioning state only** (report completed
+2026-12-15T14:48:23.777736+00:00). The Azure CLI operator pinned 14 artifacts,
+created three resource groups and completed three root deployments. Architect
+review approved the creation evidence contingent on independent post-state
+inspection. A different observer then directly inspected ARM state; this does
+not claim a different human or Azure principal.
+
+Observed in `usgovarizona`: one dedicated Linux S1/Standard plan and disabled
+witness shell; two distinct `StorageV2` / `Standard_LRS` accounts with private
+containers. Public networking remains disabled with default-deny rules and no
+allow exceptions; no runtime connectivity was enabled. Ledger versioning and
+creation-time version-level immutability capability are enabled, **not retention
+protection**; the head remains mutable and nonversioned. **Disabled is not
+stopped.**
+
+The observer reports zero deviations and 12 explicit not-verifiable limitations.
+These are management field/graph observations, not test scenarios or AF3
+acceptance. Restricted evidence references (ignored local files, not public
+attachments): `.azure/authority/precheck-phase1.local.json`,
+`.azure/authority/creation-phase2.local.json` and
+`.azure/authority/postcheck-phase3.local.json`. The historical nine-test offline
+result below is separate; no tests were rerun for this documentation checkpoint.
+
+No grants, retention policies/locks/holds, key or credential operations, Blob
+writes, runtime deployment, SQL journal or identity setup, genesis or ontology
+operations were performed. ARM `Succeeded` and matching management state do not
+prove Blob emptiness, effective grants, independent custody, complete currentness/
+nonrollback, qualified clock/latch, data-plane/API behavior or production
+readiness. Operator provisioning is not future per-human OBO SQL execution.
+Government support was observed only for the exact executed resource operations,
+not general regional/service availability. **The provider is not deployed or
+qualified.** Remaining live actions still require separate approval under
+[ADR 0007](adr/0007-authority-provisioning-only-bicep.md) and the
+[AF3 gates](plan.md#historical-checkpoint-offline-af3-qualification-plan--not-qualified).
+
 ## 2. Automated test compilation
+
+### Authority Bicep provisioning-only checkpoint
+
+**Historical App Service checkpoint — 2026-12-15.** Independent
+Code Reviewer static approval covers the authority implementation, CI and
+synthetic examples. The independent tester reports
+`python3 -m unittest discover -s infra/tests -p 'test_*.py'` passed **9 tests in
+24.052 seconds**. The suite compiled all seven authority templates plus hosted
+`main.bicep` using Azure CLI/Bicep 0.46.1. `git diff --check` also passed.
+No cloud operations occurred. This checkpoint is separate from the historical
+hosted and AF2 results below; it does not revise, sum or reuse them as
+infrastructure qualification.
+
+The [infrastructure guide](../infra/README.md#authority-bicep-provisioning-only)
+now distinguishes the current VM witness from historical App Service inputs/
+existing-vault handoff and unchanged ledger/head interfaces. The
+[reviewed design](adr/0007-authority-provisioning-only-bicep.md) and
+[current plan](plan.md) retain the separate approval and AF3 gates.
+Hosted `infra/bicep/main.bicep` and
+`infra/parameters/customer.example.json` remain unchanged.
+
+#### Current offline Linux VM-shell checkpoint — 2026-12-15
+
+**Supplied independent result, not executed by this documentation author:**
+infra test author/executor `9137` reports
+`.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`
+passed **15 tests in 49.164s, zero skips**, on Python **3.13.11** with
+Bicep **0.46.1**. Eight authority templates plus hosted main compiled offline.
+`lint --no-restore` on all three changed Bicep files returned exit **0** with
+**no diagnostics**; whitespace was clean. Code Reviewer `ea35` returned final
+**APPROVED**, no findings, for all three IaC files and tests. This documentation
+is submitted for independent Architect `9ded3737` review, not self-approved.
+
+Current source is `infra/bicep/authority/witness.bicep`,
+`infra/bicep/authority/modules/witness.bicep` and the new resource-free
+`infra/bicep/authority/modules/witness-require-valid.bicep`. Ledger/head,
+their shared `require-valid.bicep`, historical witness examples and hosted
+main remain unchanged. Both preserved App Service witness examples
+(`authority.witness.example.json`, `authority.witness-key-reference.example.json`)
+and old App Service deployment instructions are **historical, not VM inputs
+or procedures**. No new VM parameter example or live command is supplied.
+
+The current suite resolves only an already installed local `bicep` executable
+from PATH or the existing `$HOME/.azure/bin/bicep`; compilation uses
+`build --no-restore --stdout` and captured in-memory JSON. It does not use
+Azure CLI auto-install/restore. The required inventory is three entry points,
+three resource modules and two guards; optional network/storage decomposition
+modules were not added. The limited ARM-expression model fails closed on
+unsupported syntax; it is **not the ARM engine**.
+
+Checks cover both wrapped/direct-module signatures, computed true-only guard
+dependencies, exact Government/resource-group scope, sealed disk profiles,
+required/wrong-mode/unknown inputs and forbidden resources/payloads. VM cases
+cover generalized image/mandatory OS profile/`FromImage`, exact account and
+computer-name constraints, unchanged single-key mapping and derived path,
+password-authentication denial and canonical RSA wire-layout equivalence
+against an independently authored standard-library decoder, including malformed
+lengths, mpints, padding/pad bits and trailing data. All four Dedicated/Reference
+× Dynamic/Static network combinations and both state-disk modes are exercised,
+including static usable-address bounds and Reference/Static prefix declarations.
+Assertions retain deny-all network posture, separate preserved state, structural
+outputs/fixed blockers and ledger/head/hosted regression fingerprints.
+The existing credential-free CI wiring is not a reported CI result; no timeout
+or CI change is part of this checkpoint.
+
+These **15 infrastructure tests** are neither additional hostname cases nor
+a runtime rerun. Keep them separate from the prior **11 focused hostname tests**
+and historical **123-test/two-corrected-test** records
+[below](#authority-witness-runtime--offline-handoff-reconciliation), and from
+the historical nine-test infrastructure result. None is additive qualification.
+
+#### Numbered offline validation procedure
+
+These are offline-only instructions for a separately assigned validator,
+**not actions or results of this documentation checkpoint**. Every step runs
+from the explicit repository root
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: independently approved source/tests, existing root `.venv`
+Python 3.13, Git, and a local Bicep compiler with required type data already
+installed/cached for offline use. Missing tooling/cache blocks this procedure;
+do not install, restore, log in, inspect protected inputs or make cloud calls.
+No cloud, deployment, private-input or live-operation approval is granted or
+required for these offline-only commands.
+
+1. **Compile and exercise synthetic graph/input checks once.** From the
+   explicit repository root above, with those existing offline prerequisites:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   .venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'
+   ```
+
+   Expect 15 tests, exit zero, `OK`, zero skips. The suite itself compiles eight
+   authority templates plus hosted main; no duplicate build is needed.
+   Missing tooling is blocked, not a skip-to-pass. Report failing test IDs,
+   safe repository paths, fixed diagnostic codes and exit status, never actual
+   account/key/parameter values. Do not fetch tooling or increase timeouts.
+2. **Lint only the changed witness files, without restore.** From that same
+   explicit repository root, if the existing local Bicep supports lint:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/witness.bicep
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/modules/witness.bicep
+   "$HOME/.azure/bin/bicep" lint --no-restore infra/bicep/authority/modules/witness-require-valid.bicep
+   ```
+
+   If the compiler was resolved from PATH instead, use `bicep` in place of
+   `"$HOME/.azure/bin/bicep"`. Expect exit zero/no diagnostics for each file.
+   Report unsupported/missing tooling as blocked; otherwise report safe path,
+   diagnostic code and each failing exit status. No upgrades or installation.
+3. **Check whitespace without changing files.** From that repository root,
+   with Git installed:
+
+   ```bash
+   cd /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch
+   git diff --check
+   ```
+
+   Expect exit zero and no whitespace errors. Report repository-relative
+   path/line diagnostics and exit status. Preserve unrelated work; do not
+   stage, clean up, commit or deploy as part of this procedure.
+
+Even a successful offline run establishes neither Government API/SKU/image
+availability nor actual ARM acceptance, real subnet configuration/address
+availability, approved administrator/private-key custody, image sanitization,
+platform-channel denial or actual isolation. Reference/Static prefix checks
+validate only a declaration; the network owner must later verify an exact
+actual configured-prefix match, no address conflicts and inherited controls.
+There is no full-runtime-suite or real Government target qualification here.
+The VM shell supplies no production trust adapter, qualified system time,
+durable cross-host/death/clone/restore exclusion, independent quarantine,
+retained genesis, native/CA profile, AF3, writer integration or ontology population.
+
+Neither does this result establish historical stopped App Service state,
+inherited locked protection, complete non-rollback Blob inventory, conditional-write behavior,
+exact-key rights, OBO/custody, qualified clock or durable startup safety.
+`enabled=false` requests disabled/offline behavior, **not a declarative stop
+guarantee**. Ledger version-level immutability capability at creation is an
+irreversible choice, **not locked retention**; no objects may precede separately
+approved and verified inherited locked protection. Operational stop/verification,
+networks, protection, permissions, Fabric/Entra/Key Vault ceremonies, runtime
+packaging/launch, Government AF3 qualification and clean final genesis remain
+separate, unperformed gates. This slice authorizes none of them.
 
 ### Independent authority foundation implementation (AF2)
 
@@ -132,6 +409,82 @@ restart controls remain qualification gates. No live token acquisition, SQL
 connection, resource inspection, provisioning, grant, migration, catalog load
 or activation was performed. Existing schema-creation evidence below is
 separate and is not reused as authority for this provider.
+
+### Authority witness runtime — offline handoff reconciliation
+
+**2026-12-15; synthetic/offline only; this documentation update awaits Architect
+review.** Prior source-alignment documentation (Docs Writer `f7922814`) was
+Architect approved (`e4e82161`). Existing independent source/builder/dependency/CI
+offline-only approval is unchanged. The final corrected-test Code Reviewer
+verdict is now **APPROVED**, with no material findings. This is not launch
+readiness or a new full-suite pass.
+
+#### Retained versus subsequent test evidence
+
+| Evidence | Observed/reported result | Boundary |
+|---|---|---|
+| Retained `full-layer-before-review-test-isolation-fixes.log` | **123 tests in 377.317s, OK** | Historical full-layer run before two test-only corrections; not rerun by the final validator. |
+| Recovered original session `2cfa0fbd-6d49-4ef2-bf21-a1b0edf09f7a` (`events.jsonl`) | Corrected targeted run: **2 PASS**, 2026-12-15 **16:17:23Z** | Session provenance, not a retained post-correction full-layer log. |
+| Subsequent independent runtime validator, reported in handoff | Exact two-test selector: exit **0**, **2 passed in 4.399s** | Corrected cases only; no full-layer rerun. |
+| Final corrected-test Code Reviewer, reported in handoff | **APPROVED**; same **2 tests passed in 5.080s**; diff check **PASS** | No material findings. Redundant broad run stopped; no new full-suite result. |
+
+The two corrected cases in
+`ontology/contracts/authority_foundation/test_runtime.py` are:
+
+- `RuntimeLifespanTests.test_tls_untrusted_chain_fails_before_external_authorization`
+  (reviewed lines 938–954): replace only the CA trust anchor, preserving a valid
+  leaf/key/SAN/fingerprint so rejection isolates certificate-chain trust.
+- `RuntimeArchiveTests.test_profile_cannot_substitute_unlocked_wheel_or_smuggle_private_path`
+  (reviewed lines 1240–1250): restore the valid wheel hash before adding the
+  unknown field, so the second rejection isolates the closed profile schema.
+
+These are test-only isolation corrections, not production behavior changes.
+The overlapping targeted runs are not summed with each other or the historical
+123 tests. There is no retained or reported completed full-layer run against the
+corrected tests.
+
+The subsequent independent validator also reports
+`uv lock --project ontology --check --offline` exit **0** (**66 packages**),
+`git --no-pager diff --check` exit **0**, and `uname -m` = **aarch64**.
+That validation performed no edits, evidence writes, install/sync, cloud calls
+or service launch. The reported whitespace checks precede this documentation
+reconciliation; they are not checks of these new edits. This documentation
+author did not execute builds/tests or independently reproduce these results.
+
+#### Existing synthetic artifact evidence and unresolved gates
+
+Safe retained evidence remains under ignored
+`ontology/.local/authority-runtime-test-release/`: the historical log above,
+`independent-evidence.json`, `synthetic-unqualified-runtime-profile.json` and
+the five siblings in `release/`. The retained build execution used
+`runpy.run_path` under the test guard with unchanged builder CLI arguments.
+The manifest records `constructed-launch-blocked`, `evidence: synthetic`,
+`native_reconciliation: not-performed-by-builder` and content-addressed worktree
+identity, not a merged SHA. Retained archive SHA-256:
+`aa6dca44e611de97f9a971b902a25bfde98b576c5d4e0a790361e32ee22b51cc`.
+These are existing records, not newly generated or rehashed artifacts.
+**`validation-results.json` does not exist; none was created, nor was any
+replacement evidence artifact.**
+
+The actual retained test host was Linux **aarch64 / CPython 3.13.11**.
+The synthetic profile asserts an x86-64 target; that is not an observed target
+inventory. Outside-checkout extraction exercised real imports, configuration,
+assembly, TLS setup and enabled lifespan, with external trust, public CA path
+and server substituted and network/native/token/listener operations forbidden.
+It proves neither a direct-TLS handshake nor effective HTTPX/ODBC trust.
+
+Still unqualified: the observed Linux x86-64/CPython target profile, approved
+selected wheel cache, unixODBC/Driver 18 and complete native closure versions/
+hashes, and approved effective CA trust. Still blocked: production trust adapter,
+current build/root/approval/key custody, qualified system UTC, durable cross-host/
+process-death launch exclusion and idle ingress quarantine, direct-TLS/exact-Host/
+hosting compatibility, AF3 qualification and clean final genesis. Synthetic
+construction and corrected-test approval establish neither a package-complete
+release nor deployment, authorized operation or closure of any launch gate.
+The [runtime guide](authority-runtime.md) describes the implemented refusal
+boundary; [operational approvals](customer-deployment.md) remain separate.
+Historical AF2, provisioning and hosted evidence are unchanged and not reused
+as qualification for this runtime.
 
 ### Fabric schema initialization evidence
 

@@ -4004,10 +4004,17 @@ No arbitrary event, SQL, repair, grant, policy language or target-registration A
 
 ### 17.2 Concrete topology and independent trust
 
+**2026-12-15 Linux VM/DNS amendment — APPROVED, DESIGN DOCUMENTATION ONLY.**
+Independent Planner `0c38b6a2` returned APPROVED with no findings, as relayed
+in the review handoff; not author self-approval.
+The witness topology/identity text below proposes the witness-only change to
+ADR 0006's originally accepted App Service selection. Prior approvals retain
+their original scope; this amendment is not executable or deployment approval.
+
 | Component | Selected proposed implementation and responsibility |
 |---|---|
 | Journal | A separate Fabric Government SQL **database**, preferably in a separately administered workspace, outside `ontology_i2` backup/restore and ordinary ontology administration. Contains full canonical intents, ordered outcomes and current projections. Not merely another schema in the ontology database. |
-| Witness/coordinator | A separately administered Government App Service application, dedicated to this provider. Validates human assertions; uses certificate-backed human OBO for journal SQL; owns the closed transaction protocol and authenticated witness responses. No existing hosted-app or initializer mount. |
+| Witness/coordinator | A dedicated, separately administered Azure Government Linux VM running the separate witness. Validates human assertions; uses certificate-backed human OBO for journal SQL; owns the closed transaction protocol and authenticated witness responses. No existing hosted-app or initializer mount. Linux is the default; Windows requires a demonstrated requirement and a new design decision. |
 | Immutable witness ledger | Dedicated Government Blob account/container with locked, inherited immutability effective at object creation, no overwrite/delete/version removal during the approved operating interval. One signed, reconstructable checkpoint per journal event at a deterministic sequence key. Independently administered from both SQL databases and the mutable head account. |
 | Serialization head | Separate Government Blob account containing one conditional-write/CAS head object. Serializes witness operations and records busy/pending state. Recoverable projection only; **not** the independent proof of currentness. No lease-expiry-based recovery. |
 | Signing | Government Key Vault asymmetric signing key, exact version pinned; witness may sign/verify only. Custodians control key management and retained public verification material. Separate approval keys, inaccessible to witness runtime, authorize genesis/policy/recovery decisions. |
@@ -4015,11 +4022,85 @@ No arbitrary event, SQL, repair, grant, policy language or target-registration A
 
 Government endpoint families are proposed allowlist constraints, not wildcard
 grants: Entra `login.microsoftonline.us`, Fabric SQL
-`*.high-database.fabric.microsoft.us`, App Service `*.azurewebsites.us`, Blob
+`*.high-database.fabric.microsoft.us`, Blob
 `*.blob.core.usgovcloudapi.net`, Key Vault `*.vault.usgovcloudapi.net`.
 Use exact protected identities, explicit qualified audiences/scopes and primary
 storage endpoints; no commercial defaults, secondary/geo failover, redirects,
 automatic account discovery or implicit credential chains.
+
+**Witness identity is not a suffix allowlist:** one independently approved
+exact bare DNS hostname is pinned in the protected root. Demonstrate DNS
+control, independently approve its matching TLS certificate identity and
+maintain separate protected TLS-key custody. No wildcard admission, aliases,
+discovery, request-selected host, port suffix or host rewrite is permitted.
+A DNS suffix or certificate alone proves neither Government hosting nor
+independent control. Compute and every supporting resource/service must be
+Government; no actual DNS name, region, SKU, principal, DNS/certificate
+issuance/control mechanism or service feature availability is selected.
+Commercial-Azure fallback is forbidden.
+
+**Hostname grammar clarification — independently Planner APPROVED;
+implemented in the separately authorized offline checkpoint.**
+`Root.api_host` is syntactically eligible **only if all** of
+the following hold on the supplied string, without transformation:
+
+- It contains only lowercase ASCII letters `a`–`z`, digits `0`–`9`, hyphens
+  and ASCII dots; total length is 3–253 ASCII characters (bytes).
+- It consists of at least two nonempty dot-separated labels, each 1–63
+  characters. Each label must fully match
+  `[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?`: first/last characters are
+  alphanumeric; hyphens are interior only. Repeated interior hyphens are
+  allowed except for the IDNA exclusion below.
+- The final label additionally starts with `[a-z]`. Single-character labels
+  are allowed, including the final label; single-label hostnames are not.
+  Numeric-only labels are allowed before the final label, never as that label.
+- No label starts with `xn--`. Unicode names and ASCII IDNA A-labels are both
+  rejected; no IDNA encode/decode or Unicode normalization is performed.
+
+Thus empty labels, leading/trailing dots, uppercase/mixed case, whitespace,
+underscores, wildcards, URLs/schemes, userinfo, paths, queries, fragments,
+percent escapes, brackets and port suffixes are rejected, not repaired.
+IPv4/IPv6 literals are rejected, including bracketed IPv6, zone identifiers
+and integer/short/octal/hexadecimal IPv4 spellings: dots/label count,
+letter-leading final label and the character rules exclude these forms.
+No trimming, lowercasing, trailing-dot removal, URL parsing, DNS resolution,
+search-domain expansion, alias discovery, default or request-derived host
+selection is permitted by this eligibility check.
+
+This deliberately chooses a bounded native-ASCII DNS subset over general
+DNS/IDNA acceptance; the letter-leading final label excludes numeric-address
+ambiguity without a resolver or new dependency. It uses the existing
+`re.fullmatch`/`require` validation pattern in `Root.check()`, retaining
+`422 invalid-protected-configuration` for syntax failure. Syntax alone
+confers no admission: retain the exact, unmodified manifest `api_host` pin
+comparison and root hash checks, direct ASGI TLS, exact certificate DNS SAN
+identity and exact ASCII Host equality (no `:443`) under §17.7. Neither
+`azurewebsites.us` nor any other suffix establishes Government placement,
+DNS ownership or independent approval; those remain separately required.
+
+**Deliberate compatibility:** lowercase non-IDNA legacy
+`<label>.azurewebsites.us` names satisfying these bounds remain syntactically
+eligible (for example, synthetic `witness-1.azurewebsites.us`); independently
+approved names such as synthetic `witness.example` become syntactically
+eligible too, not authorized targets. The old regex also accepted invalid
+labels such as `-witness.azurewebsites.us`, `witness-.azurewebsites.us` and
+labels longer than 63 characters; the new grammar rejects them without a
+legacy exception. Formerly regex-accepted `xn--` labels are also deliberately
+excluded. No existing root is rewritten or grandfathered, and no actual
+target/live compatibility or readiness is asserted.
+
+**Current executable state:** the separately authorized offline checkpoint
+replaced only `Root.check()`'s `api_host` syntax predicate in
+`ontology/authority_foundation/config.py`. It now enforces the grammar above
+rather than the historical `[a-z0-9-]+\.azurewebsites\.us` restriction.
+Per the supplied handoff, implementation and independently authored tests
+are Code Reviewer APPROVED following focused offline validation. This closes
+only the hostname-syntax implementation gap, not exact-target qualification,
+deployment or live-use gates. Manifest/hash pinning, root format, binding,
+loader, launcher and API behavior are unchanged. Direct ASGI TLS/exact Host
+remain §17.7; all WR-I owner gaps and the unavailable production adapter
+remain blockers. No actual root migration, target/live compatibility or
+readiness is established.
 
 The explicitly pinned Storage OAuth scope is
 `https://storage.azure.com/.default`. Microsoft documents
@@ -4070,7 +4151,7 @@ Actual tenant/principal/object IDs remain protected configuration.
 | Security Authority Approver | Approves root, scope and policy using an independently controlled approval key; distinct from initiating operator and runtime/deployment/storage administrators. |
 | Records/Recovery Approver | Independently approves retention/custody and genesis/recovery manifests; distinct from initiating operator and Security Authority Approver. |
 | Journal Administrator | DDL/recovery only in separately approved windows; no witness account/key administration or routine operational approval. |
-| Witness Deployment/Head Custodian | Approved App Service deployment and head account administration; no immutable-ledger/key/SQL administration or approval-key use. |
+| Witness Deployment/Head Custodian | Approved witness VM/host deployment and head account administration; no immutable-ledger/key/SQL administration or approval-key use. |
 | Immutable Records Custodian | Locked Blob retention/holds and inventory custody; no SQL/head administration or witness deployment. |
 | Signing Custodian | Key lifecycle/public verification custody; no witness deployment, SQL/head/immutable-account administration or operational approval. |
 | Witness Runtime | Narrow data-plane access below; cannot approve, deploy itself, change retention, rotate keys or administer accounts. |
@@ -4435,6 +4516,15 @@ unapproved Host/proxy headers and request-selected connection details.
 Authorization uses bearer headers only. TLS/mTLS transport, if configured, is
 additional protection, never a substitute for human authentication/OBO.
 
+For the design-approved §17.2 amendment, actual TLS ≥1.2 terminates at the ASGI
+server, with actual HTTPS scheme and the one exact bare protected Host
+matching the independently approved TLS identity. `Boundary._prepare` remains
+the unchanged exact-Host/duplicate/header-bounds/forbidden-header source trace.
+No aliases, port suffixes, Host/scheme rewrites, forwarded-header or platform
+identity trust, opportunistic header stripping or proxy TLS-termination
+substitute. The topology/DNS delta changes no REST path, method, strict
+request/response schema, status, error, auth/OBO, CORS or logging contract.
+
 Pydantic-style notation, strict/extra-forbid and §3 primitive types:
 
 ```text
@@ -4594,26 +4684,55 @@ Later approval/qualification blockers are concrete:
    transaction-owning writer and exact OBO outcome verifier, genesis linkage and
    pre-write gate integration. All remain blocked, even after provider
    implementation; subsequent named-target live authorizations are separate.
+6. **Design-approved Linux VM/DNS amendment:** independently establish Government
+   placement/support of compute and every supporting resource/service, DNS
+   control, approved exact bare DNS/TLS identity and separate TLS-key custody.
+   Qualify the actual direct-ASGI TLS ≥1.2/Host/complete-header path, protected
+   durable exclusive state, maintenance/death/clone/restore single-use
+   exclusion and independent idle/death/uncertain-cleanup ingress fencing.
+   Preserve qualified SYSTEM UTC uncertainty ≤1s, bounded synchronous calls,
+   consume-before-latch, post-claim/pre-listener refusal, independent durable
+   genesis retention and no authority-serving restart/failover or automatic
+   recovery. All U-S/R/O/H/T/N gaps remain open; the production adapter remains
+   unavailable and use remains blocked. The offline hostname implementation
+   in §17.2 closes only the former syntax restriction, not these qualification
+   gates. Public documentation, a VM, capacity one, a local latch or ordinary
+   Blob acknowledgement closes none of these gates.
 
    ## 18. PROPOSED — bounded metadata-only `ontology_i2` catalog surface
 
-   **Date:** 2026-12-21. This is a task-specific future REST design for the
-   metadata-only candidate scope in
+   **Date:** 2026-12-21. This is a task-specific REST design for bounded
+   metadata-only candidate preparation in
    [`fabric-sql-ontology-design.md` §13](architecture/fabric-sql-ontology-design.md#13-bounded-metadata-only-ontology_i2-catalog-delta).
-   It is not a deployed route, current UI read path, live SQL writer, authority
-   integration, source capture, or population result. The current local
+   The user has authorized the scoped source reads/import subject to technical
+   capability. No live operation was performed for this document change. The
+   exact current technical blocker to durable target import is the absence of
+   an enabled governed metadata-import writer/authority path, not missing user
+   approval. This contract does not make that path available. It is not a
+   deployed route, current UI read path, live SQL writer, authority
+   integration, persisted source capture, or population result. The current local
    `ontology/api/app.py` remains a loopback/test-identity SQLite prototype. The
    hosted `foundry/service/hosted.py` remains a separate application. Do not
    retarget either implementation or describe either as implementing this
    contract.
+
+   **Checkpoint disposition:** The route in §18.3 and its live/OBO reader are
+   deferred and outside the current offline-candidate-only checkpoint. The
+   current implementation adds no endpoint, live reader, or durable writer.
+   The route and HTTP outcomes below remain future proposals, not deployed
+   behavior. User authorization is present; the absent technical read path and
+   governed writer are not missing-approval blockers.
 
    ### 18.1 Closed catalog scope and representations
 
    This contract uses only the exact nine mirrored `SalesLT.*` candidates, five
    `qm_gold_*` tables, and eleven `qm_silver_*` candidates enumerated in
    architecture §13.1. No Bronze objects, source rows, row counts, source samples,
-   `dbo` utilities, unreplicated objects, `PasswordHash`/`PasswordSalt` properties,
-   or cross-source relationship edges are admitted. A Silver-to-Gold lineage
+   `dbo` utilities, system/unreplicated objects, `PasswordHash`/`PasswordSalt`
+   properties, or cross-source relationship edges are admitted. Silver metadata
+   is prepared for admission only when tracked and verified direct lineage from
+   persisted table inputs to one of the five named Gold outputs exists;
+   otherwise it remains unresolved. A Silver-to-Gold lineage
    link is verified only when the relevant notebook directly reads that persisted
    Silver table as a table input. Use the per-output input matrix in architecture
    §13.1: notably, the two Gold outputs from `build_silver_gold.ipynb` are
@@ -4628,12 +4747,33 @@ Later approval/qualification blockers are concrete:
    The existing catalog JSON Schema 1.0.0 remains authoritative for catalog
    definitions. This API does not extend it with source-capture fields or treat
    Pydantic envelopes as an alternate catalog schema. Captured physical SQL
-   metadata, notebook lineage evidence, completeness and import outcome are
-   separate provenance DTOs referencing immutable capture artifacts. Preserve
-   `SourceCatalogArtifact` bytes and `SourceCatalogImportReceipt` rows exactly;
-   these names denote protected evidence, not new schema claims or permission to
-   rewrite/delete. Do not expose protected artifact bytes directly. Return only an
-   admitted, credential-filtered projection.
+   metadata and notebook lineage are transient candidate DTOs, not persisted
+   capture/import artifacts. No target mappings, columns, joins or catalog
+   document are invented by this contract. Preserve `SourceCatalogArtifact`
+   bytes and `SourceCatalogImportReceipt` rows exactly; these names denote
+   protected existing evidence, not new schema claims or permission to
+   rewrite/delete. Do not expose protected artifact bytes directly.
+
+   User-supplied expected table counts are explicitly unverified and are not
+   observations or acceptance evidence:
+
+   | Table | Expected count (unverified) |
+   |---|---:|
+   | `DemoCatalog` | 1 |
+   | `DemoExtension` | 1 |
+   | `DemoImportReceipt` | 2 |
+   | `DemoPublicationExtension` | 1 |
+   | `DemoRecord` | 6 |
+   | `DemoPublishedCatalog` | 0 |
+   | `DemoPublicationEvent` | 0 |
+   | `SourceCatalogArtifact` | 1 |
+   | `SourceCatalogImportReceipt` | 1 |
+   | All other listed tables | 0 |
+
+   Do not treat these expected counts as verified live state or as permission to
+   modify a table. Existing `SourceCatalogArtifact` bytes and
+   `SourceCatalogImportReceipt` rows remain preserved irrespective of actual
+   counts.
 
    ### 18.2 Strict DTOs
 
@@ -4669,7 +4809,14 @@ Later approval/qualification blockers are concrete:
    SourceKeyFact = {
      constraint_ref: MetadataValue[Id],
      columns: list[SqlIdentifier, min=1, max=64],
-     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable"
+     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable",
+     constraint_state: MetadataValue[Text]
+   }
+   SourceUniqueKeyFact = {
+     constraint_ref: MetadataValue[Id],
+     columns: list[SqlIdentifier, min=1, max=64],
+     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable",
+     constraint_state: MetadataValue[Text]
    }
    SourceForeignKeyFact = {
      constraint_ref: MetadataValue[Id],
@@ -4677,7 +4824,9 @@ Later approval/qualification blockers are concrete:
      source_columns: list[SqlIdentifier, min=1, max=64],
      target_object_ref: Id,
      target_columns: list[SqlIdentifier, min=1, max=64],
-     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable"
+     target_constraint_ref: MetadataValue[Id],
+     declaration_state: "declared"|"unknown"|"not-captured"|"unavailable",
+     constraint_state: MetadataValue[Text]
    }
    CapturedObject = {
      source_ref: Id,
@@ -4691,23 +4840,12 @@ Later approval/qualification blockers are concrete:
      columns: list[CapturedColumn, max=512],
      primary_keys: list[SourceKeyFact, max=64],
      primary_key_capture_state: ConstraintCaptureState,
+     unique_keys: list[SourceUniqueKeyFact, max=64],
+     unique_key_capture_state: ConstraintCaptureState,
      foreign_keys: list[SourceForeignKeyFact, max=256],
      foreign_key_capture_state: ConstraintCaptureState,
      exclusion_policy: list["credential-columns-filtered"],
      gaps: list[FixedGap, max=100]
-   }
-   SourceCaptureView = {
-     capture_id: UUID,
-     source_ref: Id,
-     artifact_hash: Hash,
-     captured_at: UtcInstant,
-     capture_contract: Id,
-     capture_method: Id,
-     capture_tool_version: Text,
-     completeness: CaptureCompleteness,
-     objects: list[CapturedObject, max=64],
-     stamp: Stamp,
-     correlation_id: UUID
    }
    NotebookEvidenceRef = {
      notebook_ref: Id,
@@ -4725,47 +4863,44 @@ Later approval/qualification blockers are concrete:
      evidence: NotebookEvidenceRef,
      completeness: "complete"|"partial"|"unavailable"
    }
-   CatalogObjectView = {
-     source_ref: Id,
-     object_ref: Id,
-     layer: CandidateLayer,
-     admission: AdmissionState,
-     catalog_definition_id: Id|null,
-     capture_id: UUID|null,
-     artifact_hash: Hash|null,
-     columns: list[CapturedColumn, max=512],
-     ontology_properties: list[CatalogPropertyView, max=512],
-     source_keys: list[SourceKeyFact, max=64],
-     source_foreign_keys: list[SourceForeignKeyFact, max=256],
-     lineage: list[LineageView, max=128],
-     completeness: CaptureCompleteness,
-     stamp: Stamp
-   }
-   SourceCaptureRequest = Mutation + {
+   MetadataCandidateRequest = {
      source_scope: "saleslt-mirror"|"quartermaster-lakehouse",
      candidate_refs: list[Id, min=1, max=16]
    }
-   MetadataImportRequest = Mutation + {
-     expected_revision: Revision,
-     capture_ids: list[UUID, min=1, max=16],
-     notebook_evidence: list[NotebookEvidenceRef, max=64]
+   MetadataCandidateResult = {
+     outcome: "prepared"|"blocked",
+     objects: list[CapturedObject, max=64],
+     lineage: list[LineageView, max=128],
+     completeness: CaptureCompleteness,
+     persisted: Literal[False],
+     target_import_committed: Literal[False],
+     catalog_revision_advanced: Literal[False],
+     reload_supported: Literal[False],
+     correlation_id: UUID
    }
    ```
 
    `FixedGap` uses a fixed gap code and bounded safe object/member path, not raw
-   SQL error text or arbitrary source prose. `CatalogPropertyView` distinguishes
-   the ontology property type/null semantics/mapping from the captured native SQL
-   type and its metadata state. `object_kind`, collation and character semantics
-   retain their source metadata state; a value is never inferred when it is
-   unknown, not captured, excluded or unavailable. The key/FK capture-state
-   fields describe completeness of each declaration set: `complete` with an
-   empty list means the source was checked and no declarations were supplied;
-   partial, unknown, not-captured or unavailable sets do not establish absence.
-   `constraint_ref` preserves whether the source declaration identity is known,
-   while each fact preserves its declaration state. `capture_contract` identifies
-   the DTO/contract version; `capture_method` and `capture_tool_version` separately
-   identify how and with which tool version the immutable artifact was captured.
-   The API does not infer a catalog property from every captured column.
+   SQL error text or arbitrary source prose. `object_kind`, collation and
+   character semantics retain their source metadata state; a value is never
+   inferred when it is unknown, not captured, excluded or unavailable. Each
+   primary-key, unique-key and foreign-key capture-state field describes the
+   completeness of that declaration set: `complete` with an empty list means
+   the source was checked and no declarations were supplied; partial, unknown,
+   not-captured or unavailable sets do not establish absence. Constraint identity
+   and supplied state are retained without normalizing source state codes.
+   Ordered key/FK columns remain in supplied order. A captured FK is eligible
+   only if its ordered target columns exactly match the complete ordered columns
+   of a captured primary or unique key on the exact source-qualified target
+   object; if `target_constraint_ref` is known it must identify that key. No
+   inferred or name-only target is accepted.
+
+   Existing capture readers and bytes remain unchanged. A new capture contract
+   must be versioned and read alongside legacy formats; legacy captures that
+   lack unique-key/state facts retain those facts as not captured or unavailable
+   and cannot be promoted to complete evidence. No legacy bytes are rewritten.
+   This API does not infer a catalog property or target mapping from a captured
+   column.
    `LineageView` is emitted for a Silver-to-Gold pair only when its source is a
    persisted Silver table directly read by the notebook that produces the Gold
    output, as specified in architecture §13.1. Notebook evidence may document
@@ -4774,59 +4909,52 @@ Later approval/qualification blockers are concrete:
    output has no direct Silver table input, no Silver-to-Gold `LineageView` is
    returned for it.
 
-   Capture references and candidate refs resolve through protected server
-   configuration to the exact approved source identities and allowlists. A
-   request cannot supply a server, database, schema wildcard, connection string,
-   query, SQL, arbitrary table, principal, credential, policy or source endpoint.
-   For SalesLT the candidate registry is exactly the nine table names in §18.1;
-   for curated Lakehouse metadata it is exactly the five Gold and eleven Silver
-   candidates. The DTO's `max=16` is the safe per-request total because
-   `source_scope` selects exactly one registry: a SalesLT request is additionally
-   limited to at most nine candidate refs, while a Lakehouse request is limited
-   to at most sixteen (five Gold plus eleven Silver). Reject duplicate refs and
-   any ref outside the selected scope's exact allowlist; refs may narrow, never
-   expand, that set. Silver refs may be retained as unresolved capture evidence,
-   but a Silver candidate is admitted to the catalog only after verified direct
-   table-input lineage to at least one of the five named Gold outputs, as
-   specified in §18.1 and architecture §13.1. Unverified Silver lineage remains
-   unresolved and cannot be promoted or imported as an admitted catalog object.
+   Candidate refs resolve through protected server configuration to the exact
+   approved source identities and allowlists. A request cannot supply a server,
+   database, schema wildcard, connection string, query, SQL, arbitrary table,
+   principal, credential, policy or source endpoint. For SalesLT the candidate
+   registry is exactly the nine table names in §18.1; for curated Lakehouse
+   metadata it is exactly the five Gold and eleven Silver candidates. The DTO's
+   `max=16` is the safe per-request total because `source_scope` selects exactly
+   one registry: a SalesLT request is additionally limited to at most nine
+   candidate refs, while a Lakehouse request is limited to at most sixteen (five
+   Gold plus eleven Silver). Reject duplicate refs and any ref outside the
+   selected scope's exact allowlist; refs may narrow, never expand, that set.
+   Silver candidates remain unresolved unless tracked and verified direct
+   table-input lineage to at least one of the five named Gold outputs is
+   established, as specified in §18.1 and architecture §13.1.
 
-   ### 18.3 Proposed routes and outcomes
+   ### 18.3 Proposed route and outcome
 
-   All paths below are future `/ontology/v1` surfaces. Source capture creation is
-   an operator-controlled, separately gated operation; it is not a browser
-   capability and is unavailable until the exact live-source read gate and
-   authenticated capture adapter are independently approved. Catalog reads and
-   mutations require current admission, current generation/authority fencing and
-   the caller's certificate-backed OBO for every Fabric read.
+   This is a future `/ontology/v1` candidate-preparation surface, not a catalog
+   browser or import writer. The user has authorized the scoped metadata source
+   reads/import subject to technical capability. Every live Fabric source read
+   requires current admission and the caller's certificate-backed OBO; exact
+   source identities and candidate allowlists come from protected server
+   configuration. Existing trusted Government endpoint, issuer/audience/client,
+   TLS/hostname, strict JSON, request-limit, CORS and safe logging requirements
+   in §§2–4 and 9 apply. No wildcard CORS, client-selected endpoint, app-identity
+   SQL fallback, or UI is introduced.
 
    | Method and path | Request/selector | Success and constraints |
    |---|---|---|
-   | `POST /source-captures` | `SourceCaptureRequest`; allowlisted scope and candidate IDs only. | 201 `SourceCaptureView`. Captures schema metadata only; does not read rows. A faithfully partial capture may be retained and returned with explicit gaps; it is never promoted implicitly. |
-   | `GET /source-captures/{capture_id}` | Exact capture ID; no raw artifact download. | 200 `SourceCaptureView`, with credential columns filtered. Current source/metadata admission applies; no source access fallback. |
-   | `GET /catalogs/{catalog_id}/objects` | Existing page selector plus required `layer`; optional admitted `source_ref` and `admission` filter. | 200 `Page[CatalogObjectView]`; stable ordering and current catalog/scope filtering. Candidate status does not imply publication. |
-   | `GET /catalogs/{catalog_id}/objects/{source_ref}/{object_ref}` | Exact source-qualified `{source_ref, object_ref}` path pair and paired version/checkpoint selector. | 200 `CatalogObjectView`; the pair must resolve to the same admitted captured/catalog object. Metadata and ontology definitions remain distinct. No implicit source replacement. |
-   | `GET /catalogs/{catalog_id}/lineage` | Page selector and optional exact source/output object refs. | 200 page of `LineageView`; only notebook-backed lineage, never a semantic relationship or business-row result. |
-   | `GET /catalogs/{catalog_id}/versions/{version}/relationship-types` | Existing catalog/version inspection selector. | 200 page of catalog relationship definitions and their exact source/key mappings; no source FK is automatically converted into an ontology definition. |
-   | `POST /catalogs/{catalog_id}/versions/{version}/source-imports` | `MetadataImportRequest`, including expected aggregate revision and universal `Mutation` fields. | 200 `MutationResult`; append one audited catalog revision only after the referenced captures and notebook evidence pass scope, integrity, exact-candidate, schema, same-source and completeness checks. |
-   | `PUT /catalogs/{catalog_id}/versions/{version}` | Existing `DraftEdit` full-document request from §5. | 200 `MutationResult`; remains the authoring surface for explicit relationship definitions, subject to schema and same-source endpoint checks. No relationship-instance endpoint is defined. |
+   | `POST /metadata-import-candidates` | `MetadataCandidateRequest`; fixed scope and candidate refs only. | 200 `MetadataCandidateResult`. Reads metadata only and prepares an in-memory candidate response. `outcome="blocked"` with explicit gaps is valid when required metadata or Silver lineage is incomplete; it is not an import. No target write or persistent source capture. |
 
-   `POST /source-captures` records a source-capture operation; it does not change
-   the catalog's expected revision. `POST .../source-imports` is the catalog
-   mutation and must include the current expected revision and store generation.
-   The source capture and catalog import are not a distributed transaction. An
-   already committed capture remains immutable if a later catalog import fails.
-   Every import result identifies the exact capture digest(s), catalog revision
-   and audit receipt only when that catalog transaction is proven committed.
+   Reject duplicate refs, refs outside the exact selected allowlist, and
+   candidate counts exceeding nine for SalesLT or sixteen for Lakehouse. The
+   endpoint captures no source rows, statistics or samples. It does not construct
+   target mappings, catalog properties, relationship definitions, joins or
+   business relationships. A candidate FK is retained as eligible metadata
+   only when its ordered target columns match the exact complete PK or unique
+   key of the source-qualified target object; otherwise it is explicitly
+   unresolved. Candidate data exists only for this response and is not
+   addressable through a later reload/read endpoint.
 
-   For imports, unresolved candidate lineage, incomplete required key/column
-   metadata, capture hash mismatch, unknown object identity, a sensitive-field
-   filter failure, invalid catalog reference, cross-source relationship, or
-   unsupported/incomplete mapping is a no-effect validation failure. It may
-   remain in capture evidence, but it does not create an apparently complete
-   catalog object or relationship. A partial response is never represented as a
-   successful catalog import. Relationship authoring edits definitions only:
-   there is no endpoint for asserting source or ontology relationship instances.
+   A successful source metadata read does not prove target persistence or
+   successful import. There is no `POST /source-imports`, durable capture
+   resource, import receipt, catalog revision update, or reload guarantee in
+   this bounded contract. The exact live blocker is the absence of an enabled
+   governed metadata-import writer/authority path, not missing user approval.
 
    ### 18.4 Status codes and safe failures
 
@@ -4835,16 +4963,15 @@ Later approval/qualification blockers are concrete:
 
    | HTTP | Use in this delta |
    |---|---|
-   | 200 | Admitted metadata/catalog read or committed import/edit result. Explicit completeness and admission states remain in the body. |
-   | 201 | Newly recorded source-capture artifact/receipt only after durable capture audit. It is not a catalog revision or source-row import. |
+   | 200 | Candidate prepared or explicitly blocked; completeness and admission/unresolved states remain in the response. `persisted=false`, `target_import_committed=false`, `catalog_revision_advanced=false`, and `reload_supported=false`. |
    | 400 / 415 | Malformed path/query/JSON or unsupported media type; no effects. |
    | 401 / 403 | Missing/invalid Government assertion, failed OBO, current-scope denial or disallowed origin; no fixture/mock identity fallback. |
-   | 404 | Unknown or existence-hidden capture/catalog/object; do not reveal excluded inventory. |
-   | 409 | Stale store generation/revision, reused request ID with different intent, conflicting capture identity, or stale catalog state; do not auto-rebase/retry. |
+   | 404 | Unknown or existence-hidden source candidate; do not reveal excluded inventory. |
+   | 409 | Source metadata changed or became inconsistent during candidate preparation; return no complete candidate and do not retry automatically. |
    | 413 / 429 | Request, candidate, page or protected operation budget exceeded; no truncation into a success. |
-   | 422 | Invalid envelope, candidate outside the fixed allowlist, incomplete/contradictory capture for a required mapping, invalid catalog/lineage reference, unsupported mapping or cross-source relationship. No catalog side effects. |
+   | 422 | Invalid envelope, candidate outside the fixed allowlist, contradictory constraint metadata, invalid source/lineage reference, or unsupported scope. No target side effects. |
    | 500 / 502 | Fixed internal error or integrity/source-contract failure; no partial success, raw driver details or inferred absence. |
-   | 503 / 504 | Storage, audit, authority fence, OBO/source adapter or deadline unavailable. After a possible write/capture commit the outcome may be `unknown`; resolve through the same-generation receipt, never retry under a new ID. |
+   | 503 / 504 | OBO/source adapter, required audit/admission/fence, or deadline unavailable. No success-shaped complete candidate is returned; there is no target write, commit, receipt, or durable outcome to resolve. |
 
    The API response is `Cache-Control: no-store`, includes a server-generated
    correlation UUID and uses the existing proposed contract marker only if a
@@ -4852,30 +4979,30 @@ Later approval/qualification blockers are concrete:
    shared cache, source URL, raw artifact download, SQL text, bearer token, actor
    selection, connection profile, exception body, or credentials are returned.
    General logs retain only safe operation/correlation IDs, fixed outcome codes,
-   bounded counts and latency; restricted audit carries the required approved
-   actor/change provenance.
+   bounded counts and latency. No durable mutation audit or receipt is claimed
+   for this transient candidate-preparation operation.
 
-   ### 18.5 Persistence and explicit non-implementation
+   ### 18.5 Persistence boundary and explicit non-implementation
 
-   An accepted import appends catalog document bytes/hash and aggregate revision,
-   `ChangeSet`, `AuditTarget` and `MutationReceipt` under the existing I2
-   transaction/revision contract and separately records references to the
-   immutable source capture and import receipt. The source-capture lifecycle is
-   not allowed to mutate the protected original `SourceCatalogArtifact` or
-   `SourceCatalogImportReceipt`. A timeout, audit outage, authority-fence failure
-   or ambiguous commit never yields a success-shaped response; a known failure
-   does not partially advance the catalog head. A response lost after possible
-   commit is `outcome="unknown"`, not “not applied.”
+   This contract does not persist candidate metadata, mutate the target catalog,
+   append a `ChangeSet`/`AuditTarget`/`MutationReceipt`, or create a durable
+   source-capture/import artifact. `SourceCatalogArtifact` and
+   `SourceCatalogImportReceipt` remain protected and unchanged. The expected
+   counts in §18.1 are unverified user-supplied values, not live observations.
+   Durable import and subsequent reload are unavailable until an enabled
+   governed metadata-import writer/authority path and compatible target
+   capability exist; documentation cannot stand in for that implementation.
 
    No API or UI behavior described here is implemented by this documentation
-   delta. No authority/genesis, live schema writer, SQL permissions, source read,
-   target write, catalog population, row verification or deployment is claimed.
-   The source gate, target gate and separately approved destructive-cleanup gate
-   remain independent. The local React/FastAPI prototype and hosted vanilla
-   JavaScript/FastAPI application are not changed or conflated.
+   delta. No source operation was performed during this documentation change;
+   user authorization for scoped source reads/import is distinct from execution
+   and from technical writer capability. No target write, catalog population,
+   row verification, cleanup, UI or deployment is claimed. The local
+   React/FastAPI prototype and hosted vanilla JavaScript/FastAPI application
+   are not changed or conflated.
 
    **HANDOFF:** Planner for independent review of §18 and the corresponding
-   architecture §13. No author self-review, implementation, live access or
+   architecture §13. No author self-review, implementation, live operation or
    qualification is claimed.
 
 **HANDOFF:** Design accepted; AF2 code, unexecuted SQL, mocked tests and

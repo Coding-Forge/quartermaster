@@ -303,11 +303,11 @@ SalesLT and Lakehouse objects or between other distinct source identities.
 Only explicitly reviewed catalog relationship definitions can use complete
 same-source key mappings.
 
-The manifest and module are default-off and unwired. They do not include SQL
-execution, a source adapter, a target writer, physical schema changes, catalog
-import, an HTTP route, authority genesis or destructive cleanup. The existing
-legacy SQL repository remains unchanged and disabled, and this contract does
-not make `ontology_i2` a populated target.
+The offline capture manifest and module do not include SQL execution, a source
+adapter, a target writer, physical schema changes, catalog import, an HTTP
+route, authority genesis or destructive cleanup. The existing legacy SQL
+repository remains unchanged and disabled, and this contract does not make
+`ontology_i2` a populated target.
 
 The supplied independent offline test result passed the 17
 `ontology/contracts/test_source_catalog.py` methods, covering allowlists,
@@ -329,10 +329,12 @@ uv run --project ontology --locked --no-sync python -m unittest discover -s onto
 Expected: `OK` from the offline source-catalog suite. No live credentials,
 server configuration or optional driver setup are required.
 
-As of this documentation checkpoint, `ontology_i2` is not populated and no
-target writes occurred. No named Demo tables were dropped. The local UI remains
-disconnected from this capture contract and has no live source-capture or
-catalog-authoritative read path.
+According to the execution records for this implementation, as of this
+documentation checkpoint, `ontology_i2` was not populated and no target writes
+were performed. No named Demo tables were dropped according to those records.
+The offline code/tests do not establish any external target state. The local UI
+remains disconnected from this capture contract and has no live source-capture
+or catalog-authoritative read path.
 
 ## Reviewed offline metadata import intent
 

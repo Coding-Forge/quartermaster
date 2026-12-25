@@ -5,6 +5,28 @@ Government and Fabric GCC High, not a production-certified or commercial-Azure
 application. Keep data, questions, screenshots and fixtures synthetic; do not
 introduce CUI, real supplier/program information or customer credentials.
 
+## Mandatory: source-derived ontology and delivery scope
+
+- Do not invent data except for synthetic base tables. Everything downstream,
+  including derived tables, evidence and ontology definitions, must derive from
+  the existing Lakehouse/Warehouse sources, not separately invented records.
+  The objective is `ontology_i2` representing verified sources and integrated
+  with the intended UI; this is a target, not a claim of existing delivery.
+- Before implementation, verify the existing source tables, target mappings
+  and lineage, and the actual UI read path. Do not invent joins, relationships
+  or business meaning. If verification requires unapproved access or operations,
+  stop and request approval.
+- Agree a short acceptance checklist with the user before implementation.
+  Ask before any deviation, replacement fixtures or workflows, or expanded
+  scope. Do not silently add exceptions, including for tests; ask if needed.
+  Existing prototype and fixture documentation is not authorization to
+  substitute invented operational data.
+- Report separately: code authored, operations executed, rows verified and
+  UI-visible behavior. Tests alone do not establish delivery.
+- Preserve all synthetic-only, privacy, Government endpoint/identity and
+  approval requirements below. This section does not authorize live access,
+  data creation, deployment or any other operation.
+
 ## Build, test and validation
 
 Whenever asking the user to test, provide numbered, actionable steps stating

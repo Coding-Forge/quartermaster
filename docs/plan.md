@@ -1,4 +1,1826 @@
-# Current checkpoint: offline AF3 qualification plan — NOT qualified
+# Proposed checkpoint: local read-only SalesLT source metadata reader
+
+## Goal
+
+Plan a distinct, default-off, local operator-only reader for system-catalog
+metadata from the user-supplied mirrored Fabric SQL source. The offline work
+and any later single capture are separate from target import. This checkpoint
+does not authorize a live connection or establish source qualification.
+
+## Scope / Out of scope
+
+- Exactly `SalesLT.Address`, `SalesLT.Customer`, `SalesLT.CustomerAddress`,
+  `SalesLT.Product`, `SalesLT.ProductCategory`, `SalesLT.ProductDescription`,
+  `SalesLT.ProductModelProductDescription`, `SalesLT.SalesOrderDetail`, and
+  `SalesLT.SalesOrderHeader`; no other object discovery or business rows.
+- Use fixed, parameterized system-catalog queries for columns, ordered PK/UQ
+  members, and ordered FK members and referenced PK/UQ identity. Both sides of
+  any resolved FK must be among the nine objects; do not query another object
+  to resolve an external reference. An external or unresolvable target blocks
+  a complete capture rather than inventing or silently omitting a relationship.
+- `ontology/source_catalog.py` already supplies candidate names, bounded capture
+  contracts, credential filtering, and offline validation. Reuse where
+  compatible; explicitly resolve provenance/format gaps without silently
+  relabeling supplied facts as observations. Existing
+  `ontology/adapters/operator_sql_preflight.py` and `sql_profile.py` are
+  precedents, not a qualified source provider: their target profile, broad
+  metadata summary and CLI behavior must not be assumed appropriate here.
+- No local or hosted UI/API wiring (`ontology/web/src/`, `ontology/api/`,
+  `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+  `foundry/tools/`); no authority provider, target persistence/writer,
+  migration, DDL/DML, source business rows, or Demo drops. Existing hosted
+  certificate-backed per-user OBO remains mandatory and unchanged. Local CLI
+  identity is neither OBO nor authority.
+- Do not read the restricted architecture/API documents, private configuration,
+  credentials, or existing `ontology/.local/` contents during this checkpoint.
+  No live reads, operations, or capture are authorized by this plan.
+
+## Tasks table
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| M1 | Independently review this bounded contract, user acceptance checklist, source-provider prerequisites, and existing capture compatibility; obtain implementation approval. | Architect / user | — | Given this proposal, when reviewed, then approval covers only the specified offline implementation and tests, records unresolved compatibility/qualification, and does not approve any live read or target import. |
+| M2 | Implement a separate default-off local-only entrypoint and injectable reader under `ontology/adapters/`, with narrowly justified supporting `ontology/` modules; leave existing hosted and workspace entrypoints untouched. | Backend | M1 | Given no explicit operator opt-in, when invoked or imported, then no credential, driver, filesystem capture or network operation occurs. Given a hosted invocation or unavailable hosted OBO, when handling hosted reads, then it fails closed with a safe OBO-required/unavailable code and never falls back to CLI; the standalone operator path makes no OBO or authority claim. |
+| M3 | Define protected explicit source profile admission and a qualified Government transport boundary; use an optional dependency only if necessary in `ontology/pyproject.toml` and lockfile. | Backend | M1 | Given an operator-selected profile, when admitted, then endpoint and database exactly match a separately supplied immutable allowlist, encrypted hostname-verified Government transport and the Government cloud/account context are validated, and endpoint/database/tenant/account values are never logged or emitted. Profile, cloud, token, OBO, permissions and driver failures yield distinct fixed sanitized fail-closed codes as applicable, without underlying exceptions. Token material remains exclusively in memory, never in argv, logs, capture, cache or file; no implicit credential chain or login. CLI/ODBC is permitted only after its complete configured execution path is qualified to meet that requirement; otherwise return a fixed unavailable code before acquiring a token. Existing preflight is not proof of cache-free CLI behavior. |
+| M4 | Implement a closed read-only catalog query set with bounded retrieval and metadata normalization. | Backend | M2, M3 | Given an admitted source, when queries run, then every object-scoped statement has fixed predicates for exactly the nine named tables and fixed bound parameters, not broad discovery, dynamic SQL, business-table reads, or DDL/DML. Given insufficient metadata visibility, unsupported catalog semantics, missing object/columns, timeout, malformed result, inconsistent cross-query facts, size/row overflow, or incomplete key/FK resolution, then fail closed without partial success or truncation. Given complete visible metadata, then capture columns and complete ordered PK/UQ and FK mappings including referenced PK/UQ, preserving zero-key/zero-FK versus unknown and excluding both credential columns and any fact requiring them. Use explicit finite per-query, per-object, total-byte and time limits; do not assume permission-filtered absence proves completeness. |
+| M5 | Produce a sanitized, separately identified local capture, compatible with the existing contract where possible; preserve provenance and safe artifact custody. | Backend | M4 | Given successful complete metadata, when serialized, then `PasswordHash` and `PasswordSalt` never enter ontology capture, provenance distinguishes user-supplied facts from source-observed facts without promoting claims, and neither capture nor status/errors reveal endpoint, database, tenant, account, tokens, connection strings or raw driver output. Given a destination, when saving, then only an explicit new file under Git-ignored `ontology/.local/` is accepted, with owner-only access, no symlink/path escape, no overwrite and no successful/partial artifact on failure. No target import or publication occurs. |
+| M6 | Add independent offline fake-based tests under `ontology/adapters/` and, if needed, `ontology/contracts/`; use no live DB, real CLI, real token, private config, or real `.local`. | Unit Tester | M2–M5 | Given mocked identity, process, driver, catalog results and temporary synthetic storage, when testing, then cover exact allowlist match/mismatch, cloud mismatch and redaction, in-memory token/no cache/file, default-off/local isolation, OBO no-fallback, fixed nine predicates, external references, PK/UQ/composite FK ordering and referenced keys, secret exclusion, source-vs-supplied provenance, permissions/visibility/overflow/timeout, missing profile/driver, failures and cleanup, ignored-path/symlink/overwrite enforcement, and no partial capture. Network and live subprocess access are blocked; assert exact SQL and parameters independently. Run `uv run --project ontology --locked --extra delegated-sql python -m unittest discover -s ontology/adapters -p 'test_*.py'` and `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`; if a distinct extra is added, run with that extra as well. |
+| M7 | Document the explicit local operator path, safe prerequisites, failure codes, limitations and separately gated capture procedure in `ontology/README.md` and, if appropriate, `docs/testing-and-validation.md`; do not edit restricted documents. | Docs | M3–M6 | Given an operator, when following numbered steps, then the documented working directory, prerequisites, explicit opt-in, approved action, safe expected result and failure-report instructions avoid printing protected values; the text distinguishes local CLI identity from hosted OBO and the capture from target import. No procedure promises live access or cache-free CLI absent qualification. |
+| M8 | Independently review implementation, tests and documentation; qualify actual source provider, system-catalog visibility and cache-free authentication separately; seek explicit live-read approval. | Architect / security reviewer / user | M6, M7 | Given offline tests and review pass, when provider/auth and complete metadata visibility are independently qualified for the exact approved source, then the user may separately authorize one read-only operator capture only. Otherwise stop with a safe code, no retry or fallback. Approval is not permission for target import or a second capture. |
+| M9 | Conditional operator action only: perform the one approved capture and report sanitized outcome. | Local operator | M8 and separate live-read approval | Given all gates and exact-source approval, when the operator performs one read-only capture, then only the nine-object metadata is stored in the ignored local path, the report contains safe status/provenance only, and no endpoint/database value is repeated. No automatic retry, target operation, source row read, or additional capture is performed; failures require renewed authorization. |
+
+## Risks
+
+- The mirror may not expose SQL Server catalog constraints or sufficient
+  permissions to establish complete visibility; catalog absence is not proof.
+- External FK targets, filtered credential members, composite keys, concurrent
+  metadata changes, or contract incompatibility may prevent a complete capture.
+- Azure CLI may use persistent credential/token caches outside this reader's
+  control. Do not equate subprocess pipes with exclusively in-memory token
+  handling; an unqualified provider blocks live capture.
+- Existing Government target host validation may not fit the source provider;
+  neither relax it nor infer source compatibility from a suffix.
+- Local filesystem protections and Git ignore must be tested with synthetic
+  temporary paths; ignored storage is not itself access control.
+
+## Open questions
+
+1. Can the specific mirrored source and operator permissions expose all nine
+   objects and their complete ordered PK/UQ/FK definitions, including referenced
+   unique constraints, without broader discovery?
+2. Is an Azure Government CLI/ODBC execution environment available whose full
+   token lifecycle can be independently qualified as memory-only? If not, stop
+   rather than add an authority provider or relax the requirement.
+3. Does the existing capture schema express source-observed versus supplied
+   provenance and all needed key facts without changing their meaning? What
+   source-consistent snapshot/consistency guarantee is actually available?
+4. What exact protected source profile and separately approved single-capture
+   window will the user supply privately after review? Do not record values here.
+
+**HANDOFF:** Architect for independent review of this proposed checkpoint;
+implementation and any live capture remain separately gated.
+
+---
+
+# Proposed checkpoint: source-derived ontology population and management UI
+
+## Goal
+
+Create a bounded, source-derived `ontology_i2` catalog for the approved ontology
+management slice. The catalog contains metadata and lineage from verified
+Warehouse/Lakehouse sources; it does not copy source business rows into
+`ontology_i2`.
+
+**Confirmed scope**
+
+- Source candidates are exactly the nine SalesLT tables observed in the mirror:
+  `SalesLT.Address`, `SalesLT.Customer`, `SalesLT.CustomerAddress`,
+  `SalesLT.Product`, `SalesLT.ProductCategory`, `SalesLT.ProductDescription`,
+  `SalesLT.ProductModelProductDescription`, `SalesLT.SalesOrderDetail`, and
+  `SalesLT.SalesOrderHeader`. Use supplied source primary-key and foreign-key
+  metadata only. Exclude unreplicated `SalesLT.ProductModel`, dbo utilities,
+  credential columns, all other mirrored objects, and any source row data.
+  Do not infer missing keys/FKs or claim row-level lineage.
+- Catalog exactly five Gold Lakehouse tables:
+  `qm_gold_exposure_evidence`, `qm_gold_program_exposure`,
+  `qm_gold_obsolescence_evidence`, `qm_gold_supplier_risk_evidence`, and
+  `qm_gold_material_readiness_evidence`.
+- The Silver candidate set, based on the notebook inventory, is exactly:
+  `qm_silver_supplier`, `qm_silver_part`, `qm_silver_program`,
+  `qm_silver_bom`, `qm_silver_purchase_order`,
+  `qm_silver_part_lifecycle`, `qm_silver_inventory_balance`,
+  `qm_silver_schedule_buffer`, `qm_silver_program_demand`,
+  `qm_silver_inventory_allocation`, and `qm_silver_po_allocation`. Include a
+  candidate only when its lineage to one or more of the five Gold tables is
+  verified; explicitly exclude unresolved mappings until verified. No Bronze
+  tables are catalog candidates in this checkpoint.
+- Use no cross-source relationship edges. Any relationship instance must
+  remain within one verified source dataset and exact mapping.
+- Preserve `SourceCatalogArtifact` and `SourceCatalogImportReceipt`; never
+  remove or rewrite their protected bytes/rows as cleanup.
+- Exclude password hash/salt properties and all unreplicated objects.
+- Remove exactly the seven `Demo`-prefixed `ontology_i2` tables, and only
+  after named dependency/recovery checks pass:
+  `DemoRecord`, `DemoCatalog`, `DemoImportReceipt`, `DemoExtension`,
+  `DemoPublishedCatalog`, `DemoPublicationEvent`, and
+  `DemoPublicationExtension`.
+
+**Authority and gates**
+
+The acceptance checklist and implementation authorization are approved.
+These approvals authorize reviewed offline implementation and test design
+only. They do not authorize live source or target operations.
+
+1. **Live source gate:** separately approved read/validation operations against
+   exact source resources. Before any live population, source access must
+   establish supplied PK/FK metadata, SalesLT mirror scope, notebook lineage
+   and the required Gold/Silver mappings. This gate does not block offline
+   planning, implementation or tests; unavailable evidence remains unresolved
+   and cannot be promoted into a live catalog.
+2. **Live target gate:** separately approved target identity, OBO/principal,
+   exact DDL/DML scope, authority/genesis and population operations.
+   ADR 0006's independent durable authority/genesis boundary remains mandatory;
+   SQL permission or pilot authentication is not write authority. This gate
+   applies to live target writes/population only and does not block offline
+   planning, implementation or tests.
+3. **Destructive cleanup gate:** separately approved cleanup with dependency,
+   consumer, recovery and retained-write evidence for exactly the seven named
+   Demo tables. This gate applies to deletion only and does not block offline
+   planning, implementation or tests.
+
+**Confirmed UI and implementation barriers**
+
+- Confirm the deployed ontology UI base URL or exact local launch command,
+  reviewed build/worktree/commit and read path before choosing or retargeting
+  a UI build.
+- Confirm that existing notebooks establish the exact Silver-to-Gold lineage
+  and Gold/Silver source mappings.
+- Resolve current validation gaps for keys, grain, data classification,
+  source qualification and mapping. Missing evidence blocks live population,
+  not all offline contract work.
+- Confirm a governed writer/authority and exact target OBO/principal/policy
+  before target writes.
+- Obtain exact recovery evidence for the DDL/data/constraints/triggers and
+  protected source-catalog artifacts, plus independent restoration of
+  subsequent managed writes and authority fencing.
+
+Offline planning, implementation and tests within the approved scope are
+authorized and do not depend on live operations. Live source reads, live target
+writes/population, and destructive cleanup each require their own separately
+approved exact-action gate. No live operation proceeds without its applicable
+gate, and no source or target rows are copied as a population shortcut.
+
+## Scope / Out of scope
+
+- In scope: `ontology/web/src/`, `ontology/api/` and justified supporting
+  `ontology/` modules; existing architecture/API/README/validation records;
+  offline metadata-only contract and implementation work for the exact SalesLT
+  and Gold/Silver candidates above; schema-local, individually approved
+  Demo-table cleanup.
+- Source/target inventory evidence is supplied by `agent065ebb13` and remains
+  subject to independent review. Planner does not verify or expand it through
+  duplicate SQL/config searches or live access.
+- Out: hosted `foundry/service/web/src/`, `foundry/service/`,
+  `foundry/agents/`, `foundry/tools/`, PR106 deployment preparation,
+  notebook/source rewrites, infrastructure deployment, chat, MCP and native IQ.
+  A reusable companion is future direction only, not a deliverable.
+- Preserve isolated ontology dependencies; no root/hosted environment migration.
+- No source-row copy, invented business records, inferred joins, invented history,
+  replacement fixtures or cross-source edges.
+- No password hash/salt properties and no unreplicated objects.
+- No additional planning/service specification tree and no core-table/schema drop.
+
+## Tasks table
+
+Each artifact has a named role author and a different independent reviewer.
+Developers neither author nor execute their own tests and never self-review.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| P0 | Establish the final metadata-only catalog contract in existing architecture/API records; bound the exact SalesLT mirror, Gold, and Silver candidate sets, source PK/FK evidence, lineage mappings and governed target boundary. | Data owner + Backend; reviewer Architect + Security; source evidence author `agent065ebb13` | Supplied inventory and confirmed UI baseline; no live-operation dependency | **Given** the supplied inventory and existing notebook evidence, **when** the offline catalog contract is reviewed, **then** its SalesLT candidates are exactly the nine named mirrored tables, its Gold candidates are exactly the five named tables, and its Silver candidates are exactly the eleven named tables; only supplied PK/FK metadata and verified Gold lineage are represented, unresolved mappings remain explicitly excluded, credential columns and unreplicated/dbo utility objects are excluded, and no row copy or cross-source edge is admitted. Missing live evidence blocks live population, not offline contract work. |
+| P1 | Adapt only justified `ontology/` catalog/import/history components to the approved metadata contracts; prepare a bounded import and exact cleanup/rollback plan. | Backend; reviewer Code Reviewer; Architect reviews schema/security conformance | P0; approved implementation scope | **Given** the offline contract and available supplied mappings/captures, **when** offline import contracts are validated, **then** source-qualified object identities, supplied PK/FK metadata, verified Gold/Silver lineage, duplicate/orphan rules and audit/revision behavior reconcile; unresolved mappings remain excluded, unknown history remains unknown; `SourceCatalogArtifact` and `SourceCatalogImportReceipt` remain protected; no source business rows are copied; and missing live evidence does not block the offline work. |
+| P2 | Add the bounded authenticated management API for catalog/object/list/detail/evidence/history reads and catalog/relationship-definition authoring through reviewed writer authority. | Backend; reviewers Code Reviewer + Security | P0–P1 contracts; approved implementation scope | **Given** an admitted authenticated principal, **when** reading or saving, **then** exact revisions, source-qualified results and atomic actor/change/audit behavior apply; denied identity/OBO/scope, failed audit/authority or stale revisions return no success/fallback; test actors cannot reach real SQL; no manual instance-assertion edge endpoint is added. |
+| P3 | Reuse existing `ontology/web/src/` patterns only in the confirmed UI composition; add catalog/object browse/detail plus Gold evidence and lineage display. | Frontend; reviewer Code Reviewer; Architect reviews UI/boundary conformance | P2 contract; confirmed UI baseline/build and approved source-derived captures | **Given** a valid saved catalog/definition and fresh reload, **when** the confirmed UI is used, **then** source-qualified objects, supplied keys/FKs, Gold/Silver lineage and persisted revisions display accurately; 409 stale saves preserve edits with no retry; identity or denial changes clear stale data; real mode cannot select demo actors or fixtures. |
+| P4 | Independently author and execute existing unittest/Playwright validation; keep any live source, live target, or destructive-cleanup evidence collection behind its own separately approved gate. | Unit Tester; independent reviewer Code Reviewer; Operator for separately approved live actions | P1–P3 for offline validation; each live operation has only its own corresponding gate | **Given** independent offline expected results, **when** unittest/Playwright runs, **then** allow/deny, supplied key/FK metadata, verified lineage, audit rollback, persistence/reload and stale revisions are covered without live SQL. **Given** a separately approved live gate, **when** its exact action succeeds or refuses, **then** the relevant reconciliation and UI evidence are recorded separately; offline passes never authorize live reads, writes or deletion. |
+| P5 | Update existing README, architecture/API and validation records; publish separate source-operation, target-operation and cleanup gates. | DocsWriter; reviewer Architect; test evidence reviewer Code Reviewer | P4 | **Given** independent results, **when** acceptance is recorded, **then** code, source operations, target operations, UI behavior and cleanup are reported independently; exactly the seven named Demo tables may be deleted only after dependency/recovery approval and while protected SourceCatalog artifacts remain intact; no implementation review authorizes live action. |
+
+Validation uses the existing isolated commands, from the repository root:
+`uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`;
+`uv run --project ontology --locked --extra api --group api-test python -m unittest discover -s ontology/api -p 'test_*.py'`;
+`npm --prefix ontology/web run build`; `npm --prefix ontology/web test`.
+Unit Tester selects additional existing supporting-module suites only where
+changed, using their declared ontology extras. Install prerequisites only in
+the isolated project; Playwright owns its temporary loopback servers. These
+are planned independent checks, not tests performed or instructions to access
+live SQL. Live procedures require separately reviewed exact actions and approvals.
+
+## Risks
+
+- Unverified source PK/FK metadata, notebook lineage or Gold/Silver grain can
+  invalidate exact mappings. Candidate boundaries are fixed; unresolved
+  mappings must be excluded until verified. No inferred join or cross-source
+  edge is permitted.
+- Explore classification and lineage are not part of the confirmed SalesLT/Gold
+  scope unless independently verified. Do not treat Explore as a fallback source.
+- Metadata-only catalog work may be mistaken for row copying or managed-record
+  population. Target reconciliation must count catalog objects, not source rows.
+- Dependency removal can break retained data or recovery. Exact dependency/
+  consumer retirement, freeze/catch-up, recoverable DDL/data/constraint/trigger
+  captures and independent recovery evidence must be approved before cleanup.
+- Protected `SourceCatalogArtifact` and `SourceCatalogImportReceipt` bytes/rows
+  must survive cleanup; recovery must preserve subsequent managed writes and
+  authority fencing rather than restoring an older whole database.
+- Password hash/salt properties and unreplicated objects must remain excluded.
+- Local mock governance and operator SQL success do not establish user authority.
+  Confirmed UI build, exact target OBO/principal and governed writer authority
+  are separate operational prerequisites.
+
+## Open questions
+
+1. What exact supplied source PK/FK metadata defines the mirrored SalesLT scope,
+   and which sales/Gold/Silver mappings are independently verified as necessary?
+2. Which existing notebooks prove the exact lineage for the five Gold tables,
+   and which Silver tables are directly necessary to that proof?
+3. What exact UI base URL or local launch command and reviewed build/worktree/
+   commit is the deployed or approved read baseline?
+4. What reviewed authority/genesis, target identity/OBO/principal and exact
+   source/target operations are required at the respective live gates?
+5. What exact recovery demonstration, protected-artifact hash/byte checks,
+   drift guards and post-cleanup reconciliation evidence will the recovery
+   owners require before the destructive cleanup gate?
+
+**HANDOFF:** Architect for independent review of this revised active proposal.
+The acceptance checklist and offline implementation/test authorization are
+already approved. The exact candidate lists and offline-versus-live gate
+separation are explicit. Live source reads, live target writes/population and
+destructive cleanup remain separate and closed pending their own approvals;
+they do not block the defined offline work. No implementation, test execution,
+live access, population, deletion, deployment or cutover operation was
+performed in this planning amendment.
+
+---
+
+# Historical checkpoint: offline Government Linux VM shell IaC — implementation/tests APPROVED; guide alignment/publication are separate reviewed delivery steps
+
+## Goal
+
+**2026-12-15.** Completed offline implementation and independent testing of the
+dedicated Linux VM declarative shell specified in ADR 0008 §6.4, including the
+explicit initial username/one SSH public-key exception. The user reports PR #86
+merged and the completed results below; merge ancestry, tool execution and
+resource state have not been independently verified in this Planner session.
+Linux and Government-only placement remain mandatory; no actual target is chosen.
+
+**Independent architecture review: APPROVED.** Planner independently reviewed
+Architect `9ded3737`'s §6.4 initial-administrator amendment and status statement.
+The generalized-image/mandatory OS-profile contract, exact account/hostname/key
+constraints, deterministic authorized-keys path and external administration
+handoff are sufficient for this bounded offline implementation. This approves
+the Architect output, not this Planner-authored implementation plan, any actual
+administrator/key/image or permission to provision. The user reports Architect
+`9ded3737` independently APPROVED this implementation plan with no findings.
+That is supplied independent approval, not Planner self-review. Scope and
+acceptance criteria are unchanged.
+
+**Completed outcome — supplied independent results:** implementation author
+`vm-iac-author` (`bba8b77e`) completed the three witness IaC sources; independent
+test author/executor `vm-iac-tests91371c5d` reported **15 PASS in 49.164s,
+0 skips**, compiling **8 authority templates plus unchanged hosted main**
+offline. The three changed IaC sources linted clean with **Bicep 0.46.1**;
+Python was **3.13.11**. Separate Code Reviewer `ea35` gave final **APPROVED,
+no findings**, covering all three IaC sources and tests. These are supplied
+results, not checks executed or code reviewed by Planner here. Guide alignment
+and publication are separate reviewed delivery steps and confer no operations
+authority; no provisioning or qualification follows.
+
+The decoded-key requirement is implementable without a new dependency or
+validation artifact: for this fixed algorithm/exponent/two-modulus-size subset,
+ARM string operations can validate the canonical Base64 representation of the
+entire fixed RFC 4253 wire layout, including length headers, sign byte, modulus
+high bit, padding and pad bits. That is a structural equivalence check, not
+merely a textual key prefix/alphabet/length check. Independently authored Python
+standard-library decoding tests must verify that equivalence against actual
+decoded fields. The guard consumes the exact `adminSshPublicKey` used by the VM;
+no separate “validated” flag, digest, manifest, trusted preflight result or
+operator assertion is introduced. If implementation cannot enforce this full
+equivalence in emitted ARM, stop for the exact unresolved interface decision;
+do not replace enforcement with a test-only decoder or invent an artifact.
+
+This session edits only this plan. No commands, tests, builds, installations,
+cloud/protected reads, evidence files or Git mutations are performed.
+
+## Scope / Out of scope
+
+### Exact source, test and documentation boundaries (retained approved scope)
+
+The table below retains the approved task specification, not a request for
+another implementation pass. Source/test completion is recorded above;
+guide alignment and publication are separate reviewed delivery steps and
+confer no operations authority.
+
+| Path | Authorized downstream treatment |
+|---|---|
+| `infra/bicep/authority/witness.bicep` | Replace the historical witness entry-point interface with the finite VM-shell interface; forward every selection and guard; return structural IDs and fixed blocked status only. |
+| `infra/bicep/authority/modules/witness.bicep` | Replace the historical App Service composition with one Linux VM, NIC, NSG, OS-disk profile and prospective state attachment. Direct module invocation must enforce the same constraints as the entry point. |
+| `infra/bicep/authority/modules/witness-network.bicep` | ADR-proposed optional decomposition, limited to dedicated/reference topology, private NIC and denial policy; no additional network services. |
+| `infra/bicep/authority/modules/witness-storage.bicep` | ADR-proposed optional decomposition, limited to new blank state disk versus existing state-disk reference and attachment metadata. |
+| `infra/bicep/authority/modules/witness-require-valid.bicep` | Justified witness-only supporting guard, confined to the ADR's permitted authority-module boundary: computed booleans constrained to true, empty of real resources. Keeps the existing ledger/head guard interface unchanged. |
+| `infra/tests/test_authority_bicep.py` | Infra-capable test author/executor `vm-iac-tests91371c5d` updates existing compilation/compiled-ARM model checks and witness cases, adds independent decoded-key oracle and synthetic cases, preserves ledger/head and hosted regression coverage. No new test framework or dependency. |
+| `docs/authority-runtime.md`, `docs/testing-and-validation.md` | Only after code/test approval, DocsWriter may narrowly align current shell/gate descriptions and report actual offline results; Architect reviews guide alignment. Preserve dated history; no deployment runbook or new specification. These are future documentation tasks, not edits in this session. |
+
+These are source replacements at the exact approved existing witness paths,
+not resource migration, adoption, rename, stop, deletion or redeployment.
+Preserve historical App Service witness records and existing
+`infra/parameters/authority.witness.example.json` and
+`infra/parameters/authority.witness-key-reference.example.json` unchanged.
+They remain historical App Service inputs, not VM examples or test inputs for
+the new VM signature. Do not silently reinterpret them. No new committed VM
+parameter example is needed; test selections belong in synthetic test fixtures.
+
+Keep `infra/bicep/authority/{ledger,head}.bicep`, their resource modules,
+`infra/bicep/authority/modules/require-valid.bicep`, ledger/head examples,
+`infra/bicep/main.bicep` and hosted examples unchanged. Supporting witness
+modules must not turn into independently invocable unguarded creation paths.
+Do not reset, clean, stage or overwrite unrelated/pre-existing dirty work.
+
+### Finite contract to implement
+
+Use the exact field inventory in ADR 0008 §6.4, not a generic resource object:
+
+- Placement: `deploymentScopeRef`, `custodyReviewRef`, `location`.
+- Compute: `vmName`, `nicName`, `nsgName`, `osDiskName`,
+  `linuxImageVersionRef`, `imageOsState`, `nativeProfileReviewRef`,
+  `vmSize`, `osDiskProfile`.
+- Initial administration: `adminUsername`, `adminSshPublicKey`, `computerName`,
+  `administrationReviewRef`.
+- Network: `networkMode`, `networkRef`, `subnetRef`, `networkName`,
+  `subnetName`, `addressSpace`, `subnetPrefix`, `privateAddressMode`,
+  `privateAddress`, `denialPolicyReviewRef`, `managementPathReviewRef`,
+  `egressDependencyReviewRef`.
+- State: `stateAttachmentMode`, `stateDiskRef`, `stateDiskName`,
+  `stateDiskProfile`, `stateLun`.
+- External seams: `protectedMountHandoffRef`, `dnsTlsApprovalRef`,
+  `externalDependencyReviewRef`.
+
+Required selections have no region, SKU, image, address, name, principal or
+feature defaults. Mode-inapplicable fields must be absent, with sealed finite
+types/conditional guards rejecting wrong-mode data, unknown fields and missing
+selections. Disk profile objects are sealed and limited to capacity/class,
+caching and lifecycle fields identified by the ADR; no arbitrary passthrough.
+Infra implementation author `vm-iac-author` (`bba8b77e`) must make the concrete resource-specific syntax/bounds, finite
+API-defined enum surfaces and pinned API versions explicit in the implementation
+for independent review. Those schema choices select no real SKU/image/target
+and establish no Government availability. No new trust/infrastructure choice
+may be hidden as an API default or convenience feature.
+
+The fixed safety posture is not operator-selectable:
+
+- One `Microsoft.Compute/virtualMachines`, Linux x86-64, exact immutable image
+  reference with `imageOsState='Generalized'`, OS disk `FromImage`, mandatory
+  nonempty `osProfile`; no specialized image, OS-disk adoption, ephemeral OS,
+  `latest`, replica, scale set or failover.
+- Exactly the ADR's username and computer-name grammar/reserved-name rejection;
+  one canonical `ssh-rsa` public key with exponent 65537 and positive minimal
+  3072/4096-bit modulus. Map the exact strings without normalization. Fix
+  password authentication disabled and derive
+  `/home/<adminUsername>/.ssh/authorized_keys`. Do not output/log the username,
+  key or destination.
+- No `adminPassword`, OS-profile secrets, customData/userData, key generation,
+  secret retrieval, extension, deployment script, run-command, package,
+  cloud-init payload, runtime/startup installation or runtime managed identity.
+  The deliberate public administration exception grants initial OS access
+  semantics only; it is not witness/data/approval authority.
+- `Microsoft.Network/networkInterfaces` with private attachment and dedicated
+  `Microsoft.Network/networkSecurityGroups`; optional dedicated
+  `Microsoft.Network/virtualNetworks`/subnet or existing network/subnet references,
+  never both. Explicit inbound and outbound deny-all rules precede platform
+  default allow rules, including intra-VNet/default load-balancer access.
+  No allow-rule input, SSH/probe exception, public IP, NAT, gateway, Bastion,
+  peering, load balancer, DNS resource or management mechanism.
+- Explicit dynamic/static private allocation selection, address only for static
+  mode. Validate structural CIDR/address/scope consistency offline; actual
+  availability, conflicts, inherited routing/custody and platform-channel
+  effectiveness remain external gates. Deny rules do not claim to block
+  non-filterable platform traffic or implement the independent runtime fence.
+  Any need for a platform exception returns for a precise decision.
+- State is either an existing `Microsoft.Compute/disks` reference or one new
+  blank managed disk, never both, attached at the explicit LUN with explicit
+  profile. State is preserved on VM deletion; no automatic replacement,
+  formatting, mount, directory/permission change, backup/restore or state reset.
+  OS and state are separate. Disk persistence is not non-rewind/exclusion.
+- Enforce `AzureUSGovernment` and exact declared deployment scope at template
+  evaluation, not by CLI context or resource-ID syntax alone. Consistent explicit
+  placement and syntactically matching reference scopes are required. No cloud
+  lookup can establish support or owner approval in this checkpoint.
+- Outputs identify declared VM/NIC/NSG/disk resources and fixed blockers only:
+  no old site/plan/endpoint/key-selection outputs, credentials, protected pins,
+  `ready=true`, launch permission, observed isolation or provisioning-success
+  claim. Reviews and handoff references remain opaque, not authenticated grants.
+
+All required external administration approval must bind the scope, exact
+image/state, account, computer name, canonical key and derived destination as
+specified by the ADR. IaC must not claim to authenticate that opaque reference.
+Real approval, sanitized image/native profile, exact-target Government support
+and every U-S/R/O/H/T/N owner mechanism remain later gates. No actual reference
+or protected evidence is requested to implement/test this synthetic shell.
+
+**Application separation:** frontend and application backend tasks are no-ops.
+Do not change `ontology/web/src/`, `ontology/api/`, supporting executable
+`ontology/` modules, `foundry/service/web/src/`, `foundry/service/`,
+`foundry/agents/`, `foundry/tools/` or `fabric/notebooks/`. No replacement
+frontend/backend tree, UI/API expansion or Playwright run is warranted.
+
+**Excluded:** provisioning, resource reads/changes, deployment validation/
+what-if, GitHub/CI mutation or timeout fix, installs/downloads/cloud restores,
+protected inputs, actual administrator/key/image/region/SKU/DNS selection,
+owner-mechanism selection, principal/grant/consent/certificate/key operations,
+runtime bootstrap/start/listeners, root/genesis/writer integration/population,
+live qualification, evidence artifacts and commits. Direct ASGI TLS/exact Host,
+human bearer/OBO and all authority lifecycle/custody gates remain unchanged.
+
+## Tasks
+
+**Status:** VMS-P, VMS-B1–B3, VMS-T and VMS-R are complete per the supplied
+independent approvals/results above. VMS-D guide alignment/publication and
+VMS-N documentation handoff are separate reviewed delivery steps and confer
+no operations authority; VMS-N's offline source/test outcome is recorded above.
+The table retains original task
+definitions, dependencies and acceptance criteria without modification.
+
+Owners are separate responsibilities. The user reports
+the custom Backend Dev and Unit Tester declined infrastructure paths because
+of their role-only edit restrictions and neither touched files; this was not
+an organizational content-policy denial. The assigned replacements are distinct
+infra-capable general-purpose agents: implementation author `vm-iac-author`
+(`bba8b77e`) and independent test author/executor `vm-iac-tests91371c5d`.
+Code Reviewer remains separate from both. No scope or acceptance criterion
+changes accompany this ownership correction.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| VMS-P | Independently review this implementation plan. | Architect, independent of Planner author | User authorization; architecture review above | **Given** the approved ADR and explicit administration exception, **when** reviewed, **then** Architect approves this bounded plan or names exact issues before code/test authoring; architecture approval is not plan self-approval. |
+| VMS-B1 | Implement finite entry-point/module types and witness-only prerequisite guard at the exact paths above. | Infra-capable general-purpose `vm-iac-author` (`bba8b77e`), implementation author | VMS-P APPROVED | **Given** synthetic declarations, **when** either witness entry point or resource module is evaluated, **then** unknown/wrong-mode/missing/malformed/scope/cloud inputs reject before any resource changes; every resource has a dependency path to computed guards; no caller-supplied validity switch bypasses validation. |
+| VMS-B2 | Implement generalized-image VM, exact initial administration mapping and full RSA wire-format enforcement. | Infra-capable general-purpose `vm-iac-author` (`bba8b77e`), implementation author | VMS-B1 | **Given** the fixed ADR grammar and binary layout, **when** the exact key parameter is checked, **then** emitted ARM guards enforce all decoded constraints through equivalent canonical encoding checks, not prefix-only checks; VM consumes that same parameter, has mandatory mapped OS profile, one derived-path key, password authentication disabled and all forbidden payloads absent. |
+| VMS-B3 | Implement only private network denial and state/OS storage boundaries. | Infra-capable general-purpose `vm-iac-author` (`bba8b77e`), implementation author | VMS-B1, VMS-B2 | **Given** either permitted network mode and either state mode, **when** compiled/evaluated, **then** the graph contains only the finite declared resource types, explicit deny-all policy, private NIC and preserved distinct state attachment, without management/runtime services, hidden allowances or output readiness claims; untouched ledger/head/hosted sources and historical examples remain unchanged. |
+| VMS-T | Author and execute focused infrastructure regressions and independent decoded-key oracle. | Infra-capable general-purpose `vm-iac-tests91371c5d`, independent test author/executor; not implementation author | VMS-P; execution after VMS-B1–B3 | **Given** compiled ARM and independent synthetic fixtures, **when** the focused suite runs, **then** both entry/direct-module paths and all mode combinations are covered; malformed keys/inputs reject through emitted guards and valid structural fixtures agree with the separate standard-library decoder; ledger/head/hosted regressions remain intact. Missing tools fail/block rather than install, fetch, skip-to-pass or change timeouts. |
+| VMS-R | Independently review implementation, test source and actual validation report. | Code Reviewer, separate from implementation and test authors | VMS-B1–B3, VMS-T | **Given** the scoped diff and Unit Tester results, **when** independently reviewed, **then** reviewer explicitly approves or requests changes, including guard dependency ordering, full key equivalence, forbidden-resource/payload absence, unchanged historical artifacts and offline-only limits; no author self-approval. |
+| VMS-D | Align existing guide/current-status statements only if needed. | DocsWriter author; Architect independent guide reviewer | VMS-R APPROVED | **Given** approved code/tests, **when** guides are aligned, **then** current VM shell is distinguished from historical App Service examples/results and unqualified operational gates, with actual results only; no new deployment procedure/parameter example/evidence artifact is introduced. |
+| VMS-N | Preserve frontend/backend/data and live-operation no-op boundaries; deliver redacted handoff. | `vm-iac-author` (`bba8b77e`) and `vm-iac-tests91371c5d`; separate Code Reviewer verifies | VMS-R; VMS-D if needed | **Given** completed offline work, **when** handed off, **then** report names changed paths, actual checks/blockers and independent reviews, without claiming resource existence, reachable administration, authority launch or target qualification. |
+
+### Retained offline validation procedure (independent infra test author/executor)
+
+The reported execution outcome is recorded above. The original procedure below
+is retained for reproducibility, not a request to execute checks in this session.
+
+Working directory for every step:
+`/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: independent plan approval, scoped implementation ready, existing
+root `.venv` Python and existing local Bicep executable. No dependency setup,
+Azure login, subscription selection, package restore or cloud credentials.
+
+1. **Tool gate / safe harness.** `vm-iac-tests91371c5d` updates the existing subprocess
+   harness to resolve only an already installed local `bicep` executable from
+   PATH or the existing `$HOME/.azure/bin/bicep` file. No `az bicep` command that
+   can auto-install, remote schema restore, module registry or template-link
+   retrieval. Keep compilation in captured stdout/in-memory JSON with
+   `build --no-restore --stdout`; unavailable executable or metadata blocks the
+   affected checks with a fixed reason. Do not increase existing timeouts.
+   The test model remains a fail-closed subset, not the ARM engine; extend only
+   emitted syntax needed by this implementation.
+2. **Focused compiled-ARM unittest**, using the existing standard-library suite:
+   `.venv/bin/python -m unittest discover -s infra/tests -p 'test_authority_bicep.py'`.
+   The suite compiles the explicit updated authority inventory plus unchanged
+   hosted main once; no separate duplicate build command is needed. It must
+   retain existing ledger/head behavior and hosted-baseline assertions while
+   replacing current-witness App Service assumptions with VM assertions.
+   Missing `.venv`/Bicep blocks execution; do not create/install replacements.
+3. **Lint, only if supported by that already installed executable.** For the
+   existing Azure-CLI-managed binary location, the exact command per changed
+   Bicep file is
+   `"$HOME/.azure/bin/bicep" lint --no-restore <changed-Bicep-path>`.
+   If the binary was resolved from PATH instead, use `bicep` in that command.
+   Substitute only the changed witness paths listed above; report unsupported
+   lint or missing tooling as blocked, not passed. No tool upgrades.
+4. **Whitespace check:** `git diff --check -- docs/plan.md infra/bicep/authority/witness.bicep infra/bicep/authority/modules/witness.bicep infra/bicep/authority/modules/witness-network.bicep infra/bicep/authority/modules/witness-storage.bicep infra/bicep/authority/modules/witness-require-valid.bicep infra/tests/test_authority_bicep.py`.
+   Distinguish pre-existing dirty changes from this checkpoint; never clean
+   unrelated files to make a check pass.
+
+Expected results: focused tests pass with each changed template compiled and
+guards exercised, lint has no unresolved diagnostics, whitespace check is
+clean for this work. Report command, return status, test count, actual tool
+versions and only redacted fixed diagnostic codes/relative paths on failure;
+no raw keys/usernames/derived login paths or exception payloads. These are
+retained validation instructions, not an additional execution report or an
+evidence-file requirement.
+
+The independent test oracle uses only `base64`/`binascii`, length-prefix parsing
+(`struct` or equivalent), `int.from_bytes`, `bit_length` and re-encoding equality.
+Use fixed synthetic public-only byte fixtures, never generate a keypair or
+read an operator key. Cover both modulus sizes, bad length fields/algorithm/
+exponent, negative/nonminimal/zero mpints, missing sign/high bit, trailing bytes,
+bad padding/pad bits/alphabet, whitespace/comments/options/multiple keys and
+bounds. Check compiled guard rejection, not just Python rejection. Add username,
+computer-name, review-reference, mode/scope, image-state, disk/LUN, denial-policy,
+output and forbidden-payload mutations; model guard failures before resources.
+
+## Risks
+
+- Canonical Base64 layout checks can be subtly wrong at byte boundaries.
+  Independent decoded fixtures/mutations and Code Reviewer inspection are
+  mandatory; a test-only validator or opaque approval reference is not a guard.
+- Bicep compilation and the small expression model are not ARM deployment
+  validation. API/enum/schema choices do not establish Government availability,
+  image sanitization, x86-64 compatibility or effective approval/custody.
+- Default NSG rules/platform traffic and image provisioning requirements can
+  conflict with total denial. Do not silently add an exception or claim full
+  effective isolation; exact-target policy compatibility remains blocked.
+- VM power-on is not authority launch; preserved managed disks are not durable
+  independent exclusion or authenticated anti-rollback/genesis retention.
+- Existing witness source paths change signature; historical App Service inputs
+  must not be used as current VM inputs or treated as a migration procedure.
+- Existing dirty artifacts and test inventory assumptions require narrowly
+  scoped adaptation, not unrelated cleanup, weakened checks or a CI-timeout fix.
+
+## Open questions
+
+1. No additional normative decision is currently required for this offline
+   checkpoint, provided full key enforcement remains in the emitted guard.
+   Any demonstrated inability returns only the exact missing decision to
+   Architect; no speculative validator/artifact/interface substitution.
+2. The independent executor reported Bicep 0.46.1 and Python 3.13.11 for the
+   completed validation; Planner did not recheck tooling here. No installation
+   or cloud restore is authorized.
+3. Real scope/region/SKU/image, administrator/public key and approved handoff,
+   network/storage targets, DNS/TLS and every U-S/R/O/H/T/N prerequisite remain
+   intentionally unanswered owner/qualification gates for future work.
+
+**HANDOFF:** Architect `9ded3737`'s initial-administrator amendment is
+independently **APPROVED** for the bounded design contract above; same-reviewer
+confirmation found the final ADR exception heading and closing status consistent
+with completed DESIGN/INTERFACE ONLY approval. The user reports Architect
+`9ded3737` independently **APPROVED** this Planner-authored implementation plan
+with no findings; no Planner self-review occurred. Infra-capable general-purpose
+`vm-iac-author` (`bba8b77e`) completed implementation; distinct infra-capable
+general-purpose `vm-iac-tests91371c5d` completed independent test authorship/
+execution: 15 PASS, 49.164s, 0 skips; 8 authority templates plus hosted main
+compiled offline, three changed IaC sources linted clean (Bicep 0.46.1,
+Python 3.13.11). Separate Code Reviewer `ea35` gave final APPROVED with no
+findings for all three IaC sources and tests. Guide alignment and publication
+are separate reviewed delivery steps and confer no operations authority.
+Scope and acceptance criteria are unchanged; all live,
+owner and qualification gates remain open. No implementation or checks were
+performed in this Planner status-update session; no provisioning/operation
+follows.
+
+---
+
+# Completed checkpoint: witness-only Government Linux VM infrastructure design — independently APPROVED, DESIGN DOCUMENTATION ONLY
+
+## Goal
+
+**2026-12-15.** Deliver a bounded infrastructure **design**, not resources or
+authority-runtime implementation, for the dedicated, separately administered
+Azure Government Linux VM witness. The user expressly authorizes this
+design-only continuation under “proceed”; no additional owner input is required
+to describe the infrastructure boundaries and their unresolved dependencies.
+Linux is selected and remains the default. Windows requires demonstrated need
+and a separate reviewed decision.
+
+The supplied baseline reports PR #85 merged, hostname eligibility implemented
+in `Root.check()`, 11 focused tests PASS and independent code/test approval.
+These are supplied results, not independently verified merge ancestry or
+execution in this session. The completed hostname checkpoint and earlier
+history are retained below; their pending-at-authorship wording is historical.
+Hostname syntax eligibility does not qualify DNS, TLS, hosting or authority.
+
+Planner authored this plan; Architect `2ed99982` independently **APPROVED**
+the plan before architecture authoring. Planner `f3526ed9` independently
+**APPROVED** the Architect-authored ADR 0008 infrastructure design with no
+findings, **DESIGN DOCUMENTATION ONLY**, and confirmed its final approval
+status wording. Neither approval is author self-review or operational approval.
+Guide alignment was assessed as unnecessary; no guide edit is required.
+
+## Scope / Out of scope
+
+### Exact architecture deliverable and gate
+
+Architect extended **`docs/adr/0008-authority-witness-runtime.md` §6.4**
+with one clearly bounded infrastructure-design subsection. The authorized scope
+was to narrowly update
+§6.1/§6.5 references only where needed. Preserve dated approvals and distinguish
+this new design from the previously approved topology/DNS direction. Do not
+create a new ADR, competing specification, deployment runbook or UI/API spec.
+The existing API §17 and ADR 0008 §§1–6 remain the governing contracts.
+
+ADR 0008 §6.5 proceed/stop gate 2 admits appropriately authorized design
+refinement. Gate 3 and §4 still block production adapter implementation and
+registration pending selected, reviewed independent mechanisms and enforceable
+timing/failure semantics. API §17.8(5)–(6) retains writer/genesis and hosting
+qualification gates. This design does not select or supply those mechanisms.
+
+### Required design boundaries
+
+- **VM and administration:** describe the dedicated witness compute boundary,
+  separate administration/custody and Linux architecture/profile constraints.
+  Distinguish ordinary host management from authority admission. No real image,
+  region, SKU, subscription, resource, principal or administrator is selected.
+  Infrastructure availability, capacity one, a VM reboot or a shell's existence
+  must never imply an authorized launch or authority-serving restart.
+- **Network and transport:** describe the proposed network/NIC, ingress
+  controls, management boundary and outbound dependency boundaries. Ingress is
+  deny-by-default; no public management or witness-open default is admitted.
+  Actual TLS >=1.2 must terminate at the ASGI server with actual HTTPS scheme
+  and the exact approved bare protected Host. Account for all hops and injected
+  headers without assuming an inventory or qualified path. No TLS-terminating
+  proxy substitute, Host/scheme/header rewrite, forwarded/platform identity
+  trust, header stripping or new health/readiness bypass is allowed. Independent
+  fencing is an external unresolved requirement, not a property claimed for
+  static network rules or process health.
+- **Storage:** distinguish OS/image storage from prospective protected input,
+  TLS/client credential mounts and durable latch/audit state. Document required
+  protected parents, exclusive/durable filesystem and non-rewind semantics
+  without choosing a mount technology or claiming that a managed/persistent
+  disk satisfies them. Existing independent ledger/head accounts and journal
+  boundaries remain unchanged; no new retention or state authority is invented.
+- **Identity:** describe deployment, host administration, credential/TLS
+  custody and runtime responsibilities separately; custody exclusions are
+  requirements, not verified owner appointments. No implicit runtime managed
+  identity, credential chain, service-identity SQL fallback or request-provided
+  identity/configuration. Human bearer validation and certificate-backed human
+  OBO remain unchanged. No roles, grants, consent or registrations are created.
+- **External dependencies:** keep all U-S/R/O/H/T/N entries open. Custodian
+  supplied mounts/current-key evidence, qualified SYSTEM UTC uncertainty <=1s,
+  enforceable <=1s synchronous local calls, durable cross-host/clone/restore/
+  death single-use exclusion, independent idle/death/uncertain-cleanup fencing
+  and authenticated durable genesis retention outside both SQL restore domains
+  remain missing. No socket service, signer, permit issuer, time appliance,
+  retention service or control plane may be invented to fill a gap.
+- **Government placement:** compute and every supporting resource/service must
+  be Government. Generic documentation or endpoint syntax is not support or
+  exact-target qualification. Unsupported choices stop and return for a precise
+  decision; commercial fallback is prohibited.
+
+### Proposed parameter and artifact-boundary deliverables
+
+Within ADR 0008, provide a finite proposed parameter/interface table with each
+field's purpose, validation constraint, supplying role, non-secret/reference-only
+status and unresolved selection/qualification gate. Do not define a new
+protected runtime configuration schema or invent actual parameter values.
+
+| Parameter group | Design must make explicit; no real values selected |
+|---|---|
+| Placement and compute | Explicit Government deployment/custody scope, region, VM name, Linux image/version reference, x86-64 compatibility, SKU and OS-disk characteristics; no inferred defaults or claim of qualified runtime/native closure. |
+| Network | Proposed network/subnet/NIC attachment, explicit ingress-denial policy, management-path boundary and separately approved future ingress/egress selections. Distinguish existing references from proposed resources; no implicit public IP, open management CIDR, proxy or reachability grant. |
+| State and mounts | Proposed structural disk/state references and attachment responsibilities, separated from external protected input/credential/TLS mount contracts; no secret bytes, fabricated durable-exclusion guarantee or automatic formatting/population. |
+| Administration and identity | Non-secret custody/deployment-scope and administrator references where needed for the proposed interface; distinguish externally supplied authorization from a resource declaration. No credentials, role assignment or implicit runtime identity. |
+| DNS/TLS and external seams | Record independently approved exact DNS/TLS identity and custodian handoff as later external prerequisites, not requests to issue certificates, populate protected roots or create trust services. Explicitly identify which facts are not IaC inputs. |
+
+Map the proposed future witness IaC change to existing
+`infra/bicep/authority/witness.bicep` and
+`infra/bicep/authority/modules/witness.bicep`, with any justified future
+supporting modules confined to `infra/bicep/authority/`. Architect confirmed
+existing entry-point paths in the approved design; no files
+there were edited for this checkpoint. Describe replacement versus reuse of the historical
+App Service shell without implying migration or resource existence.
+Existing ledger/head contracts are not redesigned. Hosted
+`infra/bicep/main.bicep` remains untouched. Later parameter examples, Bicep
+implementation, focused infrastructure unittest/compilation and deployment
+each require their own scoped handoff; none is authorized here.
+
+**Excluded now:** Bicep/application/runtime/test changes; runtime install,
+startup command, bootstrap/cloud-init/extensions, package/image rollout or
+automatic authority-serving restart/failover; provisioning, cloud queries,
+what-if, live operations, protected reads, grants, certificate/key generation,
+root/signature generation, SQL/DDL/DeploymentPin writes, launch, genesis,
+recovery, writer integration, ontology population and I2 activation. No tests,
+builds, installs, evidence files, CI-timeout fix, commits or Git mutations.
+Preserve unrelated work.
+
+**Frontend/backend separation:** no changes in `ontology/web/src/`,
+`ontology/api/`, supporting executable `ontology/` modules,
+`foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+`foundry/tools/` or `fabric/notebooks/`. No replacement frontend/backend trees
+and no UI/API specification expansion where API behavior is unchanged.
+
+## Tasks
+
+The design-only tasks below are complete; the guide assessment required no edit.
+Owner agents denote independent responsibilities, not new invocations.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| VMI-P | Completed: independent plan review. | Architect `2ed99982`, independent of Planner author | User's explicit infrastructure-design authorization | **Given** this plan and existing approved contracts, **when** independently reviewed before architecture authoring, **then** Architect APPROVED the plan; no implementation or qualification approval is inferred. |
+| VMI-A | Completed: bounded infrastructure design in ADR 0008 §6.4. | Architect | VMI-P APPROVED | **Given** the approved plan, **when** authored, **then** the existing ADR contains a concrete VM/network/storage/identity boundary description, finite proposed parameter table and future existing-path IaC mapping; all real selections and U dependencies remain explicit, with no fabricated mechanisms, resources, runnable startup or API changes. |
+| VMI-R | Completed: independent architecture review and final architecture-status confirmation. | Planner `f3526ed9`, independent of architecture author | VMI-A | **Given** the Architect output, **when** independently reviewed, **then** Planner APPROVED with no findings, including actual direct TLS/exact Host/header constraints, deny-by-default ingress, administrative separation, non-reopening lifecycle, explicit parameter ownership and separation of declarative infrastructure from missing authority guarantees. Approval covers design documentation only. |
+| VMI-D | Completed: guide alignment assessed as unnecessary; guide unchanged. | Planner assessed; no DocsWriter edit or Architect guide review needed | VMI-R APPROVED | **Given** approved architecture, **when** guide impact was assessed, **then** the existing `docs/authority-runtime.md` remained accurate, preserving historical results, unavailable adapter and launch/population blockers without a new schema or deployment procedure. |
+| VMI-FB | Preserve frontend, backend, hosted and data-preparation no-op boundaries. | Architect author; Planner checks Architect output | VMI-A, VMI-R | **Given** unchanged API/application behavior, **when** architecture is delivered, **then** no UI/API spec, application implementation, hosted `main.bicep` change or data-preparation work is introduced or authorized. |
+| VMI-V | State the documentation-only validation and deferred implementation boundary at handoff. | Architect author; Planner verifies architecture scope | VMI-R; VMI-D if needed | **Given** only design documentation, **when** handed off, **then** tests/builds are explicitly not needed or executed for this checkpoint; later infrastructure unittest/compilation is deferred, no results/evidence are fabricated, and future IaC work requires a separately reviewed implementation checkpoint. |
+
+## Risks
+
+- An apparently concrete VM shell may be mistaken for an authority service.
+  Infrastructure declaration, support references, owner attestation, target
+  qualification and permission to operate are distinct.
+- Network/storage/administration choices may depend on unresolved independent
+  fencing, custody and time mechanisms. Mark those interfaces unresolved;
+  do not silently select a service to make the diagram complete.
+- Maintenance/reboot/backup defaults can conflict with non-reopening authority.
+  A no-start shell or deny rule does not establish cross-host exclusion.
+- Government feature applicability is unqualified. Do not copy commercial
+  defaults, claim availability or use design review as target evidence.
+- The historical App Service Bicep approval does not approve VM replacement;
+  ledger/head and hosted application boundaries must not expand incidentally.
+
+## Open questions
+
+1. Any later choice requiring a missing mechanism or changed trust contract must
+   return for a specific decision, not be implemented or invented.
+2. Actual region/SKU/image, network/resource/principal references, exact DNS/TLS
+   identity and all U-S/R/O/H/T/N mechanisms remain later owner selections and
+   qualification blockers. This checkpoint does not request protected inputs
+   or claim those selections are necessary to begin the bounded design.
+
+**HANDOFF:** Architect `2ed99982` independently APPROVED this Planner-authored
+plan. Planner `f3526ed9` independently APPROVED the Architect-authored
+`docs/adr/0008-authority-witness-runtime.md` §6.4 infrastructure design with
+no findings and confirmed its final status wording: **DESIGN DOCUMENTATION
+ONLY**. Guide alignment is unnecessary. This design checkpoint is complete;
+all U-S/R/O/H/T/N owner gaps, production adapter, target/AF3 qualification,
+genesis, writer integration, population and operations remain blocked.
+Future implementation requires a separately reviewed, authorized checkpoint.
+No code/Bicep/resources, tests/builds, protected reads, cloud operations,
+evidence files, CI fixes or commits are authorized here.
+
+---
+
+# Completed checkpoint: offline protected-root hostname eligibility — supplied merged/tested/reviewed result; original authorship record retained
+
+## Goal
+
+**2026-12-15.** Implement only the design-approved hostname eligibility contract
+at `ontology/authority_foundation/config.py:Root.check()`, replacing its
+App-Service-only syntax restriction while retaining exact protected pinning.
+The user reports PR #84 merged and authorizes this narrowly bounded offline
+continuation; merge ancestry and deployed state are not independently verified.
+
+Planner independently reviewed Architect `fa4d103a`'s hostname grammar
+clarification in `docs/api-contract.md` §17.2 and returns **APPROVED** for that
+Architect-authored documentation: all previously missing syntax choices and
+legacy-compatibility effects are explicit, with no expanded trust, egress or
+suffix-based residency inference. That review is distinct from this plan's
+authorship; **this plan is not self-reviewed or approved**. Architect must
+independently review this plan before implementation/test authoring.
+
+This session changes only `docs/plan.md`. No runtime or protected inputs are
+read in this session; earlier read-only source inspection supplies the source
+trace below. No code/tests/new specification files are authored.
+
+## Scope / Out of scope
+
+### Exact contract and minimum source boundary
+
+- **Normative authority:** existing API §17.2 hostname clarification, together
+  with ADR 0006's dated Linux VM/DNS amendment and ADR 0008 §6.4.
+- **Backend implementation:** only
+  `ontology/authority_foundation/config.py:Root.check()`'s `api_host` syntax
+  eligibility check, using existing validation patterns and no dependency.
+  Keep `422 invalid-protected-configuration` for syntax failure.
+- **Grammar, without transformation:** lowercase ASCII letters/digits/hyphens/
+  dots only; 3–253 total characters; at least two labels of 1–63 characters;
+  each label fully matches `[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?`;
+  final label starts with a letter; no label starts with `xn--`.
+  Single-character labels and repeated interior hyphens are allowed; numeric
+  labels are allowed only before the final label.
+- **No interpretation:** reject Unicode/IDNA, IP literal spellings, empty
+  labels, trailing dots, uppercase, whitespace, underscores, wildcards, URLs,
+  userinfo, paths, queries, fragments, escapes, brackets and ports. No trimming,
+  case folding, URL parsing, resolver, discovery, defaults or normalization.
+- **Pinning remains exact:** preserve root digest checks and the exhaustive,
+  unmodified `manifest["api_host"] == root.api_host` comparison. Syntactic
+  eligibility does not establish approval, DNS control, TLS qualification or
+  Government placement.
+- **Deliberate compatibility:** conforming lowercase non-IDNA
+  `<label>.azurewebsites.us` hosts remain eligible; conforming non-App-Service
+  names become eligible. Previously accepted leading/trailing-hyphen,
+  overlength and `xn--` labels are intentionally rejected. No grandfathering,
+  root rewriting or compatibility fallback.
+- **Read-only dependency traces, not change targets:**
+  `ontology/authority_runtime/config.py:_load()` reads the protected manifest,
+  constructs `Root` and calls `root.check()`; `RootPins.api_host` remains `str`.
+  `ontology/authority_runtime/assembly.py` rechecks Root.
+  `ontology/authority_runtime/launcher.py` retains exact DNS SAN membership,
+  certificate pinning/key separation and direct TLS >=1.2.
+  `ontology/authority_foundation/api.py:Boundary._prepare()` retains raw ASCII
+  exact Host equality, duplicate/header bounds and forbidden-header rejection.
+- **Tests:** Unit Tester authors only targeted synthetic regressions in existing
+  `ontology/contracts/authority_foundation/test_af2.py` and
+  `ontology/contracts/authority_foundation/test_runtime.py`. Use existing
+  synthetic fixture/temporary-file patterns and network guards. Runtime tests
+  must not invoke artifact builders, listeners, native probes or live adapters.
+- **Docs:** after independent Code Reviewer approval, narrowly reconcile current
+  executable-gap statements in existing `docs/api-contract.md` §17.2,
+  `docs/adr/0006-independent-government-authority-foundation.md`,
+  `docs/adr/0008-authority-witness-runtime.md` and `docs/authority-runtime.md`.
+  Preserve dated history; distinguish offline eligibility from qualification.
+  These are downstream tasks, not authorization to edit them in this session.
+
+**Unchanged security/control constraints:** actual direct ASGI TLS >=1.2,
+exact bare Host (no `:443`), no aliases or forwarded/proxy/platform-identity
+trust, human bearer validation/certificate-backed human OBO, all Government
+endpoint/audience/scope pins including shared Storage audience; independent
+root/current-key custody, qualified SYSTEM UTC uncertainty <=1s/bounded calls,
+consume-before-latch/post-claim/pre-listener gates, cross-host/clone/restore/death
+single-use exclusion, independent idle/death/uncertain-cleanup ingress quarantine,
+durable genesis retention outside both SQL restore domains, and no
+authority-serving restart/failover/retry/refund/latch reset/idle-head recovery.
+Every U-S/R/O/H/T/N owner gap remains open; `platform-custody-v1` is unavailable.
+All compute and supporting resources/services must be Government; Linux is the
+default and Windows needs demonstrated necessity and a separate decision.
+
+**Excluded:** trust-adapter implementation/registration, schema/root format/
+binding/loader/launcher/transport/auth changes, endpoint defaults, live hosting,
+target selection/qualification, provisioning, identities/grants/consent,
+protected input/key/certificate/evidence reads, cloud/SQL/native operations,
+builds, installs, evidence files, commits/pushes and CI-timeout changes.
+Do not reset, clean, stage or otherwise disturb unrelated dirty work.
+No actual protected roots are read, regenerated or migrated.
+
+**Frontend/hosted separation:** no work in `ontology/web/src/`, `ontology/api/`
+or other isolated UI/API workflows; no work in `foundry/service/web/src/`,
+`foundry/service/`, `foundry/agents/` or `foundry/tools/`. No replacement
+`frontend/` or `backend/` tree. `fabric/notebooks/` and `infra/bicep/` are
+unchanged. Neither ontology nor hosted Playwright suites are applicable.
+
+## Tasks
+
+Owner agents are assignments, not invocations or approval claims.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| HN-P | Independently review this implementation plan against approved API §17.2. | Architect, independent of plan author | Architect grammar independently Planner APPROVED | **Given** this plan and the clarified grammar, **when** reviewed, **then** return APPROVED or numbered CHANGES REQUESTED; confirm exact source boundary, intentional compatibility tightening, offline limits and retained control gates. |
+| HN-T | Author targeted hostname regressions in the two existing authority test files; do not execute until implementation handoff. | Unit Tester, separate from Backend Dev | HN-P approved | **Given** independently constructed synthetic manifests/roots and temporary deployment inputs, **when** cases are authored, **then** cover the acceptance matrix below with real Root validation, loader and Boundary rather than mocking the new validator; no network, actual protected inputs, builds or live listener is needed. Use `hostname` in every new test method name for bounded discovery. |
+| HN-B | Replace only the `api_host` syntax predicate in `Root.check()`. | Backend Dev | HN-P approved, HN-T authored | **Given** API §17.2 and the independent tests, **when** implemented, **then** the exact grammar is enforced with existing `require`/validation patterns, no new dependencies/settings/defaults, no normalization or I/O, unchanged syntax failure and exact pin/hash checks; no other authority control or module changes. |
+| HN-V | Execute only targeted offline unittest validation and report results/blockers. | Unit Tester | HN-B implementation-ready handoff | **Given** the existing prepared environment and network guards, **when** the numbered validation steps run, **then** all selected tests pass, legacy guards remain intact, results distinguish mocks from qualification, and missing dependencies/failures are reported without installs, retries that weaken guards or fabricated evidence. |
+| HN-R | Independently review implementation, independently authored tests and actual validation report. | Code Reviewer, separate from authors | HN-B, HN-V | **Given** the scoped diff and results, **when** reviewed, **then** return APPROVED or numbered CHANGES REQUESTED; verify all grammar edges, manifest mismatch failures, raw Host equality, no alternate authority/egress path and unchanged security/custody/lifecycle behavior. Missing execution is a blocker, not a pass. |
+| HN-D | Narrowly align existing current-status documentation after code approval. | Documentation author; independent Architect reviewer | HN-R APPROVED | **Given** reviewed implementation and actual results, **when** current executable-gap wording is reconciled in the existing paths above, **then** eligibility is described accurately without erasing dated history, claiming live support/approval, closing owner gaps or creating new specs/evidence. |
+| HN-F | Confirm frontend/hosted/infrastructure no-op scope at handoff. | Backend Dev; Code Reviewer verifies | HN-R | **Given** an isolated hostname-only change, **when** the scoped diff is inspected, **then** UI, hosted application, data preparation, infrastructure and CI timeout remain untouched; no Playwright/build work is added. |
+
+### Required acceptance matrix
+
+- **Eligible syntax:** Given independently repinned synthetic roots, when checked,
+  then `witness.example`, `witness-1.azurewebsites.us`, `a.b`, `1.a` and `a--b.c`
+  pass hostname eligibility; 63-character labels and a correctly constructed
+  253-character multi-label name pass. No name is thereby an authorized target.
+- **Bounds/characters:** Given independently repinned synthetic roots, when a
+  label has 64 characters, total length is 254, label count is one, a label is
+  empty, label edges are hyphens, final label starts with a digit, or any label
+  starts `xn--`, then Root rejects with `422 invalid-protected-configuration`.
+  Cover uppercase, Unicode, whitespace, newline, underscore and terminal dot;
+  no input is repaired. Exercise minimum lengths and single-character labels.
+- **Non-host forms:** Given independently repinned synthetic roots, when supplied
+  wildcard, scheme/URL, credentials, path/query/fragment, percent escape,
+  `:443`/other port, bracketed/zone IPv6, dotted IPv4, integer/short/octal/hex
+  IPv4 spelling, then syntax fails with the same fixed code.
+- **Pin integrity:** Given an otherwise valid root, when only `root.api_host`
+  changes to another eligible host without its manifest pin, then existing
+  `503 root-custody-unavailable` remains; when manifest bytes change without
+  the retained digest changing, the root likewise fails. Only an independently
+  consistent synthetic manifest/hash can reach successful validation.
+- **Real loader integration:** Given temporary synthetic deployment files, when
+  `_load()` encounters eligible non-App-Service and legacy hosts, then it
+  reaches the existing subsequent checks without an alternative validator or
+  actual production adapter; malformed names fail before any launch/listener.
+  Keep tests loader-only, not build/serve/qualification scenarios.
+- **Request boundary:** Given a valid synthetic non-App-Service root, when an
+  ASGI request presents its exact Host and HTTPS scheme, then it passes the
+  transport check and reaches existing auth; eligible alternate hosts, aliases,
+  case changes, trailing dots, ports, missing/duplicate Host, HTTP and forbidden
+  forwarded/platform assertions reject before authentication/external calls.
+  Use raw ASGI headers where an HTTP client might normalize input; do not infer
+  direct TLS qualification from a synthetic HTTPS scope.
+
+### Minimal future validation — Unit Tester only; not run by Planner
+
+1. **Purpose/prerequisites:** from explicit working directory
+   `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`, after HN-P
+   approval and HN-B handoff, use an already prepared CPython 3.13 Linux
+   isolated ontology environment with locked `authority-foundation` and
+   `authority-runtime` extras, including existing import dependencies.
+   Do not use/migrate the hosted root `.venv`. No install, sync, native probe,
+   network access or protected inputs are authorized. Missing prerequisites
+   mean stop and report the environment blocker.
+2. **Purpose: new Root/Boundary cases.** In that working directory run:
+   `uv run --offline --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_af2.py' -k hostname`
+   Expect every newly authored hostname test to execute and pass, not zero
+   tests. Report selected count, exit result and failing test/fixed code.
+3. **Purpose: protected-loader integration with synthetic inputs only.** In the
+   same explicit working directory run:
+   `uv run --offline --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_runtime.py' -k hostname`
+   Expect the new loader-only hostname tests to execute and pass under existing
+   network guards; no build/serve tests are selected. Report count/failures.
+4. **Purpose: existing transport denial regression.** In the same explicit
+   working directory run:
+   `uv run --offline --no-sync --project ontology --locked --extra authority-foundation --extra authority-runtime python -m unittest discover -s ontology/contracts/authority_foundation -p 'test_af2.py' -k test_http_strict_guards_reject_before_authentication_or_external_calls`
+   Expect that existing test to pass without external calls. On any failure,
+   report test name and safe fixed error/environment details, never credentials
+   or protected contents. Do not expand to builds/full suites or alter guards.
+
+These are future execution instructions, not new results. No Playwright,
+installation, build, cloud or full runtime/artifact suite is required by this
+checkpoint; known five-minute CI timeout stays unchanged.
+
+## Risks
+
+- Existing regex-accepted but now invalid legacy names will fail intentionally;
+  no real target compatibility is known and no protected root may be inspected.
+- HTTP clients can normalize authority strings and conceal regressions; use raw
+  ASGI cases and independently repinned roots, not only convenience clients.
+- A syntax pass or mocked loader/TLS scope is not DNS control, certificate
+  qualification, approved custody, Government residency or permission to launch.
+- Broad runtime discovery includes unrelated artifact/build scenarios; keep
+  this checkpoint's execution restricted to the named filters.
+- All WR-I operational gaps remain; this change cannot make the production
+  adapter available or qualify the Linux VM/supporting-service path.
+
+## Open questions
+
+1. No hostname grammar decision remains open after the independent review of
+   Architect `fa4d103a`'s API §17.2 clarification. Does the independent Architect
+   approve this separately authored implementation plan?
+2. Can Unit Tester use the already prepared locked Linux environment without
+   installation or network? If not, report the prerequisite blocker.
+3. Later accountable owners and proof for DNS/TLS/Government support,
+   custody/time/lifecycle and exact-target qualification remain unresolved and
+   outside this offline checkpoint; none needs invention to implement syntax.
+
+**HANDOFF:** Architect-authored API §17.2 hostname clarification: **APPROVED**.
+Planner authored only this checkpoint in `docs/plan.md`; independent Architect
+plan review is next, then Backend Dev implementation, separate Unit Tester
+authorship/execution and independent Code Reviewer gate. No self-review of this
+plan. No code/tests, runtime/protected reads in this session, tests/builds,
+cloud operations, installs, evidence files or commits; unrelated dirty work
+and known CI timeout preserved. Previous plan history follows unchanged except
+its heading is marked historical.
+
+---
+
+# Historical checkpoint: Government Linux VM witness topology/DNS amendment — plan pending independent Architect review at authorship
+
+## Goal
+
+**2026-12-15.** Plan the minimum amendment to existing design documents for a
+dedicated, separately administered **Azure Government Linux VM witness** and
+**one independently approved exact bare DNS identity**, rather than the old
+App Service topology/hostname restriction. The user explicitly chose Linux:
+“go with linux. unless there is a need for a windows vm, always go with linux”.
+Linux is the chosen design direction, not an unresolved OS choice. Windows
+requires a documented requirement and a returned design decision; none is
+established here.
+
+This session authors **only `docs/plan.md`**. This plan and the proposed
+normative amendment are not independently approved yet. No self-review,
+implementation, provisioning, executable compatibility, readiness or live-use
+approval is claimed. The user reports merged **PR #83** retained WR-I's owner
+gaps; merge ancestry and deployed state are not independently verified here.
+Previous approvals below retain their historical scope, not approval of this
+new topology/DNS delta.
+
+## Scope / Out of scope
+
+**Current authorization:** plan authoring only; preserve all prior plan history
+below and unrelated work. Following independent Architect plan review, the
+planned authoring deliverable is a narrowly scoped amendment **within existing
+files only**:
+
+| Existing authoring path | Minimum intended design delta |
+|---|---|
+| `docs/adr/0006-independent-government-authority-foundation.md` | Add a dated amendment to the accepted option-3 witness hosting choice, Decision and affected Consequences: Government Linux VM replaces Government App Service for the witness only. Preserve the accepted decision/approval history and all other provider components and trust assumptions. |
+| `docs/api-contract.md` | Amend §17.2 witness topology and witness DNS constraint; align §17.3's App Service-specific deployment-custodian wording without changing role exclusions; add explicit DNS/TLS/Government-compute qualification gates in §17.8. In §17.7 make only the necessary transport cross-reference/clarification for the changed witness identity, not routes, methods, schemas, statuses or errors. §2 concerns the separate ontology API boundary and is not automatically rewritten. |
+| `docs/adr/0008-authority-witness-runtime.md` | Add a dated topology/DNS amendment centered on §6.4; narrowly reconcile §5's App Service decision, §6's no-amendment-selected status, affected §6.1/§6.5 entries and §2's `Root.check()` trace. Distinguish original WR-I approval from the new proposal; retain §§1–4's artifact, custody and lifecycle requirements. |
+| `docs/authority-runtime.md` | After independent architecture review, align current hosting/blocker summaries and links only. Preserve historical validation/approval records and the unavailable production adapter; do not turn the guide into a schema or runnable VM deployment procedure. |
+
+No new plan/spec/report files. The four paths above are **planned downstream
+authoring paths**, not files edited in this Planner session. Do not edit
+ADR 0007, infrastructure/provisioning records or earlier approvals to imply that
+existing empty App Service shells are VMs or that VM resources exist.
+
+### Required design boundary and trace
+
+1. **Old topology versus trust invariant.** Accepted
+   [ADR 0006](adr/0006-independent-government-authority-foundation.md) option 3
+   and [API §17.2](api-contract.md#172-concrete-topology-and-independent-trust)
+   select App Service. Read-only inspection confirms
+   `ontology/authority_foundation/config.py:Root.check()` requires
+   `[a-z0-9-]+\.azurewebsites\.us` for `api_host`. That suffix is an executable
+   restriction inherited from the old hosting selection, not an intrinsic
+   non-rollback, authentication or exact-Host trust requirement.
+2. **Why the amendment is needed.** Microsoft's public
+   [custom-container documentation, “Detect HTTPS session”](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container#detect-https-session)
+   states that App Service terminates TLS at front ends and TLS requests do
+   not reach the app. That documented front-end-termination path is incompatible
+   with the unchanged requirement for actual direct ASGI TLS. Merely choosing
+   Linux on App Service or binding a custom domain does not fix that mismatch.
+   This public reference is a topology rationale, **not** proof of Government
+   feature availability, an exhaustive platform impossibility claim or
+   qualification of a particular VM/network path.
+3. **Proposed DNS contract, not an allowlist expansion.** Describe one exact
+   bare DNS hostname independently approved and pinned in the protected root
+   for this provider on Government Linux compute. Require demonstrated DNS
+   control, independently approved matching TLS certificate identity and
+   separate protected TLS-key custody. A DNS suffix alone proves neither
+   Government hosting nor control. No actual name, region, SKU, principals,
+   DNS/certificate issuance/control mechanism or supporting-service feature
+   availability is selected or invented. No wildcard admission, aliases,
+   discovery, request-selected host, port suffix or host-rewrite workaround.
+   Government placement of compute **and every supporting resource/service**
+   must be established separately; commercial-Azure fallback is forbidden.
+4. **Unchanged transport and authority.** Actual TLS ≥1.2 terminates at the
+   ASGI server with actual HTTPS scheme and exact bare Host equality.
+   `ontology/authority_foundation/api.py:Boundary._prepare` remains the source
+   trace for exact Host, duplicate/header bounds and forbidden headers.
+   No forwarded/proxy/platform-identity trust, scheme rewriting, opportunistic
+   header stripping, proxy TLS termination substitute, browser/CORS or auth
+   bypass is proposed. Human bearer validation and certificate-backed human
+   OBO remain mandatory; Government endpoint/audience/scope pins, including the
+   existing shared Storage OAuth audience, are otherwise unchanged.
+5. **Unchanged independent obligations.** Preserve every U-S/R/O/H/T/N owner
+   gap and WR-I seam/binding: independently authenticated custody/current keys;
+   qualified SYSTEM UTC uncertainty ≤1s and bounded synchronous calls;
+   consume-before-latch, post-claim checks and pre-listener refusal;
+   cross-host/clone/restore/process-death single-use exclusion; independent
+   idle/death/uncertain-cleanup ingress quarantine; independently authenticated
+   durable genesis retention outside both SQL restore domains; and one active
+   launch with **no authority-serving restart/failover**, retry/refund/latch reset
+   or inference of recovery from an idle head. A VM, local latch, ordinary Blob
+   acknowledgement or capacity-one setting establishes none of these.
+6. **Explicit executable gap.** The proposed DNS contract would permit an
+   independently approved non-App-Service identity; **unchanged `Root.check()`
+   still rejects a nonmatching hostname**. Documentation cannot enable it.
+   Record a separately authorized future validation/implementation dependency,
+   not permission to change the regex, root/config/schema, binding format,
+   loader, launcher or tests now. `platform-custody-v1` remains unavailable.
+
+**Excluded:** application/runtime/adapter/config/schema/code/test changes;
+installation, builds, test or validation execution; known CI-timeout work;
+protected configuration/evidence/credential/certificate/key reads; cloud
+queries or operations; VM/DNS/TLS resource provisioning or configuration;
+grants, consent, SQL/DDL/DeploymentPin writes, roots/signatures, deployment,
+launch, genesis, recovery and ontology/I2 activation. No
+`validation-results.json` writes, replacement evidence writes or access
+workarounds. No synchronization, reset, cleanup, staging, commits or pushes.
+Public documentation reads do not authorize any commands shown in those pages.
+
+## Tasks
+
+Owner agents below are responsibility assignments, not invocations or approvals.
+All review/acceptance here is document inspection only; no scenarios run.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| LVM-P | Independently review this plan and its exact authorization boundary. | Architect, independent of plan author | User's Linux/design-only direction | **Given** this plan and retained history, **when** Architect reviews, **then** return APPROVED or numbered CHANGES REQUESTED, checking Linux is selected, all resources/services remain Government, only existing authoring paths are named, and no implementation/live permission or self-review is inferred. |
+| LVM-A | Author the dated topology/DNS decision in existing ADR 0006. | Architect | LVM-P approved | **Given** the accepted App Service decision, **when** the amendment is authored, **then** it selects the dedicated Government Linux VM design direction and one independently approved bare DNS identity, states Windows requires a documented need, preserves original approval history and all non-hosting provider components, and selects no real target or invented mechanism/support claim. |
+| LVM-C | Trace the precise normative delta through API §17.2 and related custody/transport/gates. | Architect | LVM-A | **Given** the proposed topology/DNS rule, **when** §17.2, affected §17.3/§17.7/§17.8 wording is aligned, **then** DNS control and approved matching TLS identity are explicit later gates; exact Host/direct ASGI TLS, auth/OBO, role exclusions and Government pins remain intact; no API/schema expansion or unrelated §2 rewrite appears. |
+| LVM-W | Reconcile ADR 0008 §6.4 and only its affected hosting/status/source traces. | Architect | LVM-A, LVM-C | **Given** merged WR-I design retains owner gaps, **when** the matrix/register/scenarios and affected §§2/5/6 text are amended, **then** App Service front-end termination is distinguished from the selected Linux VM direction, the public reference is not Government support proof, every U-S/R/O/H/T/N gap survives, and unchanged `Root.check()` rejection is explicitly a future executable gap rather than a relaxed invariant already implemented. |
+| LVM-B | Bound backend work to documentation and identify future dependency only. | Architect; future backend implementer unassigned | LVM-C, LVM-W | **Given** `ontology/authority_foundation/` and `ontology/authority_runtime/` are reference-only, **when** the design traces Root and Boundary, **then** it describes exact identity pinning without editing either module, config/schema/loader/launcher or bindings; separate reviewed authorization remains necessary before any implementation/production registration. Hosted `foundry/service/`, `foundry/agents/` and `foundry/tools/` remain unchanged. |
+| LVM-F | Preserve isolated and hosted frontend/API separation. | Architect; no frontend implementer assigned | LVM-P | **Given** no UI or hosted-app requirement exists, **when** scope is recorded, **then** `ontology/web/src/`, `ontology/api/` and supporting ontology/I2 modules and `foundry/service/web/src/` remain unchanged; no replacement `frontend/` or `backend/` tree or hosted-app migration is planned. `fabric/notebooks/` and `infra/bicep/` are also unchanged. |
+| LVM-T | Specify later pass/refuse cases in existing ADR text only. | Architect | LVM-C, LVM-W | **Given** no test execution or test authoring is authorized, **when** future acceptance is described, **then** missing/unapproved DNS control, TLS-name mismatch, wrong/duplicate/ported Host, HTTP/forwarded assertions, unknown Government support, clock/custody loss, concurrent/clone/restart launch, lost consumption/retention acknowledgement and uncertain cleanup all refuse or quarantine without reopening. Identify existing `ontology/contracts/authority_foundation/` network-blocked `unittest` validation only for separately authorized implementation; it cannot prove real hosting/control. Repository Playwright suites for `ontology/web/` and `foundry/service/web/` are not applicable to this docs-only change and do not run. |
+| LVM-R | Independently review Architect-authored amendment, not this Planner's plan. | Independent Planner reviewing Architect output only | LVM-A, LVM-C, LVM-W, LVM-B, LVM-F, LVM-T | **Given** the bounded existing-doc delta, **when** independent architecture review occurs, **then** return APPROVED or numbered CHANGES REQUESTED covering cross-document traceability, DNS/TLS approval, unchanged trust/failure obligations, history, executable-gap honesty and Government-support gaps. Approval is design-only; no readiness/target-qualification claim or closed owner gap follows. |
+| LVM-D | Align existing runtime-guide current status after architecture review. | Documentation author; independent Architect reviewer | LVM-R approved | **Given** the reviewed amendment, **when** the guide is narrowly aligned, **then** it links to the dated decision, distinguishes proposed Linux VM/DNS contract from unchanged executable validation, retains unavailable-adapter and all operational blockers, and preserves historical results without a new pass/readiness claim. |
+| LVM-H | Return blockers and bounded deliverables for independent handoff. | Planner now; Architect/Docs author at their checkpoints | LVM-P pending now; later LVM-R/LVM-D as applicable | **Given** a checkpoint handoff, **when** its status is reported, **then** it identifies only actual authored paths and independent reviews received, preserves unrelated work/history, and states no tests/install/cloud/protected reads/evidence writes/commits or CI-timeout change occurred; implementation, qualification, provisioning, launch and genesis remain separately blocked. |
+
+## Risks
+
+- **Executable incompatibility remains:** design approval cannot make an
+  approved non-App-Service DNS name pass current `Root.check()`. Any later
+  validator change needs its own scope, review and network-blocked tests.
+- **Linux VM is necessary direction, not sufficient trust:** host maintenance,
+  reboot, backup/clone/restore, filesystem durability and ingress behavior
+  might violate exclusion/quarantine/no-authority-serving-restart requirements.
+  No supervisor, platform feature or external enforcement mechanism is assumed.
+- **DNS/certificate independence is unestablished:** DNS control and matching
+  TLS identity must compose with deployment/key custody and current approval,
+  not merely name syntax or a valid certificate.
+- **All Government support and owner gaps remain blockers:** no actual
+  compute/network/DNS/certificate/time/storage/custody mechanism is qualified.
+  Generic public docs and previous resource shells close none of AF3.
+- **Documentation drift:** earlier “no amendment selected” and App Service
+  statements need narrowly dated reconciliation, not erasure of history or
+  retroactive extension of PR #83/WR-I approvals.
+
+## Open questions
+
+1. Which accountable Government platform, Security and DNS/TLS custodians will
+   later supply safe descriptions/references establishing DNS control,
+   approval, matching certificate identity, role exclusions and Government
+   placement of every supporting service? Do not retrieve protected records.
+2. What existing independent mechanisms meet U-S/R/O/T and the VM-specific U-H
+   obligations, including maintenance/death fencing and non-reopening restart?
+   Missing mechanisms remain blockers, not implementation choices in this task.
+3. Which applicable Government support references and later exact-target proof
+   will establish the unchanged ASGI TLS/Host/header path, native/CA profile,
+   durable exclusive state and qualified system time? No region/SKU selection
+   or feature availability is inferred.
+4. After design approval, who will seek separate authorization for the
+   `Root.check()`/runtime validation gap and later qualification? Neither that
+   work nor provisioning/launch/genesis is authorized by this amendment.
+
+**HANDOFF:** Planner authored only this current checkpoint in `docs/plan.md`;
+the prior checkpoint and all following history are retained below. Return to
+an **independent Architect** for APPROVED / numbered CHANGES REQUESTED on this
+plan before downstream existing-doc authoring. No self-review performed.
+Linux VM is selected as design direction only; DNS/TLS approvals, all WR-I
+owner gaps, executable compatibility and operational gates remain unresolved.
+No tests, installs, protected reads, cloud operations, evidence writes,
+commits or CI-timeout changes were performed.
+
+---
+
+# Historical checkpoint: WR-I trusted-integration / hosting — plan and architecture independently approved; operationally blocked
+
+## Goal
+
+**2026-12-15.** Plan the user-approved next **trusted-integration/hosting
+DESIGN-ONLY** checkpoint under WR-I. Architect `wri-architect` independently
+approved this plan before architecture authoring, as relayed by the delivery
+lead. Planner `a59b5137` independently APPROVED Architect-authored ADR 0008 §6
+with no material findings, then confirmed the original Architect's final
+approval/status wording. These approvals cover design documentation only.
+This status-only plan reconciliation awaits the **same Architect's independent
+review**; Planner does not approve their own plan changes.
+This is a new bounded authorization,
+not a continuation of the historical implementation permission below.
+Planner authors this plan; no self-review or approval of this plan is claimed.
+
+User-supplied baseline: **PR #82 merged the offline runtime**; **PR #81
+provisioned empty resource shells, not launch**. Git ancestry and deployed
+state are not independently verified here. The CI timeout is intentionally
+untouched. The inspected [runtime guide](authority-runtime.md) describes the
+production adapter as unavailable and retained construction/testing as
+synthetic/offline, not package-complete or target-qualified. No new test result,
+TLS handshake, native-runtime reconciliation or operational approval is claimed.
+
+The trusted boundary remains [ADR 0008 §§4–5](adr/0008-authority-witness-runtime.md),
+[ADR 0006](adr/0006-independent-government-authority-foundation.md) and
+[API contract §17](api-contract.md#17-proposed--independent-government-authority-foundation).
+Architecture review cannot manufacture missing independently controlled
+mechanisms or establish direct-TLS compatibility with Government App Service.
+
+## Scope / Out of scope
+
+**This authoring session:** edit only `docs/plan.md`, preserving all existing
+history and unrelated dirty work. Read only repository instructions, the
+existing plan/runtime guide and directly referenced architecture. Do not fetch
+protected configuration, local evidence, credentials, certificates or keys.
+Do not synchronize, reset, clean, stage, commit or push.
+
+**Approved design deliverable — authored and independently reviewed:** one
+narrow WR-I integration/hosting addendum **in existing
+`docs/adr/0008-authority-witness-runtime.md`, §6**, with only necessary
+alignment of §§4–5. Its approved scope remains:
+
+1. A verified-fact / owner-attested-but-unqualified / proposed-option / unresolved
+   decision register, identifying owner, non-sensitive source reference,
+   applicability and remaining qualification for every claimed capability.
+   No actual protected bindings or evidence contents belong in public docs.
+2. A responsibility and trust-boundary map for existing external mechanisms,
+   mapped to `LaunchBinding` and each existing `TrustedRuntime` seam. Define
+   authenticated provenance, binding completeness, freshness/revocation/replay
+   rules, timing bounds, failure/uncertainty behavior, resource ownership and
+   shutdown semantics. This is a contract description, not adapter code or a
+   newly invented authority service/protocol.
+3. Startup/continuing-custody/idle-loss/shutdown and process-death sequences,
+   including ambiguous launch consumption, latch failure, stale keys/time,
+   retention acknowledgement loss and uncertain native cleanup. Preserve
+   consume-before-latch, post-claim checks, pre-listener refusal and quarantine;
+   never refund, retry, reset a latch or infer recovery from an idle head.
+4. A hosting decision matrix tracing real TLS termination, ASGI scheme, exact
+   bare Host, all injected/forbidden headers, ingress fencing, durable state,
+   lifecycle/restarts/clones/restores and runtime/native/CA prerequisites.
+   Distinguish documented platform support from later exact-target proof.
+   Supported direct TLS on the selected App Service is an **unresolved
+   candidate**, not an assertion. A transport/hosting amendment is a separate
+   proposed option requiring explicit review, not permission to move hosting,
+   trust proxy headers, rewrite scheme or weaken `Boundary`.
+5. A blocker/owner/dependency register and proposed later qualification
+   scenarios, required approvals and pass/refuse outcomes, without executing
+   qualification or producing evidence artifacts.
+
+**Conditional documentation only:** if a proposed option changes a normative
+topology, trust or interface rule, Architect identifies exact proposed edits to
+`docs/adr/0006-independent-government-authority-foundation.md` and
+`docs/api-contract.md` (§17.2 topology, §17.3 custody, §17.8 gates; §17.7 only
+if an actual HTTP contract change is proposed). The approved addendum selects
+no normative API/topology change; `docs/api-contract.md` remains unchanged.
+Unchanged rules are referenced, not duplicated. Independent design review is
+complete; narrowly aligning the blocker/status summary in `docs/authority-runtime.md`
+and independent Architect review of that guide remain pending confirmation;
+it remains an operator guide, not another schema. No other specs/notes are
+planned, and none of these other documents are edited in this reconciliation.
+
+**Excluded throughout this checkpoint:** runtime/adapter implementation,
+packaging/builds, test code or execution, installs, CI/timeout changes,
+protected-input access, identity/grants/consent/key changes, cloud queries,
+provisioning/deployment/start/stop, live qualification, SQL/DDL/DeploymentPin
+writes, root/approval/signature generation, genesis, recovery and ontology/I2
+activation. Do not create `validation-results.json` **or any replacement
+evidence file/report**. Owner facts are requested as non-sensitive descriptions
+and references, not permission to retrieve their underlying protected records.
+
+## Tasks
+
+Acceptance criteria below retain their approved wording. Current status:
+
+- **WR-I-P complete:** Architect independently approved the original plan.
+  This status-only reconciliation still requires that Architect's review.
+- **WR-I-A/V complete for design documentation:** Architect authored ADR 0008
+  §6 with explicit missing-fact entries and proposed later acceptance scenarios;
+  no scenarios were executed.
+- **WR-I-AR complete:** independent Planner APPROVED the architecture with no
+  material findings and confirmed the Architect-authored approval/status update.
+- **WR-I-S/RC/O/H pending:** no owner facts or mechanisms are established by
+  those approvals; all ADR §6 U-S/R/O/H/T/N blockers remain open.
+- **WR-I-D pending confirmation:** bounded guide alignment may proceed, but
+  neither its completion nor independent Architect approval is claimed here.
+- **WR-I-BOUND ongoing:** documentation-only scope and preservation requirements
+  remain in force. Implementation, target qualification/AF3, deployment, launch
+  and genesis are not completed or authorized by design approval.
+
+Owner agents remain responsibility assignments; this reconciliation invokes none.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| WR-I-P | Independently review this plan before any architecture authoring. | Architect | User design-only authorization | **Given** this plan and the existing boundary, **when** Architect reviews, **then** APPROVED or numbered CHANGES REQUESTED is returned, with design-only limits and deliverable paths checked; plan authorship is not self-approval. |
+| WR-I-S | Obtain Security/signing-custodian facts, without protected-input retrieval. | Security owners; Architect records gaps | WR-I-P approval | **Given** no selected production mechanism, **when** facts are supplied, **then** they name existing independent control and authenticated local interface, approval/role separation, exact build/profile/envelope/root/epoch/process/state/TLS bindings, complete current human JWT set and exact-version checkpoint/approval-key acceptability; freshness, revocation, rollback/replay protection and bounded unavailable behavior are specified or each absence remains a named blocker. Two client credentials and separate TLS custody/noncircular mounts are described without exposing material or changing identity. |
+| WR-I-RC | Obtain independent-retention and records-custody facts. | Records/Recovery and immutable-record owners | WR-I-P approval | **Given** `retain_genesis` and the existing non-rollback boundary, **when** Records responds, **then** the existing mechanism, independence outside both SQL restore domains, canonical checkpoint/root binding, authenticated durable acknowledgement, retention/operating interval, holds/residency and custody exclusions are stated or blocked. Timeout, lost acknowledgement or unverifiable retention stays uncertain/fenced; FileAudit, a local file or ordinary Blob-write acknowledgement is not promoted to independent retention. Full current immutable inventory remains an AF3 obligation. |
+| WR-I-O | Obtain Operations launch-exclusion and quarantine facts. | Operations owners with platform owners | WR-I-P approval | **Given** local latch exclusion is insufficient, **when** the design is assessed, **then** owners identify existing durable single-use authorization and one-active-launch enforcement across hosts/clones/restores/process death, lost-ack consumption, persistent latch/audit parent protection, independent ingress closure during idle trust loss or uncertain cleanup, and non-reopening shutdown behavior. No authority-serving restart/failover, retry/refund/reset or workload-identity SQL polling is introduced; unenforceable guarantees remain blockers. |
+| WR-I-H | Obtain platform/time/hosting facts and classify options without claiming compatibility. | Government platform/time owners; Architect | WR-I-P approval; Security/Operations coordination | **Given** ADR 0008 requires direct ASGI TLS and exact bare protected Host, **when** hosting is assessed, **then** owners provide applicable support references for the actual TLS/scheme/Host/header path, ingress/lifecycle controls, durable exclusive filesystem and protected mounts, plus CPython 3.13 Linux x86-64/native Driver 18/CA prerequisites. Qualified system UTC uncertainty ≤1s must cover JWT/token/Blob/certificate/TLS/Budget uses, detect steps/staleness and meet ≤1s synchronous custody/time call bounds. Missing facts or later target proof are explicit blockers; no generic platform reference or capacity-one setting attests compatibility. |
+| WR-I-A | Author the five-part ADR 0008 §6 addendum and only necessary normative deltas. | Architect | WR-I-P approval; WR-I-S/RC/O/H responses or explicit missing-fact entries | **Given** owner responses and unresolved choices, **when** the addendum is authored, **then** each existing trusted seam and launch/idle/failure path is mapped to a named existing mechanism or a blocking gap, with fact/option/qualification status explicit. Unsupported App Service paths trigger an unapproved amendment option or blocked decision, not a guessed mechanism. Conditional ADR 0006/API edits identify precise changed rules and preserve all other provider/currentness/identity gates. A blocked design may be delivered without selecting or fabricating a mechanism. |
+| WR-I-V | Specify acceptance scenarios by document inspection only; no test/evidence authoring or execution. | Architect; independent Planner checks Architect output | WR-I-A | **Given** the proposed design, **when** review traces adverse cases, **then** missing/stale/replayed custody, key/time loss, clone/restart, lost launch/retention acknowledgement, latch/audit failure, idle ingress loss, TLS/Host/header mismatch and uncertain cleanup each have an owner, fail-closed outcome and later qualification gate. Existing ontology authority-foundation `unittest` validation is identified for any separately authorized implementation; it cannot prove hosting/trust. No unittest, Playwright, build, Bicep or live check runs now. |
+| WR-I-AR | Independently review Architect-authored addendum and conditional contract deltas. | Planner reviews Architect output only | WR-I-A/V | **Given** the authored architecture, **when** Planner reviews, **then** APPROVED or numbered CHANGES REQUESTED addresses traceability, trust independence, finite seams/time bounds, failure/quarantine and unverified hosting claims. APPROVED with explicit blockers approves design documentation only; unavailable production registration and launch gates remain closed. This is neither review of Planner's own plan nor operational acceptance. |
+| WR-I-D | Align existing runtime-guide status only after design review. | Documentation author; Architect independently reviews guide changes | WR-I-AR approval | **Given** reviewed decisions and remaining blockers, **when** the guide is aligned, **then** it links to the normative addendum, distinguishes merged offline runtime from target-qualified/authorized operation and preserves historical results without claiming a new pass, package completeness or launch. No validation/evidence file or replacement report is created. |
+| WR-I-BOUND | Preserve frontend/backend/test/infrastructure boundaries and unrelated work. | Architect and documentation author; independent reviewer | All WR-I tasks | **Given** this documentation-only checkpoint, **when** the scoped change inventory is reviewed, **then** no application/test edits exist: `ontology/authority_runtime/` and `ontology/authority_foundation/` are reference-only; `ontology/web/src/`, `ontology/api/` and supporting ontology/I2 modules, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/`, `fabric/notebooks/` and `infra/bicep/` are unchanged by this work. Existing dirty files are preserved, no replacement frontend/backend tree is planned, and CI timeout remains untouched. |
+
+## Risks
+
+- Owners may have no existing authenticated local mechanism meeting the finite
+  seams, timing and independence requirements. The correct deliverable is a
+  blocked design with precise missing facts, not a fabricated trust source.
+- App Service may not support the required direct-TLS/Host/header and
+  persistent exclusion/no-authority-serving-restart model. A different option
+  needs separately reviewed normative amendments and later authorization.
+- Security, Records, Operations and platform controls must compose across
+  launch and continuing custody. Independent-looking labels, hash equality,
+  configured clock error or old signatures do not establish that composition.
+- Public support references and owner descriptions do not qualify an exact
+  protected deployment. Synthetic tests, PR #82 and #81 cannot close AF3,
+  native/CA, immutable-inventory, identity or final-genesis obligations.
+- Historical implementation permission and instructions below could be
+  mistaken for current authority. They are retained history only; this
+  design-only checkpoint governs current work.
+
+## Open questions
+
+1. Which named owners can supply the non-sensitive WR-I-S/RC/O/H facts, and
+   which facts are unknown versus owner-attested but still unqualified?
+2. Does an existing independent authenticated local custody/exclusion channel
+   meet all bindings, revocation/freshness and ≤1s call bounds without discovery
+   inside Budget? If not, what narrow design decision must return to the user?
+3. Can system-clock qualification cover every actual time consumer? If not,
+   is a separately reviewed internal time-injection amendment necessary?
+4. Can the selected Government App Service preserve actual TLS, exact Host,
+   forbidden-header rejection, idle ingress fencing and persistent exclusion?
+   If not, which transport/hosting amendment should be proposed for review,
+   without treating its proposal as authorization?
+5. Who independently authenticates durable genesis retention and launch
+   consumption after lost acknowledgement, and who keeps ingress fenced after
+   process death/uncertain native closure? Missing answers block registration
+   and launch despite the addendum's completed design review.
+
+**HANDOFF:** Only the current WR-I checkpoint's status metadata in `docs/plan.md`
+is reconciled; approved normative scope, criteria and all following history
+are preserved. Original plan approval by Architect and independent Planner
+approval/final status confirmation of Architect-authored ADR §6 are complete.
+Return these status-only plan changes to the **same Architect** for independent
+APPROVED / CHANGES REQUESTED; no Planner self-review is claimed. Bounded guide
+alignment and its independent Architect review remain pending confirmation.
+Owner facts, production integration, implementation and AF3 remain unresolved.
+No code/tests/builds,
+protected-input access, installs, cloud/identity/deployment/live qualification,
+evidence files, commits, pushes or self-review performed or authorized here.
+All production adapter registration, launch and genesis remain blocked.
+
+---
+
+# Historical checkpoint: real witness runtime package and fail-closed launcher — offline implementation authorized; launch blocked
+
+## Goal
+
+**2026-12-15.** Deliver an actual separately deployable authority witness package
+and executable launcher, using the existing real provider/transports, not another
+mock-only preparation library. The user authorizes **offline implementation,
+build and network-blocked tests only**. This Planner follow-up corrects only
+this current checkpoint in `docs/plan.md`; all historical sections remain intact.
+Planner independently reviewed Architect-authored
+[ADR 0008](adr/0008-authority-witness-runtime.md): **APPROVED** for offline
+implementation/build/test design, not launch or operational completeness.
+Architect must independently review these plan corrections; no self-review
+or implementation approval is claimed.
+
+Baseline: user reports **PR #81 merged at `3461229`**. The current infrastructure
+guide and [provisioning record](testing-and-validation.md#empty-authority-resource-provisioning--2026-12-15)
+record successful empty-shell creation and independent management-state
+verification, **not** provider deployment or AF3 qualification. This session
+does not independently verify Git ancestry or read restricted provisioning
+evidence. Source/worktree may be stale or dirty: preserve all existing work;
+do not synchronize, reset, clean, stage or commit it.
+
+[Contract §17](api-contract.md#17-proposed--independent-government-authority-foundation),
+[ADR 0006](adr/0006-independent-government-authority-foundation.md),
+[ADR 0007](adr/0007-authority-provisioning-only-bicep.md) and the historical AF3
+checkpoint remain the gates. Buildability, deployment approval, authorized
+launch, fixture qualification and final genesis are **different milestones**.
+
+## Scope / Out of scope
+
+**In scope for subsequent implementers:** a minimal separate
+`ontology/authority_runtime/` distribution/launcher, explicit finite file
+configuration, real assembly, trusted custody interfaces, offline packaging,
+independently authored tests and narrowly necessary design/operational docs.
+Keep `ontology/pyproject.toml` uv-managed and `package=false`; do not turn the
+whole ontology workspace into a hosted service. Reuse its dependency/lock
+patterns. The `authority-foundation` extra contains FastAPI/Pydantic, HTTPX,
+cryptography, PyJWT and pyodbc; **uvicorn is currently in the separate `api`
+extra**, not the authority extra. Native ODBC Driver 18 and Linux filesystem
+semantics are runtime prerequisites, not Python dependency guarantees.
+
+**Selected artifact (ADR 0008 §1):** `authority-witness.pyz`, an allowlisted
+Python ZIP application with exactly the specified launcher/runtime/foundation
+module inventory, plus hash-locked `requirements-runtime.txt`, safe
+`build-manifest.json`, synthetic path-only `deployment.example.json` and blocked-
+launch/prerequisite documentation. No repository-wide upload/context. The ZIP
+must work outside the checkout without `sys.path` edits or imports of `ontology`,
+using separately preprovisioned **CPython 3.13 / Linux x86-64** with recorded
+patch level, Python dependency closure, unixODBC, Microsoft ODBC Driver 18,
+native shared-library closure and approved CA bundle versions/hashes.
+This is not a self-contained OS/native image. **No container work is in scope.**
+Add only a bounded `authority-runtime` uvicorn extra, preserving existing extras
+and virtual project settings; derive the selected authority-foundation plus
+uvicorn closure from the reviewed lock (currently uvicorn 0.56.0), not the
+whole multi-extra environment. No index access, startup install or native build.
+
+The ADR is the self-contained **normative configuration and runtime design**.
+`docs/authority-runtime.md` is a later operator guide, not a second schema or a
+WR-0 prerequisite. Missing production integration does not prevent offline
+archive construction or synthetic testing. A release supported by actual
+build/profile evidence is **package-complete/launch-blocked**, never operationally
+complete while the reviewed integration/hosting decisions remain absent.
+
+**Excluded:** frontend work, cloud/credential/private-key reads, actual API
+operation, deployment/start/stop/network changes, identity/grants/consent,
+retention/key operations, journal DDL/DeploymentPin writes, root/approval/
+signature generation, genesis requests, recovery/reopening tools and all
+ontology operations/I2 changes. No installs except declared manifests or
+genuinely missing tools in the later offline build environment; missing cached
+dependencies/base tooling are blockers, not permission for network access.
+No commands, builds, tests, self-review, cloud calls, commits or delegation in
+this Planner session.
+
+### Real assembly and new contract decisions
+
+- `api.create_app(*, enabled=False, provider=None)` is a factory, **not** a
+  runnable deployment. Enabled lifespan calls `Provider.start()`/`stop()`;
+  `start()` checks `Root`, requires an established genesis pin and consumes
+  `StartupGate.claim()`. Construction alone does not check the clock or all
+  continuing custody facts. Launcher must validate those before any listener
+  can serve; lifespan failures must exit nonzero without ready output.
+- Assemble `Root`/`PublicKey`/two `CertificateClient` objects,
+  `StartupGate(latch, authorize_launch, custody_current, retain_genesis)`,
+  qualified `clock() -> (UTC datetime, maximum error seconds)`, `FileAudit(path)`
+  and `Provider(root=..., clock=..., startup_gate=..., audit=..., mode=...)`.
+  Production assembly retains real `Session(root, budget, human)` and
+  `authenticate`; test injection must not become a config-selectable bypass.
+  Session creates request-owned HTTP/token/Blob/Key Vault clients and delegated
+  SQL connections, so “offline build” must never open a session or probe services.
+- Implement ADR 0008 §2's versioned, bounded, extra-forbid JSON **deployment
+  envelope**, not a new HTTP API: `authority-witness.pyz --config ABSOLUTE_FILE`;
+  explicit genesis/established selection
+  with no serving default; root manifest plus independently retained expected
+  hash, exact public verification pins/human JWT key set and fingerprints;
+  separate certificate and private-key **FILE references** for the two clients;
+  latch/audit paths; finite direct-TLS settings and the reserved
+  `platform-custody-v1` identifier. This identifier has **no registered production
+  adapter**; the default CLI rejects it as `trusted-integration-unavailable`
+  before listener creation. No inline credentials, secrets in arguments/logs, implicit env,
+  default identity chains, discovery, URL-fetched config, arbitrary import/
+  Python plugin loading, request-selected settings or fallback. Validate file
+  bounds, duplicate keys, path traversal/symlinks, file type/ownership/mode and
+  stable reads; never bundle actual private material. Root hash consistency is
+  not independent root approval.
+- Preserve exhaustive `Root.check()` pins, five distinct cryptographic
+  identities, external genesis retention, full currentness/protocol/bounds,
+  `Budget`, audit durability and request/release/delivery quarantine checks.
+  Established mode requires independently retained genesis; genesis mode only
+  exposes the existing approved ceremony route, never seeds or invokes it.
+  No API route/response change is planned. ADR 0008 supplies the complete
+  deployment-envelope design; amend §17 only if an actual new normative
+  interface is identified, without redefining currentness or approval rules.
+- Startup validates runtime/files/Root and authenticated current build/root/
+  approval/key bindings, including complete current human JWT keys and exact-
+  version checkpoint/approval key acceptability. Qualified time must cover the
+  **system clock** used by PyJWT, token assertions, Blob dates, certificates and
+  TLS, not just an injected Budget clock. Perform a durable append/fsync
+  FileAudit preflight and TLS validation, then enter the enabled lifespan once.
+  External launch authorization is consumed before the local latch; after
+  claim, recheck continuing custody and Budget/operating window before listener
+  creation. Idle trust-loss monitoring closes admission/quarantines as well.
+  An outer `finally` covers partial lifespan startup and shutdown, invokes
+  `Provider.stop()` and disposes trusted integration resources even on startup
+  failure; never invent `FileAudit.close()`, refund launch or clear the latch.
+  Failed gates/startup/TLS/bind suppress ready output and return nonzero with
+  fixed redacted codes, even if the server would otherwise return normally.
+- Launcher fixes one worker, no reload/process manager/retry/automatic restart,
+  no proxy-header trust, no access/unsafe exception logging, and bounded server
+  settings per ADR 0008 §3. The real path uses **direct TLS at ASGI** and exact
+  bare protected Host. App Service TLS termination, injected headers and
+  persistent no-restart/exclusion compatibility remain an explicit reviewed
+  integration decision, not an implementation assumption. Do not
+  trust forwarded identity/scheme headers or relax `Boundary` to make it run.
+  Any TLS credential is a separately approved file reference, never generated.
+  Stop/quarantine and failed startup cannot clear the persistent latch.
+- ADR 0008 §4 defines finite non-CLI trusted seams, not an implemented trust
+  source. Security/Records/Operations/platform owners must select existing
+  independently controlled integration, current-key evidence, qualified system
+  time, external launch exclusion/ingress enforcement and independent genesis
+  retention in a reviewed addendum before any production adapter registration.
+  Stubs raise unavailable. Independent tests may inject typed trusted doubles
+  only through non-CLI seams; no mock service, true callbacks, signed local
+  permit, arbitrary plugin or new cloud service fills these missing facts.
+
+## Tasks
+
+All criteria are proposed exit conditions, not completed results. Owner names
+assign future responsibility only; no agents are invoked by this plan.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| WR-0 | Independently review Architect ADR 0008 and obtain Architect review of these plan corrections; use the ADR alone for normative configuration. | Planner reviews Architect ADR only; Architect reviews plan | User authorization; inspected real interfaces | **Given** §17 and real interfaces, **when** ADR review is reported, **then** the decision is APPROVED (reported here) for offline design only; ZIP/native profile, fail-closed absence of trust, startup ordering and unresolved integration/hosting are explicit. **Given** the corrected plan, **when** Architect reviews it, **then** approval or concrete changes requested precedes implementation; no Planner self-review or operator-guide prerequisite. |
+| WR-I | Obtain narrow trusted-integration and App Service compatibility addendum; no adapter implementation guessed in its absence. | Security/Records/Operations/platform owners; Architect authors and Planner independently reviews design | WR-0; externally supplied mechanism/hosting decisions | **Given** no current production mechanism, **when** offline work ships, **then** registered adapters remain absent and CLI fails before listener. **Given** a later proposed integration, **when** reviewed, **then** current keys, system-clock qualification, cross-host durable launch exclusion, idle ingress quarantine, independent genesis retention and actual TLS/Host/header/persistent-no-restart compatibility are specified and evidenced before registration; otherwise launch remains blocked. This is not a prerequisite for synthetic tests or archive construction. |
+| WR-B1 | Implement bounded configuration/file readers and real assembly in `ontology/authority_runtime/{config,assembly,custody}.py` per ADR §§2–4. | Backend implementer | WR-0 plan approval | **Given** synthetic protected files and non-CLI injected trusted doubles, **when** parsed/assembled, **then** complete pins, credential separation and mode are validated without Session/network/native connection. **Given** ordinary CLI configuration, **when** no production adapter exists, **then** it refuses with fixed redacted unavailable status; hashes/old signatures/clock callbacks never establish current key or system-clock trust. Real provider/authentication/Session remain the defaults without production dependency overrides. |
+| WR-B2 | Implement `ontology/authority_runtime/{__main__,launcher}.py` and only narrowly necessary lifecycle integration; preserve provider wire contracts. | Backend implementer | WR-B1; WR-0 | **Given** missing/stale custody/current keys/system-clock qualification, audit durability, window or launch authority, **when** startup runs, **then** no listener or ready output occurs and exit is nonzero. **Given** synthetic trusted doubles through non-CLI seams, **when** real enabled lifespan runs, **then** audit append/fsync and TLS preflight precede external authorization/local latch, post-claim custody/Budget checks precede bind, and outer-finally cleanup covers partial start/bind/cancellation/shutdown without refund or latch deletion. Idle quarantine closes admission; real direct-TLS server settings match ADR §3. No genesis/API request is submitted. |
+| WR-P | Add allowlisted `ontology/authority_runtime/build.py`, release siblings and necessary ontology manifest/lock edits only. | Backend/build implementer | WR-0; WR-B1/B2 | **Given** explicit recorded native-profile input and reviewed source/lock, **when** the standard-library-only offline builder runs, **then** exact ADR ZIP inventory and selected hash-locked closure are emitted, profile/source/recipe/archive/dependency hashes bind actual bytes, and missing/extra/symlinked inputs fail. **Given** synthetic profiles in isolated tests, **when** an archive is constructed, **then** results are marked synthetic, not actual host/runtime validation. No dependency imports/install, live trust qualification or service launch is needed to construct the archive; missing actual cached/native facts block release validation/completeness claims, not synthetic construction. |
+| WR-T | Independently author `ontology/contracts/authority_foundation/test_runtime.py` and focused archive/config/startup failure tests. | UnitTester (not implementation author) | WR-0; WR-B1/B2/P interfaces | **Given** synthetic keys/files/profile/trust doubles and globally blocked sockets/network/token/native connections, **when** real loader/assembly/lifespan/direct-TLS setup is exercised outside checkout, **then** tests cover malformed/unknown/oversized config, path attacks/pins, unavailable CLI integration, stale/current-key and system-clock loss, audit write/fsync failures, post-claim custody/window failures, partial-start/bind/TLS failure cleanup/nonzero, idle quarantine, persistent latches and uncertain retention/release. Mock server/socket/external boundaries, not assembly/gates. Assert SSL-context/server configuration but do not claim a TLS handshake, actual ODBC/CA/host support or production trust from doubles; existing AF2 regressions pass. |
+| WR-R | Independently review implementation, packaging, selected lock closure and independently authored tests. | CodeReviewer | WR-B1/B2/P/T | **Given** scoped inventory and offline evidence, **when** reviewed, **then** package isolation, real assembly/direct-TLS setup, no pre-gate listener, cleanup, Government audiences, current-key/system-clock obligations and absence of mock/plugin/default-chain bypass are approved or concrete changes requested. Missing actual profile/cache/native evidence stays a blocker; synthetic success never approves hosting or trusted integration. |
+| WR-D | Write later `docs/authority-runtime.md` operator guide and update observed build/test status in validation documentation; no infrastructure implementation. | Documentation author; Architect independently reviews docs | WR-T/R; actual offline evidence | **Given** observed results only, **when** documented, **then** exact build/profile prerequisites, actual versus synthetic evidence and missing cached/native facts are recorded, ADR remains normative, and package-complete/launch-blocked is distinct from operational/deployed/qualified/authorized/genesis. Preserve historical provisioning/AF3 evidence and do not invent commands executed, counts or approvals. |
+| WR-FE | No frontend/local API/hosted/data/I2 work; verify scope only. | Backend implementer; CodeReviewer boundary check | All tasks | **Given** the isolated artifact scope, **when** changes are inventoried, **then** `ontology/web/src/`, `ontology/api/`, I2 modules, `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`, `foundry/tools/`, `fabric/notebooks/` and `infra/bicep/` remain unchanged; no replacement frontend/backend tree or Playwright expansion is introduced. |
+
+### Smallest offline validation handoff — proposed, not executed
+
+All steps use `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`.
+Prerequisites: Architect approval of this corrected plan. These are future
+executor instructions, **not commands executed or tests requested now**.
+Archive construction needs an already available CPython 3.13 standard library,
+the allowlisted source, `ontology/pyproject.toml`, `ontology/uv.lock`, builder
+recipe and explicit profile JSON. The builder uses standard-library ZIP/hash/
+JSON/TOML facilities only: no uv export, pip, packaging framework, dependency
+import, native probe or cached wheel is needed merely to construct ZIP bytes.
+Python tests additionally need existing uv and an already synchronized locked
+ontology environment with `authority-foundation` and `authority-runtime` extras.
+Do not sync/install by default; absent prerequisites are recorded, never fetched.
+
+1. **Existing affected-layer tests:** future executor runs
+   `uv run --offline --project ontology --locked --no-sync --extra authority-foundation --extra authority-runtime python -B -m unittest discover -s ontology/contracts/authority_foundation -p 'test_*.py'`.
+   Expect nonzero discovery count including independent runtime cases and all
+   AF2 tests passing under enforced network blocking.
+2. **Artifact build:** no authority builder exists yet. The future builder's
+   exact planned interface, from the repository root, is:
+   `python3.13 -B ontology/authority_runtime/build.py --runtime-profile /home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch/ontology/.local/authority-runtime-input/runtime-profile.json --output ontology/.local/authority-runtime`.
+   The named input is a **pre-existing non-secret build inventory**, not
+   deployment config or evidence this session has read/created. It records
+   target Linux x86-64, exact CPython 3.13 patch, selected wheel/artifact hashes,
+   unixODBC/Driver 18 versions/hashes, native shared-library closure and CA
+   bundle identity/hash. Missing entries fail; no fabricated default satisfies
+   them. The safe manifest embeds normalized profile facts and its hash, never
+   the input's absolute path. Real release validation separately reconciles
+   those facts with actually available approved cached artifacts and a
+   preprovisioned runtime; absent observations stay explicitly unverified.
+   No live clock/custody/App Service qualification is needed to build an archive.
+   Independent builder tests supply their own complete **synthetic** profile
+   at a temporary absolute path; these prove deterministic allowlisting/hash
+   behavior, not native facts or a package-complete release.
+   Expect only ADR §1's archive/release siblings. UnitTester exercises ZIP or
+   extracted imports and real assembly/lifespan/direct-TLS setup from outside
+   checkout with synthetic files and a mocked server/socket boundary, never a
+   listener. Report missing profile/environment/cache/native evidence as
+   blockers rather than claiming the command or package validation passed.
+3. **Scope/whitespace:** future executor runs `git diff --check` and records
+   scoped file inventory without discarding unrelated edits. Report command,
+   exit status, discovered/passed counts and fixed failure codes only; redact
+   paths/identity/key contents and raw exceptions. No new pass is claimed here.
+
+No hosted/local API, browser, Bicep or data-preparation suite is selected because
+those layers must not change. If a necessary shared change is proposed, stop
+for scope review and select its existing unittest/Playwright validation first.
+
+## Risks
+
+- A package may be buildable while **all live launches correctly refuse**.
+  Shipping placeholder-true custody callbacks, a configured clock error of
+  zero or a signed-file presence check would defeat the task, not complete it.
+- App Service restarts, ephemeral/shared mounts, scale-out and TLS termination
+  may not support the required exclusive durable latch and transport model.
+  Capacity one and a local `O_EXCL` file alone are insufficient.
+- Exact inherited locked protection, create-only effective rights, exact-version
+  key rights, complete current primary inventory and independent administrators
+  remain AF3 proof obligations; empty ARM resources do not establish them.
+- Native ODBC/Python platform compatibility and offline dependency availability
+  may block release validation even when synthetic archive tests pass. Neither
+  profile declarations nor dependency-lock hashes establish actual cache/native
+  inventory. No commercial fallback, invented hash or ad-hoc install.
+- Partial startup can consume external permission/local latch before failing.
+  The outer cleanup must quarantine and exit nonzero without listener/readiness;
+  cleanup is not authorization to retry. Audit preflight alone does not ensure
+  continuing protected parent custody or independent retention.
+- Dirty/stale source can invalidate build identity. Retain the actual selected
+  source hashes; do not describe the artifact as merged PR #81 bytes without
+  separate evidence, and never overwrite unrelated work to reconcile it.
+
+## Open questions
+
+The ZIP/profile/config/launcher design is settled by ADR 0008. These are
+specific **reviewed integration/hosting dependencies**, not permission for an
+implementer to invent callback success or an extra cloud service:
+
+1. Who independently authenticates the retained root/build/approval/public-key
+   bindings and **current** human JWT key set, prevents rollback/substitution and
+   supplies freshness/revocation evidence? A manifest hash cannot self-authorize.
+2. What protected durable storage and external launch authority enforce
+   single-use launch, one active instance, no authority-serving restart/failover,
+   continuing custody checks and ingress quarantine after process death or
+   uncertain release? How is replay excluded across hosts/restores? No latch
+   deletion/reset/recovery flag is permitted.
+3. What independent mechanism implements async `retain_genesis(bytes) -> bool`
+   with verified durable retention outside both SQL restore domains before
+   acknowledgement? What authenticates that acknowledgement? Local FileAudit
+   or a writable “retained=true” file is not that mechanism.
+4. What qualified system-clock mechanism supplies defensible UTC error ≤1s,
+   detects stale/lost synchronization and steps, and covers PyJWT, token
+   assertions, Blob dates, certificate/TLS validity and `Budget` throughout use?
+   An unrelated injected clock or declared zero error does not qualify it.
+5. Which fixed, reviewed adapter implementations and authenticated local custody
+   channel can supply these facts without arbitrary plugins or network-config
+   loading? Until selected/enforceable, ship explicit unavailable adapters that
+   block serving, never a demo-start fallback; test-only doubles stay in tests.
+6. Which supported dedicated Government App Service TLS/Host/header path and
+   persistent exclusion/no-authority-serving-restart arrangement preserves the
+   selected direct-TLS contract without trusting forwarded headers? Otherwise,
+   what narrowly reviewed hosting/transport amendment is necessary? Where are
+   both credential pairs securely mounted without circular bootstrap? These
+   are architecture decisions and later operational approvals, not permission
+   to inspect current credentials or change the provisioned shell.
+
+**HANDOFF:** ADR 0008 independently Planner **APPROVED** for offline design.
+Only the current checkpoint in `docs/plan.md` changed; all history is preserved.
+Return these corrections to the original Architect for independent review,
+then implementers/independent UnitTester/CodeReviewer proceed within scope.
+Any future ADR fixes return to its original Architect author; Planner does not
+edit that ADR. Security/Records/Operations/platform owners retain WR-I decisions.
+No commands, builds, tests, code, self-review, cloud/credential reads, commits or
+delegation performed. Package-complete/launch-blocked is not operationally
+complete, authorized launch, qualification, genesis or ontology authority.
+
+---
+
+# Historical checkpoint: scoped authority infrastructure Bicep — implementation/test parser and documentation results approved; offline validation passed; plan correction re-review and final delivery pending
+
+## Goal
+
+**2026-12-15.** Following the user's “let’s continue with bicep for now,”
+plan usable, modular **resource provisioning artifacts**, not a running authority
+provider. This authorization supersedes the earlier infrastructure exclusion
+only for this bounded implementation scope. This Planner session authors
+`docs/plan.md` only. Architect approved the plan and authored
+[ADR 0007](adr/0007-authority-provisioning-only-bicep.md); Planner independently
+approved that ADR after the disabled/offline versus actually-stopped clarification.
+The plan is independently Architect **APPROVED**; ADR 0007 is independently
+Planner **APPROVED**, including the disabled-not-stopped clarification.
+Implementation, modules, examples and CI are independently Code Reviewer
+**APPROVED**, including the `any()` guard fix. The independent persistent tester
+reports the final offline suite passed: **9 tests in 24.052s**, compiling all
+**7 authority templates plus hosted `main.bicep`** via Azure CLI/Bicep **0.46.1**;
+`git diff --check` also passed. Initial compiler findings were fixed; they are
+not additional tests. The same Code Reviewer **APPROVED** the final
+`infra/tests/test_authority_bicep.py` parser changes with no findings.
+Documentation results updates are Architect **APPROVED**; this plan correction
+awaits same-Architect re-review, and final delivery remains pending.
+These are reported offline results, not live qualification or provisioning.
+[Contract §17](api-contract.md#17-proposed--independent-government-authority-foundation),
+[ADR 0006](adr/0006-independent-government-authority-foundation.md) and the
+preserved AF3 checkpoint below remain authoritative qualification boundaries.
+
+Local `infra/README.md` contains the resource guide. An independent delivery
+read-only check verified **PR #79 merged at 2026-12-15T12:53:18Z**, with
+merge/main **`648b188` (short observed SHA)**. This is delivery metadata, not
+live-cloud evidence; no command repeat is needed. No Git/PR commands or tests
+were executed in this Planner follow-up.
+Preserve unrelated changes; do not checkout, synchronize, commit or change
+branches under this task.
+
+## Scope / Out of scope
+
+**Implemented scope:** separate authority Bicep entry points/modules under
+`infra/bicep/`; a dedicated, disabled/offline Government App Service shell and dedicated
+plan; **two different** Storage accounts and their empty ledger/head containers;
+optional reference to an **existing** approved Government Key Vault and exact
+checkpoint key version; synthetic parameter examples, offline validation and
+clear blocked-prerequisite outputs. Keep hosted `main.bicep` behavior unchanged.
+Use separately invocable custody-boundary modules, not a single deployer assumed
+to administer ledger, head and key. Artifact paths below identify this slice.
+
+**Not included:** any actual provisioning, cloud query/what-if/deployment,
+private-input read, credential handling, grants/consent, retention locks/holds,
+key creation/import/rotation/signing, runtime package/image deployment, launch
+entry point or qualification harness. No Fabric/Entra automation, journal DDL,
+DeploymentPin/head/ledger-object writes, genesis or ontology operations.
+No SDK/API/UI changes, including `ontology/authority_foundation/`,
+`ontology/api/`, `ontology/web/src/`, supporting `ontology/` modules,
+`foundry/service/`, `foundry/service/web/src/`, `foundry/agents/`,
+`foundry/tools/` or `fabric/notebooks/`. No replacement frontend/backend trees.
+No operational-readiness claim.
+
+### Practical resource and gate decisions
+
+- **Witness shell:** reuse hosting *hardening patterns*, not the hosted runtime
+  template wholesale. Dedicated explicit approved SKU/region, capacity one,
+  HTTPS/TLS, disabled basic publishing/FTP and deny-by-default site/SCM ingress.
+  Keep the site disabled with no start switch, runtime image, startup command,
+  slot, autoscale, ACR, runtime managed identity or identity/credential settings.
+  `enabled=false` requests disabled/offline behavior, not a guarantee that the
+  site is actually stopped. The API's read-only `state` is not a declarative
+  workaround: do not emit `state: 'Stopped'`. If actual stopped status is needed,
+  a later, separately approved operational procedure must stop the named site
+  and verify its observed stopped status; no scripts or live operations are
+  implemented or authorized here. A disabled/offline shell is useful
+  provisioning, not a selected provider package.
+  Platform restarts and capacity one cannot enforce single-active authority,
+  durable exclusive startup latch or no automatic authority-serving failover.
+- **Storage:** separate account names/IDs, scopes and custody for ledger versus
+  head; explicit approved Government region/redundancy, TLS, no anonymous Blob
+  access or shared-key runtime authorization, deny-by-default network rules and
+  no automatic failover/lifecycle deletion. Do not expose keys/connection strings
+  or add private endpoints/network dependencies implicitly. Network reachability
+  remains blocked until separately designed and approved.
+- **Ledger protection:** Architect must select ARM settings/API versions that
+  match the existing transport's versioning-enabled inventory and inherited
+  **locked-at-object-creation** checks, not just ordinary container WORM.
+  Provision structural versioning/immutability capability at creation where
+  required; initial entry points create **no objects and no retention lock**.
+  An empty unprotected container is explicitly unusable. A separately reviewed,
+  named-resource Records/Security procedure must establish and verify inherited
+  locked protection *before the first object*. If the exact supported API cannot
+  express a step safely, document an external blocked prerequisite; never invent
+  an ARM resource or silently weaken protection. No arbitrary retention days,
+  automatic hold, append-write exception, purge or lock toggle in normal examples.
+- **Key Vault reuse:** reference only, with no modification, secret retrieval,
+  access policy or role assignment. Require an exact Government vault/key/version
+  reference plus independently retained public verification material; never
+  “latest.” Checkpoint signing is RSA **exactly 3072-bit**, PS256; runtime may
+  sign/verify only, not manage keys. Effective version restriction must be
+  qualified, not inferred from a versioned URI or key-scoped RBAC. Existing-vault
+  reuse is acceptable only with §17.3 custody/effective-rights exclusions.
+  No new vault/key ceremony is needed in this first slice. Keep both confidential
+  client certificates and both approval keys separate; approval private keys
+  never enter runtime. No managed-identity/default-chain fallback.
+- **Approval gates:** initial templates contain no retention/hold, key-management,
+  role-definition or role-assignment resources. Document these as distinct future
+  named-resource procedures requiring independent approval; a parameter boolean
+  or successful compile is not an approval mechanism. Broader Storage data roles
+  are not substitutes for enforceable ledger create-only/head-CAS/exact-key rights.
+- **Outputs:** only safe structural IDs/primary endpoint references for restricted
+  handoff, and explicit static “provisioning-only / not qualified” blocker labels.
+  Never output credentials, a ready/live flag, a generated root/genesis or a
+  runnable provider command. Resource IDs are not approval or a signed runtime
+  configuration. Blank optional key selection remains an explicit prerequisite.
+
+Bicep can declare separation, capability settings and a disabled hardened host.
+It cannot establish complete current primary inventory, non-rollback namespace
+custody, actual no-overwrite/no-delete enforcement, independent administrators,
+retention sufficiency, protected root/genesis, OBO identity, qualified time or
+durable launch/latch controls. The AF3 evidence and failure/restore gates remain
+open even if every template builds. Fabric journal and Entra registration,
+delegation and permission surfaces remain external, unsupported/unverified
+automation prerequisites; do not substitute Azure SQL or guessed Graph resources.
+
+## Tasks
+
+The acceptance criteria below retain the agreed exit conditions. BIC-0 design
+reviews and BIC-1/BIC-2 implementation review are approved; the BIC-3 offline
+run passed, and the same Code Reviewer **APPROVED** the final test parser
+changes with no findings. BIC-4 documentation results updates are Architect
+**APPROVED**; this plan correction awaits same-Architect re-review, and final
+delivery remains pending.
+The reported offline results do not close any live qualification gate.
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| BIC-0 | Record completed design review and delivery baseline; preserve unrelated-work inventory. Architect approved the plan and authored ADR 0007; Planner independently approved the clarified ADR. | Architect; delivery agent for metadata | User authorization; reviewed plan and ADR 0007 | **Given** the approved design and independently verified PR #79 merge metadata above, **when** implementation continues, **then** that delivery baseline is retained without repeating the metadata check, unrelated work is preserved, Government support uncertainties stay explicit, and no API contract change occurs unless an actual contract change is identified and separately reviewed. Design approval does not close implementation/testing gates. |
+| BIC-1 | Implement separately invocable witness shell/plan and ledger/head Storage modules with thin authority entry points and synthetic parameter examples. | Infrastructure implementation agent | BIC-0 approval | **Given** explicit names, regions, SKU/redundancy, scopes and network selections, **when** artifacts compile, **then** their resource graph has one disabled dedicated site/plan and two distinct account/container roles, enforces separation at the supported validation boundary, emits no provider objects, credentials or grants, and leaves hosted `main.bicep` unchanged. One deployer is not required across incompatible custody scopes. |
+| BIC-2 | Add optional existing-vault/key reference handoff and explicit retention/key/RBAC/launch blocker outputs; no gated mutations hidden in normal deployment. | Infrastructure implementation agent; Security/Records design input | BIC-0; BIC-1 interface design | **Given** absent or exact-version synthetic Government key references, **when** examples are validated, **then** missing prerequisites stay blocked, malformed/commercial/versionless references are rejected by declared offline validation, no vault/key is modified, and no output claims effective permissions, retention, custody, single-instance safety or readiness. |
+| BIC-3 | Independently add focused offline infrastructure validation and wire it into existing credential-free CI. | Test agent (independent of implementation author) | BIC-1, BIC-2 | **Given** compiled templates and synthetic valid/invalid inputs, **when** builds and focused unittest checks run, **then** tests detect same-account reuse, unsafe start/identity/ingress defaults, wrong ledger capability settings, invalid key pins, secret outputs, forbidden grant/lock/key resources and accidental hosted changes; every authority entry point/module is compiled, without cloud authentication or what-if. Tests state which assertions are static rather than live guarantees. |
+| BIC-4 | Update resource guide and validation record, preserving AF3 and PR #79 work; document separate custody invocation and approval holds without live commands. | Documentation agent; Architect review | BIC-1–BIC-3 | **Given** reviewed artifacts and actual offline results, **when** docs are updated, **then** each resource is distinguished as authored/provisionable versus externally blocked, examples remain synthetic, retained protection/key/RBAC/launch decisions are explicit, and no runtime deployment, qualification or genesis is claimed. |
+| BIC-FE/BE | Preserve frontend, provider and hosted backend boundaries; implement no application changes. | Frontend/Backend agents (boundary only) | BIC-0–BIC-4 | **Given** the excluded paths above, **when** the final change inventory is checked, **then** no SDK/API/UI/ontology/data-preparation source or tests changed; application unittest/Playwright expansion is unnecessary for this infrastructure-only slice. |
+
+### Implementation artifact paths
+
+- Added: `infra/bicep/authority/` thin independently invocable entry points;
+  `infra/bicep/authority/modules/{witness,ledger,head}.bicep`;
+  `infra/parameters/authority.*.example.json` with placeholders only.
+  Existing-vault selection belongs in reference inputs/outputs, not a mutating module.
+- Added: `infra/tests/test_authority_bicep.py` for standard-library unittest
+  validation of compiled graphs and synthetic parameter cases. No provider
+  dependency or cloud client is needed.
+- Update scope: `.github/workflows/validate.yml`, `infra/README.md`,
+  `docs/testing-and-validation.md`, and this checkpoint. CI is independently
+  approved; documentation results updates are Architect **APPROVED**.
+  Same-Architect re-review of this plan correction and final delivery remain pending.
+- Architect-authored, independently Planner-approved:
+  `docs/adr/0007-authority-provisioning-only-bicep.md`.
+  Prefer no `docs/api-contract.md` change.
+- Do not refactor hosted `infra/bicep/main.bicep` or
+  `infra/parameters/customer.example.json` as part of this slice.
+
+### Independent offline validation record — passed; test parser and documentation results approved
+
+The independent persistent tester reports the following final offline results
+from `/home/brandon/projects/fabric/quartermaster-fabric-foundry-gcch`:
+
+- `python3 -m unittest discover -s infra/tests -p 'test_*.py'`:
+  **PASSED — 9 tests in 24.052s**.
+- The suite compiled all **7 authority templates plus hosted `main.bicep`**
+  via Azure CLI/Bicep **0.46.1**. This compilation coverage is part of the
+  reported suite, not an additional test count.
+- `git diff --check`: **passed**.
+
+Initial compiler findings were corrected, including the independently reviewed
+`any()` guard fix. Implementation/modules/examples/CI have independent Code
+Reviewer approval. The same Code Reviewer **APPROVED** the final
+`infra/tests/test_authority_bicep.py` parser changes with no findings.
+Documentation results updates are Architect **APPROVED**. Same-Architect
+re-review of this plan correction and final delivery remain pending.
+
+This Planner follow-up records supplied independent evidence only; it reruns
+no commands or tests and performs no self-review. Existing hosted and isolated
+ontology unittest/Playwright results are not added to this infrastructure count.
+Compilation and static checks do not prove Government API availability,
+effective rights, inherited retention protection, actual stopped state, live
+qualification, provisioning or authority readiness. No cloud query, validate,
+what-if, deployment, private-input access or operational approval follows.
+
+## Risks
+
+- Government regional/API support and exact ARM immutability representations are
+  unverified. Build success cannot qualify transport compatibility or non-rollback
+  inventory; unsupported properties remain blockers, not commercial fallbacks.
+- Retention locks can be irreversible and custody/RBAC cannot be inferred from
+  resource-group separation. Empty provisioning is intentionally not writable
+  provider readiness; later approved protection and effective-rights proof are mandatory.
+- App Service may restart despite capacity one. Missing durable latch, quarantine,
+  package and qualified launch controls keep authority serving blocked.
+- PR #79's verified delivery baseline does not resolve unrelated working-tree
+  changes; reconcile guide edits additively, never overwrite unrelated work.
+
+## Open questions
+
+1. Can Architect map the transport's exact inherited versioning/locked protection
+   expectations to supported Government ARM APIs without runtime changes?
+2. Which approved Government region, explicit plan SKU/storage redundancy,
+   separate custody scopes and network design should later restricted parameters use?
+3. Can the selected platform enforce ledger create-only and exact-version signing
+   rights under effective inherited/break-glass permissions? If not, stop for design review.
+4. Who owns the separate Records retention ceremony, existing-vault custody review,
+   external Fabric/Entra setup, durable latch/launch control and AF3 qualification?
+PR #79's delivery-baseline question is resolved by the independent metadata
+record above; it is not evidence about live resources.
+
+**HANDOFF:** Same-Architect re-review requested for this
+`docs/plan.md`-only status correction; final delivery remains pending.
+Documentation results updates are Architect **APPROVED**.
+Plan and clarified ADR design approvals are
+recorded, as are independent implementation/modules/examples/CI approval and
+the tester-reported 9-test offline pass (24.052s), compilation of all 7 authority
+templates plus hosted main with Bicep 0.46.1, and passing `git diff --check`.
+The same Code Reviewer **APPROVED** the final
+`infra/tests/test_authority_bicep.py` parser changes with no findings.
+No live qualification or provisioning
+is claimed. Historical checkpoints are preserved verbatim.
+No self-review, delegation, code/test edits, commands,
+validation runs, scripts, live/private operations, commits or branch changes
+were performed in this Planner follow-up.
+
+---
+
+<a id="current-checkpoint-offline-af3-qualification-plan--not-qualified"></a>
+
+# Historical checkpoint: offline AF3 qualification plan — NOT qualified
 
 ## Goal
 
@@ -3195,3 +5017,334 @@ Reviewer closure. Use a new task if a prior sync-agent handoff is needed.
 Only `docs/plan.md` changed here; no contract/code/test edits, test execution,
 installs, commits, pushes or live qualification. Current approval and post-fix
 validation remain pending; Planner does not self-approve.
+# Active checkpoint: minimal safe preparation to seed `ontology_i2`
+
+**Revision status:** supersedes the task wording below wherever it conflicts.
+The checkpoint is a pure, offline contract/preparation phase. It does not add
+a live SQL connector, live writer, live execution entrypoint or operational
+approval. Any live implementation, source read or target action is a later,
+independently reviewed and approved phase.
+
+## Goal
+
+Prepare the smallest reviewed, offline implementation that can turn verified
+source evidence into a source-derived `ontology_i2` seed. The objective is
+`ontology_i2` seed readiness, not a claim that the seed is deployed or active.
+
+This checkpoint authorizes code and offline tests only. Live SQL reads,
+DDL/DML, source capture, target mutation, publication and cleanup are not
+authorized and remain blocked until separate operational gates are met.
+
+## Confirmed current state
+
+- I2 migrations declare all 29 `ontology_i2` tables.
+- `CatalogVersion` exists, but control tables have no head rows.
+- `DemoCatalog` contains one draft `quartermaster-supply-chain` 0.1.0 record.
+- Migration `0003` targets `ontology_catalog_import`; it is not an I2 migration
+  or evidence that I2 has been seeded.
+- The current SalesLT capture contains 9 objects and 73 columns. Captured
+  PK, unique and FK sets are complete-empty. The capture is not DB PK evidence;
+  actual primary/unique/foreign-key identity remains user-supplied and
+  identity-unverified.
+- Notebook code defines 11 Silver and 5 Gold candidates.
+- Notebook code contains 14 direct code-level links (2 lifecycle links, 3
+  planning links and 9 gold/silver exposure links), plus 11 unresolved links
+  (lifecycle resolution plus 10 exposure/program resolution points). These are
+  candidates and not evidence of verified physical deployment schemas or
+  source mappings.
+- The existing source-catalog reader is hardcoded to nine SalesLT tables.
+  There is no verified reader/profile for the Lakehouse or Warehouse sources.
+- The existing I2 SQL mutation library is disabled for bootstrap: it requires
+  `StoreState`/`FormatRegistry`, refuses bootstrap and has no live-ready general
+  writer, authority/fencing/recovery qualification.
+- The existing catalog schema requires catalog key and grain. The candidate-gap
+  ledger is descriptive only and is not importable.
+- User authorization covers seed work and code changes. No live SQL operations
+  were executed.
+
+## I2 destination format and persistence decision
+
+No draft catalog may be honestly represented by the current I2 physical
+format as a draft. `CatalogRevision.state` admits only `published`/`retired`,
+and `ChangeSet.origin` admits only `mock-import`. `0003` is a separate
+`ontology_catalog_import` schema and is not I2 persistence. Persistence is
+therefore blocked until one of these explicit decisions is independently
+reviewed:
+
+1. **Use a new approved I2 draft format:** add or amend an explicit I2 authority
+   format that distinguishes source-derived draft, published and retired
+   documents and gives `ChangeSet.origin` a non-mock meaning. Define exact
+   mapping, lifecycle, revision, audit and retained-byte semantics, then
+   separately approve implementation and live execution.
+2. **Keep I2 persistence blocked:** retain source-derived drafts only in
+   offline contracts and evidence. Do not write a catalog into I2, do not
+   reinterpret `published`/`retired` or `mock-import`, and do not treat
+   `0003` as I2 bootstrap.
+
+No live seed or draft bytes may be prepared until an approved format decision
+is recorded. The default for this checkpoint is option 2.
+
+## Scope / Out of scope
+
+- In scope: `ontology/` source-catalog contracts/adapters/import preparation,
+  SQL mutation preparation, narrow verification, and `ontology/` unittest
+  coverage. Data lineage evidence work may prepare only existing
+  `fabric/notebooks/` inputs; no notebook rewrite is required unless separately
+  authorized and review finds a concrete defect.
+- Out of scope: no live SQL source reads or target operations; no migration,
+  DDL/DML, capture, writer execution or demo cleanup. No source-row copy,
+  invented metadata, inferred joins, inferred PK/unique/FK identity, fabricated
+  grain/key, synthetic replacement fact, or UI expansion.
+- No UI work is included: do not change `ontology/web/src/`, `ontology/api/`,
+  `foundry/service/web/src/`, `foundry/service/`, `foundry/agents/`,
+  `foundry/tools/`, `infra/bicep/`, or add a replacement frontend/backend
+  tree.
+- Preserve `SourceCatalogArtifact`, `SourceCatalogImportReceipt`, and every
+  existing I2 table/row until a separately approved protected-inventory and
+  recovery gate is satisfied. The existing draft `DemoCatalog` row is evidence
+  only, not a target seed or publication.
+
+## Source evidence requirements
+
+The implementation must remain blocked until evidence for every admitted
+candidate is supplied or independently verified:
+
+1. Exact source identity and source kind for each object: Lakehouse/Warehouse
+   database/schema/table identity, deployment/workspace identity, and
+   snapshot/visibility semantics.
+2. SalesLT evidence: object, ordered column and complete ordered PK/unique/FK
+   evidence, including referenced identity, independently verified against the
+   deployed source; the current complete-empty capture cannot supply it.
+   `PasswordHash` and `PasswordSalt` remain excluded.
+3. Exact Silver/Gold physical schema and deployment mapping for the five Gold
+   and eleven Silver candidates. Notebook-defined candidates are not physical
+   source evidence.
+4. Exact lineage for each admitted candidate and direct link. The 14 direct
+   code-level links require physical/lineage verification; the 11 unresolved
+   links are excluded until independently established.
+5. Catalog key and grain for every admitted entity/property/relationship,
+   using existing catalog-schema authority. Mapping-only or candidate-gap
+   ledger entries are not importable facts.
+6. Duplicate/orphan, source-row-count and reconciliation rules where source
+   capture is used. Source rows are not a population shortcut.
+
+Evidence and validation must use three separate levels:
+
+- **Metadata level:** exact source/workspace/deployment identity, object,
+  ordered column, constraint declaration and lineage metadata. The current
+  nine-object/73-column capture establishes only limited metadata inventory,
+  not database key evidence.
+- **Identity level:** actual deployed SalesLT PK/unique/FK identity, ordered
+  members and referenced identity, independently observed and reconciled.
+  The current complete-empty PK/unique/FK capture is unknown identity, not
+  zero constraints and not evidence of no constraints.
+- **Data level:** only a separately approved source read may establish row,
+  duplicate, orphan or reconciliation counts. Metadata completeness is never
+  evidence of row data quality or referential validity.
+
+Catalog admission additionally requires the existing catalog schema's key and
+grain fields for each admitted entity, property and relationship. Notebook
+code, candidate-gap text, column names or metadata-only mappings do not supply
+catalog key/grain or business meaning.
+
+## Writer, transaction, authority and fencing gates
+
+No live seed writer may exist or be used until all of the following are
+qualified. These are operational gates, not unit-test substitutes:
+
+1. A live-ready general writer exists and supports command-bound transactions,
+   exact revision checks, atomic audit/receipt effects, bounded retries,
+   commit-outcome handling and idempotent re-entry.
+2. `StoreState` and `FormatRegistry` head/bootstrap state are initialized and
+   validated for the exact target generation and retained format.
+3. A separate identity/authority service, exact target OBO principal and
+   server-controlled catalog scope are admitted. SQL connectivity or local
+   mock/test identity is not authority.
+4. `AuthorityFence` and genesis/retained-revision boundaries are verified,
+   including stale-fence rejection, concurrent writer fencing and no success
+   after an unknown commit outcome.
+5. Transaction behavior is demonstrated against synthetic SQL: rollback leaves
+   no partial mutation, clock/audit/proposal stamps align, and commit/rollback
+   outcomes are deterministic and sanitized.
+6. Independent recovery qualification covers DDL/data/constraints/triggers,
+   protected artifacts and bytes, post-restore managed writes, authority
+   fencing and anti-rollback/restore behavior. A database restore or migration
+   rerun is not by itself recovery qualification.
+
+## Bootstrap gate
+
+Bootstrap is a separately approved live authority event, not a migration or
+SQL convenience operation. It must be blocked unless all values and effects
+are specified and independently verified:
+
+- exact genesis authority and actor identity, retained-format identity,
+  physical schema version, target store generation and initial change/audit
+  checkpoint;
+- exact first `StoreState` singleton, `FormatRegistry` format bytes/hash,
+  `last_change`, `last_audit_hash`, `restore_mode` and format ID invariants;
+- exact expected existing row/byte inventory and proof that no unknown existing
+  head, revision, receipt, draft or protected artifact is overwritten;
+- one transaction, with atomic `StoreState`/`FormatRegistry` initialization,
+  audit/receipt effects and any first-format registration, or complete rollback
+  with no bootstrap receipt and no authority success claim;
+- refusal when genesis/fence, format, generation, schema, protected inventory,
+  concurrent drift or commit outcome is unknown, stale or inconsistent;
+- no direct SQL bypass, ad hoc insert/update, migration rerun, local mock
+  authority or UI call as bootstrap.
+
+The separately approved bootstrap protocol must provide independent
+reconciliation and recovery evidence. Synthetic bootstrap success proves only
+the contract exercised with injected collaborators.
+
+## Unknown commit and reconciliation rule
+
+An unknown commit outcome is never success. The only admitted result is
+`UNKNOWN_COMMIT_OUTCOME` plus independent, authorized reconciliation:
+
+- retain the independent authority fence and reject stale/reused/rebased
+  authority; do not clear or move the fence solely because SQL returned
+  ambiguity;
+- query only an approved reconciliation view/procedure for exact generation,
+  request ID, receipt, audit chain and retained bytes;
+- verify committed effects and absence of partial effects before a bounded
+  disposition; do not infer success from connectivity recovery or a later
+  read;
+- no blind retry, blind rebase, automatic replay, alternate generation or
+  command mutation. Retry requires a separate authorization and a fresh,
+  reconciled baseline.
+
+## Protected inventory gate
+
+Before any live mutation or cleanup, an executable, read-only inventory check
+must inspect the exact target and fail closed. It must cover these 29 declared
+tables: `FormatRegistry`, `StoreState`, `ChangeSet`, `SourceIdentity`,
+`CatalogVersion`, `CatalogRevision`, `Release`, `ReleaseSource`,
+`RecordContract`, `UseCase`, `AssignmentRevision`, `SourceSnapshot`, `Dataset`,
+`DatasetState`, `IngestRun`, `CalculationRun`, `ExecutionBinding`,
+`BindingRevision`, `ManagedRecord`, `RecordRevision`, `RecordSegment`,
+`RelationshipEndpoint`, `EvidenceLink`, `DatasetRecord`, `DatasetMember`,
+`GroupHistory`, `HistoryStatus`, `AuditTarget`, and `MutationReceipt`.
+
+The executable gate must prove:
+
+- exact table existence, no missing or unexpected I2 table, and exact
+  expected columns, constraints, indexes and declared migration generation;
+- control state including `FormatRegistry`, `StoreState`, `CatalogVersion`,
+  `CatalogRevision`, `ChangeSet` and all heads, with each head/row count and
+  hash/classification recorded in the reconciliation artifact;
+- protected `SourceCatalogArtifact` and `SourceCatalogImportReceipt` tables,
+  rows and bytes, plus `AuditTarget`, `MutationReceipt`, `ChangeSet`,
+  `CatalogVersion` and `CatalogRevision`, are inventoried and hash-preserved;
+- dependencies, consumers, triggers, views, foreign keys and routines are
+  inventoried for the exact target; unknown dependency visibility blocks;
+- the existing draft `DemoCatalog` record
+  `quartermaster-supply-chain` 0.1.0 remains present and unmodified and is
+  never confused with an admitted or published catalog seed;
+- no destructive cleanup is implied; seven Demo-prefixed cleanup candidates
+  remain future, separate and blocked unless individually inventoried,
+  dependency-checked and approved.
+
+Unknown visibility, concurrent drift, inventory mismatch or an inability to
+hash/protect a required row or byte is `BLOCKED_DRIFT`, not success. The gate
+must be rerun immediately before mutation. A later managed write or restore
+during an operation invalidates its baseline and requires renewed
+authorization. Recovery qualification must demonstrate restoration of DDL,
+constraints, triggers, retained artifacts and data without losing or rewinding
+later managed writes, and must preserve independent authority/fencing.
+
+## Tasks table
+
+### I2 checkpoint progress
+
+`[x]` means the checkpoint was merged; 🔄 marks work in progress. These
+checkpoint statuses do not imply that the parent task or its acceptance
+criteria are complete.
+
+- [x] Offline I2 seed evidence safeguards ([#123](https://github.com/Coding-Forge/quartermaster/pull/123)).
+- [x] Offline candidate metadata-gap report ([#124](https://github.com/Coding-Forge/quartermaster/pull/124)).
+- [x] Offline definition-gap report ([#125](https://github.com/Coding-Forge/quartermaster/pull/125)).
+- [x] Offline source-mapping gap report ([#126](https://github.com/Coding-Forge/quartermaster/pull/126)).
+- [x] Offline entity catalog-gap report ([#127](https://github.com/Coding-Forge/quartermaster/pull/127)).
+- [x] 🔄 Offline relationship catalog-gap report ([#128](https://github.com/Coding-Forge/quartermaster/pull/128); merged).
+- [x] 🔄 Offline property catalog-gap report ([#129](https://github.com/Coding-Forge/quartermaster/pull/129); merged).
+- [x] 🔄 Offline reconciliation-rule report ([#130](https://github.com/Coding-Forge/quartermaster/pull/130); merged).
+- [x] 🔄 Offline orphan reconciliation-gap report ([#131](https://github.com/Coding-Forge/quartermaster/pull/131); merged).
+- [x] 🔄 Aggregate offline I2-P2 reconciliation report ([#132](https://github.com/Coding-Forge/quartermaster/pull/132); merged).
+
+| ID | Task | Owner agent | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| I2-P0 | Lock an offline source-derived contract and evidence register. | Data owner + Backend; independent review by Architect + Security | Supplied facts; no live operation | Given the supplied 9-object/73-column capture and notebook inventory, when reviewed, then only verified SalesLT, Silver and Gold candidates remain eligible; 14 direct and 11 unresolved code-level links are counted distinctly; missing PK/unique/FK, physical-schema, key/grain and lineage evidence stays unresolved; no metadata or join is invented. |
+| I2-P1 | Add or repair a bounded **pure contract/injected-collaborator** source reader/profile preparation for each verified source kind. | Backend; independent Code Reviewer | I2-P0 | Given no admission, when contract code is invoked, then it performs no credential, filesystem, network or SQL work. Given synthetic/admitted metadata, when checked, then exact source scope, limits, complete key/FK evidence and `PasswordHash`/`PasswordSalt` exclusion are enforced and external/unresolved identity fails closed. No live connector, live subprocess, real profile, or claim of Lakehouse/Warehouse physical identity is added. |
+| [x] I2-P2 | Prepare an importable catalog/key/grain reconciliation contract. | Backend + Data owner; independent Architect review | I2-P0; I2-P1 compatible evidence | Given one or more candidate definitions, when validated, then every entity/property/relationship has key and grain where required, duplicate/orphan rules resolve, 0003/`ontology_catalog_import` is not mistaken for I2, and unresolved candidates/gaps are emitted rather than importable bytes. `SourceCatalogArtifact` and `SourceCatalogImportReceipt` remain immutable/protected. |
+| [x] I2-P3 | Implement only pure I2 mutation contracts and injected synthetic collaborators. | Backend; independent Code Reviewer + Security | I2-P2; exact writer/authority design | Given synthetic dependencies, when a command contract begins, then StoreState/FormatRegistry invariants, exact revisions, audit/receipt staging, bootstrap refusal and AuthorityFence checks are represented. Given unknown commit, stale generation/revision, failed audit or incomplete fencing, then no success or partial state is represented and reconciliation is required. No live SQL client, connector, credential, default transport, startup hook, live execution entrypoint or direct SQL bypass is added; live implementation and live actions require separate approval. |
+| [ ] 🔄 I2-P4 | Define protected inventory, transaction, fencing and recovery test fixtures. | Unit Tester; independent Architect/Security review | I2-P2, I2-P3 interface | Given synthetic 29-table inventory and control state, when fixtures run, then shells, existing draft rows, protected artifact tables and retained bytes are accounted for; destructive cleanup cannot run by default and unknown dependency/recovery state fails closed. |
+| I2-P5 | Add isolated ontology unit regressions. | Unit Tester; independent Code Reviewer | I2-P1–I2-P4 implementation | Given fake/mock readers and synthetic SQL, when tests execute offline, then exact reader scope, complete/empty key behavior, no fallback from unresolved metadata, key/grain/duplicate/orphan rejection, transaction rollback, fencing, commit unknown, retry/idempotency and protected inventory cases pass under repository unittest conventions. No live subprocess, credential, SQL, private `.local/`, UI or cloud access occurs. |
+| I2-P6 | Independently review code, tests, evidence gates and handoff. | Architect + Code Reviewer + Security | I2-P0–I2-P5 | Given only supplied evidence and offline test results, when reviewed, then the diff contains no invented metadata, no UI/hosted changes, no live-operation capability and no premature seed claims. Separate source, target, authority/fencing/recovery and protected-inventory gates remain open or are independently approved. |
+| I2-P7 | Conditional live implementation and seed execution: future, separately reviewed phases. | Separate implementation author + independent reviewer; separate authorized operator | I2-P6 + destination-format decision + source evidence + target authority + bootstrap + recovery + inventory approvals | Given separate live-implementation approval, when a future writer is reviewed, then only injected dependencies and a separately admitted live transport are combined and no direct SQL bypass exists. Given separate live-seed approval and all operational gates, when a bounded seed run starts, then it is transactionally scoped, reproducible, audited and reconciled against the admitted catalog and exact 29-table inventory. Given any missing gate, unknown commit or mismatch, then no success claim or fallback occurs; no live implementation or run is permitted by this task or by prior plan text. |
+
+## Validation
+
+Offline ontology validation and affected unittest discovery are required before
+review:
+
+- `uv sync --project ontology --locked`
+- `uv run --project ontology --locked python ontology/contracts/validate.py`
+- `uv run --project ontology --locked python -m unittest discover -s ontology/contracts -p 'test_*.py'`
+- `uv run --project ontology --locked python -m unittest discover -s ontology/adapters -p 'test_*.py'`
+- affected notebook unittest discovery if mapping/lineage code changes:
+  `.venv/bin/python -m unittest discover -s fabric/notebooks -p 'test_*.py'`
+
+No Playwright, UI build or hosted application test is required for this
+checkpoint. Tests prove code behavior only; they do not prove source identity,
+live SQL visibility, target authority or seed delivery.
+
+## Risks
+
+- The SalesLT source capture is not PK/unique/FK evidence and may not establish
+  complete identity. Complete-empty constraints must not become assumptions.
+- Physical Lakehouse/Warehouse schemas and notebook lineage may disagree or be
+  unavailable. 14 direct code links and 11 unresolved links are not enough for
+  a source-derived catalog.
+- Key/grain and candidate-gap ledgers can be misread as importable metadata.
+  Existing catalog schema validation does not verify physical types, units or
+  business meaning.
+- `0003` being present may be mistaken for I2 bootstrap or seed completion.
+- Bootstrapping `StoreState`/`FormatRegistry`, authority fencing and recovery
+  are not solved by existing I2 SQL transaction code or local mock identities.
+- A live SQL success may mutate state without durable authority, recovery or
+  protected inventory evidence. No such operation is in scope here.
+- Protected I2 artifacts and the existing draft Demo record require conservative
+  inventory, preservation and drift checks; cleanup remains separate.
+
+## Open questions
+
+1. Which independently supplied source snapshots or database metadata establish
+   exact SalesLT PK/unique/FK identity and complete object visibility?
+2. What exact Lakehouse/Warehouse workspaces, schemas and tables correspond to
+   the 11 Silver and 5 Gold candidates, and who verifies them?
+3. Which of the 14 direct code-level links are physically and semantically
+   valid, and what exact evidence resolves the 11 unresolved links?
+4. Which entity keys/grains satisfy the existing catalog schema for every
+   admitted candidate, and who approves their source semantics?
+5. What exact target identity, OBO principal, authority/fence provider,
+   StoreState/FormatRegistry bootstrap and retained-format records are approved?
+6. What independent recovery, protected-byte, post-restore-write and
+   anti-rollback demonstration is required before I2 mutation or cleanup?
+7. Which separately approved operator, target and source actions are permitted
+   after all gates, and for which exact change window?
+8. Which independently reviewed I2 draft format will distinguish source draft
+   from published/retired and non-mock change origin, or is persistence
+   permanently blocked for this checkpoint?
+9. What exact genesis authority, store generation, retained-format bytes/hash,
+   first-head and atomic bootstrap/refusal protocol receives separate approval?
+10. What authorized reconciliation procedure and independent authority/fence
+    disposition apply to unknown commit outcomes, and which observations can
+    prove committed versus partial/uncommitted state?
+
+**HANDOFF:** Preserve existing plan text and unrelated checkpoints. The next
+approved work is offline I2 evidence/code/test preparation only. Live source
+capture, target seed execution and Demo cleanup are explicitly blocked until
+their independent gates are met; no live operation was performed in this
+planning amendment. Persistence remains blocked unless a destination format
+is independently approved. Live writer implementation and live execution are
+separate future approvals, not deliverables of this phase.

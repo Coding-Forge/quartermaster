@@ -6,6 +6,14 @@ Planner approval with no blockers. The user authorized proceeding with AF2
 implementation, not qualification, provisioning or live use.
 Security/identity/platform/records/operations qualification remains pending.
 
+**2026-12-15 Linux VM/DNS amendment: APPROVED — DESIGN DOCUMENTATION ONLY.**
+Independent Planner `0c38b6a2` returned APPROVED with no findings, as relayed
+in the review handoff; not author self-approval.
+The original acceptance above covers the original design only. The dated
+amendment below proposes replacing only the witness's App Service hosting and
+hostname eligibility; it does not extend prior implementation or live-use
+authorization.
+
 ## Context
 
 The verified `ontology_i2` shell is empty. Draft-first bootstrap/import
@@ -47,6 +55,8 @@ the current complete authority state.
 
 Use **option 3** for the separate default-off implementation, as specified in
 [`docs/api-contract.md` section 17](../api-contract.md#17-proposed--independent-government-authority-foundation).
+This records the original accepted selection; the dated amendment below is
+the proposed witness-only change to that selection.
 
 The authoritative currentness proof is the complete, non-rollback immutable
 event namespace plus independently pinned root/genesis and current policy,
@@ -126,7 +136,84 @@ restrictions, native initializer/query registry, local prototypes and hosted
 behavior. Provider formats are separate. The separate provider SQL artifact is authored but unexecuted; no existing
 ontology migration or application mount is included.
 
+## 2026-12-15 amendment — Government Linux VM and exact DNS identity
+
+### Context
+
+The user selected Linux as the default unless a demonstrable Windows
+requirement exists. The unchanged witness boundary requires actual direct
+ASGI TLS. Microsoft's public
+[App Service custom-container documentation, “Detect HTTPS session”](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container#detect-https-session)
+describes front-end TLS termination with TLS requests not reaching the app.
+That documented path does not satisfy this boundary; Linux App Service or a
+custom domain alone does not repair it. This is a topology rationale, not an
+exhaustive platform impossibility claim or Government feature qualification.
+
+### Options
+
+1. Retain the App Service topology/hostname restriction: the documented
+   front-end-termination path is incompatible with direct ASGI TLS.
+2. Select a dedicated, separately administered Azure Government Linux VM and
+   one independently approved exact bare DNS identity: selected design
+   direction, with all independent trust and qualification obligations retained.
+3. Use Windows or weaken transport/proxy trust: no Windows need is established;
+   it requires a documented requirement and new decision. Weakening transport
+   is rejected.
+
+### Decision
+
+Propose option 2, replacing only option 3's witness hosting and App Service
+hostname restriction. Journal, immutable ledger, separate CAS head, Key Vault,
+root/currentness proof and custody exclusions remain unchanged.
+
+Pin **one independently approved exact bare DNS hostname** in the protected
+root. Require demonstrated DNS control, an independently approved matching TLS
+certificate identity and separately controlled TLS-key custody. No actual
+hostname, DNS/issuance/control mechanism, resource, region, SKU or principal is
+selected. A suffix proves neither control nor Government placement. Compute
+and every supporting resource/service must be Government; actual placement and
+feature support remain unverified. No commercial fallback, wildcard admission,
+aliases, discovery, request-selected host, port suffix or host rewrite.
+
+Actual TLS ≥1.2 must terminate at ASGI with actual HTTPS scheme and exact bare
+Host equality. No forwarded/proxy/platform-identity trust, scheme rewrite,
+header stripping or TLS-terminating proxy substitute. Preserve separate
+certificate/key custody, human bearer validation/certificate-backed human OBO,
+all Government pins and the existing shared Storage OAuth audience.
+
+### Consequences
+
+The VM replaces App Service only in the amended design, not in deployed
+topology. **2026-12-15 current-source alignment — pending independent Planner
+review:** `ontology/authority_foundation/config.py:Root.check()` now accepts
+the approved strict exact DNS grammar in API §17.2, retaining exact manifest
+pin/root-hash checks. The former `[a-z0-9-]+\.azurewebsites\.us` restriction
+and its implementation gap are historical, not current enforcement.
+The supplied handoff reports BackendDev `7b8926e8`'s Root.check-only change,
+11 focused tests PASS in 23.386s and CodeReviewer `3925fa6e` APPROVED code/tests;
+these are reported results, not tests executed by this author.
+Syntax eligibility is not independently approved identity, DNS control,
+Government placement, TLS/Host-path qualification or deployment. No host/VM
+is qualified or deployed by this offline change. No further root/config/schema/
+binding/loader/launcher/code/test change is authorized by this ADR; target
+qualification and all production/ontology writer/population gates remain.
+
+A VM supplies none of the missing U-S/R/O/H/T/N mechanisms in
+[ADR 0008 §6](0008-authority-witness-runtime.md#6-wr-i-trusted-integration--hosting-addendum--design-approved-operationally-blocked).
+Independent authenticated custody/current keys, qualified SYSTEM UTC ≤1s and
+bounded calls, consume-before-latch/post-claim/pre-listener checks, durable
+cross-host/clone/restore/death single-use exclusion, independent idle/death/
+uncertain-cleanup ingress quarantine, durable genesis retention outside both
+SQL restore domains and protected persistent state remain mandatory.
+One active launch, no authority-serving restart/failover, retry/refund/latch
+reset or idle-head recovery remain unchanged. VM maintenance/reboot/backup
+must not reopen authority. `platform-custody-v1` remains unavailable.
+
 ## Consequences
+
+The following records the original accepted topology's consequences; the
+design-approved amendment above substitutes a dedicated Government Linux VM for
+App Service only, without reducing any qualification or custody obligation.
 
 The topology is selected for review, rather than left as an unnamed provider.
 It adds independently administered SQL, App Service, two Blob-account roles
@@ -154,3 +241,8 @@ independently Code Reviewer approved, not approved for live use.
 Security/identity/platform, records and operations qualification remains pending.
 Code, SQL artifacts and mocks do not authorize private-input access, provisioning,
 credential/cloud/SQL/native operation or ontology bootstrap/load/activation.
+
+**AMENDMENT HANDOFF:** Independent Planner `0c38b6a2` APPROVED the Linux VM/DNS
+amendment with no findings, DESIGN DOCUMENTATION ONLY; not self-approved.
+No implementation, qualification, provisioning,
+deployment, launch or genesis approval follows.

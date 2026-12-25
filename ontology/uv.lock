@@ -1367,6 +1367,9 @@ authority-foundation = [
     { name = "pyjwt", extra = ["crypto"] },
     { name = "pyodbc" },
 ]
+authority-runtime = [
+    { name = "uvicorn" },
+]
 delegated-sql = [
     { name = "azure-identity" },
     { name = "azure-keyvault-secrets" },
@@ -1412,8 +1415,9 @@ requires-dist = [
     { name = "pyodbc", marker = "extra == 'delegated-sql'", specifier = ">=5.2,<6" },
     { name = "pyodbc", marker = "extra == 'sql-preflight'", specifier = ">=5.2,<6" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.34,<1" },
+    { name = "uvicorn", marker = "extra == 'authority-runtime'", specifier = ">=0.56,<0.57" },
 ]
-provides-extras = ["authority-foundation", "sql-preflight", "api", "planning-sdk", "delegated-sql"]
+provides-extras = ["authority-foundation", "authority-runtime", "sql-preflight", "api", "planning-sdk", "delegated-sql"]
 
 [package.metadata.requires-dev]
 api-test = [{ name = "httpx", specifier = ">=0.28,<1" }]

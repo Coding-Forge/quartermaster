@@ -1999,6 +1999,13 @@ unavailable. The aggregate emits unresolved candidates and fixed gaps only;
 it performs no validation/admission, source or semantic verification, row
 checks, seed/catalog bytes or persistence.
 
+`prepare_i2_mutation_contract` is the pure I2-P3 precondition projection.
+It accepts a synthetic baseline and explicit staged audit, receipt and
+authority-fence flags. It returns only a blocked frozen disposition: bootstrap,
+format, revision, audit, receipt or fence gaps are fixed reasons; no live
+collaborator, SQL, credential, network, default transport or persistence
+permission is added. The disposition never represents mutation success.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

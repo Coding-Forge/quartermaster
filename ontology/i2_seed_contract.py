@@ -772,6 +772,63 @@ def report_reconciliation_rule_catalog_gaps(
     )
 
 
+def report_orphan_reconciliation_gaps(
+    *, definitions: tuple[Definition, ...], row_checks: tuple = (),
+) -> DefinitionGapReport:
+    """Report supplied orphan row checks without qualifying or verifying them."""
+    declarations = report_definition_gaps(definitions=definitions)
+    _require(type(row_checks) is tuple, "ORPHAN_RECONCILIATION_INPUT")
+    _require(len(row_checks) <= MAX_SOURCE_REPORT_ITEMS,
+             "ORPHAN_RECONCILIATION_LIMIT")
+    _require(all(type(check) is RowCheck for check in row_checks),
+             "ORPHAN_RECONCILIATION_INPUT")
+
+    by_source: dict[str, list[RowCheck]] = {}
+    for check in row_checks:
+        _require(
+            _text(check.source_ref)
+            and type(check.row_count) is int
+            and check.row_count >= 0
+            and type(check.duplicate_count) is int
+            and check.duplicate_count >= 0
+            and type(check.orphan_count) is int
+            and check.orphan_count >= 0,
+            "ORPHAN_RECONCILIATION_INPUT",
+        )
+        by_source.setdefault(check.source_ref, []).append(check)
+
+    gaps_by_index: list[list[DefinitionGap]] = [[] for _ in definitions]
+    for gap in declarations.gaps:
+        gaps_by_index[gap.index].append(gap)
+    for index, definition in enumerate(definitions):
+        gaps = gaps_by_index[index]
+        if definition.kind not in {"entity", "relationship"}:
+            continue
+        if not _text(definition.orphan_rule):
+            gaps.append(DefinitionGap(index, "orphan-rule-incomplete"))
+            continue
+        if not _text(definition.source_ref):
+            gaps.append(DefinitionGap(index, "orphan-source-reference-incomplete"))
+            continue
+        checks = by_source.get(definition.source_ref, ())
+        if not checks:
+            gaps.append(DefinitionGap(index, "orphan-row-check-not-performed"))
+            continue
+        if len(checks) > 1:
+            gaps.append(DefinitionGap(index, "orphan-row-check-ambiguous"))
+            continue
+        check = checks[0]
+        if not _text(check.reconciliation):
+            gaps.append(DefinitionGap(index, "orphan-reconciliation-unavailable"))
+        if check.orphan_count != 0:
+            gaps.append(DefinitionGap(index, "orphan-count-mismatch"))
+        gaps.append(DefinitionGap(index, "orphan-row-evidence-unverified"))
+    return DefinitionGapReport(
+        declarations.unresolved_candidates,
+        tuple(gap for group in gaps_by_index for gap in group),
+    )
+
+
 def _names(values: object) -> bool:
     return (type(values) is tuple and bool(values)
             and all(_text(v) for v in values) and len(set(values)) == len(values))

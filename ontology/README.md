@@ -1985,6 +1985,11 @@ binding records remain unresolved with fixed gaps. The report performs no
 row/count reconciliation, catalog validation, source or semantic verification,
 seed/catalog admission or persistence.
 
+`report_orphan_reconciliation_gaps` accepts only a tuple of supplied
+`RowCheck` records and reports missing, ambiguous, malformed or nonzero orphan
+counts without qualifying independent evidence. It does not verify evidence,
+derive joins, inspect source rows, validate a catalog or permit persistence.
+
 ## Reviewed end-to-end source-catalog metadata importer
 
 The approved extension is implemented in

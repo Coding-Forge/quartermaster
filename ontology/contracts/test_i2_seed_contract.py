@@ -1552,6 +1552,162 @@ class ReconciliationRuleCatalogGapReportTests(unittest.TestCase):
         self.assertNotIn("collapse-identical-reject-conflicting", repr(report))
 
 
+class OrphanReconciliationGapReportTests(unittest.TestCase):
+    """Offline orphan count declarations, never independent row verification."""
+
+    COMPARISON_CODES = frozenset({
+        "orphan-rule-incomplete",
+        "orphan-source-reference-incomplete",
+        "orphan-row-check-not-performed",
+        "orphan-row-check-ambiguous",
+        "orphan-reconciliation-unavailable",
+        "orphan-count-mismatch",
+        "orphan-row-evidence-unverified",
+    })
+
+    def setUp(self):
+        self.source_ref = "synthetic://saleslt/source"
+        self.candidate = replace(
+            definition(), source_ref=self.source_ref,
+            orphan_rule="reject orphans",
+            semantic_evidence=None,
+        )
+        self.check = i2.RowCheck(
+            source_ref=self.source_ref,
+            row_count=10,
+            duplicate_count=0,
+            orphan_count=0,
+            reconciliation="synthetic-zero-state",
+            evidence=evidence("independent-observation", "synthetic-row-observation"),
+        )
+
+    def report(self, definitions=None, row_checks=()):
+        return i2.report_orphan_reconciliation_gaps(
+            definitions=(self.candidate,) if definitions is None else definitions,
+            row_checks=row_checks,
+        )
+
+    def codes(self, report, index=0):
+        return {gap.code for gap in report.gaps
+                if gap.index == index and gap.code in self.COMPARISON_CODES}
+
+    def assert_unverified(self, report, count=1):
+        self.assertEqual(report.unresolved_candidates, tuple(range(count)))
+        self.assertEqual(report.source_verification, "not-assessed")
+        self.assertEqual(report.catalog_reconciliation, "not-assessed")
+        self.assertEqual(report.semantic_approval, "not-assessed")
+        self.assertEqual(report.row_checks, "not-performed")
+        self.assertEqual(report.persistence, "blocked")
+
+    def test_zero_orphan_check_is_reported_but_never_verified(self):
+        report = self.report(row_checks=(self.check,))
+        self.assertEqual(
+            self.codes(report),
+            {"orphan-row-evidence-unverified"},
+        )
+        self.assert_unverified(report)
+
+    def test_missing_and_malformed_definitions_fail_fixed(self):
+        report = self.report(row_checks=(self.check,))
+        self.assert_unverified(report)
+
+        missing_rule = replace(self.candidate, orphan_rule="")
+        report = self.report((missing_rule,), (self.check,))
+        self.assertIn(i2.DefinitionGap(0, "orphan-rule-incomplete"),
+                      report.gaps)
+        self.assert_unverified(report)
+
+        missing_source = replace(self.candidate, source_ref="")
+        report = self.report((missing_source,), ())
+        self.assertIn(i2.DefinitionGap(0, "orphan-source-reference-incomplete"),
+                      report.gaps)
+        self.assert_unverified(report)
+
+    def test_nonzero_ambiguous_and_malformed_checks_are_independent(self):
+        nonzero = replace(self.check, orphan_count=2)
+        report = self.report(row_checks=(nonzero,))
+        self.assertEqual(
+            self.codes(report),
+            {"orphan-count-mismatch", "orphan-row-evidence-unverified"},
+        )
+
+        missing_reconciliation = replace(self.check, reconciliation="")
+        report = self.report(row_checks=(missing_reconciliation,))
+        self.assertEqual(
+            self.codes(report),
+            {
+                "orphan-reconciliation-unavailable",
+                "orphan-row-evidence-unverified",
+            },
+        )
+
+        report = self.report(row_checks=(self.check, self.check))
+        self.assertEqual(
+            self.codes(report),
+            {"orphan-row-check-ambiguous"},
+        )
+
+        report = self.report(row_checks=())
+        self.assertEqual(
+            self.codes(report),
+            {"orphan-row-check-not-performed"},
+        )
+
+    def test_invalid_inputs_limits_redaction_and_no_io(self):
+        for invalid in (None, [], [self.check], "row-checks"):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.report_orphan_reconciliation_gaps(
+                        definitions=(self.candidate,), row_checks=invalid,
+                    )
+                self.assertEqual(caught.exception.code,
+                                 "ORPHAN_RECONCILIATION_INPUT")
+
+        malformed = (
+            replace(self.check, source_ref=""),
+            replace(self.check, source_ref=7),
+            replace(self.check, row_count=-1),
+            replace(self.check, duplicate_count=-1),
+            replace(self.check, orphan_count=-1),
+        )
+        for check in malformed:
+            with self.subTest(check=check):
+                with self.assertRaises(i2.SeedContractError) as caught:
+                    i2.report_orphan_reconciliation_gaps(
+                        definitions=(self.candidate,), row_checks=(check,),
+                    )
+                self.assertEqual(caught.exception.code,
+                                 "ORPHAN_RECONCILIATION_INPUT")
+
+        checks = tuple(replace(
+            self.check, source_ref=f"synthetic://source/{index}"
+        ) for index in range(64))
+        report = self.report((self.candidate,) * 64, checks)
+        self.assert_unverified(report, 64)
+
+        over = checks + (replace(checks[-1], source_ref="synthetic://extra"),)
+        with self.assertRaises(i2.SeedContractError) as caught:
+            self.report(row_checks=over)
+        self.assertEqual(caught.exception.code,
+                         "ORPHAN_RECONCILIATION_LIMIT")
+
+        marker = "synthetic-private-row-marker"
+        private_check = replace(
+            self.check, reconciliation=marker,
+        )
+        with (
+            patch("builtins.open", side_effect=AssertionError),
+            patch.object(Path, "open", side_effect=AssertionError),
+            patch.object(socket, "socket", side_effect=AssertionError),
+            patch.object(sqlite3, "connect", side_effect=AssertionError),
+            patch.object(i2, "_verify", side_effect=AssertionError),
+            patch.object(i2, "assess_seed", side_effect=AssertionError),
+        ):
+            report = self.report(row_checks=(private_check,))
+        self.assertNotIn(marker, repr(report))
+        self.assert_unverified(report)
+
+
 class EntityCatalogGapReportTests(unittest.TestCase):
     """Offline comparisons against decoded, deliberately unvalidated declarations."""
 

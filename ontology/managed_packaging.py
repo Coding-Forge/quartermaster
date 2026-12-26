@@ -17,6 +17,7 @@ COMMON = (
     "ontology/managed_canonical.py", "ontology/managed_contracts.py",
     "ontology/managed_import.py", "ontology/managed_capture_inputs.py",
     "ontology/managed_initialization.py", "ontology/managed_schema.py",
+    "ontology/operational_records.py",
     "ontology/contracts/validate.py", "ontology/contracts/catalog.schema.json",
 )
 AUTHORITY = (
@@ -49,6 +50,11 @@ MIGRATIONS = (
 )
 RUNTIME = (
     "ontology/pyproject.toml", "ontology/uv.lock", "ontology/managed_packaging.py",
+    "ontology/managed_bootstrap.py", "ontology/managed_startup.py",
+    "ontology/managed_settings.py", "ontology/managed_materials.py",
+    "ontology/managed_policy.py", "ontology/managed_runtime.py",
+    "ontology/managed/Dockerfile", "ontology/managed/context.py",
+    "ontology/pilot/__init__.py", "ontology/authority_foundation/__init__.py",
 )
 ARTIFACT_GROUPS = {
     "extension_reader_fingerprint": COMMON + AUTHORITY + RUNTIME,

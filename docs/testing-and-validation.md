@@ -2,13 +2,62 @@
 
 ## Managed business records — supplied validation
 
-**2026-12-18, draft PR #107, supplied handoff:** Code Reviewer `c7` explicitly
-**APPROVED source/tests** and released docs after **all six ontology CI jobs
-passed**. Architect2c independently reviews documentation next. A coupled
-infra-test workflow-pin correction remains pending separately; this is not a
-claim that every repository workflow passed.
+**2026-12-18 runtime checkpoint, supplied handoff:** Code Reviewer `c7`
+**APPROVED** the supported startup/bootstrap/settings/materials/policy/runtime,
+dedicated image/context and related source. Focused runtime/infra/Bicep checks
+and the final workflow guard passed. Architect2c independently reviews this
+documentation before commit. **Actual Docker build/execution is PENDING**:
+Docker was unavailable locally. No new PR number or new all-workflow/image-CI
+pass is asserted.
 The documentation author ran **no tests, builds, installs, SQL or deployment**
 and performed no documentation self-review.
+
+### Current runtime evidence and image acceptance gap
+
+The default-off supported entry and concrete Government Blob acquisition are
+implemented, including the Blob transfer's total deadline across DNS/TLS/headers/
+body, non-joining DNS daemon lifecycle, sealed materials, current policy and
+checkpoint forwarding to policy **and witness** for continuation admission.
+Assets are verified and preloaded before a listener can start. Focused offline
+tests passed; they do not prove the built container's environment or live services.
+The existing-App-Service staging helper/template also has passing offline
+preservation/Bicep checks, including TLS-binding preservation and disabled mode;
+no live update or live ARM-preservation acceptance followed.
+
+The reviewed `managed-image` job in `.github/workflows/validate-ontology.yml`
+adds actual Linux amd64 image build and production-command checks, then four
+**explicit** selectors:
+
+| Reviewed image selector (execution still pending) | Bounded intended coverage |
+|---|---|
+| `test_managed_materials_image.py` | Nonroot sealed materials and disabled startup in the built image. |
+| `test_managed_supported_startup_image.py` | Actual enabled entry/runtime, JWT admission, native catalog-version read, pinned assets and real TLS sockets under direct/proxy profiles, with external services/ODBC/witness doubled. |
+| `test_managed_startup_rejection_image.py` | Production-image startup rejection. |
+| `test_managed_registered_worker_image.py` | Registered-worker termination/fencing, not AF2-confirmed abort acknowledgment. |
+
+This image CI is needed because host-side mocks and Vite/browser fixtures cannot
+establish that the allowlisted context, Driver 18/system libraries, locked Python
+runtime, generated assets, UID/GID, sealed descriptors, TLS and production entry
+work together **inside the built image**. The reviewed development image-input
+pins are not release approval/live qualification; direct package pins do not
+freeze rolling APT indexes/transitive dependencies.
+Source review and workflow-guard PASS do not mean these Docker selectors ran.
+Positive startup/native-version/assets/TLS and registered-worker fencing coverage
+must not be described as successful managed mutations, confirmed abort
+acknowledgment or full browser acceptance. Those remain separate acceptance work.
+Customer concurrency is outside this checkpoint on operator backlog.
+
+The `0007` legitimate owned-CHECK guard correction is reviewed; **eight existing
+tests passed**. It still rejects retained/cross-table/module/unresolved
+dependencies and supplies no native DDL qualification/execution.
+Runnable maintenance tooling being implemented separately is **unreviewed and
+excluded**, not an available operator tool.
+
+### Earlier factory checkpoint — historical supplied results
+
+The earlier managed-factory checkpoint (draft PR #107) had six passing ontology
+jobs. The table below records that earlier evidence, **not a pass of the new
+managed-image job or updated runtime workflow**.
 
 | Supplied execution selection | Reported result |
 |---|---|
@@ -25,7 +74,7 @@ These are named selections/checkpoints, **not additive unique-test totals**.
 The authoritative authority CI result is 145, not the legacy 281 selection.
 Optional managed tests now live under `ontology/contracts/managed/` **without
 `__init__.py`**, keeping base discovery isolated from optional dependencies.
-Three managed authority test files remain in
+Managed authority tests remain in
 `ontology/contracts/authority_foundation/`. CI's optional managed selector uses
 `--extra api --extra cloud-pilot --group api-test`. The managed build/browser
 run sequentially **after legacy browser checks**, not concurrently.
@@ -63,6 +112,11 @@ actual live UI target/configuration or per-operation approvals.
 No SQL/migration/import/drop/deployment ran for this feature; no live URL or
 signed-in managed UI acceptance is claimed. Old/pilot app deployment and
 historical SQL evidence do not transfer. Chat/MCP remain future only.
+The supplied target remains **38 tables / 13 existing rows**, including protected
+SourceCatalog **1 + 1** and all seven Demo tables. No business import, migration,
+grants or connected live UI followed the runtime checkpoint. Identity, target,
+AF2 custody/recovery and initialization/import qualification remain separate
+operator/live gates.
 
 ### Prepared offline checks — not run by the documentation author
 

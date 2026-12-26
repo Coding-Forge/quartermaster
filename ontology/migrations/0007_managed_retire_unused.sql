@@ -80,10 +80,33 @@ BEGIN TRY
   WHERE j.value IS NULL OR LOWER(CONVERT(char(64),HASHBYTES('SHA2_256',CONVERT(varbinary(max),
    CONVERT(varchar(max),m.definition COLLATE Latin1_General_100_BIN2_UTF8))),2))<>j.value)
   THROW 51070,'managed-retirement-module-drift',1;
- IF EXISTS(SELECT 1 FROM sys.sql_expression_dependencies d JOIN sys.objects r ON r.object_id=d.referenced_id
-  WHERE r.schema_id=SCHEMA_ID('ontology_i2') AND r.name IN(
-   'BindingRevision','ExecutionBinding','AssignmentRevision','UseCase','GroupHistory',
-   'ReleaseSource','Release','CalculationRun'))
+ -- The preceding approved inventory/dependency hashes admit the exact CHECK
+ -- definitions, trust state, names and dependency edges. Only an enabled,
+ -- trusted CHECK's schema-bound reference to its OWN retired table's column
+ -- is internal to that drop. Retained-table checks, cross-table references,
+ -- modules and unresolved references are not exempt.
+ IF EXISTS(
+  SELECT 1 FROM sys.sql_expression_dependencies d
+  LEFT JOIN sys.objects r ON r.object_id=d.referenced_id
+  WHERE ((r.schema_id=SCHEMA_ID('ontology_i2') AND r.name IN(
+    'BindingRevision','ExecutionBinding','AssignmentRevision','UseCase','GroupHistory',
+    'ReleaseSource','Release','CalculationRun'))
+   OR (d.referenced_id IS NULL
+    AND (d.referenced_schema_name='ontology_i2' OR d.referenced_schema_name IS NULL)
+    AND d.referenced_entity_name IN(
+     'BindingRevision','ExecutionBinding','AssignmentRevision','UseCase','GroupHistory',
+     'ReleaseSource','Release','CalculationRun')))
+  AND NOT EXISTS(
+   SELECT 1 FROM sys.check_constraints k
+   JOIN sys.columns c ON c.object_id=k.parent_object_id
+    AND c.column_id=d.referenced_minor_id
+   WHERE k.object_id=d.referencing_id AND k.parent_object_id=r.object_id
+    AND k.schema_id=SCHEMA_ID('ontology_i2')
+    AND k.is_disabled=0 AND k.is_not_trusted=0 AND k.is_not_for_replication=0
+    AND d.referencing_class=1 AND d.referenced_class=1
+    AND d.referencing_minor_id=0
+    AND d.is_schema_bound_reference=1 AND d.is_caller_dependent=0 AND d.is_ambiguous=0
+    AND d.referenced_server_name IS NULL AND d.referenced_database_name IS NULL))
   THROW 51070,'managed-retirement-dependent-module',1;
  ALTER TABLE ontology_i2.ExecutionBinding DROP CONSTRAINT FK_I2_BindingHead;
  DECLARE @release_fks TABLE(table_name sysname,constraint_name sysname);

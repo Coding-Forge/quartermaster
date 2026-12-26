@@ -153,20 +153,23 @@ class ManagedStore:
         limit = 50 if limit is None else limit
         require(type(limit) is int and 1 <= limit <= 100, "selector-invalid")
         deps = self.dependencies()
-        await self._admit(subject, operation, target)
+        # Only a MAC/subject/selector-verified cursor may supply a checkpoint.
+        # Admit that historical selector before opening/reading the retained
+        # selection, without changing the original cursor target/MAC domain.
+        checkpoint = None
+        if cursor is not None:
+            cursor_target, last, limit = deps.cursors.selection(
+                cursor, subject=subject.model_dump(mode="json"),
+                target=target, operation=operation,
+            )
+            checkpoint = Stamp.model_validate(cursor_target["stamp"])
+        else:
+            last = None
+        admission_target = (target if checkpoint is None else {
+            **target, "checkpoint": checkpoint.model_dump(mode="json")})
+        await self._admit(subject, operation, admission_target)
         tx = await deps.target.open(subject, operation)
         try:
-            # A continuation carries its original checkpoint; verify the MAC
-            # before using it as a target selector.
-            checkpoint = None
-            if cursor is not None:
-                cursor_target, last, limit = deps.cursors.selection(
-                    cursor, subject=subject.model_dump(mode="json"),
-                    target=target, operation=operation,
-                )
-                checkpoint = Stamp.model_validate(cursor_target["stamp"])
-            else:
-                last = None
             selection = await tx.read_selection(target, checkpoint)
             binding = self._binding(subject, target, selection, operation)
             if cursor is not None:
@@ -177,14 +180,15 @@ class ManagedStore:
                 ids = [d["record_uid"] for d in descriptors]
                 require(ids == sorted(set(ids)) and all(last is None or uid > last for uid in ids),
                         "integrity-mismatch", 503)
-                admitted = await deps.policy.filter_records(subject, target, descriptors)
+                admitted = await deps.policy.filter_records(subject, admission_target, descriptors)
                 require(len(set(admitted)) == len(admitted)
                         and set(admitted) <= set(ids), "integrity-mismatch", 503)
                 allowed = [uid for uid in ids if uid in set(admitted)]
                 require(len(descriptors) < 201 or len(allowed) > limit,
                         "safe-page-unavailable", 503)
                 chosen = allowed[:limit]
-                await deps.policy.admit_closure(subject, target, chosen, history=False)
+                await deps.policy.admit_closure(
+                    subject, admission_target, chosen, history=checkpoint is not None)
                 items = await tx.load_records(target, chosen)
                 require([r.record_uid for r in items] == chosen, "integrity-mismatch", 503)
                 more = len(allowed) > limit
@@ -198,7 +202,7 @@ class ManagedStore:
                 last_key = items[-1]["catalog_version"] if items else None
             else:
                 record_uids = [target["record_uid"]] if "record_uid" in target else []
-                await deps.policy.admit_closure(subject, target, record_uids, history=True)
+                await deps.policy.admit_closure(subject, admission_target, record_uids, history=True)
                 items = await tx.history(target, int(last) if last else 0, limit + 1)
                 require(len(items) <= limit + 1
                         and [r.revision for r in items] == sorted({r.revision for r in items}),
@@ -220,7 +224,7 @@ class ManagedStore:
             canonical(result.model_dump(mode="json"))
         finally:
             await tx.close()
-        await self._admit(subject, operation, target)
+        await self._admit(subject, operation, admission_target)
         return result
 
     async def read_record(self, subject: Subject, target: dict) -> RecordView:

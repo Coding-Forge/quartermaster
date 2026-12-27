@@ -101,6 +101,8 @@ def import_document(binding):
 class MemorySqlFactory:
     """Tiny SQL storage collaborator, not an import validator or a live client."""
 
+    _quartermaster_fixture_collaborator = ims._FIXTURE_COLLABORATOR_MARKER
+
     def __init__(self):
         self.inventory = tuple(ims._EXPECTED_INVENTORY)
         self.protected = {
@@ -179,6 +181,7 @@ class MemorySqlFactory:
         return ims.SqlTargetImportRepository(
             target=self.target, connection_factory=self,
             qualification=make_qualification(), authority=authority,
+            fixture_only=True,
         )
 
 
@@ -503,6 +506,46 @@ class FakeRepository:
 
 
 class SourceCatalogImportE2ETests(unittest.TestCase):
+    def test_fixture_repository_rejects_unmarked_connection_collaborator(self):
+        factory = MemorySqlFactory()
+
+        class RealLikeConnectionCollaborator:
+            def begin(self, **kwargs):
+                raise AssertionError("real target connection must not begin")
+
+        with self.assertRaises(ims.ImporterError) as rejected:
+            ims.SqlTargetImportRepository(
+                target=factory.target,
+                connection_factory=RealLikeConnectionCollaborator(),
+                qualification=make_qualification(),
+                authority=FakeAuthority(),
+                fixture_only=True,
+            )
+
+        self.assertEqual(
+            rejected.exception.code,
+            "TARGET_FIXTURE_COLLABORATOR_REQUIRED",
+        )
+
+    def test_fixture_migration_rejects_unmarked_connection_collaborator(self):
+        factory = MemorySqlFactory()
+
+        class RealLikeConnectionCollaborator:
+            def begin(self, **kwargs):
+                raise AssertionError("real target connection must not begin")
+
+        with self.assertRaises(ims.ImporterError) as rejected:
+            ims.SqlImportMigrationRunner(
+                target=factory.target,
+                connection_factory=RealLikeConnectionCollaborator(),
+                fixture_only=True,
+            )
+
+        self.assertEqual(
+            rejected.exception.code,
+            "TARGET_FIXTURE_COLLABORATOR_REQUIRED",
+        )
+
     def test_crafted_canonical_requests_rejected_at_commit_boundary(self):
         self._assert_crafted_requests_rejected("commit")
 

@@ -60,6 +60,14 @@ _SCHEMA_VERSION = "i2-direct-dependency-1"
 _MIGRATION_VERSION = "i2-direct-dependency-1+source-catalog-import-2"
 _MIGRATION_ID = "source-catalog-import-2.0.0"
 _MIGRATION_HASH = "e7b9f4a43cdeb1be4a7d03b40bc04b1c21416ed6dc53df6ed936470e899c5cfb"
+_FIXTURE_COLLABORATOR_MARKER = "quartermaster-synthetic-sql-fixture-v1"
+
+
+def _require_fixture_collaborator(connection_factory: TargetTransactionFactory) -> None:
+    if getattr(connection_factory, "_quartermaster_fixture_collaborator", None) != (
+        _FIXTURE_COLLABORATOR_MARKER
+    ):
+        raise ImporterError("TARGET_FIXTURE_COLLABORATOR_REQUIRED")
 
 
 class TargetTransactionFactory(Protocol):
@@ -114,6 +122,7 @@ class SqlTargetImportRepository(TargetImportRepository):
     connection_factory: TargetTransactionFactory
     qualification: ImportQualification
     authority: CatalogImportAuthority
+    fixture_only: bool = False
 
     def __post_init__(self) -> None:
         self.target.validate()
@@ -122,6 +131,10 @@ class SqlTargetImportRepository(TargetImportRepository):
                 or self.authority is None):
             raise ImporterError("TARGET_QUALIFICATION_UNAVAILABLE")
         self.qualification.validate()
+        if type(self.fixture_only) is not bool:
+            raise ImporterError("TARGET_FIXTURE_MODE_INVALID")
+        if self.fixture_only:
+            _require_fixture_collaborator(self.connection_factory)
 
     def _authority_open(self) -> None:
         try:
@@ -871,10 +884,15 @@ class SqlImportMigrationRunner:
         self, *, target: SqlTargetIdentity,
         connection_factory: TargetTransactionFactory,
         operator_capability: MigrationOperatorCapability | None = None,
+        fixture_only: bool = False,
     ) -> None:
         target.validate()
         if connection_factory is None:
             raise ImporterError("MIGRATION_CONNECTION_FACTORY_REQUIRED")
+        if type(fixture_only) is not bool:
+            raise ImporterError("TARGET_FIXTURE_MODE_INVALID")
+        if fixture_only:
+            _require_fixture_collaborator(connection_factory)
         self.target = target
         self.connection_factory = connection_factory
         self.operator_capability = operator_capability

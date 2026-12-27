@@ -7073,3 +7073,43 @@ Reviewer closure. Use a new task if a prior sync-agent handoff is needed.
 Only `docs/plan.md` changed here; no contract/code/test edits, test execution,
 installs, commits, pushes or live qualification. Current approval and post-fix
 validation remain pending; Planner does not self-approve.
+# 2026-12-26 replacement checkpoint: reconcile stale source-capture intent
+
+PR 111 is closed and retained only as historical context. It was not merged
+and must not be replayed as a conflict-resolution branch. Its broad stale
+diff mixed source-capture intent with authority runtime, infrastructure,
+documentation and newer I2 work already advanced on `main`.
+
+## Acceptance for replacement PR 1
+
+- Record the current `main` implementation surfaces that implement or overlap
+  the reviewed source-capture intent.
+- Preserve the fail-closed distinction among offline fixture, local operator
+  metadata reader, hosted OBO read and target import.
+- Do not present offline tests or a source-catalog contract as live
+  qualification.
+- Make no live source read, target write, migration, deployment or identity
+  operation.
+
+## Acceptance for replacement PR 2
+
+- Add focused regressions that prove test-only SQL collaborators remain
+  synthetic and cannot acquire a real target session.
+- Preserve the fixed nine-object SalesLT boundary and existing import gates.
+- Run the affected ontology contract suites and report exact pass/fail counts.
+
+## Current mainline inventory
+
+- `ontology/operator_source_catalog.py` provides a default-off, bounded local
+  operator metadata capture path.
+- `ontology/source_catalog.py`, `ontology/source_catalog_import_intent.py`,
+  `ontology/source_catalog_import_readiness.py` and
+  `ontology/source_catalog_importer.py` contain source and import preparation
+  contracts.
+- `ontology/contracts/` contains offline fake-based source-catalog and import
+  intent coverage.
+- The implementation does not establish source/provider qualification,
+  certificate-backed hosted OBO, target authority or permission for live read
+  or write.
+
+No live capture or target operation is authorized by this reconciliation.

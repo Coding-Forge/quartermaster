@@ -1,8 +1,33 @@
 # ADR: Local operator source metadata reader
 
 **Date:** 2026-12-21<br>
-**Status:** PROPOSED; independent Planner review required
+**Status:** SUPERSEDED AS A WHOLE-BRANCH PR BY MAINLINE RECONCILIATION; current
+implementation and qualification gates remain under independent review
 **Planner plan review:** APPROVED
+
+## 2026-12-26 mainline reconciliation
+
+PR 111 was closed because it became stale and conflict-heavy after it diverged
+from `main`. It is not evidence that the reviewed intent was merged.
+
+Current `main` already contains substantial related implementation and offline
+contracts, including the fixed SalesLT source-catalog reader, import intent,
+readiness, migration gating and I2 fixtures. The current implementation does
+not itself clear a live source read or target import. This ADR remains the
+operator/source metadata design authority, while concrete `main` modules must
+be reconciled against it without relabeling completed offline work as live
+qualification.
+
+Replacement work is limited to:
+
+- documenting the actual implementation state and remaining gaps;
+- correcting test-only SQL fixtures so they cannot be used as live target
+  collaborators; and
+- adding only independently approved, bounded implementation/tests needed to
+  close verified gaps.
+
+The authority runtime, Bicep, pilot, managed UI and I2 programs remain separate
+checkpoints. They are not pulled into this replacement by a stale branch merge.
 
 ## Context
 

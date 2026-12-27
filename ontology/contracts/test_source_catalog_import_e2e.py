@@ -5,6 +5,7 @@ import importlib
 import json
 import copy
 import re
+import socket
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -101,8 +102,6 @@ def import_document(binding):
 class MemorySqlFactory:
     """Tiny SQL storage collaborator, not an import validator or a live client."""
 
-    _quartermaster_fixture_collaborator = ims._FIXTURE_COLLABORATOR_MARKER
-
     def __init__(self):
         self.inventory = tuple(ims._EXPECTED_INVENTORY)
         self.protected = {
@@ -181,7 +180,6 @@ class MemorySqlFactory:
         return ims.SqlTargetImportRepository(
             target=self.target, connection_factory=self,
             qualification=make_qualification(), authority=authority,
-            fixture_only=True,
         )
 
 
@@ -506,45 +504,42 @@ class FakeRepository:
 
 
 class SourceCatalogImportE2ETests(unittest.TestCase):
-    def test_fixture_repository_rejects_unmarked_connection_collaborator(self):
-        factory = MemorySqlFactory()
+    def setUp(self):
+        self.external_io_guards = []
+        for target in (
+            "socket.create_connection", "socket.getaddrinfo",
+            "socket.socket.connect", "socket.socket.connect_ex",
+            "subprocess.Popen", "os.system",
+        ):
+            self.external_io_guards.append(self.enterContext(
+                patch(target, side_effect=AssertionError("external I/O forbidden"))
+            ))
+        self.addCleanup(self._assert_no_external_io, self.external_io_guards)
 
-        class RealLikeConnectionCollaborator:
+    def _assert_no_external_io(self, guards):
+        for guard in guards:
+            guard.assert_not_called()
+
+    def test_external_io_guard_detects_attempt_even_if_repository_catches_it(self):
+        memory = MemorySqlFactory()
+
+        class NetworkFactory:
             def begin(self, **kwargs):
-                raise AssertionError("real target connection must not begin")
+                socket.create_connection(("127.0.0.1", 1))
 
-        with self.assertRaises(ims.ImporterError) as rejected:
-            ims.SqlTargetImportRepository(
-                target=factory.target,
-                connection_factory=RealLikeConnectionCollaborator(),
-                qualification=make_qualification(),
-                authority=FakeAuthority(),
-                fixture_only=True,
-            )
-
-        self.assertEqual(
-            rejected.exception.code,
-            "TARGET_FIXTURE_COLLABORATOR_REQUIRED",
+        repository = ims.SqlTargetImportRepository(
+            target=memory.target, connection_factory=NetworkFactory(),
+            qualification=make_qualification(), authority=FakeAuthority(),
         )
-
-    def test_fixture_migration_rejects_unmarked_connection_collaborator(self):
-        factory = MemorySqlFactory()
-
-        class RealLikeConnectionCollaborator:
-            def begin(self, **kwargs):
-                raise AssertionError("real target connection must not begin")
-
-        with self.assertRaises(ims.ImporterError) as rejected:
-            ims.SqlImportMigrationRunner(
-                target=factory.target,
-                connection_factory=RealLikeConnectionCollaborator(),
-                fixture_only=True,
-            )
-
-        self.assertEqual(
-            rejected.exception.code,
-            "TARGET_FIXTURE_COLLABORATOR_REQUIRED",
-        )
+        try:
+            with self.assertRaises(ims.ImporterError) as rejected:
+                with repository.transaction():
+                    self.fail("transaction should not open")
+            self.assertEqual(rejected.exception.code, "TARGET_CONNECT_FAILED")
+            with self.assertRaises(AssertionError):
+                self._assert_no_external_io(self.external_io_guards)
+        finally:
+            self.external_io_guards[0].reset_mock()
 
     def test_crafted_canonical_requests_rejected_at_commit_boundary(self):
         self._assert_crafted_requests_rejected("commit")

@@ -1024,8 +1024,13 @@ before SQL.
 The supplied implementation handoff reports independent approval of the
 metadata importer and passing offline suites: **15 tests** in
 `ontology/contracts/test_source_catalog_import_e2e.py` and **18 tests** in
-`ontology/contracts/test_source_catalog_import_intent.py`. The end-to-end
-suite uses synthetic captures and injected fake providers/SQL collaborators.
+`ontology/contracts/test_source_catalog_import_intent.py`. These are historical
+handoff counts, not the current suite sizes. The end-to-end suite uses
+synthetic captures and injected fake providers/SQL collaborators.
+The end-to-end tests also guard common Python socket and process-launch APIs,
+and fail if those guards are called, even if an exception is caught. These
+guards are test safeguards, not a sandbox: native drivers and arbitrary
+injected collaborators are not proven unable to perform external I/O.
 It covers the integrated readiness validator, fixed-scope SalesLT metadata
 reader behavior, semantic-manifest and exact-binding checks, closed authority
 and target gates, modeled append/readback/replay/unknown-outcome behavior, and

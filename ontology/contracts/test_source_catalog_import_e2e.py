@@ -5,6 +5,7 @@ import importlib
 import json
 import copy
 import re
+import socket
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -503,6 +504,43 @@ class FakeRepository:
 
 
 class SourceCatalogImportE2ETests(unittest.TestCase):
+    def setUp(self):
+        self.external_io_guards = []
+        for target in (
+            "socket.create_connection", "socket.getaddrinfo",
+            "socket.socket.connect", "socket.socket.connect_ex",
+            "subprocess.Popen", "os.system",
+        ):
+            self.external_io_guards.append(self.enterContext(
+                patch(target, side_effect=AssertionError("external I/O forbidden"))
+            ))
+        self.addCleanup(self._assert_no_external_io, self.external_io_guards)
+
+    def _assert_no_external_io(self, guards):
+        for guard in guards:
+            guard.assert_not_called()
+
+    def test_external_io_guard_detects_attempt_even_if_repository_catches_it(self):
+        memory = MemorySqlFactory()
+
+        class NetworkFactory:
+            def begin(self, **kwargs):
+                socket.create_connection(("127.0.0.1", 1))
+
+        repository = ims.SqlTargetImportRepository(
+            target=memory.target, connection_factory=NetworkFactory(),
+            qualification=make_qualification(), authority=FakeAuthority(),
+        )
+        try:
+            with self.assertRaises(ims.ImporterError) as rejected:
+                with repository.transaction():
+                    self.fail("transaction should not open")
+            self.assertEqual(rejected.exception.code, "TARGET_CONNECT_FAILED")
+            with self.assertRaises(AssertionError):
+                self._assert_no_external_io(self.external_io_guards)
+        finally:
+            self.external_io_guards[0].reset_mock()
+
     def test_crafted_canonical_requests_rejected_at_commit_boundary(self):
         self._assert_crafted_requests_rejected("commit")
 

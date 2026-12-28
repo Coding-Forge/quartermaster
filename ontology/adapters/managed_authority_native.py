@@ -39,8 +39,9 @@ class WitnessProfile:
 class ExistingWitnessCertificateObo:
     """Request-local Government certificate OBO; NEVER witness custody keys."""
 
-    def __init__(self, *, validated_caller, settings, approved_scope):
+    def __init__(self, *, validated_caller, settings, approved_scope, certificate_materials=None):
         self.caller, self.settings, self.scope = validated_caller, settings, approved_scope
+        self.certificate_materials = certificate_materials
 
     async def certificate_obo(self, subject, scope):
         require(scope == self.scope and self.caller.object_id == subject.oid
@@ -53,7 +54,9 @@ class ExistingWitnessCertificateObo:
             if service not in sys.path:
                 sys.path.insert(0, service)
             from delegated_probe import vault_certificate_credential
-            credential = vault_certificate_credential(self.settings)
+            credential = (self.certificate_materials.certificate_credential()
+                          if self.certificate_materials is not None
+                          else vault_certificate_credential(self.settings))
             try:
                 client = msal.ConfidentialClientApplication(
                     self.settings.api_client_id, client_credential=credential,

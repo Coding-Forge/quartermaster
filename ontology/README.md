@@ -2,14 +2,16 @@
 
 ## Source-backed managed records — default off
 
-**2026-12-18, draft PR #107:** Code Reviewer `c7` explicitly approved source/tests
-and released documentation after all six ontology CI jobs passed. Architect2c
-independently reviews these docs next. These are authored and mock-tested
-capabilities, **not an executed migration, business import, deployment, live UI
-connection or qualified authority**. No SQL, migration, import, drop or deployment
-ran for this feature. Existing fixture/local, cloud-pilot and hosted paths remain
-unchanged; none automatically selects this factory. Historical checkpoints
-below do not qualify it.
+**2026-12-18 runtime checkpoint:** Code Reviewer `c7` approved the implemented
+default-off startup/dependency composition and dedicated image/context source.
+Focused runtime/infra/Bicep checks and the final workflow guard passed, per the
+supplied handoff. **Actual Docker execution remains pending**; Docker was
+unavailable locally. The earlier six-job ontology CI success for the managed
+factory does not establish a pass for the new image job. Architect2c independently
+reviews this documentation before commit. No managed migration, business import,
+grants, drop, deployment, connected live UI or qualified authority is claimed.
+Existing fixture/local, cloud-pilot and hosted paths do not automatically select
+this runtime. Historical checkpoints below do not qualify it.
 
 ### Source coverage and authored preparation
 
@@ -41,23 +43,52 @@ times and recorded/import times remain distinct.
 | Surface | Actual contract |
 |---|---|
 | `api.managed.create_managed_router()` | Empty without explicit dependencies; separate `/ontology/v1` router, mode `source-backed-managed`, wire contract `ontology-managed-records-v1`. |
-| `api.managed_app.create_app()` | Requires `ManagedComposition` and `ManagedHttpDependencies`; no-argument construction fails `managed-composition-disabled`. Serves only pinned managed assets at one explicit HTTPS origin. No launcher or deployment runner is supplied. |
+| `api.managed_app.create_app()` | Requires `ManagedComposition` and `ManagedHttpDependencies`; no-argument construction fails `managed-composition-disabled`. Verifies and preloads pinned asset bytes before listening; requests do not reread or adopt filesystem edits. |
+| `managed_startup.py`, `managed_bootstrap.py`, `managed_settings.py`, `managed_runtime.py` | Supported default-off entry, closed bootstrap/settings and concrete management dependency composition; no SQL or authority operation at startup. |
+| `managed_materials.py`, `managed_policy.py` | Exact-version Government Blob acquisition into process-owned sealed materials and concrete current, closure-complete data policy; not witness custody or permission grants. |
 | `managed_composition.NativeManagedRequests` | Reuses Government JWT verification, ignores pilot workflow roles, requires independently qualified current data admission and constructs request-local native stores. |
 | `managed_composition.native_operator_store()` | Separate explicitly supplied human/certificate operator binding, import only; no HTTP initialization/import, CLI-token fallback or management-caller reuse. |
 | `managed_composition.native_witness_coordinator()` | Explicit extension of an existing compatible independently qualified AF2 established provider. Does not create genesis, start the provider, install schema or adopt a generation. The AF2 app must explicitly receive the coordinator and `enabled=True`. |
 | `managed_composition.native_operator_worker_app()` | Private operator-worker status composition over the same live worker registry; not an import/bootstrap HTTP service or listener launcher. |
 | `managed_packaging.measure_packaged_artifacts()` / `require_packaged_artifacts()` | Fixed source/dependency inventory and four independently retained group pins: extension reader, coordinator, target verifier and native transport. Measurements do not approve themselves. |
 
-**Implementation gap:** a supported managed startup/dependency-composition entry
-and executable image/deployment integration remain **UNIMPLEMENTED**.
-Existing hosted/pilot launchers cannot serve this factory through configuration
-alone. `managed_packaging` measures artifacts; it is not an executable launcher.
-This missing code is distinct from identity/target, AF2 custody/recovery
-qualification and operational approvals; satisfying those gates alone does not
-make the factory deployable. Missing startup/image implementation is being
-planned within the existing UI-connection request, not claimed as delivered.
-Documentation will change only after that implementation is independently
-reviewed and tested.
+**Startup/image implementation now exists; acceptance is pending.**
+The dedicated image command is `python ontology/managed_startup.py`, with
+working directory `/app`, UID/GID `10001:10001`, one worker and container port
+8000. This is not a new option on the hosted/pilot launchers; they cannot serve
+the managed factory through configuration alone. `managed_packaging` still
+measures artifacts, not an executable launcher.
+
+The only platform bootstrap settings are `ONTOLOGY_MANAGED_ENABLED` (exact
+`true`/`false`, default `false`) and `ONTOLOGY_MANAGED_BOOTSTRAP` (closed nonsecret
+JSON matching `managed_bootstrap.Bootstrap`). Disabled startup exits 0 without
+parsing bootstrap, acquiring credentials or opening a listener. Enabled startup
+requires an independently approved bundle URL/version/SHA-256/length,
+allowlisted Government storage accounts, the client ID of an already-attached
+user-assigned managed identity, connection/transfer limits and clock bounds.
+It fetches only the exact Blob version at `*.blob.core.usgovcloudapi.net`,
+with no redirects, retries, environment proxy or latest-version fallback.
+The Blob transfer's total deadline includes DNS, TLS, headers and body;
+uncancellable DNS uses one non-joining daemon worker whose late result is
+discarded. Refresh has explicit lifecycle/closure handling. Materials are
+sealed process-owned file descriptors, not extracted paths or a disk cache.
+
+The acquired settings/policy/binding/qualification/materials must match the
+generation, packaging pins, image build, wire fingerprint and asset manifest.
+Version-pinned Government Key Vault references supply delegation/cursor/TLS
+materials; managed identity acquires protected materials, **never Fabric SQL**.
+Transport supports qualified `direct-https` and `appservice-proxy` profiles;
+proxy CIDRs/forwarded-header rules are explicit, not Uvicorn proxy-header trust.
+Startup failure reports only `managed-startup-failed`, exit 1.
+
+`managed/Dockerfile` and `managed/context.py` implement the dedicated Linux
+amd64 nonroot image and allowlisted context, separate from the pilot image.
+The context tool does not build/publish/deploy. Image inputs require independently
+reviewed base-image digests, native Driver 18 hash, package versions and current
+build/contract/asset pins. The workflow's inputs are **development inputs, not a
+release or live qualification**; direct package pins do not freeze rolling APT
+indexes/transitive dependencies. Image build/start and its four explicit
+test selectors still require actual CI execution.
 
 Packaging declares management extra `cloud-pilot` and witness extras
 `authority-foundation` / `authority-runtime`. Native Driver 18, trusted Government
@@ -74,7 +105,9 @@ Program/shared-object rules, historical revisions, endpoints and evidence inputs
 belong to the disclosure closure; missing rules fail closed, not field-redacted
 partial records. Pagination is bounded (default 50, maximum 100), with opaque
 subject/admission/selection/checkpoint-bound cursors; use `limit` or `cursor`,
-never both. Browsing does not grant data access.
+never both. Continuations forward the original checkpoint to both current policy
+and witness admission; a cursor cannot bypass history scope. Browsing does not
+grant data access.
 
 ### Managed HTTP surface and synthetic examples
 
@@ -189,7 +222,8 @@ requires the exact manifest SHA-256, build ID and wire fingerprint plus
 `factory_id: ontology.api.managed_app.create_app`. It checks bytes, not just
 filenames; no hardcoded historical build/hash is a current pin. See the numbered
 [offline validation procedure](../docs/testing-and-validation.md#managed-business-records--supplied-validation).
-There is no managed `serve` script or supported live runner.
+There is no managed `serve` script; the dedicated startup above is implemented,
+but no customer/live deployment or full browser acceptance is established.
 
 Physical schema version **`ontology-managed-records-3`** retains **23 managed
 tables plus 2 protected SourceCatalog tables = 25** after separately approved
@@ -200,9 +234,21 @@ and `CalculationRun`. Retained release/calculation references are NULL-only;
 unsupported publication/consumer capabilities fail closed.
 `0008` is a separate exact-seven Demo archive/approval/recovery-qualified cleanup,
 never a startup drop. Retirement and cleanup precede first initialization/import.
+The supplied current target remains **38 tables / 13 existing rows**, including
+the protected SourceCatalog pair at **1 + 1 rows** and **all seven Demo tables**.
+The 25-table inventory is a guarded future outcome, not the current database.
+The reviewed `0007` correction admits only legitimate enabled/trusted owned
+CHECK-column dependencies; eight existing tests passed, not native DDL
+qualification/execution. Runnable maintenance tooling under development is
+unreviewed and excluded from this checkpoint; it is not an available operator
+capability.
 Fresh post-cleanup baselines and separate initialization/import approvals are
 required; the first initialization and import share one guarded transaction,
 not a standalone bootstrap. See the [ordered operational hold](../docs/customer-deployment.md#managed-business-records--operational-hold).
+Identity/target, AF2 custody/recovery and initialization/import qualification
+remain separate gates. Successful managed mutations, AF2-confirmed abort
+acknowledgment, full browser acceptance and customer concurrency are not
+established by this runtime checkpoint; concurrency is operator backlog.
 
 ## Source-derived catalog slice — 2026-12-18
 

@@ -80,7 +80,8 @@ def _check_native_binding(qualification, binding):
 
 
 def _native_store(*, subject, validated_caller, settings, profile, allowlist, qualification,
-                  witness_profile, authority_binding, policy, cursors, materials, workers, operator):
+                  witness_profile, authority_binding, policy, cursors, materials, workers, operator,
+                  certificate_materials=None):
     from authority_foundation.contracts import digest, parse
     from authority_foundation.ontology_operations import Binding
 
@@ -103,9 +104,13 @@ def _native_store(*, subject, validated_caller, settings, profile, allowlist, qu
         retention = min(qualification.document.read_retention_seconds, max(0, int((
             datetime.fromisoformat(qualification.document.approved_until)
             - clock.checked()).total_seconds())))
-        return SqlManagedReader(
+        from managed_policy import CurrentPolicy, PolicyReader
+        reader_type = PolicyReader if isinstance(policy, CurrentPolicy) else SqlManagedReader
+        policy_args = ({"policy": policy, "subject": subject, "operation": operation}
+                       if reader_type is PolicyReader else {})
+        return reader_type(
             retained_format_hash=qualification.document.format_hash, now=clock.unix_seconds,
-            retention_seconds=retention)
+            retention_seconds=retention, **policy_args)
 
     class OperatorTokens(ExistingCertificateObo):
         async def approved_operator(self, actual_subject, scope):
@@ -113,7 +118,7 @@ def _native_store(*, subject, validated_caller, settings, profile, allowlist, qu
             return await self.certificate_obo(actual_subject, scope)
 
     tokens = (OperatorTokens if operator else ExistingCertificateObo)(
-        validated_caller=validated_caller, settings=settings)
+        validated_caller=validated_caller, settings=settings, certificate_materials=certificate_materials)
     target_binding = (NativeOperatorBinding if operator else NativeBinding)(
         profile=profile, allowlist=allowlist, qualification=qualification, tokens=tokens,
         reader_factory=reader_factory,
@@ -121,7 +126,8 @@ def _native_store(*, subject, validated_caller, settings, profile, allowlist, qu
         worker_registry=workers)
     backend = NativeOperationBackend(
         profile=witness_profile, subject=subject, tokens=ExistingWitnessCertificateObo(
-            validated_caller=validated_caller, settings=settings, approved_scope=witness_profile.scope))
+            validated_caller=validated_caller, settings=settings, approved_scope=witness_profile.scope,
+            certificate_materials=certificate_materials))
     return ManagedStore(ManagedDependencies(
         target=ManagedSqlTarget(target_binding), authority=OntologyAuthority(backend),
         policy=policy, catalog_validation=SourceCatalogValidation(), cursors=cursors))
@@ -139,7 +145,8 @@ class NativeManagedRequests:
     def __init__(self, *, repository_root, independently_approved_fingerprints,
                  identity, admission, profile, allowlist,
                  qualification: InstalledNativeQualification, witness_profile: WitnessProfile,
-                 authority_binding, policy, cursors, materials: NativeMaterials, workers: NativeWorkerRegistry):
+                 authority_binding, policy, cursors, materials: NativeMaterials, workers: NativeWorkerRegistry,
+                 certificate_materials=None):
         self.identity, self.admission = identity, admission
         measured = require_packaged_artifacts(
             repository_root=repository_root,
@@ -151,7 +158,8 @@ class NativeManagedRequests:
             settings=identity.settings, profile=profile, allowlist=allowlist,
             qualification=qualification, witness_profile=witness_profile,
             authority_binding=authority_binding,
-            policy=policy, cursors=cursors, materials=materials, workers=workers)
+            policy=policy, cursors=cursors, materials=materials, workers=workers,
+            certificate_materials=certificate_materials)
 
     async def authenticate(self, request):
         from pilot.contracts import PilotError
